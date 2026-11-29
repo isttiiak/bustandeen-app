@@ -1,0 +1,122 @@
+[
+  {
+    "anchor": "2025-01-15",
+    "kind": "greg",
+    "first": "2025-01-01",
+    "last": "2025-01-31",
+    "prev": "2024-12-01",
+    "next": "2025-02-01",
+    "prevInWindow": false,
+    "nextInWindow": true
+  },
+  {
+    "anchor": "2025-01-15",
+    "kind": "hijri",
+    "first": "2025-01-01",
+    "last": "2025-01-30",
+    "prev": "2024-12-02",
+    "next": "2025-01-31",
+    "prevInWindow": false,
+    "nextInWindow": true
+  },
+  {
+    "anchor": "2026-02-28",
+    "kind": "greg",
+    "first": "2026-02-01",
+    "last": "2026-02-28",
+    "prev": "2026-01-01",
+    "next": "2026-03-01",
+    "prevInWindow": true,
+    "nextInWindow": true
+  },
+  {
+    "anchor": "2026-02-28",
+    "kind": "hijri",
+    "first": "2026-02-18",
+    "last": "2026-03-19",
+    "prev": "2026-01-20",
+    "next": "2026-03-20",
+    "prevInWindow": true,
+    "nextInWindow": true
+  },
+  {
+    "anchor": "2026-06-26",
+    "kind": "greg",
+    "first": "2026-06-01",
+    "last": "2026-06-30",
+    "prev": "2026-05-01",
+    "next": "2026-07-01",
+    "prevInWindow": true,
+    "nextInWindow": true
+  },
+  {
+    "anchor": "2026-06-26",
+    "kind": "hijri",
+    "first": "2026-06-16",
+    "last": "2026-07-14",
+    "prev": "2026-05-18",
+    "next": "2026-07-15",
+    "prevInWindow": true,
+    "nextInWindow": true
+  },
+  {
+    "anchor": "2026-11-29",
+    "kind": "greg",
+    "first": "2026-11-01",
+    "last": "2026-11-30",
+    "prev": "2026-10-01",
+    "next": "2026-12-01",
+    "prevInWindow": true,
+    "nextInWindow": true
+  },
+  {
+    "anchor": "2026-11-29",
+    "kind": "hijri",
+    "first": "2026-11-11",
+    "last": "2026-12-09",
+    "prev": "2026-10-12",
+    "next": "2026-12-10",
+    "prevInWindow": true,
+    "nextInWindow": true
+  },
+  {
+    "anchor": "2027-02-08",
+    "kind": "greg",
+    "first": "2027-02-01",
+    "last": "2027-02-28",
+    "prev": "2027-01-01",
+    "next": "2027-03-01",
+    "prevInWindow": true,
+    "nextInWindow": true
+  },
+  {
+    "anchor": "2027-02-08",
+    "kind": "hijri",
+    "first": "2027-02-08",
+    "last": "2027-03-08",
+    "prev": "2027-01-09",
+    "next": "2027-03-09",
+    "prevInWindow": true,
+    "nextInWindow": true
+  },
+  {
+    "anchor": "2027-12-31",
+    "kind": "greg",
+    "first": "2027-12-01",
+    "last": "2027-12-31",
+    "prev": "2027-11-01",
+    "next": "2028-01-01",
+    "prevInWindow": true,
+    "nextInWindow": false
+  },
+  {
+    "anchor": "2027-12-31",
+    "kind": "hijri",
+    "first": "2027-12-29",
+    "last": "2028-01-27",
+    "prev": "2027-11-29",
+    "next": "2028-01-28",
+    "prevInWindow": true,
+    "nextInWindow": false
+  }
+]
