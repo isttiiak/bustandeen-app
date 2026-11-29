@@ -15,7 +15,7 @@ Core version shipped: none yet.
 
 - A calm error screen when a screen crashes ("Something went wrong", Reload, Go to Home), on every screen so
   the rest of the app stays usable, in English and Bangla. Crash reports are prepared without any personal
-  data and are not sent until the app connects to the server (D21).
+  data (D21); release builds send them to the app's own server when one is configured.
 - Today's tab prototype: the Hijri date with the days of its month, the English and Bengali dates, what is
   special today, what is coming and where the year is, in English and Bangla. Names and dates come from the
   website by script; every date is a labelled sample until the core package is synced (D23).
@@ -24,6 +24,9 @@ Core version shipped: none yet.
   Sample dates, as above (D24).
 - Calendar settings: which calendars to show and in what order, Islamic days, government holidays and national
   days, the weekend and the first day of the week. Saved on the phone under the website's keys (D25).
+- API client: one typed client with a fresh token per request, fixed error types, a timeout and redacted
+  development logs. It has no default server, never reaches production from a development build and never
+  uses plain HTTP in a release build (P2-10).
 
 ### Fixed
 

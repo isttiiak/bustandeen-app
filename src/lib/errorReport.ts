@@ -5,7 +5,7 @@
 // What a report holds: the kind, a scrubbed message, the screen's route PATTERN (never its values) and the
 // app version. Never an account, token, email, place, cycle data, counts or anything the person logged.
 // The message is scrubbed here as well as on the server (links cut to their origin, emails and long numbers
-// removed). Nothing is sent yet: sending arrives with the API client (P2-10), see `deliver`.
+// removed). `deliver` in src/features/errors/reporting.ts sends it.
 
 export type ClientErrorKind = 'error' | 'rejection' | 'render';
 
