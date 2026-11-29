@@ -106,19 +106,26 @@ export function authStore(): AuthStore {
   return shared;
 }
 
+/** While the server has not confirmed the sign-in and the app is open. */
+export const RETRY_VERIFY_MS = 30_000;
+
 /** Mount once at the root. */
-export function useAuthStart(): void {
+export function useAuthStart(store: AuthStore = authStore()): void {
   useEffect(() => {
-    const store = authStore();
     const stop = store.start();
     const sub = AppState.addEventListener('change', (s) => {
       if (s === 'active') void store.retryVerify();
     });
+    // Back online without leaving the app: nothing else asks again, and sync waits for the answer.
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void store.retryVerify();
+    }, RETRY_VERIFY_MS);
     return () => {
       stop();
       sub.remove();
+      clearInterval(timer);
     };
-  }, []);
+  }, [store]);
 }
 
 export function useAuth(store: AuthStore = authStore()): AuthSnapshot {
