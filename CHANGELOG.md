@@ -37,6 +37,7 @@ Core version shipped: none yet.
 ### Fixed
 
 - Disabled buttons now look disabled everywhere.
+- After an offline start, zikr kept on the phone is sent once the network is back, without leaving the app.
 
 ## [1.0.0-alpha.4] - 2026-11-26
 
