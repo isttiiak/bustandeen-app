@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { useSegments } from 'expo-router';
 import { useEffect } from 'react';
 
+import { api } from '@/lib/api';
 import {
   buildReport,
   createReporter,
@@ -17,11 +18,12 @@ import {
 let currentRoute = '/';
 const version = Constants.expoConfig?.version ?? '0.0.0';
 
-/**
- * TODO(P2-10): send to `POST /api/client-errors` through the API client once it exists. Until then a report
- * is built and dropped: it is neither stored nor sent (owner, 2026-11-26, Q3).
- */
-function deliver(_payload: ClientErrorPayload): void {}
+/** Sends one report without an account. A report that cannot be sent is dropped, never queued. */
+function deliver(payload: ClientErrorPayload): void {
+  api
+    .request('/client-errors', { method: 'POST', body: payload, auth: 'none' })
+    .catch(() => undefined);
+}
 
 const report = createReporter(deliver);
 
