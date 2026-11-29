@@ -92,6 +92,15 @@
       "unverified": "Please confirm your email on bustandeen.com, then sign in again.",
       "connected": "Connected to your account.",
       "connecting": "Signed in. Waiting for the server."
+    },
+    "zikrSync": {
+      "title": "Zikr",
+      "saved": "Your zikr is saved to your account.",
+      "waiting": "Some zikr is kept on this phone and will be sent soon.",
+      "refused": "Some zikr could not be saved to your account. It is kept on this phone.",
+      "offer": "You counted {{n}} zikr on this phone before signing in. Add it to your account?",
+      "add": "Add to my account",
+      "keep": "Keep on this phone"
     }
   },
   "home": {

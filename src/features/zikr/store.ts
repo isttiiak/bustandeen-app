@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 
 import { DEFAULT_ZIKR } from './content';
-import { createZikrRepo, type SqlRunner, type ZikrRepo } from './data/repo';
+import { createZikrRepo, LOCAL_OWNER, type SqlRunner, type ZikrRepo } from './data/repo';
 import { addDays, zikrToday } from './logic/day';
 import { parseGoal, type ZikrGoal } from './logic/goal';
 import { addZikr, inList, myList, parseNames, removeZikr, type ListState } from './logic/list';
@@ -50,7 +50,12 @@ const EMPTY: ZikrCounts = { count: 0, shown: 0 };
 
 export function createZikrStore(deps: ZikrStoreDeps) {
   const listeners = new Set<() => void>();
+  const countedListeners = new Set<() => void>();
+  let db: SqlRunner | null = null;
   let repo: ZikrRepo | null = null;
+  // Firebase answers a moment after the app starts. Taps made before that belong to the account that was
+  // signed in last, never to the guest.
+  let owner = deps.prefs.getString(PREF_KEYS.zikrOwner) ?? LOCAL_OWNER;
   let opening: Promise<void> | null = null;
   let totals = new Map<string, number>();
 
@@ -131,7 +136,8 @@ export function createZikrStore(deps: ZikrStoreDeps) {
       opening ??= (async () => {
         emit({ status: 'loading' });
         try {
-          repo = createZikrRepo(await deps.open());
+          db = await deps.open();
+          repo = createZikrRepo(db, owner);
           load();
         } catch (e) {
           console.error('Zikr storage could not be opened', e);
@@ -139,6 +145,29 @@ export function createZikrStore(deps: ZikrStoreDeps) {
         }
       })();
       return opening;
+    },
+
+    /** Whose counts are shown and written from now on (null = guest). */
+    setOwner(uid: string | null): void {
+      const next = uid ?? LOCAL_OWNER;
+      if (next === owner) return;
+      owner = next;
+      if (uid) deps.prefs.setString(PREF_KEYS.zikrOwner, uid);
+      else deps.prefs.remove(PREF_KEYS.zikrOwner);
+      if (!db) return;
+      repo = createZikrRepo(db, owner);
+      load();
+    },
+
+    /** Re-reads the counts after sync changed them. */
+    reload(): void {
+      load();
+    },
+
+    /** Called after each tap or undo that was saved. */
+    onCounted(listener: () => void): () => void {
+      countedListeners.add(listener);
+      return () => void countedListeners.delete(listener);
     },
 
     /** Checks for a new day (screen focus, app back in front). */
@@ -155,6 +184,7 @@ export function createZikrStore(deps: ZikrStoreDeps) {
       const cur = snap.rows[type] ?? EMPTY;
       const next = { count: cur.count + 1, shown: cur.shown + 1 };
       write(type, next);
+      countedListeners.forEach((l) => l());
       return next.shown;
     },
 
@@ -166,6 +196,7 @@ export function createZikrStore(deps: ZikrStoreDeps) {
       if (!repo.undo(snap.day, type, deps.now())) return false;
       const cur = snap.rows[type] ?? EMPTY;
       write(type, { count: Math.max(0, cur.count - 1), shown: Math.max(0, cur.shown - 1) });
+      countedListeners.forEach((l) => l());
       return true;
     },
 

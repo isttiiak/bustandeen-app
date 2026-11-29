@@ -23,6 +23,9 @@ export const PREF_KEYS = {
   zikrAdded: 'bustandeen_app_zikr_added',
   /** App-only until zikr sync: `{ dailyTarget, graceDays }` (server data on the web, `ZikrGoal`). */
   zikrGoal: 'bustandeen_app_zikr_goal',
+  /** App-only, this phone: the account zikr counts belong to, and the guest counts it chose to leave here. */
+  zikrOwner: 'bustandeen_app_zikr_owner',
+  zikrGuestKept: 'bustandeen_app_zikr_guest_kept',
   /** Web key: the calendar the month grid follows, 'greg' or 'hijri'. */
   calendarGrid: 'bustandeen_calendar_grid',
   /** Web keys: the calendar's layers, week and what it shows (web `calendarPrefs.ts`). */

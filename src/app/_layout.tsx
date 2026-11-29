@@ -8,6 +8,7 @@ import { useAuthStart } from '@/features/auth/store';
 import { ErrorScreen } from '@/features/errors/ErrorScreen';
 import { installErrorHooks, useTrackRoute } from '@/features/errors/reporting';
 import { I18nProvider } from '@/features/settings/I18nProvider';
+import { useZikrSync } from '@/features/zikr/sync';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { MotionPreference } from '@/ui/motion';
 import { ToastProvider } from '@/ui/Overlays';
@@ -26,6 +27,7 @@ export const ErrorBoundary = ErrorScreen;
 export default function RootLayout() {
   useTrackRoute();
   useAuthStart();
+  useZikrSync();
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <I18nProvider>
