@@ -1,0 +1,126 @@
+import { useEffect, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
+
+import { ApiError, setSessionProvider } from '@/lib/api';
+
+import type { AuthBackend, AuthUser } from './logic/backend';
+
+// Who is signed in. The app renders from Firebase's local session at once and talks to the server in the
+// background, like the web (`App.tsx` `onUser`).
+
+export interface AuthSnapshot {
+  /** `loading` until Firebase has read its saved session. */
+  status: 'loading' | 'guest' | 'unverified' | 'signed_in';
+  user: AuthUser | null;
+  /** The server accepted this sign-in. False while offline; tried again when the app returns. */
+  verified: boolean;
+  /** Why the server ended the sign-in, until the next one. */
+  ended: 'disabled' | 'refused' | null;
+}
+
+export interface AuthDeps {
+  backend: AuthBackend;
+  verify: (uid: string) => Promise<unknown>;
+}
+
+const GUEST: AuthSnapshot = { status: 'guest', user: null, verified: false, ended: null };
+
+export function createAuthStore({ backend, verify }: AuthDeps) {
+  const listeners = new Set<() => void>();
+  let snap: AuthSnapshot = { ...GUEST, status: 'loading' };
+  let verifying: string | null = null;
+
+  const emit = (next: AuthSnapshot) => {
+    snap = next;
+    listeners.forEach((l) => l());
+  };
+
+  async function verifyNow(): Promise<void> {
+    const { user } = snap;
+    if (snap.status !== 'signed_in' || !user || snap.verified || verifying === user.uid) return;
+    const { uid } = user;
+    verifying = uid;
+    const stillMe = () => snap.status === 'signed_in' && snap.user?.uid === uid;
+    try {
+      await verify(uid);
+      if (stillMe()) emit({ ...snap, verified: true });
+    } catch (e) {
+      // Only a real refusal ends the session: not a rate limit, a server error or no network.
+      const refused =
+        e instanceof ApiError && e.kind === 'http' && (e.status === 401 || e.status === 403);
+      if (refused && stillMe()) {
+        const ended = e.serverError === 'account_disabled' ? 'disabled' : 'refused';
+        emit({ ...GUEST, ended });
+        await backend.signOut().catch(() => undefined);
+      }
+    } finally {
+      if (verifying === uid) verifying = null;
+    }
+  }
+
+  function onUser(user: AuthUser | null): void {
+    if (!user) {
+      emit({ ...GUEST, ended: snap.ended });
+      return;
+    }
+    const same = snap.user?.uid === user.uid;
+    emit({
+      status: user.emailVerified ? 'signed_in' : 'unverified',
+      user,
+      verified: same && snap.verified,
+      ended: null,
+    });
+    // The server keeps no account for an unconfirmed email, so it is not asked (web).
+    void verifyNow();
+  }
+
+  return {
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    get: () => snap,
+    start: () => backend.onUser(onUser),
+    retryVerify: verifyNow,
+    /** Rejects with Firebase's error; the screen turns it into a message. */
+    signIn: (email: string, password: string) => backend.signIn(email.trim(), password),
+    signOut: () => backend.signOut(),
+  };
+}
+
+export type AuthStore = ReturnType<typeof createAuthStore>;
+
+let shared: AuthStore | null = null;
+
+export function authStore(): AuthStore {
+  if (!shared) {
+    // Loaded on first use so unit tests never load the native Firebase module.
+    /* eslint-disable @typescript-eslint/no-require-imports -- lazy native module, see above */
+    const { firebaseBackend } =
+      require('@/platform/firebaseAuth') as typeof import('@/platform/firebaseAuth');
+    const { verifyAccount } = require('./api/verify') as typeof import('./api/verify');
+    /* eslint-enable @typescript-eslint/no-require-imports */
+    setSessionProvider(firebaseBackend.session);
+    shared = createAuthStore({ backend: firebaseBackend, verify: verifyAccount });
+  }
+  return shared;
+}
+
+/** Mount once at the root. */
+export function useAuthStart(): void {
+  useEffect(() => {
+    const store = authStore();
+    const stop = store.start();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') void store.retryVerify();
+    });
+    return () => {
+      stop();
+      sub.remove();
+    };
+  }, []);
+}
+
+export function useAuth(store: AuthStore = authStore()): AuthSnapshot {
+  return useSyncExternalStore(store.subscribe, store.get);
+}

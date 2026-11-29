@@ -29,6 +29,8 @@ Core version shipped: none yet.
   uses plain HTTP in a release build (P2-10).
 - Outbox: writes made offline are kept in the encrypted database and sent once, oldest first, with the
   website's retry rules. One that waits 14 days is marked dead and kept, not dropped (P2-13, O19).
+- Email sign-in (prototype), from the More tab, with the native Firebase SDK. The sign-in is kept through
+  network and server errors and ends when the server refuses the account (D26).
 
 ### Fixed
 

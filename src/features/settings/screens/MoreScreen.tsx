@@ -77,6 +77,11 @@ export function MoreScreen() {
   return (
     <Screen scroll>
       <Text variant="h1">{t('app.moreTitle')}</Text>
+      <ListItem
+        title={t('common.signIn')}
+        onPress={() => router.push('/sign-in')}
+        testID="settings-sign-in"
+      />
       <SectionTitle icon="moon">{t('settings.appearanceSection')}</SectionTitle>
       <Text variant="small" tone="muted">
         {t('app.settings.appearanceNote')}

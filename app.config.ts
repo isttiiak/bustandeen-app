@@ -23,6 +23,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: APP_ID,
+    // Never in git: from an EAS file secret, or next to this file on a developer's machine (rule 11).
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json',
     adaptiveIcon: {
       backgroundColor: '#E6F4FE',
       foregroundImage: './assets/images/android-icon-foreground.png',
@@ -49,6 +51,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     'expo-router',
     'expo-secure-store',
+    '@react-native-firebase/app',
     // English and Bangla: lets Android 13+ list the app in the per-app language settings (task P2-06).
     ['expo-localization', { supportedLocales: { ios: ['en', 'bn'], android: ['en', 'bn'] } }],
     // SQLCipher build: without `useSQLCipher` PRAGMA key does nothing and raises no error (doc 05).

@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { LogBox } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { useAuthStart } from '@/features/auth/store';
 import { ErrorScreen } from '@/features/errors/ErrorScreen';
 import { installErrorHooks, useTrackRoute } from '@/features/errors/reporting';
 import { I18nProvider } from '@/features/settings/I18nProvider';
@@ -24,6 +25,7 @@ export const ErrorBoundary = ErrorScreen;
 
 export default function RootLayout() {
   useTrackRoute();
+  useAuthStart();
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <I18nProvider>
