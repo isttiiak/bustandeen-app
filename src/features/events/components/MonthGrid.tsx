@@ -8,22 +8,21 @@ import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
 import {
-  addDays,
   calendarEventsOf,
   weekdayOf,
-  weekOf,
   type DayEvent,
   type EventDay,
+  type EventFilters,
   type GridKind,
 } from '../data/source';
 import {
   bengaliDate,
-  civil,
   civilLong,
   dayNumber,
   eventName,
   hijriDay,
   isMonthStart,
+  weekdayName,
   type CalendarKind,
 } from '../logic/text';
 import { Mark } from './EventRows';
@@ -33,24 +32,24 @@ export interface MonthGridProps {
   grid: GridKind;
   /** The other calendars shown under the main number. */
   others: readonly CalendarKind[];
-  country: string | null;
+  filters: EventFilters;
+  /** The Hijri date is read out only when that calendar is on. */
+  layers: readonly CalendarKind[];
+  weekStart: number;
+  weekend: readonly number[];
   today: string;
   selected: string;
   onSelect: (ymd: string) => void;
 }
-
-// A Sunday, so weekday w is this plus w days.
-const SUNDAY = '2026-11-29';
 
 /** The month: seven columns, every calendar's number on each day, the weekend shaded, a mark per kind. */
 export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const lang = useLang();
-  const week = weekOf(p.country);
-  const order = Array.from({ length: 7 }, (_, i) => (i + week.weekStart) % 7);
+  const order = Array.from({ length: 7 }, (_, i) => (i + p.weekStart) % 7);
   const first = p.days[0];
-  const lead = first ? (weekdayOf(first.ymd) - week.weekStart + 7) % 7 : 0;
+  const lead = first ? (weekdayOf(first.ymd) - p.weekStart + 7) % 7 : 0;
   const cells: (EventDay | null)[] = [...Array<null>(lead).fill(null), ...p.days];
   while (cells.length % 7 !== 0) cells.push(null);
   const rows = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
@@ -59,8 +58,8 @@ export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
     [
       ...(d.ymd === p.today ? [t('calendar.today')] : []),
       civilLong(d.ymd, lang),
-      hijriDay(d.hijri, lang),
-      ...(p.others.includes('bn') ? [bengaliDate(d.bengali)] : []),
+      ...(p.layers.includes('hijri') ? [hijriDay(d.hijri, lang)] : []),
+      ...(p.layers.includes('bn') ? [bengaliDate(d.bengali)] : []),
       ...(weekend ? [t('calendar.kind.weekend')] : []),
       ...events.map((e) => eventName(e, lang)),
     ].join(', ');
@@ -82,10 +81,10 @@ export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
             maxFontSizeMultiplier={1.15}
             tone="muted"
             // Gold is the Hijri number's colour, so the weekend takes the website's warm.
-            style={week.weekend.includes(w) ? { color: theme.color('warm') } : undefined}
+            style={p.weekend.includes(w) ? { color: theme.color('warm') } : undefined}
             className="flex-1 text-center"
           >
-            {civil(addDays(SUNDAY, w), lang, { weekday: 'short' })}
+            {weekdayName(w, lang, 'short')}
           </Text>
         ))}
       </View>
@@ -93,9 +92,9 @@ export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
         <View key={r} className="flex-row pb-0.5">
           {row.map((d, i) => {
             if (!d) return <View key={i} className="flex-1" />;
-            const events = calendarEventsOf(d, p.country);
+            const events = calendarEventsOf(d, p.filters);
             const kinds = [...new Set(events.map((e) => e.type))];
-            const weekend = week.weekend.includes(weekdayOf(d.ymd));
+            const weekend = p.weekend.includes(weekdayOf(d.ymd));
             const on = d.ymd === p.selected;
             const isToday = d.ymd === p.today;
             return (

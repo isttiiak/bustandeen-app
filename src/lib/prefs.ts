@@ -25,6 +25,11 @@ export const PREF_KEYS = {
   zikrGoal: 'bustandeen_app_zikr_goal',
   /** Web key: the calendar the month grid follows, 'greg' or 'hijri'. */
   calendarGrid: 'bustandeen_calendar_grid',
+  /** Web keys: the calendar's layers, week and what it shows (web `calendarPrefs.ts`). */
+  calendarLayers: 'bustandeen_calendar_layers',
+  calendarWeekStart: 'bustandeen_calendar_week_start',
+  calendarWeekend: 'bustandeen_calendar_weekend',
+  calendarShow: 'bustandeen_calendar_show',
 } as const;
 
 /** The small part of the key-value store the preference code needs; a fake in unit tests. */

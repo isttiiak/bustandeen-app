@@ -93,6 +93,17 @@ try {
       )
     );
   const holidays = { BD: BD_HOLIDAY_YEARS.flatMap((y) => y.holidays.map(strip)) };
+  // Where each country's holiday lists come from, and the country's name.
+  const named = (locale, code) => new Intl.DisplayNames([locale], { type: 'region' }).of(code);
+  const holidaySources = {
+    BD: {
+      country: { en: named('en', 'BD'), bn: named('bn', 'BD') },
+      years: BD_HOLIDAY_YEARS.map((y) => ({
+        year: y.year,
+        titles: y.sources.map((x) => x.title),
+      })),
+    },
+  };
   const national = {
     BD: BD_NATIONAL_DAYS.map(strip),
     ...Object.fromEntries(Object.entries(NATIONAL_DAYS).map(([c, v]) => [c, v.days.map(strip)])),
@@ -199,6 +210,12 @@ export const SPECIAL_DAY_NAMES = ${q(special)} satisfies Record<string, SpecialD
 export type SpecialDayId = keyof typeof SPECIAL_DAY_NAMES;
 export const HOLIDAYS: Readonly<Record<string, readonly Holiday[]>> = ${q(holidays)};
 export const NATIONAL_DAYS: Readonly<Record<string, readonly NationalDay[]>> = ${q(national)};
+
+export interface HolidayList {
+  country: BiText;
+  years: readonly { year: number; titles: readonly string[] }[];
+}
+export const HOLIDAY_LISTS: Readonly<Record<string, HolidayList>> = ${q(holidaySources)};
 
 export interface Week {
   /** 0 = Sunday ... 6 = Saturday */

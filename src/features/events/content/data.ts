@@ -338,6 +338,25 @@ export const NATIONAL_DAYS: Readonly<Record<string, readonly NationalDay[]>> = {
   ],
 };
 
+export interface HolidayList {
+  country: BiText;
+  years: readonly { year: number; titles: readonly string[] }[];
+}
+export const HOLIDAY_LISTS: Readonly<Record<string, HolidayList>> = {
+  BD: {
+    country: { en: 'Bangladesh', bn: 'বাংলাদেশ' },
+    years: [
+      {
+        year: 2026,
+        titles: [
+          'Ministry of Public Administration notification, 9 Nov 2025 (The Daily Star Bangla)',
+          'Durga Puja gazette, Oct 2026 (Dhaka Tribune)',
+        ],
+      },
+    ],
+  },
+};
+
 export interface Week {
   /** 0 = Sunday ... 6 = Saturday */
   weekStart: number;

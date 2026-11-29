@@ -5,8 +5,7 @@ import { setLang } from '@/features/settings/langStore';
 import { setThemeMode } from '@/theme/ThemeProvider';
 import { themeModes, type ThemeMode } from '@/theme/resolve';
 
-/** TODO(core): the user's country (profile, saved place, phone zone). Home's sample place is in Dhaka. */
-const SAMPLE_COUNTRY = 'BD';
+import { SAMPLE_COUNTRY } from '../data/source';
 
 /**
  * The day in the link, and the country. In dev builds a link can also pretend it is another day or country

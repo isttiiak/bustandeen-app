@@ -3,6 +3,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { CalendarSettingsSheet } from '@/features/events/components/CalendarSettingsSheet';
+import { SAMPLE_COUNTRY } from '@/features/events/data/source';
+import { useCalendarPrefs } from '@/features/events/store';
 import { GoalSheet } from '@/features/zikr/components/GoalSheet';
 import { useZikr, zikrStore } from '@/features/zikr/store';
 import { digits } from '@/lib/format';
@@ -12,7 +15,7 @@ import type { ThemeMode } from '@/theme/resolve';
 import { color, type ThemeName } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { Segmented, Switch } from '@/ui/Inputs';
-import { SectionTitle } from '@/ui/Layout';
+import { ListItem, SectionTitle } from '@/ui/Layout';
 import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
@@ -57,6 +60,8 @@ export function MoreScreen() {
   const prefs = useUiPrefs();
   const zikr = useZikr();
   const [goalOpen, setGoalOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const calendars = useCalendarPrefs(SAMPLE_COUNTRY);
   const router = useRouter();
   const num = (n: number) => digits(n, lang);
   const { t } = useTranslation();
@@ -138,6 +143,14 @@ export function MoreScreen() {
         testID="settings-library"
       />
 
+      <SectionTitle icon="calendar">{t('calendar.title')}</SectionTitle>
+      <ListItem
+        title={t('calendar.settings')}
+        subtitle={calendars.layers.map((k) => t(`calendar.calLong.${k}`)).join(', ')}
+        onPress={() => setCalendarOpen(true)}
+        testID="settings-calendar"
+      />
+
       <SectionTitle icon="info">{t('settings.accessibilitySection')}</SectionTitle>
       <View className="min-h-12 flex-row items-center gap-3 rounded-control border border-border bg-surface/50 p-3">
         <View className="flex-1">
@@ -178,6 +191,11 @@ export function MoreScreen() {
         lang={lang}
         goal={zikr.goal}
         onSave={(g) => zikrStore().setGoal(g)}
+      />
+      <CalendarSettingsSheet
+        visible={calendarOpen}
+        onClose={() => setCalendarOpen(false)}
+        country={SAMPLE_COUNTRY}
       />
     </Screen>
   );

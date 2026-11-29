@@ -10,11 +10,12 @@ import {
   SPECIAL_DAY_NAMES,
   type SpecialDayName,
 } from '../content/data';
-import type { DayEvent, EventDay, GridKind, Ymd } from '../data/source';
+import type { CalendarKind } from './calendarPrefs';
+import { addDays, type DayEvent, type EventDay, type GridKind, type Ymd } from '../data/source';
 
 // Words of the Today's tab. Dates come from the source; this only writes them out.
 
-export type CalendarKind = 'greg' | 'hijri' | 'bn';
+export type { CalendarKind } from './calendarPrefs';
 
 const localeOf = (lang: Lang) => (lang === 'bn' ? 'bn-BD' : 'en-GB');
 
@@ -23,6 +24,11 @@ export function civil(ymd: string, lang: Lang, options: Intl.DateTimeFormatOptio
   const [y = 1970, m = 1, d = 1] = ymd.split('-').map(Number);
   return new Date(y, m - 1, d, 12).toLocaleDateString(localeOf(lang), options);
 }
+// A Sunday, so weekday w is this plus w days.
+const SUNDAY = '2026-11-29';
+/** 0 = Sunday ... 6 = Saturday */
+export const weekdayName = (w: number, lang: Lang, style: 'short' | 'long') =>
+  civil(addDays(SUNDAY, w), lang, { weekday: style });
 export const civilLong = (ymd: string, lang: Lang) =>
   civil(ymd, lang, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 export const civilShort = (ymd: string, lang: Lang) =>
@@ -59,14 +65,6 @@ export function eventDetail(e: DayEvent, t: TFunction, lang: Lang): string {
 
 export function inDays(n: number, t: TFunction, lang: Lang): string {
   return n === 1 ? t('calendar.tomorrow') : t('calendar.inDays', { n: digits(n, lang) });
-}
-
-/**
- * English and Hijri for everyone (the website's default); the Bengali calendar too in Bangladesh or when
- * the app is in Bangla (owner, 2026-11-29). TODO(EV-03): the user's own choice, `bustandeen_calendar_layers`.
- */
-export function defaultLayers(country: string | null, lang: Lang): CalendarKind[] {
-  return country === 'BD' || lang === 'bn' ? ['greg', 'hijri', 'bn'] : ['greg', 'hijri'];
 }
 
 /** "June 2026" or "Muharram 1448 AH". */
