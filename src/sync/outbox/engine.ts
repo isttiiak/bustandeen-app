@@ -1,0 +1,137 @@
+import type { RequestOptions } from '@/lib/api/client';
+
+import type { NewOp, OutboxOp, OutboxRepo } from './repo';
+import { backoffMs, isTooOld, outcomeOf, type Outcome } from './rules';
+
+// Sends queued writes: one at a time, oldest first inside a domain. A domain that has to wait does not hold
+// up the others; a pause (sign-in, wrong date, another account) stops the whole run.
+
+export interface OutboxDeps {
+  repo: OutboxRepo;
+  request: (path: string, opts: RequestOptions) => Promise<unknown>;
+  /** The signed-in account, or null for a guest. */
+  owner: () => string | null;
+  newId: () => string;
+  now: () => number;
+  onSent?: (op: OutboxOp) => void;
+  /** The write will not go through: undo its optimistic effect and tell the person. */
+  onGivenUp?: (op: OutboxOp, state: 'failed' | 'dead') => void;
+  onPaused?: (why: 'auth' | 'clock') => void;
+}
+
+const errorLabel = (e: unknown): string => (e instanceof Error ? e.message : 'unknown');
+
+export function createOutbox(deps: OutboxDeps) {
+  const { repo } = deps;
+  let running: Promise<void> | null = null;
+  let again = false;
+
+  /** Callbacks belong to the UI: one that throws must not stop the queue. */
+  const tell = (fn: () => void) => {
+    try {
+      fn();
+    } catch (e) {
+      console.error('Outbox listener failed', errorLabel(e));
+    }
+  };
+
+  const giveUp = (op: OutboxOp, state: 'failed' | 'dead', why: string) => {
+    repo.close(op.id, state, why);
+    tell(() => deps.onGivenUp?.(op, state));
+  };
+
+  /** 'go' = next op; 'wait' = leave this domain; 'stop' = end the run. */
+  async function attempt(op: OutboxOp): Promise<'go' | 'wait' | 'stop'> {
+    repo.sending(op.id);
+    let outcome: Outcome;
+    let error: unknown;
+    try {
+      await deps.request(op.path, {
+        method: op.method,
+        body: JSON.parse(op.body) as unknown,
+        opId: op.id,
+        asUid: op.ownerUid,
+      });
+      repo.done(op.id);
+      tell(() => deps.onSent?.(op));
+      return 'go';
+    } catch (e) {
+      error = e;
+      outcome = outcomeOf(e);
+    }
+    const label = errorLabel(error);
+    switch (outcome) {
+      case 'retry': {
+        const retryAfter = (error as { retryAfter?: number }).retryAfter;
+        repo.retry(op.id, deps.now() + backoffMs(op.attempts + 1, retryAfter), label);
+        return 'wait';
+      }
+      case 'failed':
+      case 'dead':
+        giveUp(op, outcome, label);
+        return 'go';
+      case 'pause_auth':
+      case 'pause_clock':
+        repo.release(op.id, label);
+        tell(() => deps.onPaused?.(outcome === 'pause_auth' ? 'auth' : 'clock'));
+        return 'stop';
+      case 'stop':
+        repo.release(op.id, label);
+        return 'stop';
+    }
+  }
+
+  async function run(): Promise<void> {
+    const owner = deps.owner();
+    if (!owner) return;
+    for (const domain of repo.domains(owner)) {
+      for (;;) {
+        if (deps.owner() !== owner) return;
+        const op = repo.next(owner, domain);
+        if (!op) break;
+        const now = deps.now();
+        if (isTooOld(op.createdAt, now)) {
+          giveUp(op, 'dead', 'too_old');
+          continue;
+        }
+        if (op.nextAttemptAt !== null && op.nextAttemptAt > now) break;
+        const step = await attempt(op);
+        if (step === 'stop') return;
+        if (step === 'wait') break;
+      }
+    }
+  }
+
+  return {
+    /** Queues a write and returns its op id. Does not send: call `flush` after the transaction. */
+    enqueue(op: NewOp): string {
+      const id = deps.newId();
+      repo.insert(op, id, deps.now());
+      return id;
+    },
+
+    /** Call once when the app starts, before the first flush. */
+    recover: () => repo.recover(),
+
+    /** Sends what is due. Calls during a run are joined into one more run after it. */
+    flush(): Promise<void> {
+      if (running) {
+        again = true;
+        return running;
+      }
+      running = (async () => {
+        try {
+          do {
+            again = false;
+            await run();
+          } while (again);
+        } finally {
+          running = null;
+        }
+      })();
+      return running;
+    },
+  };
+}
+
+export type Outbox = ReturnType<typeof createOutbox>;

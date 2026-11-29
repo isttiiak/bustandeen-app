@@ -1,0 +1,218 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+import type { RequestOptions } from '@/lib/api/client';
+import { ApiError, httpError } from '@/lib/api/errors';
+import { createOutbox } from '@/sync/outbox/engine';
+import { createOutboxRepo, type NewOp, type SqlRunner } from '@/sync/outbox/repo';
+import { MAX_OP_AGE_MS, backoffMs, outcomeOf } from '@/sync/outbox/rules';
+
+function openDb(): SqlRunner {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(join(__dirname, '../db/migrations/0000_init.sql'), 'utf8'));
+  return {
+    run: (sql, params = []) => void db.prepare(sql).run(...params),
+    all: <T>(sql: string, params: readonly (string | number | null)[] = []) =>
+      db.prepare(sql).all(...params) as T[],
+    transaction: (fn) => fn(),
+  };
+}
+
+const write = (over: Partial<NewOp> = {}): NewOp => ({
+  ownerUid: 'u1',
+  domain: 'zikr',
+  method: 'POST',
+  path: '/zikr/increment/batch',
+  body: { today: '2026-11-29' },
+  trackingDay: '2026-11-29',
+  ...over,
+});
+
+const http = (status: number, body: unknown = {}, retryAfter: string | null = null) =>
+  httpError(status, body, retryAfter);
+
+function setup(db: SqlRunner = openDb()) {
+  const state = { now: 1_000_000, owner: 'u1' as string | null };
+  const sent: { path: string; opts: RequestOptions }[] = [];
+  const replies: (unknown | (() => void))[] = [];
+  const events: string[] = [];
+  let n = 0;
+  const repo = createOutboxRepo(db);
+  const outbox = createOutbox({
+    repo,
+    request: (path, opts) => {
+      sent.push({ path, opts });
+      const r = replies.shift();
+      if (typeof r === 'function') (r as () => void)();
+      return r instanceof Error ? Promise.reject(r) : Promise.resolve({ ok: true });
+    },
+    owner: () => state.owner,
+    newId: () => `op-${String(++n).padStart(8, '0')}`,
+    now: () => state.now,
+    onSent: (op) => events.push(`sent ${op.id}`),
+    onGivenUp: (op, s) => events.push(`${s} ${op.id}`),
+    onPaused: (why) => events.push(`paused ${why}`),
+  });
+  return { state, sent, replies, events, repo, outbox, db };
+}
+
+describe('outbox rules', () => {
+  it('backs off 30 s, 60 s, 2 min ... 15 min, honouring Retry-After within the cap', () => {
+    expect([1, 2, 3, 20].map((a) => backoffMs(a))).toEqual([30_000, 60_000, 120_000, 900_000]);
+    expect(backoffMs(1, 45)).toBe(45_000);
+    expect(backoffMs(3, 5)).toBe(120_000);
+    expect(backoffMs(1, 99_999)).toBe(900_000);
+  });
+
+  it.each([
+    [403, 'retry'],
+    [408, 'retry'],
+    [409, 'retry'],
+    [425, 'retry'],
+    [429, 'retry'],
+    [500, 'retry'],
+    [503, 'retry'],
+    [401, 'pause_auth'],
+    [400, 'failed'],
+    [404, 'failed'],
+    [422, 'failed'],
+  ])('answer %i means %s', (status, outcome) => {
+    expect(outcomeOf(http(status))).toBe(outcome);
+  });
+
+  it('keeps the write on anything that is not a refusal by the server', () => {
+    expect(outcomeOf(http(400, { code: 'client_day_mismatch' }))).toBe('pause_clock');
+    expect(outcomeOf(http(422, { error: 'op_id_reused' }))).toBe('dead');
+    for (const kind of ['network', 'timeout', 'decode'] as const) {
+      expect(outcomeOf(new ApiError({ kind }))).toBe('retry');
+    }
+    for (const kind of ['config', 'owner', 'signed_out'] as const) {
+      expect(outcomeOf(new ApiError({ kind }))).toBe('stop');
+    }
+    expect(outcomeOf(new Error('our bug'))).toBe('retry');
+  });
+});
+
+describe('outbox', () => {
+  it('sends oldest first with the op id and owner, then forgets it', async () => {
+    const t = setup();
+    t.outbox.enqueue(write({ body: { n: 1 } }));
+    t.state.now -= 500_000; // the phone's clock moved back: order must not change
+    t.outbox.enqueue(write({ body: { n: 2 } }));
+    await t.outbox.flush();
+    expect(t.sent.map((s) => s.opts.body)).toEqual([{ n: 1 }, { n: 2 }]);
+    expect(t.sent[0]!.opts).toMatchObject({ opId: 'op-00000001', asUid: 'u1', method: 'POST' });
+    expect(t.repo.list('u1')).toEqual([]);
+  });
+
+  it('resends under the same op id after an app kill', async () => {
+    const t = setup();
+    const id = t.outbox.enqueue(write());
+    t.repo.sending(id); // killed while the request was out
+    const after = setup(t.db);
+    after.outbox.recover();
+    await after.outbox.flush();
+    expect(after.sent.map((s) => s.opts.opId)).toEqual([id]);
+    expect(after.repo.list('u1')).toEqual([]);
+  });
+
+  it('waits after a failure, keeps order in that domain and lets others through', async () => {
+    const t = setup();
+    t.outbox.enqueue(write({ body: 1 }));
+    t.outbox.enqueue(write({ body: 2 }));
+    t.outbox.enqueue(write({ domain: 'salat', path: '/salat/prayer', method: 'PATCH' }));
+    t.replies.push(http(503));
+    await t.outbox.flush();
+    expect(t.sent.map((s) => s.path)).toEqual(['/zikr/increment/batch', '/salat/prayer']);
+    await t.outbox.flush();
+    expect(t.sent).toHaveLength(2);
+    t.state.now += 30_000;
+    await t.outbox.flush();
+    expect(t.sent.slice(2).map((s) => s.opts.body)).toEqual([1, 2]);
+    expect(t.sent[2]!.opts.opId).toBe(t.sent[0]!.opts.opId);
+  });
+
+  it('stays in the queue through any number of failures, then is dead, not deleted, after 14 days', async () => {
+    const t = setup();
+    const id = t.outbox.enqueue(write());
+    for (let i = 0; i < 40; i++) {
+      t.replies.push(new ApiError({ kind: 'network' }));
+      t.state.now += 900_000;
+      await t.outbox.flush();
+    }
+    expect(t.repo.list('u1')[0]).toMatchObject({ state: 'pending', attempts: 40 });
+    t.state.now = 1_000_000 + MAX_OP_AGE_MS + 1;
+    await t.outbox.flush();
+    expect(t.repo.list('u1')[0]).toMatchObject({ id, state: 'dead', lastError: 'too_old' });
+    expect(t.events).toEqual([`dead ${id}`]);
+  });
+
+  it('marks a refused write failed and goes on', async () => {
+    const t = setup();
+    const bad = t.outbox.enqueue(write());
+    const good = t.outbox.enqueue(write());
+    t.replies.push(http(400));
+    await t.outbox.flush();
+    expect(t.events).toEqual([`failed ${bad}`, `sent ${good}`]);
+    expect(t.repo.list('u1').map((o) => [o.id, o.state])).toEqual([[bad, 'failed']]);
+  });
+
+  it('pauses on sign-in and on a wrong date, without a timer or a counted try', async () => {
+    for (const [error, why] of [
+      [http(401), 'auth'],
+      [http(400, { code: 'client_day_mismatch' }), 'clock'],
+    ] as const) {
+      const t = setup();
+      t.outbox.enqueue(write());
+      t.outbox.enqueue(write({ domain: 'salat' }));
+      t.replies.push(error);
+      await t.outbox.flush();
+      expect(t.events).toEqual([`paused ${why}`]);
+      expect(t.sent).toHaveLength(1);
+      expect(t.repo.list('u1')[0]).toMatchObject({
+        state: 'pending',
+        attempts: 0,
+        nextAttemptAt: null,
+      });
+    }
+  });
+
+  it("never sends another account's writes, and keeps them", async () => {
+    const t = setup();
+    t.outbox.enqueue(write());
+    t.state.owner = 'u2';
+    await t.outbox.flush();
+    t.state.owner = null;
+    await t.outbox.flush();
+    expect(t.sent).toEqual([]);
+    expect(t.repo.foreignCount('u2')).toBe(1);
+    t.state.owner = 'u1';
+    await t.outbox.flush();
+    expect(t.sent).toHaveLength(1);
+  });
+
+  it('stops at once when the account changes in the middle of a run', async () => {
+    const t = setup();
+    t.outbox.enqueue(write());
+    t.outbox.enqueue(write());
+    t.replies.push(() => {
+      t.state.owner = 'u2';
+    });
+    await t.outbox.flush();
+    expect(t.sent).toHaveLength(1);
+    expect(t.repo.list('u1')).toHaveLength(1);
+  });
+
+  it('joins overlapping flushes, and picks up a write queued during one', async () => {
+    const t = setup();
+    t.outbox.enqueue(write());
+    t.replies.push(() => {
+      t.outbox.enqueue(write({ domain: 'salat' }));
+      void t.outbox.flush();
+    });
+    await Promise.all([t.outbox.flush(), t.outbox.flush()]);
+    expect(t.sent).toHaveLength(2);
+    expect(new Set(t.sent.map((s) => s.opts.opId)).size).toBe(2);
+  });
+});
