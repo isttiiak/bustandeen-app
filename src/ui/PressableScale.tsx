@@ -51,7 +51,8 @@ export function PressableScale({
 
   const style = useAnimatedStyle(() => ({
     transform: reduce ? [] : [{ scale: 1 - 0.03 * pressed.get() }],
-    opacity: reduce ? 1 - 0.25 * pressed.get() : 1,
+    // A disabled control is dimmed here: this style would override an opacity class on the surface.
+    opacity: disabled ? 0.5 : reduce ? 1 - 0.25 * pressed.get() : 1,
   }));
 
   return (
