@@ -48,6 +48,15 @@ export interface UpcomingEvent {
   event: DayEvent;
 }
 
+/** Which kinds of day to show, and whose holidays and national days. */
+export interface EventFilters {
+  country: string | null;
+  show: Readonly<Record<DayEvent['type'], boolean>>;
+}
+
+/** TODO(core): the user's country (profile, saved place, phone zone). Home's sample place is in Dhaka. */
+export const SAMPLE_COUNTRY = 'BD';
+
 /** The phone's calendar date. */
 export const civilToday = (now: Date): string => zikrToday(now);
 
@@ -81,11 +90,11 @@ export function dayOf(ymd: string): EventDay | null {
 }
 
 /** A day's events in the website's order: Islamic days, government holidays, national days. */
-export function eventsOf(day: EventDay, country: string | null): DayEvent[] {
-  const holidays = country ? (HOLIDAYS[country] ?? []) : [];
-  const national = country ? (NATIONAL_DAYS[country] ?? []) : [];
+export function eventsOf(day: EventDay, { country, show }: EventFilters): DayEvent[] {
+  const holidays = country && show.holiday ? (HOLIDAYS[country] ?? []) : [];
+  const national = country && show.national ? (NATIONAL_DAYS[country] ?? []) : [];
   return [
-    ...day.islamic,
+    ...(show.islamic ? day.islamic : []),
     ...holidays
       .filter((h) => h.date === day.ymd)
       .map((holiday): DayEvent => ({ type: 'holiday', holiday })),
@@ -102,13 +111,13 @@ const WINDOW = 30;
  * come first, then the rest, each by date; when no Islamic day falls in the window the next one is added
  * however far it is (owner, 2026-11-29).
  */
-export function upcoming(from: string, country: string | null): UpcomingEvent[] {
+export function upcoming(from: string, filters: EventFilters): UpcomingEvent[] {
   const islamic: UpcomingEvent[] = [];
   const others: UpcomingEvent[] = [];
-  for (let n = 1; n <= WINDOW || islamic.length === 0; n++) {
+  for (let n = 1; n <= WINDOW || (filters.show.islamic && islamic.length === 0); n++) {
     const day = dayOf(addDays(from, n));
     if (!day) break;
-    for (const event of eventsOf(day, country)) {
+    for (const event of eventsOf(day, filters)) {
       const row = { ymd: day.ymd, hijri: day.hijri, daysAway: n, event };
       if (event.type === 'islamic') {
         if (event.listed && (n <= WINDOW || islamic.length === 0)) islamic.push(row);
@@ -130,7 +139,7 @@ export interface HijriMonthView {
 const WEEKLY: ReadonlySet<SpecialDayId> = new Set<SpecialDayId>(['friday', 'fast_mon_thu']);
 
 /** The Hijri month `day` is in. */
-export function hijriMonthOf(day: EventDay): HijriMonthView {
+export function hijriMonthOf(day: EventDay, showIslamic = true): HijriMonthView {
   const first = addDays(day.ymd, 1 - day.hijri.day);
   const marked = new Set<number>();
   let length = 0;
@@ -138,19 +147,19 @@ export function hijriMonthOf(day: EventDay): HijriMonthView {
     const d = dayOf(addDays(first, i));
     if (!d || d.hijri.month !== day.hijri.month || d.hijri.year !== day.hijri.year) break;
     length = d.hijri.day;
-    if (d.islamic.some((e) => !WEEKLY.has(e.id))) marked.add(d.hijri.day);
+    if (showIslamic && d.islamic.some((e) => !WEEKLY.has(e.id))) marked.add(d.hijri.day);
   }
   return { length, marked };
 }
 
 /** The days the month grid and the lists mark: the website leaves the weekly ones out there. */
-export function calendarEventsOf(day: EventDay, country: string | null): DayEvent[] {
-  return eventsOf(day, country).filter((e) => e.type !== 'islamic' || !WEEKLY.has(e.id));
+export function calendarEventsOf(day: EventDay, filters: EventFilters): DayEvent[] {
+  return eventsOf(day, filters).filter((e) => e.type !== 'islamic' || !WEEKLY.has(e.id));
 }
 
 /** The days a list of coming months names: no weekly or monthly days, the ten days once. */
-export function listedEventsOf(day: EventDay, country: string | null): DayEvent[] {
-  return eventsOf(day, country).filter((e) => e.type !== 'islamic' || e.listed);
+export function listedEventsOf(day: EventDay, filters: EventFilters): DayEvent[] {
+  return eventsOf(day, filters).filter((e) => e.type !== 'islamic' || e.listed);
 }
 
 /** The calendars a month grid can follow. */

@@ -5,7 +5,7 @@ import { useLang } from '@/features/settings/langStore';
 import { Card } from '@/ui/Card';
 import { Text } from '@/ui/Text';
 
-import { addDays, eventsOf, type EventDay } from '../data/source';
+import { addDays, eventsOf, type EventDay, type EventFilters } from '../data/source';
 import {
   bengaliDate,
   civil,
@@ -22,18 +22,18 @@ export function SelectedDay({
   day,
   isToday,
   layers,
-  country,
+  filters,
   onOpen,
 }: {
   day: EventDay;
   isToday: boolean;
   layers: readonly CalendarKind[];
-  country: string | null;
+  filters: EventFilters;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
   const lang = useLang();
-  const events = eventsOf(day, country);
+  const events = eventsOf(day, filters);
   const eve = civil(addDays(day.ymd, -1), lang, {
     weekday: 'long',
     day: 'numeric',
@@ -45,20 +45,26 @@ export function SelectedDay({
         <Text variant="caption" tone="muted" weight="bold">
           {t(isToday ? 'calendar.today' : 'calendar.selected')}
         </Text>
-        <Text variant="title" weight="bold">
-          {civilLong(day.ymd, lang)}
-        </Text>
-        <Text variant="lead" tone="gold" weight="semibold">
-          {`${digits(day.hijri.day, lang)} ${hijriMonthYear(day.hijri, lang)}`}
-        </Text>
-        {layers.includes('bn') ? (
-          <Text variant="small" tone="muted">
-            {bengaliDate(day.bengali)}
+        {/* In the user's order of calendars. */}
+        {layers.map((k, i) => (
+          <Text
+            key={k}
+            variant={i === 0 ? 'title' : 'lead'}
+            weight={i === 0 ? 'bold' : 'semibold'}
+            tone={k === 'hijri' ? 'gold' : 'ink'}
+          >
+            {k === 'greg'
+              ? civilLong(day.ymd, lang)
+              : k === 'hijri'
+                ? `${digits(day.hijri.day, lang)} ${hijriMonthYear(day.hijri, lang)}`
+                : bengaliDate(day.bengali)}
+          </Text>
+        ))}
+        {layers.includes('hijri') ? (
+          <Text variant="small" tone="muted" className="pt-2">
+            {`${t('calendar.maghribNote', { date: hijriDay(day.hijri, lang), eve })} ${t('calendar.srcNone')} (${t('app.events.sample')})`}
           </Text>
         ) : null}
-        <Text variant="small" tone="muted" className="pt-2">
-          {`${t('calendar.maghribNote', { date: hijriDay(day.hijri, lang), eve })} ${t('calendar.srcNone')} (${t('app.events.sample')})`}
-        </Text>
         {events.some((e) => e.type === 'holiday') ? (
           <Text variant="small" tone="muted">
             {t('calendar.holidaySource')}

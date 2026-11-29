@@ -12,6 +12,7 @@ const paths = {
   plus: 'M12 4v16m8-8H4',
   minus: 'M20 12H4',
   'chevron-end': 'M9 5l7 7-7 7',
+  'chevron-up': 'M5 15l7-7 7 7',
   'chevron-down': 'M19 9l-7 7-7-7',
   'chevron-start': 'M15 19l-7-7 7-7',
   sparkles:

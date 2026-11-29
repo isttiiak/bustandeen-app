@@ -132,14 +132,15 @@ function Beads({ today, month, inset }: { today: number; month: HijriMonthView; 
 export interface MonthArchProps {
   /** Day of the Hijri month, 1-30. */
   today: number;
-  month: HijriMonthView;
+  /** Null when the Hijri calendar is off: no beads. */
+  month: HijriMonthView | null;
   dayNumber: string;
   monthYear: string;
-  monthArabic: string;
+  monthArabic: string | null;
   civilDate: string;
   /** Null when the Bengali calendar is off. */
   bengali: string | null;
-  source: string;
+  source: string | null;
   sample: string;
 }
 
@@ -152,14 +153,14 @@ export function MonthArch(p: MonthArchProps) {
         `${p.dayNumber} ${p.monthYear}`,
         p.civilDate,
         ...(p.bengali ? [p.bengali] : []),
-        p.source,
+        ...(p.source ? [p.source] : []),
         p.sample,
       ].join(', ')}
     >
       <ArchHero testID="month-arch">
         {(inset: number) => (
           <View>
-            <Beads today={p.today} month={p.month} inset={inset} />
+            {p.month ? <Beads today={p.today} month={p.month} inset={inset} /> : null}
             <View className="items-center pt-4">
               {/* Already large: these two grow less than the rest, so on a small phone with large text the
                   arch does not push today's events off the first screen. */}
@@ -182,16 +183,18 @@ export function MonthArch(p: MonthArchProps) {
               >
                 {p.monthYear}
               </Text>
-              <Text
-                variant="lead"
-                display
-                tone="hero"
-                className="self-stretch text-center"
-                style={{ writingDirection: 'rtl', lineHeight: 32 }}
-                accessibilityLanguage="ar"
-              >
-                {p.monthArabic}
-              </Text>
+              {p.monthArabic ? (
+                <Text
+                  variant="lead"
+                  display
+                  tone="hero"
+                  className="self-stretch text-center"
+                  style={{ writingDirection: 'rtl', lineHeight: 32 }}
+                  accessibilityLanguage="ar"
+                >
+                  {p.monthArabic}
+                </Text>
+              ) : null}
               <Text variant="small" tone="hero" className="self-stretch text-center">
                 {p.civilDate}
               </Text>
@@ -202,7 +205,7 @@ export function MonthArch(p: MonthArchProps) {
               ) : null}
               <View className="mt-2 rounded-full border border-hero-ink/25 px-3 py-1">
                 <Text variant="caption" tone="hero" weight="semibold" tight className="text-center">
-                  {`${p.source} · ${p.sample}`}
+                  {p.source ? `${p.source} · ${p.sample}` : p.sample}
                 </Text>
               </View>
             </View>

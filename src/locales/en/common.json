@@ -242,6 +242,32 @@
     "cal": {
       "greg": "English",
       "hijri": "Hijri"
-    }
+    },
+    "calLong": {
+      "greg": "English (Gregorian)",
+      "hijri": "Hijri",
+      "bn": "Bengali (বঙ্গাব্দ)"
+    },
+    "sCalendars": "Calendars",
+    "sCalendarsHint": "Up to 3, in this order on each day. At least one stays on.",
+    "sLastOne": "At least one calendar stays on",
+    "sBnHint": "Bangladesh national calendar, shown in Bangla",
+    "moveUp": "Move {{name}} up",
+    "moveDown": "Move {{name}} down",
+    "sShow": "Show on the calendar",
+    "sIslamic": "Islamic days",
+    "sIslamicHint": "White Days, ʿĀshūrāʾ, the Eids, Laylat al-Qadr and more",
+    "sHolidays": "Government holidays",
+    "sHolidaysHint": "{{country}}, official list: {{years}}",
+    "sHolidaysNone": "Not available for your country yet",
+    "sNational": "National days",
+    "sNationalHint": "Fixed dates your country marks each year",
+    "sWeekStart": "Week starts on",
+    "sWeekend": "Weekend",
+    "sWeekendHint": "Shaded on the calendar",
+    "sHolidaySources": "Source",
+    "done": "Done",
+    "noneHolidays": "No holidays this month.",
+    "noneLaterHolidays": "No holidays in these months."
   }
 }

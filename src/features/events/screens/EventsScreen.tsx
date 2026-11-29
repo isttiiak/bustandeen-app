@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -16,17 +16,18 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { TodayRows, UpcomingRows } from '../components/EventRows';
+import { CalendarSettingsSheet } from '../components/CalendarSettingsSheet';
 import { MonthArch } from '../components/MonthArch';
 import { YearLines, type YearLine } from '../components/YearLines';
 import { HIJRI_MONTHS_AR } from '../content/data';
 import { addDays, civilToday, dayOf, eventsOf, hijriMonthOf, upcoming } from '../data/source';
 import { useReviewLink } from '../hooks/useReviewLink';
+import { useCalendarPrefs } from '../store';
 import {
   bengaliDate,
   bengaliMonthYear,
   civil,
   civilLong,
-  defaultLayers,
   hijriDay,
   hijriMonthYear,
 } from '../logic/text';
@@ -59,10 +60,14 @@ export function EventsScreen() {
   const now = useNow(60_000);
   const ymd = review.now ?? civilToday(now);
   const { country } = review;
+  const { layers, show } = useCalendarPrefs(country);
+  const filters = useMemo(() => ({ country, show }), [country, show]);
+  const [settings, setSettings] = useState(false);
+  const hijriOn = layers.includes('hijri');
 
   const openCalendar = (d?: string) =>
     router.push({ pathname: '/calendar', params: { ...review.carry, ...(d ? { d } : null) } });
-  // TODO(EV-03, EV-04): a special day's page, settings and the place picker.
+  // TODO(EV-04, EV-07): a special day's page and the place picker.
   const soon = () => toast.show(t('app.soon'));
 
   const header = (
@@ -75,8 +80,15 @@ export function EventsScreen() {
         label={t('app.events.calendarButton')}
         onPress={() => openCalendar()}
       />
-      <IconButton icon="sliders" label={t('calendar.settings')} onPress={soon} />
+      <IconButton icon="sliders" label={t('calendar.settings')} onPress={() => setSettings(true)} />
     </View>
+  );
+  const sheet = (
+    <CalendarSettingsSheet
+      visible={settings}
+      onClose={() => setSettings(false)}
+      country={country}
+    />
   );
 
   const day = dayOf(ymd);
@@ -86,13 +98,13 @@ export function EventsScreen() {
         {header}
         <Text variant="title">{civilLong(ymd, lang)}</Text>
         <Text tone="muted">{t('app.events.outside')}</Text>
+        {sheet}
       </Screen>
     );
   }
 
-  const layers = defaultLayers(country, lang);
-  const events = eventsOf(day, country);
-  const next = upcoming(ymd, country).slice(0, SOON);
+  const events = eventsOf(day, filters);
+  const next = upcoming(ymd, filters).slice(0, SOON);
   const tomorrow = dayOf(addDays(ymd, 1));
   const lines: Record<YearLine['kind'], YearLine> = {
     greg: {
@@ -112,13 +124,13 @@ export function EventsScreen() {
         <MonthArch
           key={ymd}
           today={day.hijri.day}
-          month={hijriMonthOf(day)}
-          dayNumber={digits(day.hijri.day, lang)}
-          monthYear={hijriMonthYear(day.hijri, lang)}
-          monthArabic={HIJRI_MONTHS_AR[day.hijri.month - 1] ?? ''}
-          civilDate={civilLong(ymd, lang)}
+          month={hijriOn ? hijriMonthOf(day, show.islamic) : null}
+          dayNumber={digits(hijriOn ? day.hijri.day : Number(ymd.slice(8)), lang)}
+          monthYear={hijriOn ? hijriMonthYear(day.hijri, lang) : lines.greg.name}
+          monthArabic={hijriOn ? (HIJRI_MONTHS_AR[day.hijri.month - 1] ?? null) : null}
+          civilDate={hijriOn ? civilLong(ymd, lang) : civil(ymd, lang, { weekday: 'long' })}
           bengali={layers.includes('bn') ? bengaliDate(day.bengali) : null}
-          source={t('calendar.heroUq')}
+          source={hijriOn ? t('calendar.heroUq') : null}
           sample={t('app.events.sample')}
         />
       </Block>
@@ -155,7 +167,7 @@ export function EventsScreen() {
         />
       </Block>
 
-      {tomorrow ? (
+      {tomorrow && hijriOn ? (
         <Block index={3}>
           <Card className="flex-row items-start gap-3 p-4">
             <Icon name="location" size={20} color="gold" />
@@ -181,6 +193,8 @@ export function EventsScreen() {
           {t('calendar.moonNote')}
         </Text>
       </Block>
+
+      {sheet}
     </Screen>
   );
 }

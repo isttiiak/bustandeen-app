@@ -22,6 +22,12 @@ Core version shipped: none yet.
 - Calendar month page, opened from the Today's tab: the month in the English or Hijri calendar with the other
   dates on each day, the chosen day, this month and the next three, with the week and weekend of the country.
   Sample dates, as above (D24).
+- Calendar settings: which calendars to show and in what order, Islamic days, government holidays and national
+  days, the weekend and the first day of the week. Saved on the phone under the website's keys (D25).
+
+### Fixed
+
+- Disabled buttons now look disabled everywhere.
 
 ## [1.0.0-alpha.4] - 2026-11-26
 

@@ -18,12 +18,19 @@ import {
   type GridKind,
 } from '@/features/events/data/source';
 import { beadKind, beadPoint } from '@/features/events/logic/beads';
-import { defaultLayers, eventName, monthSpan } from '@/features/events/logic/text';
+import { defaultLayers } from '@/features/events/logic/calendarPrefs';
+import { eventName, monthSpan } from '@/features/events/logic/text';
 
 import expected from './fixtures/calendar-months.json';
 
+const all = (country: string | null) => ({
+  country,
+  show: { islamic: true, holiday: true, national: true },
+});
 const names = (ymd: string, country: string | null) =>
-  eventsOf(dayOf(ymd)!, country).map((e) => (e.type === 'islamic' ? e.id : eventName(e, 'en')));
+  eventsOf(dayOf(ymd)!, all(country)).map((e) =>
+    e.type === 'islamic' ? e.id : eventName(e, 'en')
+  );
 
 describe('sample days (made by the website code)', () => {
   it('cover whole years without a gap', () => {
@@ -75,7 +82,7 @@ describe('events of a day', () => {
 
 describe('coming up', () => {
   it('puts Islamic days first and reaches past 30 days for the next one', () => {
-    const rows = upcoming('2026-11-29', 'BD');
+    const rows = upcoming('2026-11-29', all('BD'));
     expect(rows[0]!.event.type).toBe('islamic');
     expect(rows[0]!.daysAway).toBeGreaterThan(30);
     expect(rows.slice(1).every((r) => r.event.type !== 'islamic' && r.daysAway <= 30)).toBe(true);
@@ -83,15 +90,34 @@ describe('coming up', () => {
   });
 
   it('does not reach further when an Islamic day is within 30 days', () => {
-    const rows = upcoming('2027-02-16', null);
+    const rows = upcoming('2027-02-16', all(null));
     expect(rows.every((r) => r.daysAway <= 30)).toBe(true);
     expect(rows.at(-1)!.event).toMatchObject({ id: 'eid_fitr' });
   });
 
   it('leaves out weekly and monthly days and lists the ten days once', () => {
-    const ids = upcoming('2026-05-10', null).map((r) => (r.event as { id: string }).id);
+    const ids = upcoming('2026-05-10', all(null)).map((r) => (r.event as { id: string }).id);
     expect(ids.filter((i) => ['friday', 'fast_mon_thu', 'ayyam_al_bid'].includes(i))).toEqual([]);
     expect(ids.filter((i) => i === 'dhul_hijjah_first10')).toHaveLength(1);
+  });
+});
+
+describe('what is shown', () => {
+  const only = (type: 'islamic' | 'holiday' | 'national') => ({
+    country: 'BD',
+    show: { islamic: false, holiday: false, national: false, [type]: true },
+  });
+  it('keeps one kind of day', () => {
+    const kindsOn = (f: ReturnType<typeof only>) =>
+      eventsOf(dayOf('2026-03-20')!, f).map((e) => e.type);
+    expect(kindsOn(only('islamic'))).toEqual(['islamic', 'islamic']);
+    expect(kindsOn(only('holiday'))).toEqual(['holiday', 'holiday']);
+    expect(kindsOn(only('national'))).toEqual([]);
+  });
+  it('does not look past 30 days for Islamic days when they are off', () => {
+    const rows = upcoming('2026-11-29', only('national'));
+    expect(rows.map((r) => r.daysAway)).toEqual([15]);
+    expect(hijriMonthOf(dayOf('2026-11-29')!, false).marked.size).toBe(0);
   });
 });
 
@@ -110,9 +136,9 @@ describe('calendar months', () => {
     const d = dayOf('2026-11-23')!; // a Monday, and a White Day
     const ids = (list: ReturnType<typeof eventsOf>) =>
       list.map((e) => (e.type === 'islamic' ? e.id : e.type));
-    expect(ids(eventsOf(d, null))).toEqual(['ayyam_al_bid', 'fast_mon_thu']);
-    expect(ids(calendarEventsOf(d, null))).toEqual(['ayyam_al_bid']);
-    expect(ids(listedEventsOf(d, null))).toEqual([]);
+    expect(ids(eventsOf(d, all(null)))).toEqual(['ayyam_al_bid', 'fast_mon_thu']);
+    expect(ids(calendarEventsOf(d, all(null)))).toEqual(['ayyam_al_bid']);
+    expect(ids(listedEventsOf(d, all(null)))).toEqual([]);
   });
 
   it('uses the website week of each country', () => {

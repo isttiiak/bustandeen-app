@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { EventsScreen } from '@/features/events/screens/EventsScreen';
+import { calendarStore } from '@/features/events/store';
 import { setLang } from '@/features/settings/langStore';
 import { ToastProvider } from '@/ui/Overlays';
 
@@ -75,7 +76,7 @@ describe("Today's tab", () => {
 
   it('later pages say they are coming', async () => {
     await show({ now: '2026-11-29', country: 'BD' });
-    await fireEvent.press(screen.getByLabelText('Calendar settings'));
+    await fireEvent.press(screen.getByLabelText('Choose location'));
     expect(screen.getByText('Coming in a later phase')).toBeTruthy();
   });
 
@@ -88,5 +89,13 @@ describe("Today's tab", () => {
     });
     await fireEvent.press(screen.getByLabelText(/^Victory Day, /));
     expect(mockPush.mock.lastCall[0].params.d).toBe('2026-12-16');
+  });
+
+  it('without Hijri, the arch says the English date and nothing about the moon', async () => {
+    await act(async () => calendarStore.update({ layers: ['greg'] }));
+    await show({ now: '2026-11-29', country: 'BD' });
+    expect(screen.getByLabelText('29 November 2026, Sunday, Sample')).toBeTruthy();
+    expect(screen.queryByText(/Date changes/)).toBeNull();
+    await act(async () => calendarStore.update({ layers: ['greg', 'hijri', 'bn'] }));
   });
 });

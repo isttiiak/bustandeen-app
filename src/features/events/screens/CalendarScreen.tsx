@@ -8,7 +8,6 @@ import Animated, { FadeIn, FadeInLeft, FadeInRight } from 'react-native-reanimat
 import { useNow } from '@/features/home/hooks';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
-import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { haptic } from '@/ui/haptics';
@@ -20,6 +19,7 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { Mark, UpcomingRows } from '../components/EventRows';
+import { CalendarSettingsSheet } from '../components/CalendarSettingsSheet';
 import { MonthGrid } from '../components/MonthGrid';
 import { SelectedDay } from '../components/SelectedDay';
 import {
@@ -39,15 +39,13 @@ import {
   type UpcomingEvent,
 } from '../data/source';
 import { useReviewLink } from '../hooks/useReviewLink';
-import { defaultLayers, monthSpan, monthTitle, type CalendarKind } from '../logic/text';
+import { monthSpan, monthTitle } from '../logic/text';
+import { calendarStore, useCalendarPrefs } from '../store';
 
 // The Bustandeen calendar's month (task EV-02): one month in the English or Hijri calendar, the chosen day
 // and what falls in this month and the next three. Sample days until core is synced.
 
 const LATER_MONTHS = 3;
-
-const savedGrid = (): GridKind =>
-  prefStore.getString(PREF_KEYS.calendarGrid) === 'hijri' ? 'hijri' : 'greg';
 
 /** A link to another day, while the page is open, starts again on that day. */
 export function CalendarScreen() {
@@ -74,15 +72,15 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
   });
   const [anchor, setAnchor] = useState(start);
   const [selected, setSelected] = useState(start);
-  const [grid, setGrid] = useState<GridKind>(savedGrid);
+  const prefs = useCalendarPrefs(country);
+  const { grid, gridKinds, layers, show } = prefs;
+  const filters = useMemo(() => ({ country, show }), [country, show]);
+  const [settings, setSettings] = useState(false);
   // Which way the month last moved, for the slide.
   const [moved, setMoved] = useState<-1 | 0 | 1>(0);
 
-  const layers = defaultLayers(country, lang);
-  const others = useMemo(
-    () => (layers.includes('bn') ? ['greg', 'hijri', 'bn'] : ['greg', 'hijri']) as CalendarKind[],
-    [layers]
-  ).filter((k) => k !== grid);
+  // The other calendars, in the user's order.
+  const others = useMemo(() => layers.filter((k) => k !== grid), [layers, grid]);
   const days = useMemo(() => monthDays(anchor, grid), [anchor, grid]);
   const prev = stepMonth(anchor, grid, -1, today);
   const next = stepMonth(anchor, grid, 1, today);
@@ -102,10 +100,9 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
   }, []);
   const changeGrid = (kind: GridKind) => {
     setMoved(0);
-    setGrid(kind);
-    prefStore.setString(PREF_KEYS.calendarGrid, kind);
+    calendarStore.update({ grid: kind });
   };
-  // TODO(EV-03, EV-04): settings, and a special day's page.
+  // TODO(EV-04): a special day's page.
   const soon = () => toast.show(t('app.soon'));
 
   // Swiping follows the reading direction; a mostly vertical drag still scrolls the page.
@@ -128,7 +125,7 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
       <Text variant="title" display weight="bold" className="flex-1">
         {t('calendar.title')}
       </Text>
-      <IconButton icon="sliders" label={t('calendar.settings')} onPress={soon} />
+      <IconButton icon="sliders" label={t('calendar.settings')} onPress={() => setSettings(true)} />
     </View>
   );
 
@@ -149,7 +146,7 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
     daysAway: 0,
     event,
   });
-  const thisMonth = days.flatMap((d) => calendarEventsOf(d, country).map((e) => row(d, e)));
+  const thisMonth = days.flatMap((d) => calendarEventsOf(d, filters).map((e) => row(d, e)));
   const later: { key: string; title: string; rows: UpcomingEvent[] }[] = [];
   for (let m: string | null = next, i = 0; m && i < LATER_MONTHS; i++) {
     const md = monthDays(m, grid);
@@ -158,7 +155,7 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
       key: head.ymd,
       title: monthTitle(head, grid, lang),
       rows: md.flatMap((d) =>
-        listedEventsOf(d, country).map((e) => ({
+        listedEventsOf(d, filters).map((e) => ({
           ...row(d, e),
           daysAway: daysBetween(today, d.ymd),
         }))
@@ -167,17 +164,25 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
     m = stepMonth(m, grid, 1, today);
   }
   const laterShown = later.filter((g) => g.rows.length > 0);
-  const missing = missingHolidayYears(days, country);
+  const missing = show.holiday ? missingHolidayYears(days, country) : [];
   const entering = reduce
     ? FadeIn.duration(duration.fast)
     : moved === 0
       ? FadeIn.duration(duration.fast)
       : ((moved === 1) === !I18nManager.isRTL ? FadeInRight : FadeInLeft).duration(duration.base);
   const legend: DayEvent['type'][] = [
-    'islamic',
-    ...(hasHolidays(country) ? (['holiday'] as const) : []),
-    ...(hasNationalDays(country) ? (['national'] as const) : []),
+    ...(show.islamic ? (['islamic'] as const) : []),
+    ...(show.holiday && hasHolidays(country) ? (['holiday'] as const) : []),
+    ...(show.national && hasNationalDays(country) ? (['national'] as const) : []),
   ];
+
+  // "No holidays" is said only when holidays are listed; with nothing listed the lists are left out.
+  const special = legend.includes('islamic') || legend.includes('national');
+  const empty = legend.includes('holiday')
+    ? special
+      ? (['calendar.noneThisMonth', 'calendar.noneLater'] as const)
+      : (['calendar.noneHolidays', 'calendar.noneLaterHolidays'] as const)
+    : (['calendar.noneSpecial', 'calendar.noneLaterSpecial'] as const);
 
   return (
     <Screen scroll scrollRef={scroll}>
@@ -185,14 +190,13 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
 
       <View className="flex-row items-center gap-3">
         <View className="flex-1">
-          <Segmented
-            options={[
-              { value: 'greg', label: t('calendar.cal.greg') },
-              { value: 'hijri', label: t('calendar.cal.hijri') },
-            ]}
-            value={grid}
-            onChange={changeGrid}
-          />
+          {gridKinds.length > 1 ? (
+            <Segmented
+              options={gridKinds.map((k) => ({ value: k, label: t(`calendar.cal.${k}`) }))}
+              value={grid}
+              onChange={changeGrid}
+            />
+          ) : null}
         </View>
         <Chip label={t('calendar.today')} onPress={() => pick(today)} />
       </View>
@@ -240,7 +244,10 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
               days={days}
               grid={grid}
               others={others}
-              country={country}
+              filters={filters}
+              layers={layers}
+              weekStart={prefs.weekStart}
+              weekend={prefs.weekend}
               today={today}
               selected={selected}
               onSelect={setSelected}
@@ -258,19 +265,21 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
             </Text>
           </View>
         ))}
-        <View className="flex-row items-center gap-1.5">
-          <View className="h-3 w-3 rounded-[3px] border border-warm bg-warm/20" />
-          <Text variant="caption" tone="muted">
-            {t('calendar.kind.weekend')}
-          </Text>
-        </View>
+        {prefs.weekend.length > 0 ? (
+          <View className="flex-row items-center gap-1.5">
+            <View className="h-3 w-3 rounded-[3px] border border-warm bg-warm/20" />
+            <Text variant="caption" tone="muted">
+              {t('calendar.kind.weekend')}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <SelectedDay
         day={day}
         isToday={selected === today}
         layers={layers}
-        country={country}
+        filters={filters}
         onOpen={soon}
       />
 
@@ -287,23 +296,23 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
         </Text>
       </View>
 
-      <View className="gap-3">
-        <SectionTitle>{t('calendar.thisMonth')}</SectionTitle>
-        <Text variant="small" tone="muted">
-          {t('calendar.thisMonthSub', { month: monthTitle(first, grid, lang) })}
-        </Text>
-        {thisMonth.length > 0 ? (
-          <UpcomingRows rows={thisMonth} onOpen={pick} />
-        ) : (
-          <Card className="p-4">
-            <Text tone="muted">
-              {t(hasHolidays(country) ? 'calendar.noneThisMonth' : 'calendar.noneSpecial')}
-            </Text>
-          </Card>
-        )}
-      </View>
+      {legend.length > 0 ? (
+        <View className="gap-3">
+          <SectionTitle>{t('calendar.thisMonth')}</SectionTitle>
+          <Text variant="small" tone="muted">
+            {t('calendar.thisMonthSub', { month: monthTitle(first, grid, lang) })}
+          </Text>
+          {thisMonth.length > 0 ? (
+            <UpcomingRows rows={thisMonth} onOpen={pick} />
+          ) : (
+            <Card className="p-4">
+              <Text tone="muted">{t(empty[0])}</Text>
+            </Card>
+          )}
+        </View>
+      ) : null}
 
-      {later.length > 0 ? (
+      {legend.length > 0 && later.length > 0 ? (
         <View className="gap-3">
           <SectionTitle>{t('calendar.nextMonths')}</SectionTitle>
           <Text variant="small" tone="muted">
@@ -320,13 +329,17 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
             ))
           ) : (
             <Card className="p-4">
-              <Text tone="muted">
-                {t(hasHolidays(country) ? 'calendar.noneLater' : 'calendar.noneLaterSpecial')}
-              </Text>
+              <Text tone="muted">{t(empty[1])}</Text>
             </Card>
           )}
         </View>
       ) : null}
+
+      <CalendarSettingsSheet
+        visible={settings}
+        onClose={() => setSettings(false)}
+        country={country}
+      />
     </Screen>
   );
 }
