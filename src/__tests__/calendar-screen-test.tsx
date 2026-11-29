@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { CalendarScreen } from '@/features/events/screens/CalendarScreen';
+import { calendarStore } from '@/features/events/store';
 import { setLang } from '@/features/settings/langStore';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { ToastProvider } from '@/ui/Overlays';
@@ -13,6 +14,13 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
 let mockParams: Record<string, string> = {};
+const CALENDAR_KEYS = [
+  'calendarLayers',
+  'calendarGrid',
+  'calendarWeekStart',
+  'calendarWeekend',
+  'calendarShow',
+] as const;
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
 let mockCanGoBack = true;
@@ -31,7 +39,8 @@ const show = async (params: Record<string, string>) => {
 };
 
 beforeEach(async () => {
-  prefStore.remove(PREF_KEYS.calendarGrid);
+  for (const k of CALENDAR_KEYS) prefStore.remove(PREF_KEYS[k]);
+  await act(async () => calendarStore.reload());
   mockCanGoBack = true;
   jest.clearAllMocks();
   await act(async () => setLang('en'));
@@ -126,5 +135,39 @@ describe('calendar month page', () => {
     mockCanGoBack = false;
     await fireEvent.press(screen.getByLabelText('Back'));
     expect(mockReplace).toHaveBeenCalledWith('/events');
+  });
+
+  it('opens its settings, and a change applies at once and is saved', async () => {
+    await show({});
+    await fireEvent.press(screen.getByLabelText('Calendar settings'));
+    await fireEvent.press(screen.getByRole('checkbox', { name: /^Bengali/ }));
+    expect(screen.queryByText(/বঙ্গাব্দ$/)).toBeNull();
+    expect(prefStore.getString('bustandeen_calendar_layers')).toBe('greg,hijri');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'English (Gregorian)' }));
+    // Hijri alone: it cannot be turned off, and there is no grid to choose.
+    expect(
+      screen.getByRole('checkbox', { name: /^Hijri, At least one/ }).props.accessibilityState
+    ).toMatchObject({ checked: true, disabled: true });
+    expect(screen.queryByRole('radio', { name: 'Hijri' })).toBeNull();
+    expect(screen.getAllByText('Jumādā al-Ākhirah 1448 AH').length).toBeGreaterThan(0);
+  });
+
+  it('hides the kinds that are off, in the grid, the legend and the lists', async () => {
+    await show({ d: '2026-12-16' });
+    await act(async () =>
+      calendarStore.update({ show: { islamic: false, holiday: false, national: false } })
+    );
+    expect(screen.queryByText('Government holiday')).toBeNull();
+    expect(screen.queryByText('This month')).toBeNull();
+    expect(screen.getByLabelText(/16 December 2026/).props.accessibilityLabel).not.toMatch(
+      /Victory/
+    );
+  });
+
+  it('follows the week settings', async () => {
+    await show({});
+    await act(async () => calendarStore.update({ weekend: [] }));
+    expect(screen.queryByText('Weekend')).toBeNull();
+    expect(prefStore.getString('bustandeen_calendar_weekend')).toBe('');
   });
 });
