@@ -1,0 +1,15 @@
+import type { Session } from '@/lib/api/client';
+
+export interface AuthUser {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+}
+
+/** The part of Firebase the app uses; a fake in tests. */
+export interface AuthBackend {
+  onUser: (cb: (user: AuthUser | null) => void) => () => void;
+  signIn: (email: string, password: string) => Promise<void>;
+  signOut: () => Promise<void>;
+  session: (force: boolean) => Promise<Session | null>;
+}

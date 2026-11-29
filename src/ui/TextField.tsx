@@ -1,0 +1,58 @@
+import { useState, type Ref } from 'react';
+import { TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
+
+import { useTheme } from '@/theme/ThemeProvider';
+
+import { PressableScale } from './PressableScale';
+import { Text } from './Text';
+
+export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'className'> {
+  label: string;
+  /** A password: hidden, with a show / hide control. Needs both labels. */
+  secret?: boolean;
+  showLabel?: string;
+  hideLabel?: string;
+  ref?: Ref<TextInputInstance>;
+}
+
+/** A labelled single-line input. */
+export function TextField({ label, secret, showLabel, hideLabel, ref, ...rest }: TextFieldProps) {
+  const theme = useTheme();
+  const [shown, setShown] = useState(false);
+  const toggle = (shown ? hideLabel : showLabel) ?? '';
+  return (
+    <View className="gap-1">
+      <View className="flex-row items-center justify-between">
+        <Text variant="small" weight="semibold">
+          {label}
+        </Text>
+        {secret ? (
+          <PressableScale
+            haptic="select"
+            onPress={() => setShown((s) => !s)}
+            accessibilityRole="button"
+            accessibilityLabel={toggle}
+            className="min-h-12 justify-center ps-4"
+          >
+            <Text tight variant="small" tone="muted">
+              {toggle}
+            </Text>
+          </PressableScale>
+        ) : null}
+      </View>
+      <TextInput
+        ref={ref}
+        autoCapitalize="none"
+        autoCorrect={false}
+        spellCheck={false}
+        accessibilityLabel={label}
+        placeholderTextColor={theme.color('ink').replace('rgb(', 'rgba(').replace(')', ', 0.5)')}
+        selectionColor={theme.color('emerald')}
+        {...rest}
+        secureTextEntry={!!secret && !shown}
+        style={{ fontSize: 16 }}
+        className="min-h-12 rounded-control border border-border bg-surface/50 px-3 text-ink"
+      />
+    </View>
+  );
+}

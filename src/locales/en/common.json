@@ -5,7 +5,8 @@
     "days": "days",
     "reset": "Reset",
     "cancel": "Cancel",
-    "back": "Back"
+    "back": "Back",
+    "signIn": "Sign In"
   },
   "app": {
     "tabSalat": "Salat",
@@ -86,6 +87,11 @@
       "sample": "Sample",
       "choosePlace": "Choose location",
       "outside": "No sample dates for this day."
+    },
+    "auth": {
+      "unverified": "Please confirm your email on bustandeen.com, then sign in again.",
+      "connected": "Connected to your account.",
+      "connecting": "Signed in. Waiting for the server."
     }
   },
   "home": {
@@ -143,7 +149,8 @@
     "protoOff": "Off"
   },
   "nav": {
-    "home": "Home"
+    "home": "Home",
+    "signOut": "Sign Out"
   },
   "zikr": {
     "meanings": {
@@ -269,5 +276,19 @@
     "done": "Done",
     "noneHolidays": "No holidays this month.",
     "noneLaterHolidays": "No holidays in these months."
+  },
+  "authSignIn": {
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "email": "Email",
+    "errGeneric": "Sign in failed. Please try again.",
+    "errInvalidCredential": "Invalid email or password. Please try again.",
+    "errInvalidEmail": "Please enter a valid email address.",
+    "errNetwork": "Network error. Check your connection and try again.",
+    "errTooManyRequests": "Too many sign-in attempts. Please wait a moment and try again.",
+    "errUserDisabled": "This account has been disabled. Contact support.",
+    "password": "Password",
+    "subtitle": "Log in to continue your spiritual journey",
+    "welcomeBack": "Welcome Back"
   }
 }
