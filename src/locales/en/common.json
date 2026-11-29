@@ -218,9 +218,30 @@
     "kind": {
       "islamic": "Islamic day",
       "holiday": "Government holiday",
-      "national": "National day"
+      "national": "National day",
+      "weekend": "Weekend"
     },
     "tomorrow": "tomorrow",
-    "inDays": "in {{n}} days"
+    "inDays": "in {{n}} days",
+    "title": "Bustandeen Calendar",
+    "prev": "Previous month",
+    "next": "Next month",
+    "selected": "Selected day",
+    "maghribNote": "{{date}} began at Maghrib on the evening of {{eve}}.",
+    "srcNone": "Umm al-Qura calendar. No announcement entered for your country.",
+    "holidaySource": "From the government's holiday list.",
+    "thisMonth": "This month",
+    "thisMonthSub": "Everything in {{month}}",
+    "noneThisMonth": "No special days or holidays this month.",
+    "noneSpecial": "No special days this month.",
+    "nextMonths": "Next 3 months",
+    "nextMonthsSub": "After the month on screen",
+    "noneLater": "No special days or holidays in these months.",
+    "noneLaterSpecial": "No special days in these months.",
+    "holidaysMissing": "Government holidays for {{years}} are not published yet.",
+    "cal": {
+      "greg": "English",
+      "hijri": "Hijri"
+    }
   }
 }

@@ -23,6 +23,8 @@ export const PREF_KEYS = {
   zikrAdded: 'bustandeen_app_zikr_added',
   /** App-only until zikr sync: `{ dailyTarget, graceDays }` (server data on the web, `ZikrGoal`). */
   zikrGoal: 'bustandeen_app_zikr_goal',
+  /** Web key: the calendar the month grid follows, 'greg' or 'hijri'. */
+  calendarGrid: 'bustandeen_calendar_grid',
 } as const;
 
 /** The small part of the key-value store the preference code needs; a fake in unit tests. */
