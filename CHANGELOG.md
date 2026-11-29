@@ -31,6 +31,8 @@ Core version shipped: none yet.
   website's retry rules. One that waits 14 days is marked dead and kept, not dropped (P2-13, O19).
 - Email sign-in (prototype), from the More tab, with the native Firebase SDK. The sign-in is kept through
   network and server errors and ends when the server refuses the account (D26).
+- Zikr sync with the server, in development builds only until the core package gives the tracking day.
+  Counts made before signing in are added to the account only after a yes (D27).
 
 ### Fixed
 

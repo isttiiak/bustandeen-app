@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, type TextInputInstance } from 'react-native';
 
+import { ZikrAccountCard } from '@/features/zikr/components/ZikrAccountCard';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { TextField } from '@/ui/TextField';
@@ -75,6 +76,7 @@ export function SignInScreen({ store = authStore() }: { store?: AuthStore }) {
           />
         </Card>
       ) : null}
+      {auth.status === 'signed_in' && auth.verified ? <ZikrAccountCard /> : null}
       {inAccount ? null : (
         <Card className="gap-4 p-4">
           {message ? (
