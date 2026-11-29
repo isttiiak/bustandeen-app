@@ -57,6 +57,8 @@ jest.mock('react-native-reanimated', () => {
     FadeIn: chain(),
     FadeOut: chain(),
     FadeInDown: chain(),
+    FadeInLeft: chain(),
+    FadeInRight: chain(),
     ZoomIn: chain(),
   };
 });
@@ -65,7 +67,16 @@ jest.mock('react-native-gesture-handler', () => {
   const { View, ScrollView } = require('react-native');
   const gesture = () => {
     const g = {};
-    ['onUpdate', 'onEnd', 'onBegin', 'onStart', 'onFinalize'].forEach((k) => (g[k] = () => g));
+    [
+      'onUpdate',
+      'onEnd',
+      'onBegin',
+      'onStart',
+      'onFinalize',
+      'runOnJS',
+      'activeOffsetX',
+      'failOffsetY',
+    ].forEach((k) => (g[k] = () => g));
     return g;
   };
   return {
