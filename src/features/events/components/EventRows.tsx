@@ -15,12 +15,13 @@ import { addDays, type DayEvent, type UpcomingEvent } from '../data/source';
 import { civil, civilShort, eventDetail, eventName, hijriDay, inDays } from '../logic/text';
 
 /** The mark of each kind of day: a shape as well as a colour (circle, square, diamond as on the web). */
-function Mark({ type }: { type: DayEvent['type'] }) {
+export function Mark({ type, size = 12 }: { type: DayEvent['type']; size?: number }) {
   const theme = useTheme();
   return (
     <Svg
-      width={12}
-      height={12}
+      width={size}
+      height={size}
+      viewBox="0 0 12 12"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -127,7 +128,7 @@ export function UpcomingRows({
   onOpen,
 }: {
   rows: readonly UpcomingEvent[];
-  onOpen: () => void;
+  onOpen: (ymd: string) => void;
 }) {
   const { t } = useTranslation();
   const lang = useLang();
@@ -135,14 +136,20 @@ export function UpcomingRows({
     <Rows>
       {rows.map(({ ymd, hijri, daysAway, event }) => {
         const name = eventName(event, lang);
-        const when = inDays(daysAway, t, lang);
+        // A day that is here or past has no countdown.
+        const when = daysAway > 0 ? inDays(daysAway, t, lang) : null;
         const dates = `${civilShort(ymd, lang)} · ${hijriDay(hijri, lang)}`;
         return (
           <PressableScale
-            key={`${ymd}-${name}`}
-            onPress={onOpen}
+            key={`${ymd}-${event.type}-${name}`}
+            onPress={() => onOpen(ymd)}
             accessibilityRole="button"
-            accessibilityLabel={[name, t(`calendar.kind.${event.type}`), dates, when].join(', ')}
+            accessibilityLabel={[
+              name,
+              t(`calendar.kind.${event.type}`),
+              dates,
+              ...(when ? [when] : []),
+            ].join(', ')}
             className={ROW}
           >
             <View className="w-12 items-center rounded-control bg-surface py-1">
@@ -161,9 +168,11 @@ export function UpcomingRows({
                   {dates}
                 </Text>
               </View>
-              <Text variant="small" tone="gold" weight="semibold">
-                {when}
-              </Text>
+              {when ? (
+                <Text variant="small" tone="gold" weight="semibold">
+                  {when}
+                </Text>
+              ) : null}
             </View>
           </PressableScale>
         );

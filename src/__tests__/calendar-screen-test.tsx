@@ -1,0 +1,130 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+
+import { CalendarScreen } from '@/features/events/screens/CalendarScreen';
+import { setLang } from '@/features/settings/langStore';
+import { PREF_KEYS, prefStore } from '@/lib/prefs';
+import { ToastProvider } from '@/ui/Overlays';
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
+}));
+let mockParams: Record<string, string> = {};
+const mockBack = jest.fn();
+const mockReplace = jest.fn();
+let mockCanGoBack = true;
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => mockParams,
+  useRouter: () => ({ back: mockBack, replace: mockReplace, canGoBack: () => mockCanGoBack }),
+}));
+
+const show = async (params: Record<string, string>) => {
+  mockParams = { now: '2026-11-29', country: 'BD', ...params };
+  await render(
+    <ToastProvider>
+      <CalendarScreen />
+    </ToastProvider>
+  );
+};
+
+beforeEach(async () => {
+  prefStore.remove(PREF_KEYS.calendarGrid);
+  mockCanGoBack = true;
+  jest.clearAllMocks();
+  await act(async () => setLang('en'));
+});
+
+describe('calendar month page', () => {
+  it('shows the month of today, and every day reads its dates and events', async () => {
+    await show({});
+    expect(screen.getByText('November 2026')).toBeTruthy();
+    const today = screen.getByLabelText(
+      /^Today, Sunday.* 29 November 2026, 19 Jumādā al-Ākhirah, ১৪ অগ্রহায়ণ/
+    );
+    expect(today.props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByLabelText(/21 November 2026.*Weekend, Armed Forces Day$/)).toBeTruthy();
+    // Weekly days are left out of the grid, as on the website.
+    expect(screen.getByLabelText(/27 November 2026, .*Weekend$/)).toBeTruthy();
+  });
+
+  it('opens on the asked day, and ignores one outside the years shown', async () => {
+    await show({ d: '2026-12-16' });
+    expect(screen.getByText('December 2026')).toBeTruthy();
+    expect(
+      screen.getByLabelText(/16 December 2026.*Victory Day$/).props.accessibilityState
+    ).toMatchObject({ selected: true });
+  });
+  it('falls back to today for a day outside the years shown', async () => {
+    await show({ d: '2035-01-01' });
+    expect(screen.getByText('November 2026')).toBeTruthy();
+  });
+
+  it('moves when a link asks for another day while the page is open', async () => {
+    mockParams = { now: '2026-11-29', country: 'BD', d: '2026-12-16' };
+    const view = await render(
+      <ToastProvider>
+        <CalendarScreen />
+      </ToastProvider>
+    );
+    mockParams = { ...mockParams, d: '2027-01-23' };
+    await view.rerender(
+      <ToastProvider>
+        <CalendarScreen />
+      </ToastProvider>
+    );
+    expect(screen.getAllByText('January 2027').length).toBeGreaterThan(0);
+  });
+
+  it('moves between months and stops at the end of next year', async () => {
+    await show({ d: '2027-12-01' });
+    expect(screen.getByLabelText('Next month').props.accessibilityState).toMatchObject({
+      disabled: true,
+    });
+    await fireEvent.press(screen.getByLabelText('Previous month'));
+    expect(screen.getByText('November 2027')).toBeTruthy();
+    expect(screen.getByText('Government holidays for 2027 are not published yet.')).toBeTruthy();
+  });
+
+  it('selects a day and says when its Hijri date began', async () => {
+    await show({});
+    await fireEvent.press(screen.getByLabelText(/^Monday.* 23 November 2026/));
+    expect(
+      screen.getByText(/13 Jumādā al-Ākhirah began at Maghrib on the evening of Sunday.*22 Nov/)
+    ).toBeTruthy();
+    expect(screen.getByLabelText(/^Ayyām al-Bīḍ, Monthly Sunnah/)).toBeTruthy();
+  });
+
+  it('switches to the Hijri month and remembers it under the web key', async () => {
+    await show({});
+    await fireEvent.press(screen.getByRole('radio', { name: 'Hijri' }));
+    expect(screen.getByText('Jumādā al-Ākhirah 1448 AH')).toBeTruthy();
+    expect(prefStore.getString('bustandeen_calendar_grid')).toBe('hijri');
+  });
+
+  it('lists the next months by heading, and a row goes to its day', async () => {
+    await show({});
+    expect(screen.getByText('Next 3 months')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(/^Laylat al-Barā'ah, Islamic day, 22 Jan/));
+    expect(screen.getAllByText('January 2027').length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByRole('button', { name: 'Today' }));
+    expect(screen.getByText('November 2026')).toBeTruthy();
+  });
+
+  it('shows no holidays, Bengali dates or their legend without a country', async () => {
+    await show({ country: 'none', d: '2026-12-16' });
+    expect(screen.queryByText(/বঙ্গাব্দ/)).toBeNull();
+    expect(screen.queryByText('Government holiday')).toBeNull();
+  });
+
+  it('goes back, or to the tab when opened from a link', async () => {
+    await show({});
+    await fireEvent.press(screen.getByLabelText('Back'));
+    expect(mockBack).toHaveBeenCalled();
+    mockCanGoBack = false;
+    await fireEvent.press(screen.getByLabelText('Back'));
+    expect(mockReplace).toHaveBeenCalledWith('/events');
+  });
+});

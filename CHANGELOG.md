@@ -19,6 +19,9 @@ Core version shipped: none yet.
 - Today's tab prototype: the Hijri date with the days of its month, the English and Bengali dates, what is
   special today, what is coming and where the year is, in English and Bangla. Names and dates come from the
   website by script; every date is a labelled sample until the core package is synced (D23).
+- Calendar month page, opened from the Today's tab: the month in the English or Hijri calendar with the other
+  dates on each day, the chosen day, this month and the next three, with the week and weekend of the country.
+  Sample dates, as above (D24).
 
 ## [1.0.0-alpha.4] - 2026-11-26
 

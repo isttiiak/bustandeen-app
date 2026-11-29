@@ -4,23 +4,32 @@ import { join } from 'node:path';
 import { NATIONAL_DAYS, SPECIAL_DAY_NAMES } from '@/features/events/content/data';
 import { SAMPLE_FROM, SAMPLE_ROWS } from '@/features/events/content/sampleDays';
 import {
+  calendarEventsOf,
   dayOf,
   daysBetween,
   eventsOf,
   hijriMonthOf,
+  listedEventsOf,
+  missingHolidayYears,
+  monthDays,
+  stepMonth,
   upcoming,
+  weekOf,
+  type GridKind,
 } from '@/features/events/data/source';
 import { beadKind, beadPoint } from '@/features/events/logic/beads';
-import { defaultLayers, eventName } from '@/features/events/logic/text';
+import { defaultLayers, eventName, monthSpan } from '@/features/events/logic/text';
+
+import expected from './fixtures/calendar-months.json';
 
 const names = (ymd: string, country: string | null) =>
   eventsOf(dayOf(ymd)!, country).map((e) => (e.type === 'islamic' ? e.id : eventName(e, 'en')));
 
 describe('sample days (made by the website code)', () => {
   it('cover whole years without a gap', () => {
-    expect(SAMPLE_ROWS).toHaveLength(daysBetween(SAMPLE_FROM, '2028-12-31') + 1);
-    expect(dayOf('2024-12-31')).toBeNull();
-    expect(dayOf('2029-01-01')).toBeNull();
+    expect(SAMPLE_ROWS).toHaveLength(daysBetween(SAMPLE_FROM, '2029-01-31') + 1);
+    expect(dayOf('2024-11-30')).toBeNull();
+    expect(dayOf('2029-02-01')).toBeNull();
     expect(dayOf(SAMPLE_FROM)).not.toBeNull();
   });
 
@@ -83,6 +92,47 @@ describe('coming up', () => {
     const ids = upcoming('2026-05-10', null).map((r) => (r.event as { id: string }).id);
     expect(ids.filter((i) => ['friday', 'fast_mon_thu', 'ayyam_al_bid'].includes(i))).toEqual([]);
     expect(ids.filter((i) => i === 'dhul_hijjah_first10')).toHaveLength(1);
+  });
+});
+
+describe('calendar months', () => {
+  it.each(expected.map((e) => [e.anchor, e.kind as GridKind, e] as const))(
+    '%s (%s) matches the website code',
+    (anchor, kind, e) => {
+      const days = monthDays(anchor, kind);
+      expect([days[0]!.ymd, days.at(-1)!.ymd]).toEqual([e.first, e.last]);
+      expect(stepMonth(anchor, kind, -1, '2026-11-29')).toBe(e.prevInWindow ? e.prev : null);
+      expect(stepMonth(anchor, kind, 1, '2026-11-29')).toBe(e.nextInWindow ? e.next : null);
+    }
+  );
+
+  it('marks no weekly days, and lists no monthly ones', () => {
+    const d = dayOf('2026-11-23')!; // a Monday, and a White Day
+    const ids = (list: ReturnType<typeof eventsOf>) =>
+      list.map((e) => (e.type === 'islamic' ? e.id : e.type));
+    expect(ids(eventsOf(d, null))).toEqual(['ayyam_al_bid', 'fast_mon_thu']);
+    expect(ids(calendarEventsOf(d, null))).toEqual(['ayyam_al_bid']);
+    expect(ids(listedEventsOf(d, null))).toEqual([]);
+  });
+
+  it('uses the website week of each country', () => {
+    expect(weekOf('BD')).toEqual({ weekStart: 6, weekend: [5, 6] });
+    expect(weekOf('GB').weekStart).toBe(1);
+    expect(weekOf('SA').weekend).toEqual([5, 6]);
+    expect(weekOf(null)).toEqual({ weekStart: 0, weekend: [0, 6] });
+  });
+
+  it('says which years have no holiday list, only where lists exist', () => {
+    const jan = monthDays('2027-01-10', 'greg');
+    expect(missingHolidayYears(jan, 'BD')).toEqual([2027]);
+    expect(missingHolidayYears(jan, 'GB')).toEqual([]);
+    expect(missingHolidayYears(monthDays('2026-06-01', 'greg'), 'BD')).toEqual([]);
+  });
+
+  it('writes the months another calendar spans', () => {
+    const june = monthDays('2026-06-26', 'greg');
+    expect(monthSpan(june, 'hijri', 'en')).toBe('Dhul Ḥijjah 1447 - Muharram 1448 AH');
+    expect(monthSpan(june, 'bn', 'en')).toBe('জ্যৈষ্ঠ - আষাঢ় ১৪৩৩ বঙ্গাব্দ');
   });
 });
 

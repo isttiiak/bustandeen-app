@@ -1,13 +1,11 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import { useRouter } from 'expo-router';
+import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useNow } from '@/features/home/hooks';
-import { setLang, useLang } from '@/features/settings/langStore';
-import { setThemeMode } from '@/theme/ThemeProvider';
-import { themeModes, type ThemeMode } from '@/theme/resolve';
+import { useLang } from '@/features/settings/langStore';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
@@ -22,6 +20,7 @@ import { MonthArch } from '../components/MonthArch';
 import { YearLines, type YearLine } from '../components/YearLines';
 import { HIJRI_MONTHS_AR } from '../content/data';
 import { addDays, civilToday, dayOf, eventsOf, hijriMonthOf, upcoming } from '../data/source';
+import { useReviewLink } from '../hooks/useReviewLink';
 import {
   bengaliDate,
   bengaliMonthYear,
@@ -39,8 +38,6 @@ import { digits } from '@/lib/format';
 const SOON = 3;
 /** No bottom edge: the tab bar below already keeps clear of the system bar. */
 const EDGES = ['top', 'left', 'right'] as const;
-/** TODO(core): the user's country (profile, saved place, phone zone). Home's sample place is in Dhaka. */
-const SAMPLE_COUNTRY = 'BD';
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
   const entering = useEntering(index);
@@ -53,38 +50,19 @@ function Block({ index, children }: { index: number; children: ReactNode }) {
   );
 }
 
-/** Dev only: `bustandeen://events?d=2026-12-04&country=none&theme=sand&lang=bn` opens any sample day. */
-function useReviewLink(): { day: string | null; country: string | null } {
-  const p = useLocalSearchParams<{
-    d?: string;
-    country?: string;
-    theme?: string;
-    lang?: string;
-  }>();
-  useEffect(() => {
-    if (!__DEV__) return;
-    if (p.theme && (themeModes as readonly string[]).includes(p.theme)) {
-      setThemeMode(p.theme as ThemeMode);
-    }
-    if (p.lang === 'en' || p.lang === 'bn') setLang(p.lang);
-  }, [p.theme, p.lang]);
-  if (!__DEV__) return { day: null, country: SAMPLE_COUNTRY };
-  return {
-    day: p.d && /^\d{4}-\d{2}-\d{2}$/.test(p.d) ? p.d : null,
-    country: p.country === 'none' ? null : (p.country ?? SAMPLE_COUNTRY),
-  };
-}
-
 export function EventsScreen() {
   const { t } = useTranslation();
   const lang = useLang();
   const toast = useToast();
+  const router = useRouter();
   const review = useReviewLink();
   const now = useNow(60_000);
-  const ymd = review.day ?? civilToday(now);
+  const ymd = review.now ?? civilToday(now);
   const { country } = review;
 
-  // TODO(EV-02..EV-04): the month page, a special day's page, settings and the place picker.
+  const openCalendar = (d?: string) =>
+    router.push({ pathname: '/calendar', params: { ...review.carry, ...(d ? { d } : null) } });
+  // TODO(EV-03, EV-04): a special day's page, settings and the place picker.
   const soon = () => toast.show(t('app.soon'));
 
   const header = (
@@ -92,7 +70,11 @@ export function EventsScreen() {
       <Text variant="h1" className="flex-1">
         {t('app.tabEvents')}
       </Text>
-      <IconButton icon="calendar" label={t('app.events.calendarButton')} onPress={soon} />
+      <IconButton
+        icon="calendar"
+        label={t('app.events.calendarButton')}
+        onPress={() => openCalendar()}
+      />
       <IconButton icon="sliders" label={t('calendar.settings')} onPress={soon} />
     </View>
   );
@@ -158,7 +140,7 @@ export function EventsScreen() {
       <Block index={2}>
         <SectionTitle>{t('calendar.comingUp')}</SectionTitle>
         {next.length > 0 ? (
-          <UpcomingRows rows={next} onOpen={soon} />
+          <UpcomingRows rows={next} onOpen={openCalendar} />
         ) : (
           <Card className="p-4">
             <Text tone="muted">{t('calendar.nothingSoon')}</Text>
@@ -169,7 +151,7 @@ export function EventsScreen() {
           variant="secondary"
           icon="calendar"
           fill
-          onPress={soon}
+          onPress={() => openCalendar()}
         />
       </Block>
 

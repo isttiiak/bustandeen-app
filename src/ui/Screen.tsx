@@ -1,5 +1,5 @@
-import type { ReactElement, ReactNode } from 'react';
-import { ScrollView, View, type RefreshControlProps } from 'react-native';
+import type { ReactElement, ReactNode, Ref } from 'react';
+import { ScrollView, View, type RefreshControlProps, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 export interface ScreenProps {
@@ -10,6 +10,8 @@ export interface ScreenProps {
   padded?: boolean;
   edges?: readonly Edge[];
   refreshControl?: ReactElement<RefreshControlProps>;
+  /** The scroll view, e.g. to scroll back to the top. */
+  scrollRef?: Ref<ScrollViewInstance>;
   testID?: string;
 }
 
@@ -20,6 +22,7 @@ export function Screen({
   padded = true,
   edges,
   refreshControl,
+  scrollRef,
   testID,
 }: ScreenProps) {
   const gutter = padded ? 'px-4' : '';
@@ -27,6 +30,7 @@ export function Screen({
     <SafeAreaView className="flex-1 bg-void" edges={edges} testID={testID}>
       {scroll ? (
         <ScrollView
+          ref={scrollRef}
           className="flex-1"
           contentContainerClassName={`${gutter} w-full max-w-[640px] gap-4 self-center pb-8 pt-2`}
           refreshControl={refreshControl}

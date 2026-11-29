@@ -9,11 +9,14 @@
 import { addDays, zikrToday } from '@/features/zikr/logic/day';
 
 import {
+  DEFAULT_WEEK,
   HOLIDAYS,
   NATIONAL_DAYS,
+  WEEKS,
   type Holiday,
   type NationalDay,
   type SpecialDayId,
+  type Week,
 } from '../content/data';
 import { SAMPLE_FROM, SAMPLE_ROWS } from '../content/sampleDays';
 
@@ -139,3 +142,74 @@ export function hijriMonthOf(day: EventDay): HijriMonthView {
   }
   return { length, marked };
 }
+
+/** The days the month grid and the lists mark: the website leaves the weekly ones out there. */
+export function calendarEventsOf(day: EventDay, country: string | null): DayEvent[] {
+  return eventsOf(day, country).filter((e) => e.type !== 'islamic' || !WEEKLY.has(e.id));
+}
+
+/** The days a list of coming months names: no weekly or monthly days, the ten days once. */
+export function listedEventsOf(day: EventDay, country: string | null): DayEvent[] {
+  return eventsOf(day, country).filter((e) => e.type !== 'islamic' || e.listed);
+}
+
+/** The calendars a month grid can follow. */
+export type GridKind = 'greg' | 'hijri';
+
+const monthKey = (d: EventDay, kind: GridKind) =>
+  kind === 'greg' ? d.ymd.slice(0, 7) : `${d.hijri.year}-${d.hijri.month}`;
+
+/** Every day of the month `anchor` falls in; empty outside the sample. */
+export function monthDays(anchor: string, kind: GridKind): EventDay[] {
+  const at = dayOf(anchor);
+  if (!at) return [];
+  const key = monthKey(at, kind);
+  const out = [at];
+  for (let d = dayOf(addDays(at.ymd, -1)); d && monthKey(d, kind) === key;) {
+    out.unshift(d);
+    d = dayOf(addDays(d.ymd, -1));
+  }
+  for (let d = dayOf(addDays(at.ymd, 1)); d && monthKey(d, kind) === key;) {
+    out.push(d);
+    d = dayOf(addDays(d.ymd, 1));
+  }
+  return out;
+}
+
+/**
+ * The first day of the month before or after; null past the years the website shows (last year to next
+ * year of `today`; a month that overlaps them still counts).
+ */
+export function stepMonth(
+  anchor: string,
+  kind: GridKind,
+  step: -1 | 1,
+  today: string
+): string | null {
+  const days = monthDays(anchor, kind);
+  const edge = step === 1 ? days.at(-1) : days[0];
+  if (!edge) return null;
+  const month = monthDays(addDays(edge.ymd, step), kind);
+  const first = month[0];
+  const last = month.at(-1);
+  if (!first || !last) return null;
+  const year = Number(today.slice(0, 4));
+  return first.ymd <= `${year + 1}-12-31` && last.ymd >= `${year - 1}-01-01` ? first.ymd : null;
+}
+
+/** 0 = Sunday ... 6 = Saturday */
+export const weekdayOf = (ymd: string): number => new Date(utc(ymd)).getUTCDay();
+
+export const weekOf = (country: string | null): Week =>
+  (country ? WEEKS[country] : undefined) ?? DEFAULT_WEEK;
+
+/** Years in view that have no holiday list yet, for a country that has lists. */
+export function missingHolidayYears(days: readonly EventDay[], country: string | null): number[] {
+  const have = new Set((country ? (HOLIDAYS[country] ?? []) : []).map((h) => h.date.slice(0, 4)));
+  if (have.size === 0) return [];
+  return [...new Set(days.map((d) => d.ymd.slice(0, 4)))].filter((y) => !have.has(y)).map(Number);
+}
+
+export const hasHolidays = (country: string | null): boolean => !!country && !!HOLIDAYS[country];
+export const hasNationalDays = (country: string | null): boolean =>
+  !!country && !!NATIONAL_DAYS[country]?.length;

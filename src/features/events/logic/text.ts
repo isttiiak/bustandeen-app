@@ -10,7 +10,7 @@ import {
   SPECIAL_DAY_NAMES,
   type SpecialDayName,
 } from '../content/data';
-import type { DayEvent, Ymd } from '../data/source';
+import type { DayEvent, EventDay, GridKind, Ymd } from '../data/source';
 
 // Words of the Today's tab. Dates come from the source; this only writes them out.
 
@@ -67,4 +67,39 @@ export function inDays(n: number, t: TFunction, lang: Lang): string {
  */
 export function defaultLayers(country: string | null, lang: Lang): CalendarKind[] {
   return country === 'BD' || lang === 'bn' ? ['greg', 'hijri', 'bn'] : ['greg', 'hijri'];
+}
+
+/** "June 2026" or "Muharram 1448 AH". */
+export const monthTitle = (d: EventDay, kind: GridKind, lang: Lang) =>
+  kind === 'greg'
+    ? civil(d.ymd, lang, { month: 'long', year: 'numeric' })
+    : hijriMonthYear(d.hijri, lang);
+
+/** The months of another calendar that a run of days spans, as the website writes them. */
+export function monthSpan(days: readonly EventDay[], kind: CalendarKind, lang: Lang): string {
+  const a = days[0];
+  const z = days.at(-1);
+  if (!a || !z) return '';
+  const part = (d: EventDay) =>
+    kind === 'greg'
+      ? { name: civil(d.ymd, lang, { month: 'long' }), year: digits(d.ymd.slice(0, 4), lang) }
+      : kind === 'hijri'
+        ? { name: hijriMonth(d.hijri.month, lang), year: digits(d.hijri.year, lang) }
+        : { name: BENGALI_MONTHS[d.bengali.month - 1] ?? '', year: digits(d.bengali.year, 'bn') };
+  const suffix = kind === 'hijri' ? ` ${HIJRI_ERA[lang]}` : kind === 'bn' ? ' বঙ্গাব্দ' : '';
+  const [from, to] = [part(a), part(z)];
+  if (from.name === to.name && from.year === to.year) return `${to.name} ${to.year}${suffix}`;
+  const fromYear = from.year !== to.year ? ` ${from.year}` : '';
+  return `${from.name}${fromYear} - ${to.name} ${to.year}${suffix}`;
+}
+
+/** A day's number in a calendar. */
+export function dayNumber(d: EventDay, kind: CalendarKind, lang: Lang): string {
+  if (kind === 'greg') return digits(Number(d.ymd.slice(8)), lang);
+  return kind === 'hijri' ? digits(d.hijri.day, lang) : digits(d.bengali.day, 'bn');
+}
+
+export function isMonthStart(d: EventDay, kind: CalendarKind): boolean {
+  if (kind === 'greg') return d.ymd.endsWith('-01');
+  return (kind === 'hijri' ? d.hijri.day : d.bengali.day) === 1;
 }
