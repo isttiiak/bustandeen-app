@@ -27,6 +27,7 @@ const all = (country: string | null) => ({
   country,
   show: { islamic: true, holiday: true, national: true },
 });
+const at = (ymd: string) => ({ civil: ymd, islamic: ymd });
 const names = (ymd: string, country: string | null) =>
   eventsOf(dayOf(ymd)!, all(country)).map((e) =>
     e.type === 'islamic' ? e.id : eventName(e, 'en')
@@ -82,7 +83,7 @@ describe('events of a day', () => {
 
 describe('coming up', () => {
   it('puts Islamic days first and reaches past 30 days for the next one', () => {
-    const rows = upcoming('2026-11-29', all('BD'));
+    const rows = upcoming(at('2026-11-29'), all('BD'));
     expect(rows[0]!.event.type).toBe('islamic');
     expect(rows[0]!.daysAway).toBeGreaterThan(30);
     expect(rows.slice(1).every((r) => r.event.type !== 'islamic' && r.daysAway <= 30)).toBe(true);
@@ -90,13 +91,13 @@ describe('coming up', () => {
   });
 
   it('does not reach further when an Islamic day is within 30 days', () => {
-    const rows = upcoming('2027-02-16', all(null));
+    const rows = upcoming(at('2027-02-16'), all(null));
     expect(rows.every((r) => r.daysAway <= 30)).toBe(true);
     expect(rows.at(-1)!.event).toMatchObject({ id: 'eid_fitr' });
   });
 
   it('leaves out weekly and monthly days and lists the ten days once', () => {
-    const ids = upcoming('2026-05-10', all(null)).map((r) => (r.event as { id: string }).id);
+    const ids = upcoming(at('2026-05-10'), all(null)).map((r) => (r.event as { id: string }).id);
     expect(ids.filter((i) => ['friday', 'fast_mon_thu', 'ayyam_al_bid'].includes(i))).toEqual([]);
     expect(ids.filter((i) => i === 'dhul_hijjah_first10')).toHaveLength(1);
   });
@@ -115,7 +116,7 @@ describe('what is shown', () => {
     expect(kindsOn(only('national'))).toEqual([]);
   });
   it('does not look past 30 days for Islamic days when they are off', () => {
-    const rows = upcoming('2026-11-29', only('national'));
+    const rows = upcoming(at('2026-11-29'), only('national'));
     expect(rows.map((r) => r.daysAway)).toEqual([15]);
     expect(hijriMonthOf(dayOf('2026-11-29')!, false).marked.size).toBe(0);
   });

@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { useNow } from '@/features/home/hooks';
 import { useLang } from '@/features/settings/langStore';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -19,9 +18,10 @@ import { TodayRows, UpcomingRows } from '../components/EventRows';
 import { CalendarSettingsSheet } from '../components/CalendarSettingsSheet';
 import { MonthArch } from '../components/MonthArch';
 import { YearLines, type YearLine } from '../components/YearLines';
-import { HIJRI_MONTHS_AR } from '../content/data';
-import { addDays, civilToday, dayOf, eventsOf, hijriMonthOf, upcoming } from '../data/source';
+import { HIJRI_MONTHS_AR, type SpecialDayId } from '../content/data';
+import { addDays, dayOf, hijriMonthOf, todayEvents, upcoming } from '../data/source';
 import { useReviewLink } from '../hooks/useReviewLink';
+import { useToday } from '../hooks/useToday';
 import { useCalendarPrefs } from '../store';
 import {
   bengaliDate,
@@ -57,8 +57,9 @@ export function EventsScreen() {
   const toast = useToast();
   const router = useRouter();
   const review = useReviewLink();
-  const now = useNow(60_000);
-  const ymd = review.now ?? civilToday(now);
+  // Two days: the Hijri date and Islamic events change at Maghrib, the rest at midnight (CLAUDE.md rule 5).
+  const today = useToday(review);
+  const { civil: ymd, islamic: islamicYmd } = today;
   const { country } = review;
   const { layers, show } = useCalendarPrefs(country);
   const filters = useMemo(() => ({ country, show }), [country, show]);
@@ -67,7 +68,9 @@ export function EventsScreen() {
 
   const openCalendar = (d?: string) =>
     router.push({ pathname: '/calendar', params: { ...review.carry, ...(d ? { d } : null) } });
-  // TODO(EV-04, EV-07): a special day's page and the place picker.
+  const openSpecial = (id: SpecialDayId) =>
+    router.push({ pathname: '/special-day/[id]', params: { ...review.carry, id, d: islamicYmd } });
+  // TODO(EV-07): the place picker.
   const soon = () => toast.show(t('app.soon'));
 
   const header = (
@@ -92,7 +95,8 @@ export function EventsScreen() {
   );
 
   const day = dayOf(ymd);
-  if (!day) {
+  const islamicDay = dayOf(islamicYmd);
+  if (!day || !islamicDay) {
     return (
       <Screen scroll edges={EDGES}>
         {header}
@@ -103,16 +107,22 @@ export function EventsScreen() {
     );
   }
 
-  const events = eventsOf(day, filters);
-  const next = upcoming(ymd, filters).slice(0, SOON);
+  const events = todayEvents(today, filters);
+  const next = upcoming(today, filters).slice(0, SOON);
   const tomorrow = dayOf(addDays(ymd, 1));
+  // Only a saved place has a Maghrib, so there is nothing to choose then.
+  const afterMaghrib = islamicYmd > ymd;
   const lines: Record<YearLine['kind'], YearLine> = {
     greg: {
       kind: 'greg',
       name: civil(ymd, lang, { month: 'long', year: 'numeric' }),
       month: Number(ymd.slice(5, 7)),
     },
-    hijri: { kind: 'hijri', name: hijriMonthYear(day.hijri, lang), month: day.hijri.month },
+    hijri: {
+      kind: 'hijri',
+      name: hijriMonthYear(islamicDay.hijri, lang),
+      month: islamicDay.hijri.month,
+    },
     bn: { kind: 'bn', name: bengaliMonthYear(day.bengali), month: day.bengali.month },
   };
 
@@ -122,12 +132,12 @@ export function EventsScreen() {
 
       <Block index={0}>
         <MonthArch
-          key={ymd}
-          today={day.hijri.day}
-          month={hijriOn ? hijriMonthOf(day, show.islamic) : null}
-          dayNumber={digits(hijriOn ? day.hijri.day : Number(ymd.slice(8)), lang)}
-          monthYear={hijriOn ? hijriMonthYear(day.hijri, lang) : lines.greg.name}
-          monthArabic={hijriOn ? (HIJRI_MONTHS_AR[day.hijri.month - 1] ?? null) : null}
+          key={`${ymd}|${islamicYmd}`}
+          today={islamicDay.hijri.day}
+          month={hijriOn ? hijriMonthOf(islamicDay, show.islamic) : null}
+          dayNumber={digits(hijriOn ? islamicDay.hijri.day : Number(ymd.slice(8)), lang)}
+          monthYear={hijriOn ? hijriMonthYear(islamicDay.hijri, lang) : lines.greg.name}
+          monthArabic={hijriOn ? (HIJRI_MONTHS_AR[islamicDay.hijri.month - 1] ?? null) : null}
           civilDate={hijriOn ? civilLong(ymd, lang) : civil(ymd, lang, { weekday: 'long' })}
           bengali={layers.includes('bn') ? bengaliDate(day.bengali) : null}
           source={hijriOn ? t('calendar.heroUq') : null}
@@ -138,7 +148,7 @@ export function EventsScreen() {
       <Block index={1}>
         <SectionTitle>{t('calendar.today')}</SectionTitle>
         {events.length > 0 ? (
-          <TodayRows ymd={ymd} events={events} onOpen={soon} />
+          <TodayRows ymd={islamicYmd} events={events} onOpen={openSpecial} />
         ) : (
           <Card className="flex-row items-center gap-3 p-4">
             <Icon name="moon" size={20} color="gold" />
@@ -174,13 +184,22 @@ export function EventsScreen() {
             <View className="flex-1 gap-2">
               <View>
                 <Text variant="small" weight="semibold">
-                  {`${t('calendar.changesLabel')}: ${hijriDay(tomorrow.hijri, lang)}`}
+                  {afterMaghrib
+                    ? `${t('calendar.changedLabel')}: ${hijriDay(islamicDay.hijri, lang)}`
+                    : `${t('calendar.changesLabel')}: ${hijriDay(tomorrow.hijri, lang)}`}
                 </Text>
                 <Text variant="small" tone="muted">
-                  {t('calendar.changesNoPlace')}
+                  {t(afterMaghrib ? 'calendar.changedNoPlace' : 'calendar.changesNoPlace')}
                 </Text>
               </View>
-              <Button label={t('app.events.choosePlace')} variant="secondary" fill onPress={soon} />
+              {afterMaghrib ? null : (
+                <Button
+                  label={t('app.events.choosePlace')}
+                  variant="secondary"
+                  fill
+                  onPress={soon}
+                />
+              )}
             </View>
           </Card>
         </Block>

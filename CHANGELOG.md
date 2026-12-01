@@ -24,6 +24,8 @@ Core version shipped: none yet.
   Sample dates, as above (D24).
 - Calendar settings: which calendars to show and in what order, Islamic days, government holidays and national
   days, the weekend and the first day of the week. Saved on the phone under the website's keys (D25).
+- Special-day page, opened from the Today's tab and the month page: the day's names and when it falls. Its meaning
+  and references come later, each after it is verified (D28).
 - API client: one typed client with a fresh token per request, fixed error types, a timeout and redacted
   development logs. It has no default server, never reaches production from a development build and never
   uses plain HTTP in a release build (P2-10).
@@ -37,6 +39,11 @@ Core version shipped: none yet.
 ### Fixed
 
 - Disabled buttons now look disabled everywhere.
+- Laylat al-Bara'ah is marked on 15 Sha'ban only, as the website now has it.
+- The Today's tab no longer takes its date from the zikr day, and the Hijri date and Islamic days
+  have a day of their own, ready to change at Maghrib once a place is saved. Home's Hijri line follows
+  the same day.
+- Headings with transliteration letters use one font, and centred Bangla headings are centred.
 - After an offline start, zikr kept on the phone is sent once the network is back, without leaving the app.
 
 ## [1.0.0-alpha.4] - 2026-11-26

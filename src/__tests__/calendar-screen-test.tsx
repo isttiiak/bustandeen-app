@@ -116,7 +116,7 @@ describe('calendar month page', () => {
   it('lists the next months by heading, and a row goes to its day', async () => {
     await show({});
     expect(screen.getByText('Next 3 months')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText(/^Laylat al-Barā'ah, Islamic day, 22 Jan/));
+    await fireEvent.press(screen.getByLabelText(/^Laylat al-Barā'ah, Islamic day, 23 Jan/));
     expect(screen.getAllByText('January 2027').length).toBeGreaterThan(0);
     await fireEvent.press(screen.getByRole('button', { name: 'Today' }));
     expect(screen.getByText('November 2026')).toBeTruthy();

@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 
 import type { Lang } from '@/features/settings/langStore';
+import { addDays, noonOf } from '@/lib/days';
 import { digits } from '@/lib/format';
 
 import {
@@ -11,7 +12,7 @@ import {
   type SpecialDayName,
 } from '../content/data';
 import type { CalendarKind } from './calendarPrefs';
-import { addDays, type DayEvent, type EventDay, type GridKind, type Ymd } from '../data/source';
+import { type DayEvent, type EventDay, type GridKind, type Ymd } from '../data/source';
 
 // Words of the Today's tab. Dates come from the source; this only writes them out.
 
@@ -21,8 +22,7 @@ const localeOf = (lang: Lang) => (lang === 'bn' ? 'bn-BD' : 'en-GB');
 
 /** A civil date in the app language. Noon on the phone's clock, so no time zone can move the day. */
 export function civil(ymd: string, lang: Lang, options: Intl.DateTimeFormatOptions): string {
-  const [y = 1970, m = 1, d = 1] = ymd.split('-').map(Number);
-  return new Date(y, m - 1, d, 12).toLocaleDateString(localeOf(lang), options);
+  return noonOf(ymd).toLocaleDateString(localeOf(lang), options);
 }
 // A Sunday, so weekday w is this plus w days.
 const SUNDAY = '2026-11-29';

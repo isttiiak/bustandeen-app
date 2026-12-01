@@ -5,7 +5,6 @@ import { I18nManager, View, type ScrollViewInstance } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, FadeInLeft, FadeInRight } from 'react-native-reanimated';
 
-import { useNow } from '@/features/home/hooks';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { IconButton } from '@/ui/Button';
@@ -14,7 +13,6 @@ import { haptic } from '@/ui/haptics';
 import { Chip, Segmented } from '@/ui/Inputs';
 import { SectionTitle } from '@/ui/Layout';
 import { duration, useReduceMotion } from '@/ui/motion';
-import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
@@ -24,7 +22,6 @@ import { MonthGrid } from '../components/MonthGrid';
 import { SelectedDay } from '../components/SelectedDay';
 import {
   calendarEventsOf,
-  civilToday,
   dayOf,
   daysBetween,
   hasHolidays,
@@ -33,12 +30,15 @@ import {
   missingHolidayYears,
   monthDays,
   stepMonth,
+  todayFor,
   type DayEvent,
   type EventDay,
   type GridKind,
   type UpcomingEvent,
 } from '../data/source';
+import type { SpecialDayId } from '../content/data';
 import { useReviewLink } from '../hooks/useReviewLink';
+import { useToday } from '../hooks/useToday';
 import { monthSpan, monthTitle } from '../logic/text';
 import { calendarStore, useCalendarPrefs } from '../store';
 
@@ -57,12 +57,12 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
   const { t } = useTranslation();
   const lang = useLang();
   const router = useRouter();
-  const toast = useToast();
   const reduce = useReduceMotion();
   const scroll = useRef<ScrollViewInstance>(null);
   const { country } = link;
-  const now = useNow(60_000);
-  const today = link.now ?? civilToday(now);
+  // The grid marks the calendar date; each event counts down from its own day (CLAUDE.md rule 5).
+  const todays = useToday(link);
+  const today = todays.civil;
 
   // A link may ask for any day; one outside the years shown opens today.
   const [start] = useState(() => {
@@ -102,8 +102,8 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
     setMoved(0);
     calendarStore.update({ grid: kind });
   };
-  // TODO(EV-04): a special day's page.
-  const soon = () => toast.show(t('app.soon'));
+  const openSpecial = (id: SpecialDayId) =>
+    router.push({ pathname: '/special-day/[id]', params: { ...link.carry, id, d: selected } });
 
   // Swiping follows the reading direction; a mostly vertical drag still scrolls the page.
   const swipe = Gesture.Pan()
@@ -157,7 +157,7 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
       rows: md.flatMap((d) =>
         listedEventsOf(d, filters).map((e) => ({
           ...row(d, e),
-          daysAway: daysBetween(today, d.ymd),
+          daysAway: daysBetween(todayFor(e.type, todays), d.ymd),
         }))
       ),
     });
@@ -280,7 +280,7 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
         isToday={selected === today}
         layers={layers}
         filters={filters}
-        onOpen={soon}
+        onOpen={openSpecial}
       />
 
       <View className="gap-1">

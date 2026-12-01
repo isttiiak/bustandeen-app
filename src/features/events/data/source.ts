@@ -1,12 +1,11 @@
 // The one place the Today's tab gets dates and events from. Screens know nothing about Hijri, Bengali,
 // moon-sighting or day-boundary rules.
 //
-// TODO(core): back this with `@bustandeen/core` (EV-07): the place's calendar day, the Islamic day that
-// changes at Maghrib, the country's moon-sighting records and the user's own adjustment. Until then the
-// answers are SAMPLE DAYS that the website's own code produced on plain Umm al-Qura, and the day is the
-// phone's calendar date, which is what the website uses without a saved place.
+// TODO(core): back this with `@bustandeen/core` (EV-07): the country's moon-sighting records and the user's own
+// adjustment. Until then the answers are SAMPLE DAYS that the website's own code produced on plain Umm al-Qura.
+// Which day it is comes from `@/lib/days`.
 
-import { addDays, zikrToday } from '@/features/zikr/logic/day';
+import { addDays } from '@/lib/days';
 
 import {
   DEFAULT_WEEK,
@@ -57,8 +56,13 @@ export interface EventFilters {
 /** TODO(core): the user's country (profile, saved place, phone zone). Home's sample place is in Dhaka. */
 export const SAMPLE_COUNTRY = 'BD';
 
-/** The phone's calendar date. */
-export const civilToday = (now: Date): string => zikrToday(now);
+/** The two todays of this tab. Each kind of event counts from its own. */
+export interface Today {
+  civil: string;
+  islamic: string;
+}
+export const todayFor = (type: DayEvent['type'], today: Today): string =>
+  type === 'islamic' ? today.islamic : today.civil;
 
 const utc = (ymd: string): number => Date.parse(`${ymd}T12:00:00Z`);
 export const daysBetween = (from: string, to: string): number =>
@@ -104,25 +108,41 @@ export function eventsOf(day: EventDay, { country, show }: EventFilters): DayEve
   ];
 }
 
+/** What is today: the Islamic day's events, and the calendar date's holidays and national days. */
+export function todayEvents(today: Today, filters: EventFilters): DayEvent[] {
+  const islamic = dayOf(today.islamic);
+  const civil = dayOf(today.civil);
+  return [
+    ...(islamic ? eventsOf(islamic, filters).filter((e) => e.type === 'islamic') : []),
+    ...(civil ? eventsOf(civil, filters).filter((e) => e.type !== 'islamic') : []),
+  ];
+}
+
 const WINDOW = 30;
 
 /**
  * What is coming in the next 30 days, without weekly and monthly days (the website's list). Islamic days
  * come first, then the rest, each by date; when no Islamic day falls in the window the next one is added
- * however far it is (owner, 2026-11-29).
+ * however far it is (owner, 2026-11-29). Islamic days count from the Islamic day (CLAUDE.md rule 5).
  */
-export function upcoming(from: string, filters: EventFilters): UpcomingEvent[] {
+export function upcoming(today: Today, filters: EventFilters): UpcomingEvent[] {
   const islamic: UpcomingEvent[] = [];
   const others: UpcomingEvent[] = [];
   for (let n = 1; n <= WINDOW || (filters.show.islamic && islamic.length === 0); n++) {
-    const day = dayOf(addDays(from, n));
+    const day = dayOf(addDays(today.islamic, n));
     if (!day) break;
     for (const event of eventsOf(day, filters)) {
-      const row = { ymd: day.ymd, hijri: day.hijri, daysAway: n, event };
-      if (event.type === 'islamic') {
-        if (event.listed && (n <= WINDOW || islamic.length === 0)) islamic.push(row);
-      } else if (n <= WINDOW) {
-        others.push(row);
+      if (event.type === 'islamic' && event.listed && (n <= WINDOW || islamic.length === 0)) {
+        islamic.push({ ymd: day.ymd, hijri: day.hijri, daysAway: n, event });
+      }
+    }
+  }
+  for (let n = 1; n <= WINDOW; n++) {
+    const day = dayOf(addDays(today.civil, n));
+    if (!day) break;
+    for (const event of eventsOf(day, filters)) {
+      if (event.type !== 'islamic') {
+        others.push({ ymd: day.ymd, hijri: day.hijri, daysAway: n, event });
       }
     }
   }
@@ -160,6 +180,14 @@ export function calendarEventsOf(day: EventDay, filters: EventFilters): DayEvent
 /** The days a list of coming months names: no weekly or monthly days, the ten days once. */
 export function listedEventsOf(day: EventDay, filters: EventFilters): DayEvent[] {
   return eventsOf(day, filters).filter((e) => e.type !== 'islamic' || e.listed);
+}
+
+/** The first day from `from` on (that day included) that is this special day; null outside the sample. */
+export function nextDayOf(id: SpecialDayId, from: string): EventDay | null {
+  for (let n = 0; ; n++) {
+    const day = dayOf(addDays(from, n));
+    if (!day || day.islamic.some((e) => e.id === id)) return day;
+  }
 }
 
 /** The calendars a month grid can follow. */

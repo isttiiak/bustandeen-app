@@ -86,7 +86,9 @@
       "month": "Month {{n}} of 12",
       "sample": "Sample",
       "choosePlace": "Choose location",
-      "outside": "No sample dates for this day."
+      "outside": "No sample dates for this day.",
+      "when": "When",
+      "refsLater": "References appear here after each one is checked at its source."
     },
     "auth": {
       "unverified": "Please confirm your email on bustandeen.com, then sign in again.",
@@ -223,6 +225,8 @@
     "nothingSoon": "Nothing in the next 30 days",
     "heroUq": "Umm al-Qura calendar",
     "changesLabel": "Date changes",
+    "changedLabel": "Date changed",
+    "changedNoPlace": "at Maghrib",
     "changesNoPlace": "at midnight here. Save your location to change it at Maghrib.",
     "nightNote": "The night begins at Maghrib on {{eve}}.",
     "moonNote": "Dates that depend on the moon may differ by a day; follow your local announcement.",
@@ -299,5 +303,9 @@
     "password": "Password",
     "subtitle": "Log in to continue your spiritual journey",
     "welcomeBack": "Welcome Back"
+  },
+  "specialDays": {
+    "notFound": "Special day not found.",
+    "referencesLabel": "References"
   }
 }

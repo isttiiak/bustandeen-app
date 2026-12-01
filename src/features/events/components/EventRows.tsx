@@ -11,6 +11,7 @@ import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
+import type { SpecialDayId } from '../content/data';
 import { addDays, type DayEvent, type UpcomingEvent } from '../data/source';
 import { civil, civilShort, eventDetail, eventName, hijriDay, inDays } from '../logic/text';
 
@@ -65,7 +66,7 @@ export function TodayRows({
 }: {
   ymd: string;
   events: readonly DayEvent[];
-  onOpen: () => void;
+  onOpen: (id: SpecialDayId) => void;
 }) {
   const { t } = useTranslation();
   const lang = useLang();
@@ -104,7 +105,7 @@ export function TodayRows({
         return e.type === 'islamic' ? (
           <PressableScale
             key={i}
-            onPress={onOpen}
+            onPress={() => onOpen(e.id)}
             accessibilityRole="button"
             accessibilityLabel={label}
             className={ROW}
