@@ -19,7 +19,7 @@ import { TodayRows, UpcomingRows } from '../components/EventRows';
 import { CalendarSettingsSheet } from '../components/CalendarSettingsSheet';
 import { MonthArch } from '../components/MonthArch';
 import { YearLines, type YearLine } from '../components/YearLines';
-import { HIJRI_MONTHS_AR } from '../content/data';
+import { HIJRI_MONTHS_AR, type SpecialDayId } from '../content/data';
 import { addDays, civilToday, dayOf, eventsOf, hijriMonthOf, upcoming } from '../data/source';
 import { useReviewLink } from '../hooks/useReviewLink';
 import { useCalendarPrefs } from '../store';
@@ -67,7 +67,9 @@ export function EventsScreen() {
 
   const openCalendar = (d?: string) =>
     router.push({ pathname: '/calendar', params: { ...review.carry, ...(d ? { d } : null) } });
-  // TODO(EV-04, EV-07): a special day's page and the place picker.
+  const openSpecial = (id: SpecialDayId) =>
+    router.push({ pathname: '/special-day/[id]', params: { ...review.carry, id, d: ymd } });
+  // TODO(EV-07): the place picker.
   const soon = () => toast.show(t('app.soon'));
 
   const header = (
@@ -138,7 +140,7 @@ export function EventsScreen() {
       <Block index={1}>
         <SectionTitle>{t('calendar.today')}</SectionTitle>
         {events.length > 0 ? (
-          <TodayRows ymd={ymd} events={events} onOpen={soon} />
+          <TodayRows ymd={ymd} events={events} onOpen={openSpecial} />
         ) : (
           <Card className="flex-row items-center gap-3 p-4">
             <Icon name="moon" size={20} color="gold" />

@@ -82,6 +82,7 @@ try {
       d.id,
       {
         name: pick((l) => l.specialDays[d.id].name),
+        arabic: d.arabicName,
         badge: pick((l) => l.specialDays.typeBadge[d.type]),
       },
     ])
@@ -188,6 +189,7 @@ export interface BiText {
 }
 export interface SpecialDayName {
   name: BiText;
+  arabic: string;
   badge: BiText;
 }
 export interface Holiday extends BiText {

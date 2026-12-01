@@ -86,7 +86,9 @@
       "month": "Month {{n}} of 12",
       "sample": "Sample",
       "choosePlace": "Choose location",
-      "outside": "No sample dates for this day."
+      "outside": "No sample dates for this day.",
+      "when": "When",
+      "refsLater": "References appear here after each one is checked at its source."
     },
     "auth": {
       "unverified": "Please confirm your email on bustandeen.com, then sign in again.",
@@ -299,5 +301,9 @@
     "password": "Password",
     "subtitle": "Log in to continue your spiritual journey",
     "welcomeBack": "Welcome Back"
+  },
+  "specialDays": {
+    "notFound": "Special day not found.",
+    "referencesLabel": "References"
   }
 }

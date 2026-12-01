@@ -162,6 +162,14 @@ export function listedEventsOf(day: EventDay, filters: EventFilters): DayEvent[]
   return eventsOf(day, filters).filter((e) => e.type !== 'islamic' || e.listed);
 }
 
+/** The first day from `from` on (that day included) that is this special day; null outside the sample. */
+export function nextDayOf(id: SpecialDayId, from: string): EventDay | null {
+  for (let n = 0; ; n++) {
+    const day = dayOf(addDays(from, n));
+    if (!day || day.islamic.some((e) => e.id === id)) return day;
+  }
+}
+
 /** The calendars a month grid can follow. */
 export type GridKind = 'greg' | 'hijri';
 

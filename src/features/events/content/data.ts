@@ -9,6 +9,7 @@ export interface BiText {
 }
 export interface SpecialDayName {
   name: BiText;
+  arabic: string;
   badge: BiText;
 }
 export interface Holiday extends BiText {
@@ -69,37 +70,57 @@ export const BENGALI_MONTHS: readonly string[] = [
 export const SPECIAL_DAY_NAMES = {
   friday: {
     name: { en: "Friday (Jumu'ah)", bn: "জুমু'আহ (শুক্রবার)" },
+    arabic: 'يَوْمُ الجُمُعَة',
     badge: { en: 'Weekly Sunnah', bn: 'সাপ্তাহিক সুন্নাহ' },
   },
   fast_mon_thu: {
     name: { en: 'Sunnah Fast Day', bn: 'সুন্নাহ রোজার দিন' },
+    arabic: 'صيام الاثنين والخميس',
     badge: { en: 'Weekly Sunnah', bn: 'সাপ্তাহিক সুন্নাহ' },
   },
   ayyam_al_bid: {
     name: { en: 'Ayyām al-Bīḍ', bn: 'আইয়ামুল বীয' },
+    arabic: 'أيام البيض',
     badge: { en: 'Monthly Sunnah', bn: 'মাসিক সুন্নাহ' },
   },
-  ashura: { name: { en: "'Āshūrā", bn: 'আশূরা' }, badge: { en: 'Annual', bn: 'বার্ষিক' } },
+  ashura: {
+    name: { en: "'Āshūrā", bn: 'আশূরা' },
+    arabic: 'عاشوراء',
+    badge: { en: 'Annual', bn: 'বার্ষিক' },
+  },
   dhul_hijjah_first10: {
     name: { en: 'First 10 Days of Dhul Ḥijjah', bn: 'যুলহিজ্জাহর প্রথম ১০ দিন' },
+    arabic: 'أيام ذو الحجة',
     badge: { en: 'Annual', bn: 'বার্ষিক' },
   },
   arafah: {
     name: { en: 'Day of Arafah', bn: 'আরাফাহর দিন' },
+    arabic: 'يَوْم عَرَفَة',
     badge: { en: 'Annual', bn: 'বার্ষিক' },
   },
-  eid_fitr: { name: { en: 'Eid al-Fiṭr', bn: 'ঈদুল ফিতর' }, badge: { en: 'Annual', bn: 'বার্ষিক' } },
-  eid_adha: { name: { en: 'Eid al-Aḍḥā', bn: 'ঈদুল আযহা' }, badge: { en: 'Annual', bn: 'বার্ষিক' } },
+  eid_fitr: {
+    name: { en: 'Eid al-Fiṭr', bn: 'ঈদুল ফিতর' },
+    arabic: 'عيد الفطر',
+    badge: { en: 'Annual', bn: 'বার্ষিক' },
+  },
+  eid_adha: {
+    name: { en: 'Eid al-Aḍḥā', bn: 'ঈদুল আযহা' },
+    arabic: 'عيد الأضحى',
+    badge: { en: 'Annual', bn: 'বার্ষিক' },
+  },
   laylat_qadr: {
     name: { en: 'Laylat al-Qadr', bn: 'লাইলাতুল কদর' },
+    arabic: 'لَيْلَةُ القَدْر',
     badge: { en: 'Ramadan', bn: 'রমাদান' },
   },
   shab_e_barat: {
     name: { en: "Laylat al-Barā'ah", bn: "শবে বরাত / লাইলাতুল বারা'আত" },
+    arabic: 'ليلة البراءة',
     badge: { en: 'Annual', bn: 'বার্ষিক' },
   },
   islamic_new_year: {
     name: { en: 'Islamic New Year', bn: 'ইসলামী নববর্ষ' },
+    arabic: 'رأس السنة الهجرية',
     badge: { en: 'Annual', bn: 'বার্ষিক' },
   },
 } satisfies Record<string, SpecialDayName>;

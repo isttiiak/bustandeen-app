@@ -5,6 +5,7 @@ import { useLang } from '@/features/settings/langStore';
 import { Card } from '@/ui/Card';
 import { Text } from '@/ui/Text';
 
+import type { SpecialDayId } from '../content/data';
 import { addDays, eventsOf, type EventDay, type EventFilters } from '../data/source';
 import {
   bengaliDate,
@@ -29,7 +30,7 @@ export function SelectedDay({
   isToday: boolean;
   layers: readonly CalendarKind[];
   filters: EventFilters;
-  onOpen: () => void;
+  onOpen: (id: SpecialDayId) => void;
 }) {
   const { t } = useTranslation();
   const lang = useLang();
