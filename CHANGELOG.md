@@ -40,7 +40,8 @@ Core version shipped: none yet.
 
 - Disabled buttons now look disabled everywhere.
 - Laylat al-Bara'ah is marked on 15 Sha'ban only, as the website now has it.
-- The Today's tab no longer takes its date from the zikr day, and the Hijri date has a day of its own.
+- The Today's tab no longer takes its date from the zikr day, and the Hijri date and Islamic days
+  have a day of their own, ready to change at Maghrib once a place is saved.
 - Headings with transliteration letters use one font, and centred Bangla headings are centred.
 - After an offline start, zikr kept on the phone is sent once the network is back, without leaving the app.
 

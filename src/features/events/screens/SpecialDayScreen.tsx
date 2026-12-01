@@ -2,7 +2,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { useNow } from '@/features/home/hooks';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { ArchHero } from '@/ui/Art';
@@ -14,8 +13,9 @@ import { Text } from '@/ui/Text';
 
 import { Star8 } from '../components/Star8';
 import { SPECIAL_DAY_NAMES, type SpecialDayId } from '../content/data';
-import { addDays, civilToday, dayOf, daysBetween, nextDayOf } from '../data/source';
+import { addDays, dayOf, daysBetween, nextDayOf } from '../data/source';
 import { useReviewLink } from '../hooks/useReviewLink';
+import { useToday } from '../hooks/useToday';
 import { bengaliDate, civil, civilLong, hijriDay, hijriMonthYear, inDays } from '../logic/text';
 import { useCalendarPrefs } from '../store';
 
@@ -31,8 +31,8 @@ export function SpecialDayScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const link = useReviewLink();
-  const now = useNow(60_000);
-  const today = link.now ?? civilToday(now);
+  // A special day is an Islamic day: it begins and ends at Maghrib (CLAUDE.md rule 5).
+  const today = useToday(link).islamic;
   const { layers } = useCalendarPrefs(link.country);
 
   const header = (

@@ -64,11 +64,19 @@ function deviceYmd(now: Date): string {
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
-/** The calendar date, for the grid, the lists and the English and Bengali dates. TODO(core): `placeToday`. */
+/** The calendar date: the grid, the English and Bengali dates, holidays and national days. TODO(core): `placeToday`. */
 export const civilToday = (now: Date): string => deviceYmd(now);
 
-/** The Islamic day, for today's Hijri date: the next date from Maghrib. TODO(core): `getIslamicDay`. */
+/** The Islamic day: today's Hijri date and Islamic events. The next date from Maghrib. TODO(core): `getIslamicDay`. */
 export const islamicToday = (now: Date): string => deviceYmd(now);
+
+/** The two todays of this tab. Each kind of event counts from its own. */
+export interface Today {
+  civil: string;
+  islamic: string;
+}
+export const todayFor = (type: DayEvent['type'], today: Today): string =>
+  type === 'islamic' ? today.islamic : today.civil;
 
 const utc = (ymd: string): number => Date.parse(`${ymd}T12:00:00Z`);
 export const daysBetween = (from: string, to: string): number =>
@@ -114,25 +122,41 @@ export function eventsOf(day: EventDay, { country, show }: EventFilters): DayEve
   ];
 }
 
+/** What is today: the Islamic day's events, and the calendar date's holidays and national days. */
+export function todayEvents(today: Today, filters: EventFilters): DayEvent[] {
+  const islamic = dayOf(today.islamic);
+  const civil = dayOf(today.civil);
+  return [
+    ...(islamic ? eventsOf(islamic, filters).filter((e) => e.type === 'islamic') : []),
+    ...(civil ? eventsOf(civil, filters).filter((e) => e.type !== 'islamic') : []),
+  ];
+}
+
 const WINDOW = 30;
 
 /**
  * What is coming in the next 30 days, without weekly and monthly days (the website's list). Islamic days
  * come first, then the rest, each by date; when no Islamic day falls in the window the next one is added
- * however far it is (owner, 2026-11-29).
+ * however far it is (owner, 2026-11-29). Islamic days count from the Islamic day (CLAUDE.md rule 5).
  */
-export function upcoming(from: string, filters: EventFilters): UpcomingEvent[] {
+export function upcoming(today: Today, filters: EventFilters): UpcomingEvent[] {
   const islamic: UpcomingEvent[] = [];
   const others: UpcomingEvent[] = [];
   for (let n = 1; n <= WINDOW || (filters.show.islamic && islamic.length === 0); n++) {
-    const day = dayOf(addDays(from, n));
+    const day = dayOf(addDays(today.islamic, n));
     if (!day) break;
     for (const event of eventsOf(day, filters)) {
-      const row = { ymd: day.ymd, hijri: day.hijri, daysAway: n, event };
-      if (event.type === 'islamic') {
-        if (event.listed && (n <= WINDOW || islamic.length === 0)) islamic.push(row);
-      } else if (n <= WINDOW) {
-        others.push(row);
+      if (event.type === 'islamic' && event.listed && (n <= WINDOW || islamic.length === 0)) {
+        islamic.push({ ymd: day.ymd, hijri: day.hijri, daysAway: n, event });
+      }
+    }
+  }
+  for (let n = 1; n <= WINDOW; n++) {
+    const day = dayOf(addDays(today.civil, n));
+    if (!day) break;
+    for (const event of eventsOf(day, filters)) {
+      if (event.type !== 'islamic') {
+        others.push({ ymd: day.ymd, hijri: day.hijri, daysAway: n, event });
       }
     }
   }

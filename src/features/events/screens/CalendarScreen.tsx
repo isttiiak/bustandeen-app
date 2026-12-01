@@ -5,7 +5,6 @@ import { I18nManager, View, type ScrollViewInstance } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, FadeInLeft, FadeInRight } from 'react-native-reanimated';
 
-import { useNow } from '@/features/home/hooks';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { IconButton } from '@/ui/Button';
@@ -23,7 +22,6 @@ import { MonthGrid } from '../components/MonthGrid';
 import { SelectedDay } from '../components/SelectedDay';
 import {
   calendarEventsOf,
-  civilToday,
   dayOf,
   daysBetween,
   hasHolidays,
@@ -32,6 +30,7 @@ import {
   missingHolidayYears,
   monthDays,
   stepMonth,
+  todayFor,
   type DayEvent,
   type EventDay,
   type GridKind,
@@ -39,6 +38,7 @@ import {
 } from '../data/source';
 import type { SpecialDayId } from '../content/data';
 import { useReviewLink } from '../hooks/useReviewLink';
+import { useToday } from '../hooks/useToday';
 import { monthSpan, monthTitle } from '../logic/text';
 import { calendarStore, useCalendarPrefs } from '../store';
 
@@ -60,8 +60,9 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
   const reduce = useReduceMotion();
   const scroll = useRef<ScrollViewInstance>(null);
   const { country } = link;
-  const now = useNow(60_000);
-  const today = link.now ?? civilToday(now);
+  // The grid marks the calendar date; each event counts down from its own day (CLAUDE.md rule 5).
+  const todays = useToday(link);
+  const today = todays.civil;
 
   // A link may ask for any day; one outside the years shown opens today.
   const [start] = useState(() => {
@@ -156,7 +157,7 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
       rows: md.flatMap((d) =>
         listedEventsOf(d, filters).map((e) => ({
           ...row(d, e),
-          daysAway: daysBetween(today, d.ymd),
+          daysAway: daysBetween(todayFor(e.type, todays), d.ymd),
         }))
       ),
     });

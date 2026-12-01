@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { useNow } from '@/features/home/hooks';
 import { useLang } from '@/features/settings/langStore';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -20,16 +19,9 @@ import { CalendarSettingsSheet } from '../components/CalendarSettingsSheet';
 import { MonthArch } from '../components/MonthArch';
 import { YearLines, type YearLine } from '../components/YearLines';
 import { HIJRI_MONTHS_AR, type SpecialDayId } from '../content/data';
-import {
-  addDays,
-  civilToday,
-  dayOf,
-  eventsOf,
-  hijriMonthOf,
-  islamicToday,
-  upcoming,
-} from '../data/source';
+import { addDays, dayOf, hijriMonthOf, todayEvents, upcoming } from '../data/source';
 import { useReviewLink } from '../hooks/useReviewLink';
+import { useToday } from '../hooks/useToday';
 import { useCalendarPrefs } from '../store';
 import {
   bengaliDate,
@@ -65,10 +57,9 @@ export function EventsScreen() {
   const toast = useToast();
   const router = useRouter();
   const review = useReviewLink();
-  const now = useNow(60_000);
-  const ymd = review.now ?? civilToday(now);
-  // Today's Hijri date has its own day: it changes at Maghrib, the others at midnight (CLAUDE.md rule 5).
-  const islamicYmd = review.now ?? islamicToday(now);
+  // Two days: the Hijri date and Islamic events change at Maghrib, the rest at midnight (CLAUDE.md rule 5).
+  const today = useToday(review);
+  const { civil: ymd, islamic: islamicYmd } = today;
   const { country } = review;
   const { layers, show } = useCalendarPrefs(country);
   const filters = useMemo(() => ({ country, show }), [country, show]);
@@ -78,7 +69,7 @@ export function EventsScreen() {
   const openCalendar = (d?: string) =>
     router.push({ pathname: '/calendar', params: { ...review.carry, ...(d ? { d } : null) } });
   const openSpecial = (id: SpecialDayId) =>
-    router.push({ pathname: '/special-day/[id]', params: { ...review.carry, id, d: ymd } });
+    router.push({ pathname: '/special-day/[id]', params: { ...review.carry, id, d: islamicYmd } });
   // TODO(EV-07): the place picker.
   const soon = () => toast.show(t('app.soon'));
 
@@ -116,9 +107,11 @@ export function EventsScreen() {
     );
   }
 
-  const events = eventsOf(day, filters);
-  const next = upcoming(ymd, filters).slice(0, SOON);
+  const events = todayEvents(today, filters);
+  const next = upcoming(today, filters).slice(0, SOON);
   const tomorrow = dayOf(addDays(ymd, 1));
+  // Only a saved place has a Maghrib, so there is nothing to choose then.
+  const afterMaghrib = islamicYmd > ymd;
   const lines: Record<YearLine['kind'], YearLine> = {
     greg: {
       kind: 'greg',
@@ -155,7 +148,7 @@ export function EventsScreen() {
       <Block index={1}>
         <SectionTitle>{t('calendar.today')}</SectionTitle>
         {events.length > 0 ? (
-          <TodayRows ymd={ymd} events={events} onOpen={openSpecial} />
+          <TodayRows ymd={islamicYmd} events={events} onOpen={openSpecial} />
         ) : (
           <Card className="flex-row items-center gap-3 p-4">
             <Icon name="moon" size={20} color="gold" />
@@ -184,7 +177,6 @@ export function EventsScreen() {
         />
       </Block>
 
-      {/* TODO(core): after Maghrib the website says when it changed (`calendar.changedLabel`). */}
       {tomorrow && hijriOn ? (
         <Block index={3}>
           <Card className="flex-row items-start gap-3 p-4">
@@ -192,13 +184,22 @@ export function EventsScreen() {
             <View className="flex-1 gap-2">
               <View>
                 <Text variant="small" weight="semibold">
-                  {`${t('calendar.changesLabel')}: ${hijriDay(tomorrow.hijri, lang)}`}
+                  {afterMaghrib
+                    ? `${t('calendar.changedLabel')}: ${hijriDay(islamicDay.hijri, lang)}`
+                    : `${t('calendar.changesLabel')}: ${hijriDay(tomorrow.hijri, lang)}`}
                 </Text>
                 <Text variant="small" tone="muted">
-                  {t('calendar.changesNoPlace')}
+                  {t(afterMaghrib ? 'calendar.changedNoPlace' : 'calendar.changesNoPlace')}
                 </Text>
               </View>
-              <Button label={t('app.events.choosePlace')} variant="secondary" fill onPress={soon} />
+              {afterMaghrib ? null : (
+                <Button
+                  label={t('app.events.choosePlace')}
+                  variant="secondary"
+                  fill
+                  onPress={soon}
+                />
+              )}
             </View>
           </Card>
         </Block>
