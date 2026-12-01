@@ -87,6 +87,16 @@ export function containsBangla(children: unknown): boolean {
   return false;
 }
 
+// Transliteration letters (ā, ḥ, ṣ and the like). El Messiri has none of them, so a heading that uses one
+// would borrow a heavier letter from the system font in the middle of a word.
+const TRANSLITERATION = /[\u0100-\u017F\u02B0-\u02FF\u1E00-\u1EFF]/;
+
+function containsTransliteration(children: unknown): boolean {
+  if (typeof children === 'string') return TRANSLITERATION.test(children);
+  if (Array.isArray(children)) return children.some(containsTransliteration);
+  return false;
+}
+
 /**
  * Where Bangla text must shrink to its content (button labels, chips, row items), Android measures
  * it about 2.5% narrower than it draws it and wraps the last word onto a second line that the
@@ -112,6 +122,9 @@ export interface TextProps extends RNTextProps {
   /** Single-line control label (button, chip, tab): Bangla gets a tighter line height so the label
    *  sits in the middle of its control instead of near the top. */
   tight?: boolean;
+  /** The text takes its parent's whole width and may wrap: it needs no Bangla slack, which would push
+   *  the lines of a wrapped, centred heading off centre. Use with `self-stretch`. */
+  fullWidth?: boolean;
   /** Tabular figures: use for times and counts so digits do not jump. */
   tabular?: boolean;
 }
@@ -124,6 +137,7 @@ export function Text({
   tabular,
   display,
   tight,
+  fullWidth,
   className,
   style,
   children,
@@ -137,7 +151,11 @@ export function Text({
     !!className?.includes('text-center') || StyleSheet.flatten(style)?.textAlign === 'center';
 
   const base: TextStyle = {
-    fontFamily: bangla ? fonts.bangla : spec.heading || display ? fonts.display : fonts.body,
+    fontFamily: bangla
+      ? fonts.bangla
+      : (spec.heading || display) && !containsTransliteration(children)
+        ? fonts.display
+        : fonts.body,
     fontSize: spec.size,
     lineHeight: bangla
       ? Math.round(spec.size * (tight ? BANGLA_TIGHT_RATIO : BANGLA_LINE_RATIO))
@@ -157,7 +175,7 @@ export function Text({
       style={[base, style]}
       {...rest}
     >
-      {bangla ? withBanglaSlack(children, centered) : children}
+      {bangla && !fullWidth ? withBanglaSlack(children, centered) : children}
     </RNText>
   );
 }

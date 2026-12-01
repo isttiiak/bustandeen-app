@@ -178,6 +178,7 @@ export function MonthArch(p: MonthArchProps) {
                 tone="heroGold"
                 weight="bold"
                 tight
+                fullWidth
                 maxFontSizeMultiplier={1.15}
                 className="self-stretch text-center"
               >

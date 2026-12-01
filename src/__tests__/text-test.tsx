@@ -31,6 +31,28 @@ describe('Text', () => {
     expect(screen.getByRole('header')).toHaveTextContent('Today');
   });
 
+  it('sets a heading with letters El Messiri lacks in the body font, and Arabic in El Messiri', async () => {
+    await render(
+      <>
+        <Text variant="h1">Jumādā</Text>
+        <Text variant="lead" display>
+          رَجَب
+        </Text>
+      </>
+    );
+    expect(style(screen.getByText('Jumādā')).fontFamily).toBe(fonts.body);
+    expect(style(screen.getByText('رَجَب')).fontFamily).toBe(fonts.display);
+  });
+
+  it('adds no slack to a full-width heading, so wrapped lines stay centred', async () => {
+    await render(
+      <Text fullWidth className="text-center">
+        আশূরা
+      </Text>
+    );
+    expect(screen.getByText('আশূরা').props.children).toBe('আশূরা');
+  });
+
   it('sets text with Bangla letters in Hind Siliguri with the taller line height', async () => {
     await render(<Text>আজই আপনার যাত্রা</Text>);
     const s = style(screen.getByText('আজই আপনার যাত্রা'));
