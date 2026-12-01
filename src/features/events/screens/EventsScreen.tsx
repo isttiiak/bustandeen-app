@@ -20,7 +20,15 @@ import { CalendarSettingsSheet } from '../components/CalendarSettingsSheet';
 import { MonthArch } from '../components/MonthArch';
 import { YearLines, type YearLine } from '../components/YearLines';
 import { HIJRI_MONTHS_AR, type SpecialDayId } from '../content/data';
-import { addDays, civilToday, dayOf, eventsOf, hijriMonthOf, upcoming } from '../data/source';
+import {
+  addDays,
+  civilToday,
+  dayOf,
+  eventsOf,
+  hijriMonthOf,
+  islamicToday,
+  upcoming,
+} from '../data/source';
 import { useReviewLink } from '../hooks/useReviewLink';
 import { useCalendarPrefs } from '../store';
 import {
@@ -59,6 +67,8 @@ export function EventsScreen() {
   const review = useReviewLink();
   const now = useNow(60_000);
   const ymd = review.now ?? civilToday(now);
+  // Today's Hijri date has its own day: it changes at Maghrib, the others at midnight (CLAUDE.md rule 5).
+  const islamicYmd = review.now ?? islamicToday(now);
   const { country } = review;
   const { layers, show } = useCalendarPrefs(country);
   const filters = useMemo(() => ({ country, show }), [country, show]);
@@ -94,7 +104,8 @@ export function EventsScreen() {
   );
 
   const day = dayOf(ymd);
-  if (!day) {
+  const islamicDay = dayOf(islamicYmd);
+  if (!day || !islamicDay) {
     return (
       <Screen scroll edges={EDGES}>
         {header}
@@ -114,7 +125,11 @@ export function EventsScreen() {
       name: civil(ymd, lang, { month: 'long', year: 'numeric' }),
       month: Number(ymd.slice(5, 7)),
     },
-    hijri: { kind: 'hijri', name: hijriMonthYear(day.hijri, lang), month: day.hijri.month },
+    hijri: {
+      kind: 'hijri',
+      name: hijriMonthYear(islamicDay.hijri, lang),
+      month: islamicDay.hijri.month,
+    },
     bn: { kind: 'bn', name: bengaliMonthYear(day.bengali), month: day.bengali.month },
   };
 
@@ -124,12 +139,12 @@ export function EventsScreen() {
 
       <Block index={0}>
         <MonthArch
-          key={ymd}
-          today={day.hijri.day}
-          month={hijriOn ? hijriMonthOf(day, show.islamic) : null}
-          dayNumber={digits(hijriOn ? day.hijri.day : Number(ymd.slice(8)), lang)}
-          monthYear={hijriOn ? hijriMonthYear(day.hijri, lang) : lines.greg.name}
-          monthArabic={hijriOn ? (HIJRI_MONTHS_AR[day.hijri.month - 1] ?? null) : null}
+          key={`${ymd}|${islamicYmd}`}
+          today={islamicDay.hijri.day}
+          month={hijriOn ? hijriMonthOf(islamicDay, show.islamic) : null}
+          dayNumber={digits(hijriOn ? islamicDay.hijri.day : Number(ymd.slice(8)), lang)}
+          monthYear={hijriOn ? hijriMonthYear(islamicDay.hijri, lang) : lines.greg.name}
+          monthArabic={hijriOn ? (HIJRI_MONTHS_AR[islamicDay.hijri.month - 1] ?? null) : null}
           civilDate={hijriOn ? civilLong(ymd, lang) : civil(ymd, lang, { weekday: 'long' })}
           bengali={layers.includes('bn') ? bengaliDate(day.bengali) : null}
           source={hijriOn ? t('calendar.heroUq') : null}
@@ -169,6 +184,7 @@ export function EventsScreen() {
         />
       </Block>
 
+      {/* TODO(core): after Maghrib the website says when it changed (`calendar.changedLabel`). */}
       {tomorrow && hijriOn ? (
         <Block index={3}>
           <Card className="flex-row items-start gap-3 p-4">

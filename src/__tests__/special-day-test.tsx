@@ -68,6 +68,17 @@ describe('special-day page', () => {
     expect(screen.getByText(/The night begins at Maghrib on Friday.* 22 Jan/)).toBeTruthy();
   });
 
+  it.each([
+    ['2027-01-21', true],
+    ['2027-01-22', false], // the night begins this evening
+    ['2027-01-23', false], // it was last night
+  ])('a night is never called "Today" or "tomorrow" (%s)', async (now, countdown) => {
+    await show({ id: 'shab_e_barat', d: '2027-01-23', now });
+    expect(screen.queryByText(/^(Today|tomorrow)$/i)).toBeNull();
+    expect(!!screen.queryByText('in 2 days')).toBe(countdown);
+    expect(screen.getByText(/The night begins at Maghrib on Friday.* 22 Jan/)).toBeTruthy();
+  });
+
   it('follows the calendars that are on', async () => {
     await act(async () => calendarStore.update({ layers: ['greg'] }));
     await show({ id: 'arafah' });

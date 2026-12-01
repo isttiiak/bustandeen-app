@@ -129,7 +129,9 @@ export function SpecialDayScreen() {
                     : bengaliDate(day.bengali)}
               </Text>
             ))}
-            {away >= 0 ? (
+            {/* A night comes the evening before its date, so next to it "Today" or "tomorrow" would mislead: the
+                sentence below says when it begins. */}
+            {away >= (night ? 2 : 0) ? (
               <Text tone="emerald" weight="semibold">
                 {away === 0 ? t('calendar.today') : inDays(away, t, lang)}
               </Text>
