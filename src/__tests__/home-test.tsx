@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useEffect as mockUseEffect } from 'react';
 
+import { islamicDay } from '@/lib/days';
 import { digits } from '@/lib/format';
 import {
   dayState,
@@ -22,6 +23,10 @@ jest.mock('expo-haptics', () => ({
   notificationAsync: jest.fn(() => Promise.resolve()),
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
+}));
+jest.mock('@/lib/days', () => ({
+  ...jest.requireActual('@/lib/days'),
+  islamicDay: jest.fn(jest.requireActual('@/lib/days').islamicDay),
 }));
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -245,4 +250,16 @@ describe('Home screen', () => {
     expect(screen.getAllByText('১১:৫২', { exact: false }).length).toBeGreaterThan(0);
     expect(screen.getByText('আজকের আয়াত', { exact: false })).toBeOnTheScreen();
   });
+});
+
+it('the Hijri line follows the Islamic day, as on the calendar tab', async () => {
+  await act(async () => setLang('en'));
+  jest.mocked(islamicDay).mockReturnValue('2026-11-30');
+  await render(
+    <ToastProvider>
+      <HomeScreen />
+    </ToastProvider>
+  );
+  expect(screen.getByText(/\b20\b.*1448/)).toBeTruthy();
+  jest.mocked(islamicDay).mockReset();
 });

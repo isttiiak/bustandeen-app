@@ -1,14 +1,11 @@
 // The one place the Today's tab gets dates and events from. Screens know nothing about Hijri, Bengali,
 // moon-sighting or day-boundary rules.
 //
-// TODO(core): back this with `@bustandeen/core` (EV-07): the place's calendar day, the Islamic day that
-// changes at Maghrib, the country's moon-sighting records and the user's own adjustment. Until then the
-// answers are SAMPLE DAYS that the website's own code produced on plain Umm al-Qura, and both days below are
-// the phone's calendar date, which is what the website uses without a saved place.
-//
-// CLAUDE.md rule 5: no day here is the counter day (`zikrToday`) and none follows the day setting.
+// TODO(core): back this with `@bustandeen/core` (EV-07): the country's moon-sighting records and the user's own
+// adjustment. Until then the answers are SAMPLE DAYS that the website's own code produced on plain Umm al-Qura.
+// Which day it is comes from `@/lib/days`.
 
-import { addDays } from '@/features/zikr/logic/day';
+import { addDays } from '@/lib/days';
 
 import {
   DEFAULT_WEEK,
@@ -58,17 +55,6 @@ export interface EventFilters {
 
 /** TODO(core): the user's country (profile, saved place, phone zone). Home's sample place is in Dhaka. */
 export const SAMPLE_COUNTRY = 'BD';
-
-function deviceYmd(now: Date): string {
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-}
-
-/** The calendar date: the grid, the English and Bengali dates, holidays and national days. TODO(core): `placeToday`. */
-export const civilToday = (now: Date): string => deviceYmd(now);
-
-/** The Islamic day: today's Hijri date and Islamic events. The next date from Maghrib. TODO(core): `getIslamicDay`. */
-export const islamicToday = (now: Date): string => deviceYmd(now);
 
 /** The two todays of this tab. Each kind of event counts from its own. */
 export interface Today {

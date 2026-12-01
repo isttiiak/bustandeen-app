@@ -26,6 +26,7 @@ import { applySim, setProto, useProto } from '../proto';
 import { dayState, SAMPLE_DAY, type PrayerId } from '../schedule';
 import { verseOfDay } from '../verses';
 import { useTranslation } from 'react-i18next';
+import { islamicDay, noonOf } from '@/lib/days';
 import { digits } from '@/lib/format';
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
@@ -100,7 +101,7 @@ function HomeBody({ active }: { active: boolean }) {
 
   const locale = lang === 'bn' ? 'bn-BD' : 'en-US';
   const date = now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
-  const hijri = hijriText(now, lang) ?? t('app.hijriFallback');
+  const hijri = hijriText(noonOf(islamicDay(now)), lang) ?? t('app.hijriFallback');
   const open = (key: Exclude<SheetKey, null>) => () => setSheet(key);
   const lbl = (name: string) => t('app.openCard', { name });
 
