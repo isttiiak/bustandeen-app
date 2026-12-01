@@ -1,0 +1,98 @@
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+
+import { SPECIAL_DAY_NAMES, type SpecialDayId } from '@/features/events/content/data';
+import { dayOf, nextDayOf } from '@/features/events/data/source';
+import { SpecialDayScreen } from '@/features/events/screens/SpecialDayScreen';
+import { calendarStore } from '@/features/events/store';
+import { setLang } from '@/features/settings/langStore';
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
+}));
+let mockParams: Record<string, string> = {};
+let mockCanGoBack = true;
+const mockBack = jest.fn();
+const mockReplace = jest.fn();
+jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => mockParams,
+  useRouter: () => ({ back: mockBack, replace: mockReplace, canGoBack: () => mockCanGoBack }),
+}));
+
+const show = async (params: Record<string, string>) => {
+  mockParams = { now: '2026-12-01', country: 'BD', ...params };
+  await render(<SpecialDayScreen />);
+};
+const IDS = Object.keys(SPECIAL_DAY_NAMES) as SpecialDayId[];
+
+beforeEach(async () => {
+  mockCanGoBack = true;
+  jest.clearAllMocks();
+  await act(async () => setLang('en'));
+});
+
+describe('special-day page', () => {
+  it.each(IDS)('%s: its names and a date, and no religious text or citation', async (id) => {
+    await show({ id });
+    const { name, arabic, badge } = SPECIAL_DAY_NAMES[id];
+    expect(screen.getByText(name.en)).toBeTruthy();
+    expect(screen.getByText(arabic)).toBeTruthy();
+    expect(screen.getByLabelText(`${name.en}, ${badge.en}`)).toBeTruthy();
+    expect(nextDayOf(id, '2026-12-01')!.islamic.map((e) => e.id)).toContain(id);
+    expect(
+      screen.queryByText(/expiat|forgiv|Bukh|Muslim \d|Ṣaḥīḥ|Significance|What to do/)
+    ).toBeNull();
+    expect(screen.getByText(/References appear here after/)).toBeTruthy();
+  });
+
+  it('shows the day it was opened for', async () => {
+    await show({ id: 'ayyam_al_bid', d: '2026-11-24' });
+    expect(screen.getByText(/24 November 2026$/)).toBeTruthy();
+    expect(screen.getByText('14 Jumādā al-Ākhirah 1448 AH')).toBeTruthy();
+    expect(screen.queryByText(/^in |tomorrow/)).toBeNull(); // past: no countdown
+  });
+
+  it('shows the next time it falls for a wrong or missing day', async () => {
+    await show({ id: 'eid_fitr', d: '2026-12-16' });
+    expect(screen.getByText(/9 March 2027$/)).toBeTruthy();
+    expect(screen.getByText('in 98 days')).toBeTruthy();
+  });
+
+  it("says when a night begins: mid-Sha'ban on the 15th only", async () => {
+    expect(dayOf('2027-01-22')!.islamic.map((e) => e.id)).not.toContain('shab_e_barat');
+    await show({ id: 'shab_e_barat' });
+    expect(screen.getByText(/23 January 2027$/)).toBeTruthy();
+    expect(screen.getByText(/The night begins at Maghrib on Friday.* 22 Jan/)).toBeTruthy();
+  });
+
+  it('follows the calendars that are on', async () => {
+    await act(async () => calendarStore.update({ layers: ['greg'] }));
+    await show({ id: 'arafah' });
+    expect(screen.queryByText(/1448 AH$|বঙ্গাব্দ|began at Maghrib/)).toBeNull();
+    await act(async () => calendarStore.update({ layers: ['greg', 'hijri', 'bn'] }));
+  });
+
+  it('shows Bangla', async () => {
+    await act(async () => setLang('bn'));
+    await show({ id: 'ashura' });
+    expect(screen.getByText('আশূরা')).toBeTruthy();
+    expect(screen.getByText('কবে')).toBeTruthy();
+  });
+
+  it.each(['nope', 'toString'])('says so for an unknown day (%s)', async (id) => {
+    await show({ id });
+    expect(screen.getByText('Special day not found.')).toBeTruthy();
+  });
+
+  it('goes back, or to the tab when opened from a link', async () => {
+    await show({ id: 'friday' });
+    await fireEvent.press(screen.getByLabelText('Back'));
+    expect(mockBack).toHaveBeenCalled();
+    mockCanGoBack = false;
+    await fireEvent.press(screen.getByLabelText('Back'));
+    expect(mockReplace).toHaveBeenCalledWith('/events');
+  });
+});
