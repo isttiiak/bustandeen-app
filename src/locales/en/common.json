@@ -352,6 +352,7 @@
   "place": {
     "useMyLocation": "Use my location",
     "useMyLocationDesc": "Your phone finds your city once. The location stays on this phone.",
+    "useMyLocationDescOsm": "Your phone finds your city once. To name it, the location rounded to about 1 km is sent to OpenStreetMap. It is kept only on this phone.",
     "gpsDenied": "Location not allowed. Type your city below.",
     "gpsFailed": "Could not find your location. Type your city below.",
     "storedOnPhone": "Stored only on this phone",

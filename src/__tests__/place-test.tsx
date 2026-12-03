@@ -184,6 +184,15 @@ describe('place screen', () => {
     expect(screen.getByText(/Not in the on-device city list/)).toBeOnTheScreen();
   });
 
+  it('says the location goes to OpenStreetMap, rounded, only when OpenStreetMap is chosen', async () => {
+    await renderScreen();
+    expect(screen.getByText(/The location stays on this phone/)).toBeOnTheScreen();
+    expect(screen.queryByText(/sent to OpenStreetMap\. It is kept/)).toBeNull();
+    await act(async () => fireEvent.press(screen.getByTestId('place-lookup-osm')));
+    expect(screen.getByText(/rounded to about 1 km is sent to OpenStreetMap/)).toBeOnTheScreen();
+    expect(screen.queryByText(/The location stays on this phone/)).toBeNull();
+  });
+
   it('OpenStreetMap, when chosen: sends the typed city only, to Nominatim', async () => {
     fetchSpy.mockResolvedValue({
       ok: true,

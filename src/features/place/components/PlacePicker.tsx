@@ -30,7 +30,7 @@ export function PlacePicker({ onSaved }: { onSaved?: (place: StoredPlace) => voi
         testID="place-locate"
       />
       <Text variant="small" tone="muted">
-        {t('place.useMyLocationDesc')}
+        {p.lookup === 'osm' ? t('place.useMyLocationDescOsm') : t('place.useMyLocationDesc')}
       </Text>
       {p.locError ? (
         <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
