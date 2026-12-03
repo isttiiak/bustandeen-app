@@ -24,8 +24,10 @@ let state: Proto = {
   layout: 'b',
   frame: 'arch',
   prayerRow: false,
-  simMinutes: 13 * 60,
-  fasting: true,
+  // The real clock: Home shows real times since P3-01. A dev link can still pretend (`t=780`).
+  simMinutes: null,
+  // Off: the website's hero has no suhoor/iftar line; it waits for the fasting tracker and the day's ruling.
+  fasting: false,
   active: true,
   simAt: Date.now(),
 };

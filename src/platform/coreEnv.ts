@@ -1,4 +1,4 @@
-import { configureCore, type CoreEnv } from '@bustandeen/core';
+import { configureCore, type CoreEnv, type ZoneLookup } from '@bustandeen/core';
 
 import { i18n } from '@/lib/i18n';
 import { prefStore } from '@/lib/prefs';
@@ -8,9 +8,9 @@ import { prefStore } from '@/lib/prefs';
 // settings under the website's key names (`bustandeen_day_start_mode`, `bustandeen_calc_method`, the saved
 // place ...) from the same encrypted MMKV store as every other preference.
 //
-// The zone map is not bound yet: no saved place exists in the app, and without one core never needs it (every
-// day is the phone's date, as on the website). The saved-place task brings an on-device zone map; until then
-// the loader refuses and core keeps working without it. The location never leaves the phone (rule 6).
+// The zone map is the website's (`@photostructure/tz-lookup` 11.8.0, D30): pure JavaScript, on the device, so the
+// location never leaves the phone (rule 6). Loaded lazily as on the website; Metro bundles it anyway, but the
+// table is only parsed once a place is saved and core asks for it.
 
 export const appCoreEnv: CoreEnv = {
   kv: {
@@ -21,7 +21,14 @@ export const appCoreEnv: CoreEnv = {
   t: (key, defaultValue, options) => i18n.t(key, { defaultValue, ...options }),
   language: () => i18n.language,
   now: () => new Date(),
-  loadZoneLookup: () => Promise.reject(new Error('No zone map in the app yet (saved place task)')),
+  loadZoneLookup: () =>
+    Promise.resolve().then(() => {
+      // A deferred require, not `import()`: Metro runs a module's code only on its first require, so the
+      // zone table is still parsed only when core first asks for it, and Jest can load it too.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- deferred load, see above
+      const m = require('@photostructure/tz-lookup') as ZoneLookup | { default: ZoneLookup };
+      return typeof m === 'function' ? m : m.default;
+    }),
 };
 
 configureCore(appCoreEnv);

@@ -11,6 +11,7 @@ export function redactText(text: string): string {
       .replace(/Bearer\s+\S+/gi, 'Bearer <token>')
       .replace(/eyJ[\w-]+(?:\.[\w-]*){0,2}/g, '<token>')
       .replace(/[^\s@'"<>/?&=]+@[^\s@'"<>]+\.[a-z]{2,}/gi, '<email>')
+      .replace(/-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+/g, '<coord>')
       .replace(/-?\d{1,3}\.\d{3,}/g, '<coord>')
       // Cycle paths say what they are about even without their values.
       .replace(/\/cycle\b\S*/gi, '/<private>')

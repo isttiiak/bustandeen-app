@@ -1,12 +1,20 @@
 import { arcFraction, arcPoint, labelPoint, skyBody } from '@/features/home/arcGeometry';
 import { segmentFill } from '@/features/home/components/PrayerTimeline';
-import { SAMPLE_DAY } from '@/features/home/schedule';
 
-const at = (id: string) => SAMPLE_DAY.find((p) => p.id === id)!.minutes;
+// A day's prayers in minutes after midnight (Dhaka-like test numbers; the geometry needs no real times).
+const DAY: Record<string, number> = {
+  fajr: 5 * 60 + 2,
+  sunrise: 6 * 60 + 20,
+  dhuhr: 11 * 60 + 52,
+  asr: 15 * 60 + 8,
+  maghrib: 17 * 60 + 26,
+  isha: 18 * 60 + 44,
+};
+const at = (id: string) => DAY[id]!;
 const first = at('fajr');
 const last = at('isha');
 
-describe('sky arc geometry (sample times)', () => {
+describe('sky arc geometry', () => {
   it('maps Fajr to the left end and Isha to the right end', () => {
     expect(arcFraction(first, first, last)).toBe(0);
     expect(arcFraction(last, first, last)).toBe(1);

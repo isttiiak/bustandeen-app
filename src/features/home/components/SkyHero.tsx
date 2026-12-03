@@ -9,12 +9,11 @@ import { Text } from '@/ui/Text';
 
 import { arcFraction, arcPoint, arcSegment, labelPoint, skyBody } from '../arcGeometry';
 import type { HeroInfo } from '../heroInfo';
-import { SAMPLE_DAY, SAMPLE_FORBIDDEN, type PrayerId } from '../schedule';
+import type { HomeDay, PrayerId } from '../schedule';
 import { NextFastRow, StatusPill } from './HeroParts';
 import { Moon, Sun } from './SkyBody';
 
 const ORDER: PrayerId[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-const minutes = (id: PrayerId) => SAMPLE_DAY.find((p) => p.id === id)!.minutes;
 
 const DOT = 22;
 const HIT = 48;
@@ -27,6 +26,7 @@ const BODY = 44;
  * lit in gold, forbidden times are marked in red, and each dot can be ticked right here.
  */
 export function SkyHero({
+  day,
   info,
   nowMinutes,
   window,
@@ -35,6 +35,8 @@ export function SkyHero({
   onToggle,
   row,
 }: {
+  /** The day at the saved place (schedule.ts): prayer and forbidden minutes on the display clock. */
+  day: HomeDay;
   info: HeroInfo;
   nowMinutes: number;
   /** Start and end of the current prayer's time, or null in a forbidden or between-prayers moment. */
@@ -54,6 +56,7 @@ export function SkyHero({
   const ink = theme.color('hero-ink');
   const gold = theme.color('hero-gold');
   const red = theme.color('hero-danger');
+  const minutes = (id: PrayerId) => day.prayers.find((p) => p.id === id)?.minutes ?? 0;
   const first = minutes('fajr');
   const last = minutes('isha');
   const frac = (m: number) => arcFraction(m, first, last);
@@ -106,16 +109,18 @@ export function SkyHero({
                 fill="none"
               />
             ) : null}
-            {SAMPLE_FORBIDDEN.filter(([s, e]) => s >= first && e <= last).map(([s, e]) => (
-              <Path
-                key={s}
-                d={full(frac(s), frac(e))}
-                stroke={red}
-                strokeWidth={5}
-                strokeLinecap="round"
-                fill="none"
-              />
-            ))}
+            {day.forbidden
+              .filter((f) => f.start >= first && f.end <= last)
+              .map((f) => (
+                <Path
+                  key={f.reason}
+                  d={full(frac(f.start), frac(f.end))}
+                  stroke={red}
+                  strokeWidth={5}
+                  strokeLinecap="round"
+                  fill="none"
+                />
+              ))}
             {/* a small fixed tick on the horizon line under each end */}
             <Path
               d={`M ${cx - R - 18} ${cy} L ${cx + R + 18} ${cy}`}
@@ -220,6 +225,11 @@ export function SkyHero({
         <Text variant="small" tone="hero" tabular className="text-center">
           {`${info.countLabel} ${info.countdown}`}
         </Text>
+        {info.extra ? (
+          <Text variant="caption" tone="heroGold" className="text-center">
+            {info.extra}
+          </Text>
+        ) : null}
       </View>
       {row}
       <NextFastRow info={info} />

@@ -1,4 +1,15 @@
-import { useEffect, useState } from 'react';
+import {
+  dismissZoneMismatch,
+  formatTime,
+  placeShortName,
+  placeZone,
+  zoneMismatch,
+} from '@bustandeen/core';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
+
+import { buildHomeDay, type HomeDay } from './schedule';
 
 /** The current time, refreshed every `ms` (a ticking countdown). */
 export function useNow(ms = 1000): Date {
@@ -8,4 +19,60 @@ export function useNow(ms = 1000): Date {
     return () => clearInterval(id);
   }, [ms]);
   return now;
+}
+
+/**
+ * Home's day at the saved place, from core; null with no place (Home then shows the "Set Location" card).
+ * Worked out again each minute, when the place changes, and when the zone map has loaded; the countdowns in
+ * between are plain differences from the second clock.
+ */
+export function useHomeDay(now: Date): HomeDay | null {
+  const place = useSavedPlace();
+  const version = usePlaceVersion();
+  const minute = Math.floor(now.getTime() / 60000);
+  return useMemo(() => {
+    if (!place) return null;
+    try {
+      return buildHomeDay(place.latitude, place.longitude, new Date(minute * 60000));
+    } catch {
+      // A place where the sun does not set or rise (polar days): no times, as the website shows none.
+      return null;
+    }
+    // `minute` stands in for `now` (once a minute is enough for the day); `version` makes it read core again
+    // once the zone map has loaded, which core keeps outside React.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` is the zone map's signal, see above
+  }, [place, minute, version]);
+}
+
+/** "Dhaka" for the saved place, for the chip under the date; null with no place. */
+export function usePlaceLabel(): string | null {
+  const place = useSavedPlace();
+  usePlaceVersion();
+  if (!place) return null;
+  return placeShortName(place, placeZone(place.latitude, place.longitude)) || place.name;
+}
+
+/** The website's zone-mismatch card: the saved place's zone when the phone is on another one and this pair
+ *  was not kept; `keep` remembers the pair (core's dismissZoneMismatch). */
+export function useZoneMismatch(now: Date) {
+  const place = useSavedPlace();
+  const version = usePlaceVersion();
+  const [kept, setKept] = useState(0);
+  const minute = Math.floor(now.getTime() / 60000);
+  const mismatch = useMemo(
+    () => (place ? zoneMismatch(new Date(minute * 60000)) : null),
+    // `kept` and `version` re-read the dismissal and the zone map
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the minute stands in for `now`
+    [place, minute, version, kept]
+  );
+  const keep = useCallback(() => {
+    if (mismatch) dismissZoneMismatch(mismatch.key);
+    setKept((k) => k + 1);
+  }, [mismatch]);
+  if (!mismatch || !place) return null;
+  return {
+    place: placeShortName(place, mismatch.zone) || place.name,
+    time: formatTime(now),
+    keep,
+  };
 }

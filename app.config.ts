@@ -46,11 +46,35 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       // Remove from this list when an app lock arrives.
       'android.permission.USE_BIOMETRIC',
       'android.permission.USE_FINGERPRINT',
+      // Location is approximate and foreground only (D31): expo-location's plugin adds these too.
+      'android.permission.ACCESS_FINE_LOCATION',
+      'android.permission.ACCESS_BACKGROUND_LOCATION',
+      'android.permission.FOREGROUND_SERVICE_LOCATION',
     ],
   },
   plugins: [
     'expo-router',
     'expo-secure-store',
+    // "Use my location": one approximate fix while the app is open (D31). No background location, ever (rule 6).
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission:
+          'Bustandeen uses your location once, on this phone, to work out prayer times for where you are. It is never sent anywhere.',
+        isAndroidBackgroundLocationEnabled: false,
+        isAndroidForegroundServiceEnabled: false,
+        isIosBackgroundLocationEnabled: false,
+        // Never "always": these false values keep the background texts out of Info.plist.
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        motionUsagePermission: false,
+        // Approximate is enough (city level); no request for precise location.
+        locationFullAccuracyPermission: false,
+        isIosReducedAccuracyByDefault: true,
+      },
+    ],
+    // ... and its two background location services are removed from the Android manifest (D31).
+    './plugins/withoutLocationServices',
     '@react-native-firebase/app',
     // English and Bangla: lets Android 13+ list the app in the per-app language settings (task P2-06).
     ['expo-localization', { supportedLocales: { ios: ['en', 'bn'], android: ['en', 'bn'] } }],

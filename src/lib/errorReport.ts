@@ -45,6 +45,8 @@ export function scrubMessage(raw: string): string {
         return m ? m[1]! : '<url>';
       })
       .replace(/[^\s@'"<>]+@[^\s@'"<>]+\.[a-z]{2,}/gi, '<email>')
+      // A coordinate pair even with 2 decimals ("23.81, 90.41": a place saved without a city name).
+      .replace(/-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+/g, '<coord>')
       .replace(/\d{3,}/g, '#')
       .replace(/\s+/g, ' ')
       .trim()
