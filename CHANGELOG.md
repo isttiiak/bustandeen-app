@@ -9,10 +9,12 @@ The app is not released: these are development milestones, not builds for users.
 
 ## [Unreleased]
 
-Core version shipped: none yet.
+Core version shipped: 0.7.0 (web `d346e550`).
 
 ### Added
 
+- `@bustandeen/core` 0.7.0 in the app, synced from the website by script and checked in CI. The Hijri date, the
+  Today's tab and the zikr day now come from core's days; with no saved place they are still the phone's date (D29).
 - A calm error screen when a screen crashes ("Something went wrong", Reload, Go to Home), on every screen so
   the rest of the app stays usable, in English and Bangla. Crash reports are prepared without any personal
   data (D21); release builds send them to the app's own server when one is configured.

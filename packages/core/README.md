@@ -1,0 +1,16 @@
+# @bustandeen/core
+
+Bustandeen's prayer-time, day and fiqh rules, shared by the website and the native app. Being extracted from
+`frontend/src/utils`, one file per pull request, with no change in behaviour.
+
+- **No browser, no React, no phone API.** The host gives storage, translation, language, the clock and the zone
+  map through `configureCore()` (`src/env.ts`).
+- **The website reads `src/`** through an alias (`frontend/coreAlias.ts`). Nothing is installed or built for it on Vercel.
+- **The native app uses `dist/`**, built by `npm run build` and copied by its sync script.
+- **`adhan` is a peer dependency.** The website's copy is the only one in its builds; a test keeps the versions equal.
+- A change to a rule needs its source and a test for the exact case, and a "Rule changes" entry in the changelog.
+
+```bash
+npm ci
+npm run typecheck && npm test && npm run build
+```

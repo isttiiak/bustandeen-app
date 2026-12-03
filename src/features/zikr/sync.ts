@@ -17,9 +17,8 @@ import { createZikrSyncer } from './syncer';
 
 // Connects zikr to the server.
 //
-// TODO(core): development builds only. CLAUDE.md rule 5 wants the counter day sent to the server to come
-// from core, which is not in the app yet (P1, P2-08). `zikrToday()` equals it only for
-// someone with no saved place, so a release build must not send counts with it.
+// Development builds only (D27). `zikrToday()` is now core's counter day (P2-08, D29); turning sync on for
+// release builds is the owner's call.
 const SYNC_ENABLED = __DEV__;
 
 /** Web `FLUSH_DELAY`. */
