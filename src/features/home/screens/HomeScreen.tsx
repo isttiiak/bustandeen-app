@@ -24,7 +24,7 @@ import { SetPlaceCard, ZoneMismatchCard } from '../components/PlaceCards';
 import { heroInfo } from '../heroInfo';
 import { useHomeDay, useNow, usePlaceLabel, useZoneMismatch } from '../hooks';
 import { applySim, setProto, useProto } from '../proto';
-import { type PrayerId } from '../schedule';
+import { nextRowId, type PrayerId } from '../schedule';
 import { verseOfDay } from '../verses';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '@bustandeen/core';
@@ -322,7 +322,7 @@ function HomeBody({ active }: { active: boolean }) {
         onClose={() => setSheet(null)}
         prayers={prayers}
         clock={clock}
-        nextId={info?.next.id ?? 'fajr'}
+        nextId={day ? nextRowId(day) : null}
       />
       <TrackerSheet
         visible={sheet === 'tracker'}
@@ -331,7 +331,7 @@ function HomeBody({ active }: { active: boolean }) {
         clock={clock}
         done={done}
         onToggle={toggle}
-        nextId={info?.next.id ?? 'fajr'}
+        nextId={day ? nextRowId(day) : null}
       />
       <FastingSheet
         visible={sheet === 'fasting'}

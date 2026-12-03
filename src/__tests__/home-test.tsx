@@ -10,6 +10,7 @@ import {
   currentStart,
   fastingMark,
   formatCountdown,
+  nextRowId,
   type HomeDay,
 } from '@/features/home/schedule';
 import { clearPlace, savePlace } from '@/features/place/store';
@@ -121,6 +122,16 @@ describe("Home's day against core's recorded answers (fiqh-adjacent, rule 4)", (
     const mark = fastingMark(day, night);
     expect(mark?.kind).toBe('suhoor');
     expect(placeYmd(DHAKA.latitude, DHAKA.longitude, mark!.at)).toBe('2026-12-22');
+  });
+
+  it('the times sheet marks the next prayer by its time: none after ʿIshāʾ begins or after midnight', () => {
+    const at = (h: number, m = 0) =>
+      nextRowId(buildHomeDay(DHAKA.latitude, DHAKA.longitude, dhakaAt(h, m)));
+    expect(at(16)).toBe('maghrib');
+    expect(at(5, 30)).toBe('dhuhr'); // in Fajr: the list is today's
+    expect(at(5, 0)).toBeNull(); // before Fajr 05:15 the list is still last evening's: its Fajr has passed
+    expect(at(20)).toBeNull(); // next is tomorrow's Fajr, not in the list
+    expect(at(25, 30)).toBeNull(); // 01:30: the list is last evening's; its Fajr has passed
   });
 
   it("shows times as the website does (core's formatTime)", () => {

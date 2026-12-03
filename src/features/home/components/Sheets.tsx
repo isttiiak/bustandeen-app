@@ -21,7 +21,8 @@ export function TimesSheet({
   prayers: readonly DayPrayer[];
   /** A time as the website shows it (core's formatTime, on the place's clock when it differs). */
   clock: (d: Date) => string;
-  nextId: PrayerId;
+  /** The row that is the next prayer, or null when the next one is not in this list (tomorrow's Fajr). */
+  nextId: PrayerId | null;
 }) {
   const { t } = useTranslation();
   return (
@@ -67,7 +68,8 @@ export function TrackerSheet({
   clock: (d: Date) => string;
   done: Record<string, boolean>;
   onToggle: (id: PrayerId) => void;
-  nextId: PrayerId;
+  /** The row that is the next prayer, or null when the next one is not in this list (tomorrow's Fajr). */
+  nextId: PrayerId | null;
 }) {
   const { t } = useTranslation();
   return (

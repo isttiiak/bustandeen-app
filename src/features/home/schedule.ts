@@ -124,6 +124,14 @@ export function currentStart(day: HomeDay, id: PrayerId, now: Date): Date | null
   return guess <= t ? new Date(guess) : null;
 }
 
+/** The listed row that IS core's next prayer: same instant, not just the same name. After ʿIshāʾ begins (and
+ *  after midnight, when the list is still last evening's prayer date) the next Fajr is tomorrow's, which the list
+ *  does not show, so no row is the next one. Within a minute, as the website compares widget times. */
+export function nextRowId(day: HomeDay): PrayerId | null {
+  const next = day.widget.nextMandatoryTime.getTime();
+  return day.prayers.find((p) => Math.abs(p.at.getTime() - next) < 60_000)?.id ?? null;
+}
+
 export type FastingMark = { kind: 'suhoor' | 'iftar'; at: Date; msLeft: number };
 
 /** Suhoor ends at core's `sehri` of the fast date, the fast ends at its Maghrib; nothing after Maghrib. */
