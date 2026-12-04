@@ -1,29 +1,98 @@
 // The country whose moon-sighting records apply when the Hijri date is on
 // Automatic (T4.1). On-device: nothing about the user is sent. Moved from the
-// website's frontend/src/utils/hijriCountry.ts in core 0.10.0, rule unchanged.
+// website's frontend/src/utils/hijriCountry.ts in core 0.10.0.
+//
+// Since 0.11.0 the name-to-code map is a static table, not the engine's region
+// names (Intl.DisplayNames): Hermes has none, so the app mapped no name at all,
+// and Node named the reserved code UK "United Kingdom" over GB. Records use ISO
+// 3166-1 codes (the admin form asks for "ISO, e.g. BD"), so the UK is GB, as
+// the zone fallback already said.
 import { regionCountry } from './prayerSettings.js';
+/** The profile's country list (the website's Country select, the only place a
+ * user picks one), English name → ISO 3166-1 alpha-2 code. The website builds
+ * its select and flags from this table, so a name it saves always maps. */
+export const PROFILE_COUNTRY_CODES = {
+    Afghanistan: 'AF',
+    Algeria: 'DZ',
+    Australia: 'AU',
+    Azerbaijan: 'AZ',
+    Bangladesh: 'BD',
+    Belgium: 'BE',
+    'Bosnia and Herzegovina': 'BA',
+    Brazil: 'BR',
+    Brunei: 'BN',
+    Canada: 'CA',
+    China: 'CN',
+    Egypt: 'EG',
+    France: 'FR',
+    Germany: 'DE',
+    Ghana: 'GH',
+    India: 'IN',
+    Indonesia: 'ID',
+    Iran: 'IR',
+    Iraq: 'IQ',
+    Jordan: 'JO',
+    Kazakhstan: 'KZ',
+    Kenya: 'KE',
+    Kuwait: 'KW',
+    Kyrgyzstan: 'KG',
+    Lebanon: 'LB',
+    Libya: 'LY',
+    Malaysia: 'MY',
+    Maldives: 'MV',
+    Mali: 'ML',
+    Mauritania: 'MR',
+    Morocco: 'MA',
+    Netherlands: 'NL',
+    Niger: 'NE',
+    Nigeria: 'NG',
+    Oman: 'OM',
+    Pakistan: 'PK',
+    Palestine: 'PS',
+    Philippines: 'PH',
+    Qatar: 'QA',
+    Russia: 'RU',
+    'Saudi Arabia': 'SA',
+    Senegal: 'SN',
+    'Sierra Leone': 'SL',
+    Somalia: 'SO',
+    'South Africa': 'ZA',
+    Spain: 'ES',
+    Sudan: 'SD',
+    Syria: 'SY',
+    Tajikistan: 'TJ',
+    Tanzania: 'TZ',
+    Tunisia: 'TN',
+    Turkey: 'TR',
+    Turkmenistan: 'TM',
+    Uganda: 'UG',
+    'United Arab Emirates': 'AE',
+    'United Kingdom': 'GB',
+    'United States': 'US',
+    Uzbekistan: 'UZ',
+    Yemen: 'YE',
+};
+/** Other spellings of the same countries a profile can hold without the select:
+ * the website pre-fills an empty profile from the saved place's name ("City,
+ * Country"), whose country is the browser's English region name. Those differ
+ * from the list for three of its countries. */
+const OTHER_NAMES = {
+    'Bosnia & Herzegovina': 'BA',
+    'Palestinian Territories': 'PS',
+    Türkiye: 'TR',
+};
 let nameToCode = null;
-/** ISO code for an English country name from the profile (e.g. "Bangladesh"
- * → "BD"), built once from the engine's own region names (Intl). */
+/** ISO code for an English country name from the profile (e.g. "Bangladesh" →
+ * "BD"), case and space insensitive; null for a name outside the table. The
+ * same answer on every engine: no Intl. */
 export function countryCodeFromName(name) {
     if (!name)
         return null;
     if (!nameToCode) {
         nameToCode = new Map();
-        try {
-            const names = new Intl.DisplayNames(['en'], { type: 'region' });
-            const A = 65;
-            for (let i = 0; i < 26; i++) {
-                for (let j = 0; j < 26; j++) {
-                    const code = String.fromCharCode(A + i, A + j);
-                    const n = names.of(code);
-                    if (n && n !== code)
-                        nameToCode.set(n.toLowerCase(), code);
-                }
-            }
-        }
-        catch {
-            // No Intl.DisplayNames: the time zone fallback still works
+        for (const table of [PROFILE_COUNTRY_CODES, OTHER_NAMES]) {
+            for (const [n, code] of Object.entries(table))
+                nameToCode.set(n.toLowerCase(), code);
         }
     }
     return nameToCode.get(name.trim().toLowerCase()) ?? null;

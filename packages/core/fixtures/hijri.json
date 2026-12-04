@@ -1,5 +1,5 @@
 {
-  "about": "Golden vectors for the Hijri date (@bustandeen/core hijriOffset.ts and hijriCountry.ts), recorded from the website v5.202.1 on Node in Asia/Dhaka. resolve: days = [day, hijriYear, hijriMonth, hijriDay, offset, source, record id] from resolveHijriDay({manual, userOffset, country, records, day}). country: [profile country, autoHijriCountry] with no saved place on a phone in Asia/Dhaka. today: rows = [instant ms, Islamic day, hijriYear, hijriMonth, hijriDay, offset, source, record id] for the place saved (or none) at that instant, from resolveHijriToday. Records are fixtures, not real committee decisions.",
+  "about": "Golden vectors for the Hijri date (@bustandeen/core hijriOffset.ts and hijriCountry.ts), recorded from the website v5.202.1 on Node in Asia/Dhaka (country: v5.202.3, core 0.11.0). resolve: days = [day, hijriYear, hijriMonth, hijriDay, offset, source, record id] from resolveHijriDay({manual, userOffset, country, records, day}). country: [profile country, autoHijriCountry] with no saved place on a phone in Asia/Dhaka. today: rows = [instant ms, Islamic day, hijriYear, hijriMonth, hijriDay, offset, source, record id] for the place saved (or none) at that instant, from resolveHijriToday. Records are fixtures, not real committee decisions.",
   "zone": "Asia/Dhaka",
   "resolve": [
     {
@@ -3272,11 +3272,18 @@
     ["Bangladesh", "BD"],
     [" bangladesh ", "BD"],
     ["BANGLADESH", "BD"],
-    ["United Kingdom", "UK"],
+    ["United Kingdom", "GB"],
     ["Saudi Arabia", "SA"],
     ["Pakistan", "PK"],
     ["Malaysia", "MY"],
     ["United States", "US"],
+    ["Bosnia and Herzegovina", "BA"],
+    ["Palestine", "PS"],
+    ["Turkey", "TR"],
+    ["United Arab Emirates", "AE"],
+    ["Bosnia & Herzegovina", "BA"],
+    ["Palestinian Territories", "PS"],
+    ["Türkiye", "TR"],
     ["Narnia", "BD"],
     ["", "BD"],
     [null, "BD"]

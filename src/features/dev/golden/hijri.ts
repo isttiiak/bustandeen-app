@@ -80,7 +80,7 @@ export function replayResolve(f: HijriFixture = hijriFixture): GoldenPart {
   return { part: 'resolve', checked, skipped: null, diffs: withCount(diffs, count.n) };
 }
 
-/** Profile country names (Intl.DisplayNames). Cases that fall back to the phone's zone run only in the recorded
+/** Profile country names (core's static table since 0.11.0, so Hermes needs no Intl.DisplayNames). Cases that fall back to the phone's zone run only in the recorded
  *  zone, since the answer is the zone's country. */
 export function replayCountry(f: HijriFixture = hijriFixture): GoldenPart {
   const diffs: string[] = [];

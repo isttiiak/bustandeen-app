@@ -3,6 +3,27 @@
 Core has its own version. A change in a rule's result is at least a minor version and is listed under
 "Rule changes" with its source.
 
+## 0.11.0
+
+### Rule changes
+
+- `countryCodeFromName` (and so `autoHijriCountry`, the country whose moon-sighting records apply on Automatic) maps a
+  profile country name from a static table, `PROFILE_COUNTRY_CODES` (the website's 59-country profile list, now
+  exported from core and used by the website's Country select and flags), plus the browser's spelling of three of them
+  ("Bosnia & Herzegovina", "Palestinian Territories", "Türkiye") that a pre-filled profile can hold. It no longer reads
+  `Intl.DisplayNames`. Cause: on Hermes (the native app) there is no `Intl.DisplayNames`, so no name mapped and every
+  profile country fell back to the zone (5 of the 11 recorded `country` answers were BD); on Node the reserved code
+  `UK` named "United Kingdom" over `GB`, while the zone fallback (`Europe/London`) gave `GB`.
+- "United Kingdom" is now `GB` (was `UK` on Node), the ISO 3166-1 code moon-sighting records use (the admin form asks
+  for "ISO, e.g. BD"; the zone fallback already gave `GB`). A UK committee's records must be stored as `GB`.
+- "Bosnia and Herzegovina", "Palestine" and "Turkey", names from the profile list that Node's ICU spells otherwise,
+  now map to BA, PS and TR (before: no match, so the zone's country).
+- A name outside the table (only possible for an account pre-filled from a saved place in another country) no longer
+  maps through Intl: it falls back to the saved place's zone, which is where the name came from.
+- `fixtures/hijri.json`: the `country` part is rerecorded (website v5.202.3) with seven more names; only "United
+  Kingdom" changed. Every `resolve` and `today` answer is identical. A test replays the names with
+  `Intl.DisplayNames` removed and gets the same answers.
+
 ## 0.10.0
 
 - The Hijri date moved from the website, rule unchanged: `hijriOffset.ts` (`MoonSightingRecord`, `HijriYmd`,
