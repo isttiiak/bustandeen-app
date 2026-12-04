@@ -115,6 +115,7 @@
     "enablePrayerTimes": "নামাযের সময় চালু করুন",
     "enablePrayerTimesDetail": "আপনার অবস্থান শেয়ার করুন এবং এখানে নামাযের সময় দেখুন",
     "placeClock": "{{place}}-এর সময়",
+    "timeNow": "এখন সময়",
     "zoneMismatchTitle": "আপনার ফোনের সময় অঞ্চল আলাদা",
     "zoneMismatchDesc": "সালাতের সময় ও আজকের তারিখ {{place}} অনুযায়ী, সেখানে এখন {{time}}। সফরে থাকলে এখন যেখানে আছেন সেটিকে অবস্থান হিসেবে দিন।",
     "zoneMismatchKeep": "{{place}} রাখুন",

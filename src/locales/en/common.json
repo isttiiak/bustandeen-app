@@ -115,6 +115,7 @@
     "enablePrayerTimes": "Enable Prayer Times",
     "enablePrayerTimesDetail": "Tap to share your location and see live prayer times here",
     "placeClock": "{{place}} time",
+    "timeNow": "Time now",
     "zoneMismatchTitle": "Your phone is on a different time zone",
     "zoneMismatchDesc": "Prayer times and today's date follow {{place}}, where it is {{time}} now. Travelling? Set your location to where you are.",
     "zoneMismatchKeep": "Keep {{place}}",

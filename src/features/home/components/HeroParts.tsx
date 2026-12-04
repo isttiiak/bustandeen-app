@@ -19,6 +19,16 @@ export function StatusPill({ info }: { info: HeroInfo }) {
   );
 }
 
+/** The time now, small, between the pill and the prayer name (P3-03). Part of the hero's one spoken sentence, so
+ *  it is not announced on its own every minute. */
+export function HeroClock({ info }: { info: HeroInfo }) {
+  return (
+    <Text variant="small" tone="hero" weight="medium" tabular className="text-center opacity-80">
+      {info.clock}
+    </Text>
+  );
+}
+
 /** Next prayer on the left; iftar or suhoor on the right when the user is fasting. Both columns have
  *  the same shape: a small label, the time big, and (fasting only) how long is left. */
 export function NextFastRow({ info }: { info: HeroInfo }) {
@@ -66,6 +76,7 @@ export function ArchInfo({
   return (
     <View className="items-center gap-1" accessible accessibilityLabel={info.spoken}>
       <StatusPill info={info} />
+      <HeroClock info={info} />
       <Text variant={wide ? 'display' : 'h1'} tone="hero" className="mt-1 text-center">
         {info.title}
       </Text>

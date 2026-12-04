@@ -355,6 +355,38 @@ describe('Home screen', () => {
     expect(screen.queryByText('Your phone is on a different time zone')).toBeNull();
   });
 
+  it('shows the time now between the pill and the prayer name, in both layouts (P3-03)', async () => {
+    await atClock(16, 5);
+    const now = formatTime(dhakaAt(16, 5));
+    for (const layout of ['a', 'b'] as const) {
+      setProto({ layout });
+      const r = await renderHome();
+      expect(screen.getByText(now)).toBeOnTheScreen();
+      // One spoken sentence, time first, then the pill and the name: not announced on its own every minute.
+      expect(
+        screen.getByLabelText(new RegExp(`^Time now ${now}\\. Current prayer: Asr\\.`))
+      ).toBeOnTheScreen();
+      await r.unmount();
+    }
+  });
+
+  it("the time now is the place's clock when the phone is on another zone, and in Bangla digits", async () => {
+    await atClock(16, 5); // 10:05 in London
+    savePlace(LONDON);
+    await loadZoneLookup();
+    const first = await renderHome();
+    expect(screen.getByText(formatTime(dhakaAt(16, 5)))).toBeOnTheScreen();
+    expect(formatTime(dhakaAt(16, 5))).toMatch(/^0?10:05\sAM$/);
+    await first.unmount();
+    clearPlace();
+    savePlace(DHAKA);
+    await act(async () => setLang('bn'));
+    await renderHome();
+    expect(screen.getByText(digits(formatTime(dhakaAt(16, 5)), 'bn'))).toBeOnTheScreen();
+    expect(digits(formatTime(dhakaAt(16, 5)), 'bn')).toMatch(/০৪:০৫|৪:০৫/);
+    await act(async () => setLang('en'));
+  });
+
   it('names each forbidden time: sun at its peak, sunset', async () => {
     await atClock(11, 50);
     const first = await renderHome();
