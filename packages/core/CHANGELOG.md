@@ -3,6 +3,38 @@
 Core has its own version. A change in a rule's result is at least a minor version and is listed under
 "Rule changes" with its source.
 
+## 0.9.0
+
+- `getNight(times, place?, now?)` (`prayerTimes.ts`): the night, from the ʿIshāʾ that opens it to the Fajr that closes
+  it, with its middle (the Islamic midnight) and the start of its last third (Tahajjud). No rule changed: the night is
+  still ʿIshāʾ to Fajr. Before 0.9.0 four copies of this math took last night's ʿIshāʾ as today's - 24 h and
+  tomorrow's Fajr as today's + 24 h; with a place, `getNight` reads them from the place's real yesterday and
+  tomorrow (`calcPrayerTimesForDay`).
+- `getCurrentNaflWindow`, `getPrayerEndTime`, `getIshaPhase`, `getMandatoryWidget` and `getCurrentAndNextPrayer` take
+  an optional trailing `place` and use `getNight`; `dayTimeline` uses it too. Without a place every answer is exactly
+  as in 0.8.0 (released apps call without one). With a place, Home's Tahajjud window and Islamic midnight now always
+  equal the Prayer Times timeline's: in 0.8.0 they differed before Fajr, since the timeline already used the real
+  yesterday, by up to 40 s (Tahajjud) and 60 s (midnight) in Dhaka and London, and at the equinox 100 s and 150 s in
+  Reykjavik and 200 s (Tahajjud) in Tromso.
+- Measured size of the dropped shortcut (real day minus ±24 h), recorded in `tests/night.recorded.json` and
+  `tests/dayTimeline.recorded.json`: up to 1 min in Dhaka in summer and winter and 2 min at the March equinox; London
+  1 min in June and December, 2 to 3 min in late March and October; Reykjavik 1 min at the solstices, 5 min at the
+  equinox; Tromso 1 min in December, 9 to 11 min at the equinox (no ʿIshāʾ or Fajr at all in June). The Islamic
+  midnight moves by half of it, the start of the last third by a third (before Fajr) or two thirds (after Fajr), the
+  end of the night by all of it. Every changed answer is listed in `tests/night.test.ts`.
+- `getForbiddenWindows`'s comment now says what the code does: the third window is the 17 minutes before sunset, not
+  ʿAṣr to Maghrib (comment only).
+
+## 0.8.0
+
+- `dayTimeline(times, place, now)` (`dayTimeline.ts`): the Prayer Times page's day timeline, moved from the website's
+  `frontend/src/components/prayerTimes/timeline.ts`. No rule change. It gives the five prayers (with ʿIshāʾ's best end,
+  the Islamic midnight, and before Fajr its final end), the three forbidden windows, sunset, and the Ishrāq/Ḍuḥā,
+  Awwābīn and Tahajjud windows as dated entries with a stable `id` and `kind`, sorted by time, and no display strings:
+  each host keeps its own words, keyed by id. Before Fajr the night that is ending is used, with ʿIshāʾ from yesterday's
+  place day. The forbidden windows are taken from `getForbiddenWindows`, so Home and the timeline cannot differ (they
+  already agreed to the millisecond). Every answer is recorded in `tests/dayTimeline.recorded.json`.
+
 ## 0.7.0
 
 - The five days and the tracking day moved from the website, rules unchanged: `dayModel.ts` (prayer date, open

@@ -1,3 +1,4 @@
+import { type SavedPlace } from './placeClock.js';
 import { type CalculationMethodId } from './prayerSettings.js';
 export type PrayerKey = 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 export interface PrayerTimesResult {
@@ -49,7 +50,7 @@ export declare function getIstiwaStart(times: PrayerTimesResult): Date;
  * Returns the three makrooh (forbidden) prayer windows for the day.
  * 1. Around sunrise: from sunrise until 20 minutes after
  * 2. Solar zenith (istiwa): from 10 minutes before Dhuhr until Dhuhr begins
- * 3. After Asr: from Asr until Maghrib
+ * 3. At sunset: the 17 minutes before sunset, until sunset
  */
 export declare function getForbiddenWindows(times: PrayerTimesResult): ForbiddenWindow[];
 /**
@@ -61,6 +62,29 @@ export declare function formatTime(date: Date): string;
 /** Translate a salat/nafl id (or English display name, via lookup) through
  * the `salatNames.*` namespace, falling back to the given English text. */
 export declare function translateSalatName(idOrName: string, fallback: string, t: (key: string, fallback: string) => string): string;
+/** The night: from the ʿIshāʾ that opens it to the Fajr that closes it. */
+export interface Night {
+    /** The ʿIshāʾ that opened the night. */
+    start: Date;
+    /** The Fajr that closes it. */
+    end: Date;
+    /** The Islamic midnight, halfway from `start` to `end`: the end of ʿIshāʾ's preferred time. */
+    middle: Date;
+    /** Two thirds of the way from `start` to `end`: the start of the last third, the Tahajjud window. */
+    lastThirdStart: Date;
+}
+/**
+ * The night at the instant `now`, for `times` (the place's day): before that day's Fajr, the night that is ending
+ * (yesterday's ʿIshāʾ to today's Fajr); from Fajr on, and when `now` is left out, tonight's (today's ʿIshāʾ to
+ * tomorrow's Fajr). The night is ʿIshāʾ to Fajr: no rule changed here, every screen just reads it from this one place.
+ *
+ * With the saved `place`, yesterday's ʿIshāʾ and tomorrow's Fajr are the real times of the place's neighbouring days
+ * (the day of `times` is the day its Ẓuhr falls on at the place, as in `calcPrayerTimesForDay`). Without a place
+ * they are today's ʿIshāʾ - 24 h and today's Fajr + 24 h, the answers core gave before 0.9.0 (released apps still
+ * call the functions below without a place). The two differ by how far ʿIshāʾ or Fajr moves in a day: seconds in
+ * Dhaka, up to about a minute on a clock-change night, more far north (core CHANGELOG 0.9.0).
+ */
+export declare function getNight(times: PrayerTimesResult, place?: SavedPlace | null, now?: Date): Night;
 export interface NaflWindow {
     id: string;
     name: string;
@@ -71,14 +95,17 @@ export interface NaflWindow {
 /**
  * Returns the currently active nafl (voluntary) prayer window, if any.
  * Windows (non-overlapping, in daily order):
- *  1. Tahajjud — last third of night until Fajr
+ *  1. Tahajjud — last third of night until Fajr (`getNight`)
  *  2. Ishraq   — 20–45 min after sunrise
  *  3. Dhuha    — 45 min after sunrise until the Istiwa' window (10 min before Dhuhr)
  *  4. Awabeen  — after Maghrib until Isha
+ *
+ * `place` (the saved place, optional): the night from the place's real neighbouring days; without it, ±24 h.
  */
-export declare function getCurrentNaflWindow(times: PrayerTimesResult, now?: Date): NaflWindow | null;
-/** End time of each mandatory prayer period */
-export declare function getPrayerEndTime(prayer: PrayerKey, times: PrayerTimesResult): Date;
+export declare function getCurrentNaflWindow(times: PrayerTimesResult, now?: Date, place?: SavedPlace | null): NaflWindow | null;
+/** End time of each mandatory prayer period. ʿIshāʾ: its preferred end, the middle of tonight (`getNight`, with the
+ * saved `place` when given). */
+export declare function getPrayerEndTime(prayer: PrayerKey, times: PrayerTimesResult, place?: SavedPlace | null): Date;
 export interface IshaPhase {
     /** True before Islamic midnight: the preferred (ikhtiyārī) time. */
     best: boolean;
@@ -89,11 +116,11 @@ export interface IshaPhase {
  * Where we are inside ʿIshāʾ. Its preferred time runs to the middle of the
  * night (Sahih Muslim 612a/612d, ʿAbdullāh ibn ʿAmr: "the time of ʿIshāʾ is
  * up to the middle of the night"), the midpoint between ʿIshāʾ and the next
- * Fajr, as `getPrayerEndTime('isha')` computes it; after that it is still
+ * Fajr (`getNight`, with the saved `place` when given); after that it is still
  * ʿIshāʾ until Fajr. Works on both sides of civil midnight: before today's
  * Fajr the night began with yesterday's ʿIshāʾ.
  */
-export declare function getIshaPhase(times: PrayerTimesResult, now: Date): IshaPhase;
+export declare function getIshaPhase(times: PrayerTimesResult, now: Date, place?: SavedPlace | null): IshaPhase;
 export interface MandatoryWidgetData {
     forbiddenWindow: ForbiddenWindow | null;
     currentMandatory: PrayerKey | null;
@@ -107,10 +134,12 @@ export interface MandatoryWidgetData {
     nextMm: number;
     nextSs: number;
 }
-/** All data needed by the compact prayer widget on the Home page */
-export declare function getMandatoryWidget(times: PrayerTimesResult, now?: Date): MandatoryWidgetData;
-/** Returns the current prayer period and the next upcoming prayer */
-export declare function getCurrentAndNextPrayer(times: PrayerTimesResult, now?: Date): {
+/** All data needed by the compact prayer widget on the Home page. `place` (the saved place, optional): the night
+ * from the place's real neighbouring days (`getNight`); without it, ±24 h. */
+export declare function getMandatoryWidget(times: PrayerTimesResult, now?: Date, place?: SavedPlace | null): MandatoryWidgetData;
+/** Returns the current prayer period and the next upcoming prayer. `place` (the saved place, optional): tomorrow's
+ * Fajr and last night's ʿIshāʾ from the place's real days (`getNight`); without it, ±24 h. */
+export declare function getCurrentAndNextPrayer(times: PrayerTimesResult, now?: Date, place?: SavedPlace | null): {
     current: PrayerKey;
     next: PrayerKey;
     nextTime: Date;

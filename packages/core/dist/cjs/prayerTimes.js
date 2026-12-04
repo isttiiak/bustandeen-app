@@ -41,6 +41,7 @@ exports.getIstiwaStart = getIstiwaStart;
 exports.getForbiddenWindows = getForbiddenWindows;
 exports.formatTime = formatTime;
 exports.translateSalatName = translateSalatName;
+exports.getNight = getNight;
 exports.getCurrentNaflWindow = getCurrentNaflWindow;
 exports.getPrayerEndTime = getPrayerEndTime;
 exports.getIshaPhase = getIshaPhase;
@@ -156,7 +157,7 @@ function getIstiwaStart(times) {
  * Returns the three makrooh (forbidden) prayer windows for the day.
  * 1. Around sunrise: from sunrise until 20 minutes after
  * 2. Solar zenith (istiwa): from 10 minutes before Dhuhr until Dhuhr begins
- * 3. After Asr: from Asr until Maghrib
+ * 3. At sunset: the 17 minutes before sunset, until sunset
  */
 function getForbiddenWindows(times) {
     const MIN = 60000;
@@ -219,42 +220,63 @@ function translateSalatName(idOrName, fallback, t) {
     const key = SALAT_NAME_TO_KEY[idOrName] ?? idOrName;
     return t(`salatNames.${key}`, fallback);
 }
+const DAY_MS = 86400000;
+function nightBetween(start, end) {
+    return {
+        start: new Date(start),
+        end: new Date(end),
+        middle: new Date((start + end) / 2),
+        lastThirdStart: new Date(start + ((end - start) * 2) / 3),
+    };
+}
+/**
+ * The night at the instant `now`, for `times` (the place's day): before that day's Fajr, the night that is ending
+ * (yesterday's ʿIshāʾ to today's Fajr); from Fajr on, and when `now` is left out, tonight's (today's ʿIshāʾ to
+ * tomorrow's Fajr). The night is ʿIshāʾ to Fajr: no rule changed here, every screen just reads it from this one place.
+ *
+ * With the saved `place`, yesterday's ʿIshāʾ and tomorrow's Fajr are the real times of the place's neighbouring days
+ * (the day of `times` is the day its Ẓuhr falls on at the place, as in `calcPrayerTimesForDay`). Without a place
+ * they are today's ʿIshāʾ - 24 h and today's Fajr + 24 h, the answers core gave before 0.9.0 (released apps still
+ * call the functions below without a place). The two differ by how far ʿIshāʾ or Fajr moves in a day: seconds in
+ * Dhaka, up to about a minute on a clock-change night, more far north (core CHANGELOG 0.9.0).
+ */
+function getNight(times, place, now) {
+    const beforeFajr = now !== undefined && now < times.fajr;
+    if (!place) {
+        return beforeFajr
+            ? nightBetween(times.isha.getTime() - DAY_MS, times.fajr.getTime())
+            : nightBetween(times.isha.getTime(), times.fajr.getTime() + DAY_MS);
+    }
+    const { latitude: lat, longitude: lng } = place;
+    const day = (0, placeClock_js_1.placeYmd)(lat, lng, times.dhuhr);
+    return beforeFajr
+        ? nightBetween(calcPrayerTimesForDay(lat, lng, (0, placeClock_js_1.addDaysYmd)(day, -1)).isha.getTime(), times.fajr.getTime())
+        : nightBetween(times.isha.getTime(), calcPrayerTimesForDay(lat, lng, (0, placeClock_js_1.addDaysYmd)(day, 1)).fajr.getTime());
+}
 /**
  * Returns the currently active nafl (voluntary) prayer window, if any.
  * Windows (non-overlapping, in daily order):
- *  1. Tahajjud — last third of night until Fajr
+ *  1. Tahajjud — last third of night until Fajr (`getNight`)
  *  2. Ishraq   — 20–45 min after sunrise
  *  3. Dhuha    — 45 min after sunrise until the Istiwa' window (10 min before Dhuhr)
  *  4. Awabeen  — after Maghrib until Isha
+ *
+ * `place` (the saved place, optional): the night from the place's real neighbouring days; without it, ±24 h.
  */
-function getCurrentNaflWindow(times, now = new Date()) {
+function getCurrentNaflWindow(times, now = new Date(), place) {
     const MIN = 60000;
-    const { fajr, sunrise, maghrib, isha } = times;
+    const { sunrise, maghrib, isha } = times;
     // ── Tahajjud: last third of night → Fajr ───────────────────────────────────
-    if (now < fajr) {
-        // Early morning (after midnight, before Fajr): use last night's Tahajjud window.
-        // Approximate yesterday's Isha as today's Isha −24 h (shifts <2 min/day — acceptable).
-        const prevIsha = new Date(isha.getTime() - 86400000);
-        const nightDuration = fajr.getTime() - prevIsha.getTime();
-        const tahajjudStart = new Date(prevIsha.getTime() + (2 / 3) * nightDuration);
-        if (now >= tahajjudStart) {
-            return { id: 'tahajjud', name: 'Tahajjud', icon: '🌙', start: tahajjudStart, end: fajr };
-        }
-    }
-    else {
-        // After Fajr: check tonight's upcoming Tahajjud (starts after tonight's Isha)
-        const nextDayFajr = new Date(fajr.getTime() + 86400000);
-        const nightDuration = nextDayFajr.getTime() - isha.getTime();
-        const tahajjudStart = new Date(isha.getTime() + (2 / 3) * nightDuration);
-        if (now >= tahajjudStart) {
-            return {
-                id: 'tahajjud',
-                name: 'Tahajjud',
-                icon: '🌙',
-                start: tahajjudStart,
-                end: nextDayFajr,
-            };
-        }
+    // Before Fajr: the night that is ending; after Fajr: tonight's, which starts after tonight's ʿIshāʾ.
+    const night = getNight(times, place, now);
+    if (now >= night.lastThirdStart) {
+        return {
+            id: 'tahajjud',
+            name: 'Tahajjud',
+            icon: '🌙',
+            start: night.lastThirdStart,
+            end: night.end,
+        };
     }
     // Ishraq: 20–45 min after sunrise
     const ishraakStart = new Date(sunrise.getTime() + 20 * MIN);
@@ -276,8 +298,9 @@ function getCurrentNaflWindow(times, now = new Date()) {
     return null;
 }
 // ── Mandatory prayer widget helpers ─────────────────────────────────────────
-/** End time of each mandatory prayer period */
-function getPrayerEndTime(prayer, times) {
+/** End time of each mandatory prayer period. ʿIshāʾ: its preferred end, the middle of tonight (`getNight`, with the
+ * saved `place` when given). */
+function getPrayerEndTime(prayer, times, place) {
     const MIN = 60000;
     switch (prayer) {
         case 'fajr':
@@ -288,11 +311,9 @@ function getPrayerEndTime(prayer, times) {
             return new Date(times.sunset.getTime() - 17 * MIN);
         case 'maghrib':
             return times.isha;
-        case 'isha': {
-            const nextFajr = new Date(times.fajr.getTime() + 86400000);
+        case 'isha':
             // Best to complete before midnight (midpoint between Isha & next Fajr)
-            return new Date((times.isha.getTime() + nextFajr.getTime()) / 2);
-        }
+            return getNight(times, place).middle;
         default:
             return times.fajr;
     }
@@ -301,32 +322,26 @@ function getPrayerEndTime(prayer, times) {
  * Where we are inside ʿIshāʾ. Its preferred time runs to the middle of the
  * night (Sahih Muslim 612a/612d, ʿAbdullāh ibn ʿAmr: "the time of ʿIshāʾ is
  * up to the middle of the night"), the midpoint between ʿIshāʾ and the next
- * Fajr, as `getPrayerEndTime('isha')` computes it; after that it is still
+ * Fajr (`getNight`, with the saved `place` when given); after that it is still
  * ʿIshāʾ until Fajr. Works on both sides of civil midnight: before today's
  * Fajr the night began with yesterday's ʿIshāʾ.
  */
-function getIshaPhase(times, now) {
-    const DAY = 86400000;
-    const [start, fajr] = now < times.fajr
-        ? [times.isha.getTime() - DAY, times.fajr.getTime()]
-        : [times.isha.getTime(), times.fajr.getTime() + DAY];
-    const midnight = (start + fajr) / 2;
-    return now.getTime() < midnight
-        ? { best: true, end: new Date(midnight) }
-        : { best: false, end: new Date(fajr) };
+function getIshaPhase(times, now, place) {
+    const night = getNight(times, place, now);
+    return now < night.middle ? { best: true, end: night.middle } : { best: false, end: night.end };
 }
 /**
  * Before today's Fajr but also before last night's ʿIshāʾ began: still
  * Maghrib. Far north in summer ʿIshāʾ can begin after midnight (London, June,
- * with an 18° method: ʿIshāʾ 00:50, Fajr 01:15). Yesterday's ʿIshāʾ is taken
- * as today's −24 h, as elsewhere in this file (it moves ~1 min a day).
+ * with an 18° method: ʿIshāʾ 00:50, Fajr 01:15). Last night's ʿIshāʾ is the
+ * start of `getNight` (the place's real yesterday with a place, else −24 h).
  */
-function beforeLastNightsIsha(times, now) {
-    return now < times.fajr && now.getTime() < times.isha.getTime() - 86400000;
+function beforeLastNightsIsha(times, now, place) {
+    return now < times.fajr && now < getNight(times, place, now).start;
 }
 /** Current mandatory prayer period (null if between periods or in a forbidden window) */
-function getCurrentMandatoryPeriod(times, now) {
-    if (beforeLastNightsIsha(times, now))
+function getCurrentMandatoryPeriod(times, now, place) {
+    if (beforeLastNightsIsha(times, now, place))
         return 'maghrib';
     // Before today's Fajr → we are in last night's Isha period (valid until Fajr)
     if (now < times.fajr)
@@ -345,9 +360,9 @@ function getCurrentMandatoryPeriod(times, now) {
     return null;
 }
 /** Next mandatory prayer (fajr/dhuhr/asr/maghrib/isha), wraps to tomorrow's fajr */
-function getNextMandatoryPrayer(times, now) {
-    if (beforeLastNightsIsha(times, now)) {
-        return { id: 'isha', time: new Date(times.isha.getTime() - 86400000) };
+function getNextMandatoryPrayer(times, now, place) {
+    if (beforeLastNightsIsha(times, now, place)) {
+        return { id: 'isha', time: getNight(times, place, now).start };
     }
     const ordered = [
         { id: 'fajr', time: times.fajr },
@@ -360,23 +375,24 @@ function getNextMandatoryPrayer(times, now) {
         if (now < p.time)
             return p;
     }
-    return { id: 'fajr', time: new Date(times.fajr.getTime() + 86400000) };
+    return { id: 'fajr', time: getNight(times, place).end };
 }
-/** All data needed by the compact prayer widget on the Home page */
-function getMandatoryWidget(times, now = new Date()) {
+/** All data needed by the compact prayer widget on the Home page. `place` (the saved place, optional): the night
+ * from the place's real neighbouring days (`getNight`); without it, ±24 h. */
+function getMandatoryWidget(times, now = new Date(), place) {
     const forbidden = getForbiddenWindows(times);
     const forbiddenWindow = forbidden.find((w) => now >= w.start && now < w.end) ?? null;
-    const currentMandatory = getCurrentMandatoryPeriod(times, now);
+    const currentMandatory = getCurrentMandatoryPeriod(times, now, place);
     // ʿIshāʾ counts down to Islamic midnight (its preferred time), then to Fajr.
-    const isha = currentMandatory === 'isha' ? getIshaPhase(times, now) : null;
+    const isha = currentMandatory === 'isha' ? getIshaPhase(times, now, place) : null;
     const currentMandatoryEnd = currentMandatory
         ? (isha?.end ??
-            (beforeLastNightsIsha(times, now)
-                ? new Date(times.isha.getTime() - 86400000)
-                : getPrayerEndTime(currentMandatory, times)))
+            (beforeLastNightsIsha(times, now, place)
+                ? getNight(times, place, now).start
+                : getPrayerEndTime(currentMandatory, times, place)))
         : null;
-    const naflWindow = getCurrentNaflWindow(times, now);
-    const next = getNextMandatoryPrayer(times, now);
+    const naflWindow = getCurrentNaflWindow(times, now, place);
+    const next = getNextMandatoryPrayer(times, now, place);
     const ms = Math.max(0, next.time.getTime() - now.getTime());
     const totalSec = Math.floor(ms / 1000);
     return {
@@ -392,8 +408,9 @@ function getMandatoryWidget(times, now = new Date()) {
         nextSs: totalSec % 60,
     };
 }
-/** Returns the current prayer period and the next upcoming prayer */
-function getCurrentAndNextPrayer(times, now = new Date()) {
+/** Returns the current prayer period and the next upcoming prayer. `place` (the saved place, optional): tomorrow's
+ * Fajr and last night's ʿIshāʾ from the place's real days (`getNight`); without it, ±24 h. */
+function getCurrentAndNextPrayer(times, now = new Date(), place) {
     const ordered = [
         { id: 'fajr', time: times.fajr },
         { id: 'sunrise', time: times.sunrise },
@@ -418,11 +435,11 @@ function getCurrentAndNextPrayer(times, now = new Date()) {
         }
     }
     let next = nextIdx === -1
-        ? { id: 'fajr', time: new Date(times.fajr.getTime() + 86400000) }
+        ? { id: 'fajr', time: getNight(times, place).end }
         : ordered[nextIdx];
-    if (beforeLastNightsIsha(times, now)) {
+    if (beforeLastNightsIsha(times, now, place)) {
         current = 'maghrib';
-        next = { id: 'isha', time: new Date(times.isha.getTime() - 86400000) };
+        next = { id: 'isha', time: getNight(times, place, now).start };
     }
     // Asr's own prayer window ends ~17 min before sunset (the sun-setting
     // forbidden window) — after that point it's misleading to still call Asr
