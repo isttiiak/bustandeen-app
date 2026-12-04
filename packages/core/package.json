@@ -1,6 +1,6 @@
 {
   "name": "@bustandeen/core",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Bustandeen's prayer-time, day and fiqh rules, shared by the website and the native app",
   "private": true,
   "type": "module",
