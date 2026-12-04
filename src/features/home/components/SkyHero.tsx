@@ -10,7 +10,7 @@ import { Text } from '@/ui/Text';
 import { arcFraction, arcPoint, arcSegment, labelPoint, skyBody } from '../arcGeometry';
 import type { HeroInfo } from '../heroInfo';
 import type { HomeDay, PrayerId } from '../schedule';
-import { NextFastRow, StatusPill } from './HeroParts';
+import { HeroClock, NextFastRow, StatusPill } from './HeroParts';
 import { Moon, Sun } from './SkyBody';
 
 const ORDER: PrayerId[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -216,6 +216,7 @@ export function SkyHero({
         className="items-center gap-1"
       >
         <StatusPill info={info} />
+        <HeroClock info={info} />
         <Text variant="h1" tone="hero" className="text-center">
           {info.title}
         </Text>

@@ -23,6 +23,8 @@ export interface HeroInfo {
   kind: 'prayer' | 'forbidden' | 'nafl' | 'between';
   /** Small line above the title: "Current prayer", "Forbidden time"... */
   label: string;
+  /** The time now, minutes only, on the clock Home shows (the place's when the phone is on another zone). */
+  clock: string;
   /** Prayer name, the forbidden-time reason, the nafl name, or "Next prayer coming up". */
   title: string;
   /** Start to end of the window, or ʿIshāʾ's best / late line, or the next prayer. */
@@ -132,7 +134,9 @@ export function heroInfo(
     : null;
 
   const countdown = n(formatCountdown(msLeft));
+  const nowText = clock(now);
   const spoken = [
+    `${t('home.timeNow')} ${nowText}`,
     `${label}: ${title}`,
     kind === 'between' ? '' : window,
     `${countLabel} ${countdown}`,
@@ -146,6 +150,7 @@ export function heroInfo(
   return {
     kind,
     label,
+    clock: nowText,
     title,
     window,
     countLabel,
