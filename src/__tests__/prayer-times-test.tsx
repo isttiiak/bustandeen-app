@@ -241,6 +241,17 @@ describe('Prayer Times screen', () => {
     expect(fast).toHaveTextContent(formatTime(tomorrow.maghrib), { exact: false });
   });
 
+  it('rows that are over keep their text at full strength (no fade), only the card is quieter', async () => {
+    await renderPage();
+    // 13:00: Fajr and the sunrise window are over, ʿAṣr is ahead.
+    for (const id of ['pt-prayer-fajr', 'pt-forbidden-forbidden-sunrise']) {
+      const row = screen.getByTestId(id);
+      // NativeWind classes reach the view as `className` under Jest.
+      expect(row.props.className).not.toMatch(/opacity-/);
+      expect(row.props.className).toContain('bg-transparent');
+    }
+  });
+
   it('?settings=1 opens the settings sheet (Home time-zone card)', async () => {
     mockParams = { settings: '1' };
     await renderPage();
