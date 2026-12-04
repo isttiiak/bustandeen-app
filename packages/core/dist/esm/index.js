@@ -6,8 +6,10 @@ export { PRAYER_META, asrBySchool, calcPrayerTimes, calcPrayerTimesForDay, forma
 export { counterDay, counterDayRange, fastDate, getIslamicDay, nightDate, openPrayerDate, prayerDate, } from './dayModel.js';
 export { getDayStartMode, getFajrTime, getMaghribTime, getTrackingDay, getTrackingDayDaysBack, getTrackingDayMiddayTs, getTrackingDayMiddayTsDaysBack, isNewTrackingDay, setDayStartModeLocal, } from './trackingDay.js';
 export { dayTimeline } from './dayTimeline.js';
+export { addDays, clampOffset, daysBetween, nextHijriMonth, recordShift, resolveHijriDay, resolveHijriToday, ummAlQura, } from './hijriOffset.js';
+export { autoHijriCountry, countryCodeFromName } from './hijriCountry.js';
 export { calcQiblaBearing } from './qibla.js';
 export { addDaysYmd, deviceYmd, deviceZone, dismissZoneMismatch, foreignPlaceZone, loadZoneLookup, placeClockOffsetMin, placeMidnight, placeNoonTs, placeOffsetMin, placeShortName, placeToday, placeYmd, placeZone, readSavedPlace, resetZoneLookupForTests, weekdayOfYmd, ymdNoon, zoneMismatch, zoneOffsetMin, } from './placeClock.js';
 export { getUserTimezoneOffset } from './timezone.js';
 /** Core's own version (package.json), not the website's. */
-export const CORE_VERSION = '0.9.0';
+export const CORE_VERSION = '0.10.0';

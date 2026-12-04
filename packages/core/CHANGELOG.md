@@ -3,6 +3,19 @@
 Core has its own version. A change in a rule's result is at least a minor version and is listed under
 "Rule changes" with its source.
 
+## 0.10.0
+
+- The Hijri date moved from the website, rule unchanged: `hijriOffset.ts` (`MoonSightingRecord`, `HijriYmd`,
+  `HijriDaySource`, `HijriInputs`, `clampOffset`, `addDays`, `daysBetween`, `ummAlQura` with its one formatter and
+  per-day cache, `recordShift`, `nextHijriMonth`, `resolveHijriDay` and the steps before a late or early record) and
+  `hijriCountry.ts` (`autoHijriCountry`, `countryCodeFromName`). The order is unchanged: the user's own offset, then
+  the country's moon-sighting records, then Umm al-Qura.
+- `resolveHijriToday(inputs, now?)`: the Hijri date of the Islamic day (from Maghrib at the saved place, through
+  `getIslamicDay`), from explicit inputs. It reads no Hijri setting: the host passes the user's choice, the country and
+  the records. The website's `getHijriToday` gives the same date at every recorded moment.
+- Golden vectors in `fixtures/hijri.json` (the first file in `fixtures/`, copied to the app by its sync): inputs and
+  answers recorded from the website v5.202.1 on Node in Asia/Dhaka, replayed by `tests/hijri.test.ts`.
+
 ## 0.9.0
 
 - `getNight(times, place?, now?)` (`prayerTimes.ts`): the night, from the ʿIshāʾ that opens it to the Fajr that closes
