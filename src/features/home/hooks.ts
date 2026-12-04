@@ -8,6 +8,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
+import { usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
 
 import { buildHomeDay, type HomeDay } from './schedule';
 
@@ -29,6 +30,7 @@ export function useNow(ms = 1000): Date {
 export function useHomeDay(now: Date): HomeDay | null {
   const place = useSavedPlace();
   const version = usePlaceVersion();
+  const rev = usePrayerSettingsRev();
   const minute = Math.floor(now.getTime() / 60000);
   return useMemo(() => {
     if (!place) return null;
@@ -39,9 +41,9 @@ export function useHomeDay(now: Date): HomeDay | null {
       return null;
     }
     // `minute` stands in for `now` (once a minute is enough for the day); `version` makes it read core again
-    // once the zone map has loaded, which core keeps outside React.
+    // once the zone map has loaded and `rev` after the method or ʿAṣr school changed, both kept outside React.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` is the zone map's signal, see above
-  }, [place, minute, version]);
+  }, [place, minute, version, rev]);
 }
 
 /** "Dhaka" for the saved place, for the chip under the date; null with no place. */

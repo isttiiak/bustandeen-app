@@ -84,7 +84,9 @@ export function buildHomeDay(lat: number, lng: number, now: Date): HomeDay {
   const times = calcPrayerTimes(lat, lng, now);
   const timelineTimes = calcPrayerTimesForDay(lat, lng, prayerDate(now));
   const fastTimes = calcPrayerTimesForDay(lat, lng, fastDate(now));
-  const widget = getMandatoryWidget(times, now);
+  // The saved place gives core the real night (core 0.9.0 `getNight`), so Home's Tahajjud window and ʿIshāʾ's
+  // preferred end equal the Prayer Times page's.
+  const widget = getMandatoryWidget(times, now, { latitude: lat, longitude: lng });
   const placeClockZone = foreignPlaceZone(now);
 
   const offsetMin = placeClockZone ? placeOffsetMin(lat, lng, now) : -now.getTimezoneOffset();

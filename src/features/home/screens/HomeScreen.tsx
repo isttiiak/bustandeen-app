@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { setLang, useLang, type Lang } from '@/features/settings/langStore';
+import { setLang, useLang } from '@/features/settings/langStore';
 import { useZikr, zikrStore } from '@/features/zikr/store';
 import { setThemeMode } from '@/theme/ThemeProvider';
 import { themeModes, type ThemeMode } from '@/theme/resolve';
@@ -17,7 +17,7 @@ import { HeroFrame } from '../components/HeroFrame';
 import { ArchInfo } from '../components/HeroParts';
 import { PrayerTimeline } from '../components/PrayerTimeline';
 import { CounterValue, QuickCard, TrackerValue } from '../components/QuickCards';
-import { FastingSheet, TimesSheet, TrackerSheet } from '../components/Sheets';
+import { FastingSheet, TrackerSheet } from '../components/Sheets';
 import { SkyHero } from '../components/SkyHero';
 import { VerseCard } from '../components/VerseCard';
 import { SetPlaceCard, ZoneMismatchCard } from '../components/PlaceCards';
@@ -30,30 +30,14 @@ import { useTranslation } from 'react-i18next';
 import { formatTime } from '@bustandeen/core';
 
 import { calendarDay, islamicDay, noonOf } from '@/lib/days';
+import { hijriText } from '@/lib/hijri';
 import { digits } from '@/lib/format';
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
   return <Animated.View entering={useEntering(index)}>{children}</Animated.View>;
 }
 
-/** Hijri date from the platform calendar; null when the runtime has no Islamic calendar (then the
- *  prototype shows a labelled placeholder). Real Hijri comes from core in Phase 3. */
-function hijriText(d: Date, lang: Lang): string | null {
-  try {
-    const s = new Intl.DateTimeFormat(`${lang === 'bn' ? 'bn-BD' : 'en'}-u-ca-islamic-umalqura`, {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    })
-      .format(d)
-      .replace(/\s*যুগ$/, '');
-    return s.includes(String(d.getFullYear())) ? null : s;
-  } catch {
-    return null;
-  }
-}
-
-type SheetKey = 'times' | 'tracker' | 'fasting' | null;
+type SheetKey = 'tracker' | 'fasting' | null;
 
 /** The five prayers a day; sunrise is shown but not tracked. */
 const TRACKED = 5;
@@ -161,7 +145,7 @@ function HomeBody({ active }: { active: boolean }) {
           place={mismatch.place}
           time={num(mismatch.time)}
           onKeep={mismatch.keep}
-          onUpdate={() => router.push('/place')}
+          onUpdate={() => router.push('/prayer-times?settings=1')}
         />
       ) : null}
 
@@ -219,7 +203,7 @@ function HomeBody({ active }: { active: boolean }) {
               icon="clock"
               title={t('app.cardTimes')}
               label={lbl(t('app.cardTimes'))}
-              onPress={day ? open('times') : () => router.push('/place')}
+              onPress={() => router.push(day ? '/prayer-times' : '/place')}
             >
               {info ? (
                 <>
@@ -317,13 +301,6 @@ function HomeBody({ active }: { active: boolean }) {
         {t('app.sampleNote')}
       </Text>
 
-      <TimesSheet
-        visible={sheet === 'times'}
-        onClose={() => setSheet(null)}
-        prayers={prayers}
-        clock={clock}
-        nextId={day ? nextRowId(day) : null}
-      />
       <TrackerSheet
         visible={sheet === 'tracker'}
         onClose={() => setSheet(null)}

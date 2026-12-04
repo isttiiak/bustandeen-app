@@ -28,6 +28,10 @@ const BANGLA = /[ঀ-৿]/;
 /** Prototype-only switch labels are English in both files and are not checked for script. */
 const DEV_PREFIX = 'proto.';
 
+/** Quoted hadith translations are the website's verified text, kept verbatim (CLAUDE.md rules 2 and 3): the
+ *  em-dash rule is for our own copy, not for a quotation. */
+const VERBATIM_KEY = /Hadith$/;
+
 /**
  * Every English key needs a Bangla key and the other way round; placeholders must match; no empty
  * text; no em dashes in user-facing copy; Bangla text must be in Bangla script, never romanised.
@@ -46,7 +50,7 @@ export function checkLocales(en: Tree, bn: Tree): Finding[] {
     if (placeholders(text) !== placeholders(other)) {
       findings.push({ key, problem: 'placeholders differ between en and bn' });
     }
-    if (/—/.test(text) || /—/.test(other)) {
+    if (!VERBATIM_KEY.test(key) && (/—/.test(text) || /—/.test(other))) {
       findings.push({ key, problem: 'em dash in copy' });
     }
     if (!key.startsWith(DEV_PREFIX)) {

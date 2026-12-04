@@ -8,51 +8,6 @@ import { Sheet } from '@/ui/Overlays';
 import { PrayerRow } from './PrayerRow';
 import { PRAYER_KEY, type DayPrayer, type PrayerId } from '../schedule';
 
-export function TimesSheet({
-  visible,
-  onClose,
-  prayers,
-  clock,
-  nextId,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  /** The prayer date's times at the saved place. */
-  prayers: readonly DayPrayer[];
-  /** A time as the website shows it (core's formatTime, on the place's clock when it differs). */
-  clock: (d: Date) => string;
-  /** The row that is the next prayer, or null when the next one is not in this list (tomorrow's Fajr). */
-  nextId: PrayerId | null;
-}) {
-  const { t } = useTranslation();
-  return (
-    <Sheet
-      visible={visible}
-      onClose={onClose}
-      title={t('app.cardTimes')}
-      closeLabel={t('app.closeSheet')}
-    >
-      <Card className="mb-2 overflow-hidden">
-        {prayers.map((p, i) => (
-          <View
-            key={p.id}
-            className={`flex-row items-center justify-between px-4 py-3 ${i > 0 ? 'border-t border-border' : ''} ${
-              p.id === nextId ? 'bg-emerald/10' : ''
-            }`}
-          >
-            <Text variant="lead" weight={p.id === nextId ? 'bold' : 'medium'}>
-              {t(PRAYER_KEY[p.id])}
-            </Text>
-            <Text variant="lead" tabular weight={p.id === nextId ? 'bold' : 'regular'}>
-              {clock(p.at)}
-            </Text>
-          </View>
-        ))}
-      </Card>
-    </Sheet>
-  );
-}
-
 export function TrackerSheet({
   visible,
   onClose,

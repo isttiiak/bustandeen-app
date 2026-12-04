@@ -52,6 +52,18 @@ describe('the check fails on bad files (fixtures)', () => {
     );
   });
 
+  it('allows an em dash only inside a quoted hadith (verbatim text), not in our own copy', () => {
+    expect(
+      checkLocales(
+        { x: { aHadith: '"two rak\'ahs — he"' } },
+        { x: { aHadith: '"দুই রাকাত — তিনি"' } }
+      )
+    ).toEqual([]);
+    expect(checkLocales({ x: { aNote: 'a — b' } }, { x: { aNote: 'ক — খ' } })).toEqual([
+      { key: 'x.aNote', problem: 'em dash in copy' },
+    ]);
+  });
+
   it('does not require Bangla script for prototype-only labels', () => {
     expect(checkLocales({ proto: { x: 'Layout' } }, { proto: { x: 'Layout' } })).toEqual([]);
   });
