@@ -6,6 +6,7 @@ import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
+import { useRaised } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
 import {
@@ -48,6 +49,11 @@ export function Timeline({
   const { t } = useTranslation();
   const lang = useLang();
   const time = (d: Date) => digits(formatTime(d), lang);
+  // Rows still to come stand off the page (a lighter fill, a clear border, a shadow); the lit row glows; rows
+  // that are over stay flat and quiet.
+  const raised = useRaised();
+  const glowEmerald = useRaised('emerald');
+  const glowDanger = useRaised('danger');
 
   return (
     <View className="gap-2" testID="prayer-timeline">
@@ -72,14 +78,15 @@ export function Timeline({
               accessibilityLabel={`${name}${active ? `, ${t('prayerTimes.currentBadge')}` : ''}${
                 isNext ? `, ${t('prayerTimes.next')}` : ''
               }. ${t('prayerTimes.startsAt')} ${time(e.time)}, ${ends}`}
+              style={active ? glowEmerald.shadow : past ? undefined : raised.shadow}
               className={`min-h-14 flex-row items-center justify-between gap-3 rounded-card border p-4 ${
                 active
-                  ? 'border-emerald bg-emerald/10'
+                  ? `border-emerald ${raised.fill}`
                   : isNext
-                    ? 'border-emerald/40 bg-deep'
+                    ? `border-emerald/70 ${raised.fill}`
                     : past
                       ? PAST_CARD
-                      : 'border-border bg-deep'
+                      : `border-ink/20 ${raised.fill}`
               }`}
             >
               <View className="flex-1">
@@ -122,8 +129,9 @@ export function Timeline({
               key={key}
               testID={`pt-${key}`}
               accessible
+              style={past ? undefined : raised.shadow}
               className={`flex-row items-center justify-between gap-3 rounded-control border px-4 py-2.5 ${
-                past ? PAST_CARD : 'border-border bg-shade/20'
+                past ? PAST_CARD : `border-gold/40 ${raised.fill}`
               }`}
             >
               <Icon name="sun" size={20} color="gold" />
@@ -151,16 +159,19 @@ export function Timeline({
           <View
             key={key}
             testID={`pt-${key}`}
-            className={`overflow-hidden rounded-card border ${
+            style={
+              open ? (forbidden ? glowDanger : glowEmerald).shadow : past ? undefined : raised.shadow
+            }
+            className={`rounded-card border ${
               open
                 ? forbidden
-                  ? 'border-danger bg-danger/10'
-                  : 'border-emerald bg-emerald/10'
+                  ? `border-danger ${raised.fill}`
+                  : `border-emerald ${raised.fill}`
                 : past
                   ? PAST_CARD
                   : forbidden
-                    ? 'border-danger/40 bg-deep'
-                    : 'border-border bg-deep'
+                    ? `border-danger/60 ${raised.fill}`
+                    : `border-emerald/40 ${raised.fill}`
             }`}
           >
             <PressableScale
