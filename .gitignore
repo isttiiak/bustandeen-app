@@ -62,6 +62,8 @@ tasks/
 !.github/**/*.md
 !assets/**/*.md
 !packages/core/**/*.md
+# Research briefs are private: this also covers their README, which the exception above would allow.
+docs/research/
 
 # Secrets: never commit.
 .env

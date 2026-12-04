@@ -5,6 +5,7 @@
   "dependencies": {
     "@bustandeen/core": "file:packages/core",
     "@expo/ui": "~58.0.29",
+    "@photostructure/tz-lookup": "11.8.0",
     "@react-native-firebase/app": "26.4.2",
     "@react-native-firebase/auth": "26.4.2",
     "adhan": "4.4.6",
@@ -20,6 +21,7 @@
     "expo-image": "~58.0.18",
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
+    "expo-location": "~58.0.24",
     "expo-router": "~58.0.32",
     "expo-secure-store": "~58.0.3",
     "expo-splash-screen": "~58.0.14",
@@ -81,6 +83,7 @@
   "private": true,
   "jest": {
     "preset": "jest-expo",
+    "globalSetup": "./jest.globalSetup.js",
     "setupFiles": [
       "./jest.setup.js"
     ]

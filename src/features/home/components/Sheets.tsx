@@ -6,18 +6,23 @@ import { Card } from '@/ui/Card';
 import { Sheet } from '@/ui/Overlays';
 
 import { PrayerRow } from './PrayerRow';
-import { PRAYER_KEY, SAMPLE_DAY, formatClock, type PrayerId } from '../schedule';
+import { PRAYER_KEY, type DayPrayer, type PrayerId } from '../schedule';
 
 export function TimesSheet({
   visible,
   onClose,
-  num,
+  prayers,
+  clock,
   nextId,
 }: {
   visible: boolean;
   onClose: () => void;
-  num: (v: string | number) => string;
-  nextId: PrayerId;
+  /** The prayer date's times at the saved place. */
+  prayers: readonly DayPrayer[];
+  /** A time as the website shows it (core's formatTime, on the place's clock when it differs). */
+  clock: (d: Date) => string;
+  /** The row that is the next prayer, or null when the next one is not in this list (tomorrow's Fajr). */
+  nextId: PrayerId | null;
 }) {
   const { t } = useTranslation();
   return (
@@ -28,7 +33,7 @@ export function TimesSheet({
       closeLabel={t('app.closeSheet')}
     >
       <Card className="mb-2 overflow-hidden">
-        {SAMPLE_DAY.map((p, i) => (
+        {prayers.map((p, i) => (
           <View
             key={p.id}
             className={`flex-row items-center justify-between px-4 py-3 ${i > 0 ? 'border-t border-border' : ''} ${
@@ -39,7 +44,7 @@ export function TimesSheet({
               {t(PRAYER_KEY[p.id])}
             </Text>
             <Text variant="lead" tabular weight={p.id === nextId ? 'bold' : 'regular'}>
-              {num(formatClock(p.minutes))}
+              {clock(p.at)}
             </Text>
           </View>
         ))}
@@ -51,17 +56,20 @@ export function TimesSheet({
 export function TrackerSheet({
   visible,
   onClose,
-  num,
+  prayers,
+  clock,
   done,
   onToggle,
   nextId,
 }: {
   visible: boolean;
   onClose: () => void;
-  num: (v: string | number) => string;
+  prayers: readonly DayPrayer[];
+  clock: (d: Date) => string;
   done: Record<string, boolean>;
   onToggle: (id: PrayerId) => void;
-  nextId: PrayerId;
+  /** The row that is the next prayer, or null when the next one is not in this list (tomorrow's Fajr). */
+  nextId: PrayerId | null;
 }) {
   const { t } = useTranslation();
   return (
@@ -72,11 +80,11 @@ export function TrackerSheet({
       closeLabel={t('app.closeSheet')}
     >
       <Card className="mb-2 overflow-hidden">
-        {SAMPLE_DAY.map((p, i) => (
+        {prayers.map((p, i) => (
           <View key={p.id} className={i > 0 ? 'border-t border-border' : ''}>
             <PrayerRow
               name={t(PRAYER_KEY[p.id])}
-              time={num(formatClock(p.minutes))}
+              time={clock(p.at)}
               tracked={p.tracked}
               done={!!done[p.id]}
               isNext={p.id === nextId}
@@ -96,14 +104,16 @@ export function TrackerSheet({
 export function FastingSheet({
   visible,
   onClose,
-  num,
+  fast,
+  clock,
 }: {
   visible: boolean;
   onClose: () => void;
-  num: (v: string | number) => string;
+  /** The fast date's suhoor end and iftar at the saved place, or null with no place. */
+  fast: { sehri: Date; maghrib: Date } | null;
+  clock: (d: Date) => string;
 }) {
   const { t } = useTranslation();
-  const [fajr, maghrib] = [SAMPLE_DAY[0], SAMPLE_DAY[4]];
   return (
     <Sheet
       visible={visible}
@@ -112,10 +122,13 @@ export function FastingSheet({
       closeLabel={t('app.closeSheet')}
     >
       <Card className="mb-2 overflow-hidden">
-        {[
-          [t('app.suhoorEnds'), fajr.minutes],
-          [t('app.iftar'), maghrib.minutes],
-        ].map(([label, m], i) => (
+        {(fast
+          ? ([
+              [t('app.suhoorEnds'), fast.sehri],
+              [t('app.iftar'), fast.maghrib],
+            ] as const)
+          : []
+        ).map(([label, at], i) => (
           <View
             key={String(label)}
             className={`flex-row items-center justify-between px-4 py-3 ${i > 0 ? 'border-t border-border' : ''}`}
@@ -124,7 +137,7 @@ export function FastingSheet({
               {label}
             </Text>
             <Text variant="lead" tabular>
-              {num(formatClock(m as number))}
+              {clock(at)}
             </Text>
           </View>
         ))}

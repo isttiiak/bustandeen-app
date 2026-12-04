@@ -3,14 +3,18 @@ import { useEffect as mockUseEffect } from 'react';
 
 import { islamicDay } from '@/lib/days';
 import { digits } from '@/lib/format';
+import { formatTime, loadZoneLookup, placeYmd } from '@bustandeen/core';
+
 import {
-  dayState,
+  buildHomeDay,
+  currentStart,
   fastingMark,
-  formatClock,
   formatCountdown,
-  nextPrayer,
-  SAMPLE_DAY,
+  nextRowId,
+  type HomeDay,
 } from '@/features/home/schedule';
+import { clearPlace, savePlace } from '@/features/place/store';
+import recorded from './fixtures/core-prayer-times.recorded.json';
 import { HomeScreen } from '@/features/home/screens/HomeScreen';
 import { setProto } from '@/features/home/proto';
 import { verseOfDay, VERSES } from '@/features/home/verses';
@@ -43,36 +47,140 @@ jest.mock('@/features/zikr/store', () => ({
   zikrStore: () => ({ refreshDay: () => false }),
 }));
 
+// Home's day comes from core at the saved place (P3-01). The clock is pinned: Dhaka's zone, and a fixed
+// instant on 2026-12-21, a day core recorded (core-prayer-times.recorded.json). In Dhaka that day:
+// Fajr 05:15, sunrise 06:36, Dhuhr 11:57, Asr 15:40, Maghrib 17:19, Isha 18:37.
+const realTz = process.env.TZ;
+beforeAll(() => {
+  process.env.TZ = 'Asia/Dhaka';
+});
+afterAll(() => {
+  process.env.TZ = realTz;
+});
+const DHAKA = { latitude: 23.8103, longitude: 90.4125, name: 'Dhaka, Bangladesh' };
+/** An instant on 2026-12-21 at Dhaka's clock (UTC+6). */
+const dhakaAt = (h: number, m = 0) => new Date(Date.UTC(2026, 11, 21, h - 6, m));
 const at = (h: number, m = 0, s = 0) => new Date(2026, 10, 19, h, m, s);
 
-describe('sample schedule (design prototype only)', () => {
-  it('finds the next tracked prayer and skips sunrise', () => {
-    expect(nextPrayer(at(4, 0)).prayer.id).toBe('fajr');
-    expect(nextPrayer(at(5, 30)).prayer.id).toBe('dhuhr'); // sunrise at 6:20 is not a prayer to log
-    expect(nextPrayer(at(12, 0)).prayer.id).toBe('asr');
-    expect(nextPrayer(at(18, 0)).prayer.id).toBe('isha');
+const KEYS = ['fajr', 'sehri', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha', 'sunset'] as const;
+const ms = (t: HomeDay['times']) => KEYS.map((k) => t[k].getTime());
+type Row = [
+  number,
+  string | null,
+  string | null,
+  number | null,
+  boolean | null,
+  string | null,
+  string,
+  number,
+];
+const LONDON = { latitude: 51.5074, longitude: -0.1278, name: 'London, United Kingdom' };
+
+describe("Home's day against core's recorded answers (fiqh-adjacent, rule 4)", () => {
+  beforeEach(async () => {
+    savePlace(DHAKA);
+    await loadZoneLookup();
+  });
+  afterEach(() => clearPlace());
+
+  it("Dhaka 2026-12-21: the day's times are core's, default method and school", () => {
+    const day = buildHomeDay(DHAKA.latitude, DHAKA.longitude, dhakaAt(13));
+    expect(ms(day.times)).toEqual(recorded['times|dhaka|2026-12-21'].calcPrayerTimes);
+    expect(ms(day.timelineTimes)).toEqual(recorded['times|dhaka|2026-12-21'].default);
+    expect(ms(day.fastTimes)).toEqual(recorded['times|dhaka|2026-12-21'].default);
+    expect(day.placeClockZone).toBeNull(); // the phone is on Dhaka's clock
   });
 
-  it('wraps to Fajr after Isha and counts to tomorrow', () => {
-    const n = nextPrayer(at(23, 0));
-    expect(n.prayer.id).toBe('fajr');
-    // 23:00 -> 05:02 next day = 6h 2m
-    expect(n.msLeft).toBe((6 * 60 + 2) * 60000);
+  it('every recorded moment of that Dhaka day: the same current, forbidden, nafl and next prayer', () => {
+    const rows = recorded['widget|dhaka|2026-12-21'].rows as unknown as Row[];
+    let checked = 0;
+    for (const [atMs, forbidden, current, currentEnd, ishaBest, nafl, next, nextTime] of rows) {
+      const now = new Date(atMs);
+      // The record keeps 2026-12-21's times for 48 hours; Home uses the place's day of `now`.
+      if (placeYmd(DHAKA.latitude, DHAKA.longitude, now) !== '2026-12-21') continue;
+      const w = buildHomeDay(DHAKA.latitude, DHAKA.longitude, now).widget;
+      expect([
+        w.forbiddenWindow?.label ?? null,
+        w.currentMandatory,
+        w.currentMandatoryEnd?.getTime() ?? null,
+        w.ishaBest,
+        w.naflWindow?.id ?? null,
+        w.nextMandatory,
+        w.nextMandatoryTime.getTime(),
+      ]).toEqual([forbidden, current, currentEnd, ishaBest, nafl, next, nextTime]);
+      checked++;
+    }
+    expect(checked).toBe(72); // a whole day, every 20 minutes
   });
 
-  it('reports how far we are between two prayers', () => {
-    const n = nextPrayer(at(13, 30)); // Dhuhr 11:52 -> Asr 15:08
-    expect(n.prayer.id).toBe('asr');
-    expect(n.elapsed).toBeGreaterThan(0.4);
-    expect(n.elapsed).toBeLessThan(0.6);
-    expect(nextPrayer(at(2, 0)).elapsed).toBeGreaterThan(0); // before Fajr: since last night's Isha
+  it("after midnight the five are still last evening's (prayer date), and suhoor is the coming fast's", () => {
+    const night = new Date(Date.UTC(2026, 11, 21, 19, 30)); // 01:30 on 22 Dec in Dhaka
+    const day = buildHomeDay(DHAKA.latitude, DHAKA.longitude, night);
+    expect(ms(day.timelineTimes)).toEqual(recorded['times|dhaka|2026-12-21'].default);
+    expect(day.prayers.find((p) => p.id === 'isha')!.minutes).toBeLessThan(day.nowMinutes);
+    expect(day.nowMinutes).toBeGreaterThan(24 * 60);
+    const mark = fastingMark(day, night);
+    expect(mark?.kind).toBe('suhoor');
+    expect(placeYmd(DHAKA.latitude, DHAKA.longitude, mark!.at)).toBe('2026-12-22');
   });
 
-  it('formats clock and countdown', () => {
-    expect(formatClock(5 * 60 + 2)).toBe('05:02');
+  it('the times sheet marks the next prayer by its time: none after ʿIshāʾ begins or after midnight', () => {
+    const at = (h: number, m = 0) =>
+      nextRowId(buildHomeDay(DHAKA.latitude, DHAKA.longitude, dhakaAt(h, m)));
+    expect(at(16)).toBe('maghrib');
+    expect(at(5, 30)).toBe('dhuhr'); // in Fajr: the list is today's
+    expect(at(5, 0)).toBeNull(); // before Fajr 05:15 the list is still last evening's: its Fajr has passed
+    expect(at(20)).toBeNull(); // next is tomorrow's Fajr, not in the list
+    expect(at(25, 30)).toBeNull(); // 01:30: the list is last evening's; its Fajr has passed
+  });
+
+  it("shows times as the website does (core's formatTime)", () => {
+    const instants = ['2026-01-15T00:00:00Z', '2026-03-08T06:59:00Z', '2026-06-21T13:45:30Z'];
+    expect(instants.map((i) => formatTime(new Date(i)))).toEqual(
+      recorded.formatTime['en|dhaka'].slice(0, 3)
+    );
+  });
+
+  it("the arc's current window ends where core ends the prayer (Fajr at sunrise, ʿAṣr before sunset)", () => {
+    const fajr = buildHomeDay(DHAKA.latitude, DHAKA.longitude, dhakaAt(5, 30));
+    expect(fajr.widget.currentMandatory).toBe('fajr');
+    expect(fajr.widget.currentMandatoryEnd?.getTime()).toBe(fajr.times.sunrise.getTime());
+    const asr = buildHomeDay(DHAKA.latitude, DHAKA.longitude, dhakaAt(16));
+    expect(asr.widget.currentMandatory).toBe('asr');
+    expect(asr.widget.currentMandatoryEnd?.getTime()).toBe(asr.times.sunset.getTime() - 17 * 60000);
+    expect(asr.toMinutes(asr.widget.currentMandatoryEnd!)).toBe(16 * 60 + 59); // sunset 17:16 less 17 minutes, on Dhaka's clock
+  });
+
+  it("the current prayer's start is core's own, also for ʿIshāʾ after midnight", () => {
+    const night = dhakaAt(25); // 01:00 on 22 Dec
+    const day = buildHomeDay(DHAKA.latitude, DHAKA.longitude, night);
+    expect(day.widget.currentMandatory).toBe('isha');
+    expect(currentStart(day, 'isha', night)?.getTime()).toBe(day.timelineTimes.isha.getTime());
+    expect(currentStart(day, 'isha', night)?.getTime()).toBe(
+      recorded['times|dhaka|2026-12-21'].default[6]
+    );
+  });
+
+  it('a place in another zone: its own times, on its own clock', async () => {
+    savePlace(LONDON);
+    await loadZoneLookup();
+    const noonLondon = new Date(Date.UTC(2026, 5, 21, 12));
+    const day = buildHomeDay(LONDON.latitude, LONDON.longitude, noonLondon);
+    expect(day.placeClockZone).toBe('Europe/London');
+    // With London saved, core's default is the UK's (Moonsighting Committee, standard ʿAṣr); the record's
+    // `default` column was taken with no place, on a Dhaka-zoned machine.
+    expect(ms(day.times)).toEqual(recorded['times|london|2026-06-21'].MoonsightingCommittee);
+    // Minutes are on London's clock: Dhuhr just after 13:00 BST, not Dhaka's evening.
+    const dhuhr = day.prayers.find((p) => p.id === 'dhuhr')!.minutes;
+    expect(dhuhr).toBeGreaterThan(13 * 60);
+    expect(dhuhr).toBeLessThan(13 * 60 + 10);
+  });
+});
+
+describe('countdown', () => {
+  it('formats HH:MM:SS and never goes below zero', () => {
     expect(formatCountdown(((8 * 60 + 54) * 60 + 25) * 1000)).toBe('08:54:25');
     expect(formatCountdown(-5)).toBe('00:00:00');
-    expect(SAMPLE_DAY.filter((p) => p.tracked)).toHaveLength(5);
   });
 });
 
@@ -80,47 +188,6 @@ describe('digits', () => {
   it('converts digits to Bangla numerals only in Bangla', () => {
     expect(digits('05:02', 'bn')).toBe('০৫:০২');
     expect(digits('05:02', 'en')).toBe('05:02');
-  });
-});
-
-describe('day state (sample rules)', () => {
-  it('names the prayer in each window and its end', () => {
-    const s = dayState(at(13));
-    expect(s.kind === 'prayer' && s.id).toBe('dhuhr');
-    expect(s.kind === 'prayer' && s.end).toBe(15 * 60 + 8);
-    expect(dayState(at(16)).kind === 'prayer' && (dayState(at(16)) as { id: string }).id).toBe(
-      'asr'
-    );
-    expect((dayState(at(21)) as { id: string }).id).toBe('isha');
-  });
-
-  it('keeps Isha going until Fajr, after midnight too', () => {
-    const s = dayState(at(4, 30));
-    expect(s.kind === 'prayer' && s.id).toBe('isha');
-    expect(s.kind === 'prayer' && s.msLeft).toBe(32 * 60000);
-  });
-
-  it('shows forbidden time in place of the prayer', () => {
-    for (const [h, m, reason] of [
-      [6, 25, 'sunrise'],
-      [11, 48, 'zenith'],
-      [17, 15, 'sunset'],
-    ] as const) {
-      const s = dayState(at(h, m));
-      expect(s.kind).toBe('forbidden');
-      expect(s.kind === 'forbidden' && s.reason).toBe(reason);
-    }
-  });
-
-  it('is between prayers from sunrise to Dhuhr', () => {
-    expect(dayState(at(9)).kind).toBe('between');
-  });
-
-  it('marks suhoor before Fajr, iftar until Maghrib, nothing after', () => {
-    expect(fastingMark(at(4))?.kind).toBe('suhoor');
-    expect(fastingMark(at(13))?.kind).toBe('iftar');
-    expect(fastingMark(at(13))?.at).toBe(17 * 60 + 26);
-    expect(fastingMark(at(19))).toBeNull();
   });
 });
 
@@ -133,16 +200,30 @@ describe('verse of the day', () => {
 });
 
 describe('Home screen', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     setLang('en');
+    savePlace(DHAKA);
+    await loadZoneLookup();
+    jest.useFakeTimers({
+      now: dhakaAt(13),
+      doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+    });
     setProto({
       layout: 'a',
       frame: 'arch',
-      simMinutes: 13 * 60,
+      simMinutes: null,
       fasting: true,
       active: true,
     });
   });
+  afterEach(() => {
+    jest.useRealTimers();
+    clearPlace();
+  });
+
+  const atClock = async (h: number, m = 0) => {
+    jest.setSystemTime(dhakaAt(h, m));
+  };
 
   const renderHome = async () =>
     render(
@@ -155,7 +236,11 @@ describe('Home screen', () => {
     await renderHome();
     expect(screen.getByTestId('hero')).toBeOnTheScreen();
     expect(screen.getByText('Current prayer')).toBeOnTheScreen();
-    expect(screen.getByText('11:52 - 15:08')).toBeOnTheScreen();
+    // Dhaka's Dhuhr to Asr on 2026-12-21, as core recorded them, on the website's clock format.
+    expect(screen.getByText('11:57 AM - 03:40 PM')).toBeOnTheScreen();
+    expect(screen.getByText('Next · Asr')).toBeOnTheScreen();
+    expect(screen.queryByText('Dhaka (sample)')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Dhaka' })).toBeOnTheScreen();
     expect(screen.getByText('Iftar')).toBeOnTheScreen();
     expect(screen.getByText('Verse of the day')).toBeOnTheScreen();
     for (const name of ['Prayer times', 'Tracker', 'Zikr', 'Quran', 'Fasting']) {
@@ -164,16 +249,17 @@ describe('Home screen', () => {
   });
 
   it('puts forbidden time in the place of the current prayer', async () => {
-    setProto({ simMinutes: 6 * 60 + 25 });
+    await atClock(6, 40); // sunrise 06:36, forbidden until 06:56
     await renderHome();
     expect(screen.getByText('Forbidden time')).toBeOnTheScreen();
     expect(screen.queryByText('Current prayer')).toBeNull();
   });
 
   it('shows suhoor before Fajr and no fasting line when not fasting', async () => {
-    setProto({ simMinutes: 4 * 60 + 30 });
+    await atClock(4, 30);
     await renderHome();
     expect(screen.getByText('Suhoor ends')).toBeOnTheScreen();
+    expect(screen.getByText('05:12 AM')).toBeOnTheScreen(); // core's sehri: Fajr less Bangladesh's 3 minutes
     await act(async () => setProto({ fasting: false }));
     expect(screen.queryByText('Suhoor ends')).toBeNull();
   });
@@ -243,11 +329,60 @@ describe('Home screen', () => {
     expect(screen.getByText('Sunrise')).toBeOnTheScreen();
   });
 
+  it('ʿIshāʾ: best time until the middle of the night, as on the website', async () => {
+    await atClock(19, 0);
+    await renderHome();
+    expect(screen.getByText(/^Best until /)).toBeOnTheScreen();
+    expect(screen.getByText('Best time left')).toBeOnTheScreen();
+  });
+
+  it('no saved place: the website\'s "Enable Prayer Times" card, which opens the place screen', async () => {
+    clearPlace();
+    await renderHome();
+    expect(screen.queryByTestId('hero')).toBeNull();
+    expect(screen.getByText('Enable Prayer Times')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('home-set-place'));
+    expect(mockPush).toHaveBeenCalledWith('/place');
+  });
+
+  it('the phone on another zone than the place: place clock label and the time-zone card', async () => {
+    savePlace(LONDON);
+    await loadZoneLookup();
+    await renderHome();
+    expect(screen.getByText('London time')).toBeOnTheScreen();
+    expect(screen.getByText('Your phone is on a different time zone')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep London' }));
+    expect(screen.queryByText('Your phone is on a different time zone')).toBeNull();
+  });
+
+  it('names each forbidden time: sun at its peak, sunset', async () => {
+    await atClock(11, 50);
+    const first = await renderHome();
+    expect(screen.getByText('Sun at its peak')).toBeOnTheScreen();
+    await first.unmount();
+    await atClock(17, 5);
+    await renderHome();
+    expect(screen.getByText('Sunset')).toBeOnTheScreen();
+  });
+
+  it('ʿIshāʾ after the middle of the night: still valid until Fajr', async () => {
+    await atClock(25); // 01:00 on 22 Dec
+    await renderHome();
+    expect(screen.getByText(/^Best time has passed, still valid until /)).toBeOnTheScreen();
+    expect(screen.getByText('Next · Fajr')).toBeOnTheScreen();
+  });
+
+  it('no suhoor or iftar line unless the fasting switch is on (the web hero has none)', async () => {
+    setProto({ fasting: false });
+    await renderHome();
+    expect(screen.queryByText('Iftar')).toBeNull();
+  });
+
   it('switches to Bangla with Bangla digits', async () => {
     await renderHome();
     await act(async () => setLang('bn'));
     expect(screen.getAllByText('যুহর', { exact: false }).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('১১:৫২', { exact: false }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('১১:৫৭', { exact: false }).length).toBeGreaterThan(0);
     expect(screen.getByText('আজকের আয়াত', { exact: false })).toBeOnTheScreen();
   });
 });

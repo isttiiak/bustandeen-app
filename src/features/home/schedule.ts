@@ -1,7 +1,28 @@
-// SAMPLE prayer schedule for the P2-05 design prototype. These are NOT calculated times and carry no
-// fiqh meaning: they only let the screen show a believable day. Real times come from
-// `@bustandeen/core` (via `adhan`) on the device in Phase 3, from the last known place, with no
-// network. Nothing here may be reused for real times.
+// Home's day at the saved place, all from @bustandeen/core (no prayer time or window is worked out here): the
+// times, the forbidden windows, the current / next prayer and the fast's times, as the website's Home reads
+// them (`components/home/useHomeData.ts`, `HomePrayerHero.tsx`, `QuickSections.tsx`).
+//
+// The days, by kind (CLAUDE.md rule 5): the widget uses the place's calendar day that contains `now` (as the
+// website: `calcPrayerTimes(lat, lng, now)`); the five prayers on the timeline use the PRAYER DATE (Isha after
+// midnight is still last evening's: the website's `prayerDateTimes`); suhoor and iftar use the FAST DATE.
+//
+// The arc and the timeline place prayers by "minutes" on the clock the times are shown on: the place's when the
+// phone is on another zone (`foreignPlaceZone`), else the phone's, counted from the midnight that begins the
+// prayer date. Isha after midnight is then past 1440. Only the drawing uses minutes; every time shown and
+// every countdown comes from the core Dates.
+
+import {
+  calcPrayerTimes,
+  calcPrayerTimesForDay,
+  fastDate,
+  foreignPlaceZone,
+  getForbiddenWindows,
+  getMandatoryWidget,
+  placeOffsetMin,
+  prayerDate,
+  type MandatoryWidgetData,
+  type PrayerTimesResult,
+} from '@bustandeen/core';
 
 export type PrayerId = 'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 
@@ -15,57 +36,111 @@ export const PRAYER_KEY: Record<PrayerId, string> = {
   isha: 'prayerTimes.isha',
 };
 
-export interface SamplePrayer {
+const ORDER: readonly PrayerId[] = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
+export interface DayPrayer {
   id: PrayerId;
-  /** Minutes after local midnight. */
+  at: Date;
+  /** Minutes after the midnight that begins the prayer date, on the display clock (drawing only). */
   minutes: number;
-  /** Sunrise is shown in the list but is not a prayer to log. */
+  /** Sunrise is shown but is not a prayer to log. */
   tracked: boolean;
 }
 
-export const SAMPLE_DAY: readonly SamplePrayer[] = [
-  { id: 'fajr', minutes: 5 * 60 + 2, tracked: true },
-  { id: 'sunrise', minutes: 6 * 60 + 20, tracked: false },
-  { id: 'dhuhr', minutes: 11 * 60 + 52, tracked: true },
-  { id: 'asr', minutes: 15 * 60 + 8, tracked: true },
-  { id: 'maghrib', minutes: 17 * 60 + 26, tracked: true },
-  { id: 'isha', minutes: 18 * 60 + 44, tracked: true },
-];
+/** In core's order: around sunrise, solar zenith (istiwa), at sunset. */
+export type ForbiddenReason = 'sunrise' | 'zenith' | 'sunset';
+const FORBIDDEN_REASONS: readonly ForbiddenReason[] = ['sunrise', 'zenith', 'sunset'];
 
-export interface NextPrayer {
-  prayer: SamplePrayer;
-  /** Milliseconds until it starts (tomorrow's first prayer after Isha). */
-  msLeft: number;
-  /** 0 to 1: how far we are between the previous prayer and this one. */
-  elapsed: number;
+export interface HomeDay {
+  /** The place's calendar day that contains `now`: what the widget reads (website: calcPrayerTimes). */
+  times: PrayerTimesResult;
+  /** The prayer date's times: the five on the timeline, the arc and the sheets. */
+  timelineTimes: PrayerTimesResult;
+  /** The fast date's times: suhoor ends at `sehri`, iftar at `maghrib`. */
+  fastTimes: PrayerTimesResult;
+  widget: MandatoryWidgetData;
+  prayers: DayPrayer[];
+  /** The prayer date's forbidden windows, in minutes, for the arc. */
+  forbidden: { start: number; end: number; reason: ForbiddenReason }[];
+  nowMinutes: number;
+  /** Any moment as minutes on the same scale as `prayers` (drawing only). */
+  toMinutes: (at: Date) => number;
+  /** The place's zone when its clock is not the phone's (times are then on the place's clock), else null. */
+  placeClockZone: string | null;
 }
 
-const minutesOfDay = (d: Date) =>
-  d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 + d.getMilliseconds() / 60000;
+/** Which of core's three windows this is. */
+export function forbiddenReason(
+  times: PrayerTimesResult,
+  window: { start: Date }
+): ForbiddenReason | null {
+  const i = getForbiddenWindows(times).findIndex(
+    (w) => w.start.getTime() === window.start.getTime()
+  );
+  return i >= 0 ? (FORBIDDEN_REASONS[i] ?? null) : null;
+}
 
-/** The next tracked prayer after `now`, wrapping to Fajr after Isha. */
-export function nextPrayer(now: Date, day: readonly SamplePrayer[] = SAMPLE_DAY): NextPrayer {
-  const tracked = day.filter((p) => p.tracked);
-  const nowMin = minutesOfDay(now);
-  const upcoming = tracked.find((p) => p.minutes > nowMin);
-  const prayer = upcoming ?? tracked[0];
-  // After the last prayer the next one is tomorrow's first, so its start is a day later.
-  const startMin = upcoming ? upcoming.minutes : tracked[0].minutes + 24 * 60;
-  const earlier = [...tracked].reverse().find((p) => p.minutes <= nowMin);
-  // Before the first prayer the previous one is yesterday's last.
-  const previousMin = earlier ? earlier.minutes : tracked[tracked.length - 1].minutes - 24 * 60;
-  const span = startMin - previousMin;
+export function buildHomeDay(lat: number, lng: number, now: Date): HomeDay {
+  const times = calcPrayerTimes(lat, lng, now);
+  const timelineTimes = calcPrayerTimesForDay(lat, lng, prayerDate(now));
+  const fastTimes = calcPrayerTimesForDay(lat, lng, fastDate(now));
+  const widget = getMandatoryWidget(times, now);
+  const placeClockZone = foreignPlaceZone(now);
+
+  const offsetMin = placeClockZone ? placeOffsetMin(lat, lng, now) : -now.getTimezoneOffset();
+  const [y = 1970, m = 1, d = 1] = prayerDate(now).split('-').map(Number);
+  const dayStart = Date.UTC(y, m - 1, d) - offsetMin * 60000;
+  const minutes = (at: Date) => (at.getTime() - dayStart) / 60000;
+
   return {
-    prayer,
-    msLeft: Math.max(0, (startMin - nowMin) * 60000),
-    elapsed: span > 0 ? Math.min(1, Math.max(0, (nowMin - previousMin) / span)) : 0,
+    times,
+    timelineTimes,
+    fastTimes,
+    widget,
+    prayers: ORDER.map((id) => ({
+      id,
+      at: timelineTimes[id],
+      minutes: minutes(timelineTimes[id]),
+      tracked: id !== 'sunrise',
+    })),
+    forbidden: getForbiddenWindows(timelineTimes).map((w, i) => ({
+      start: minutes(w.start),
+      end: minutes(w.end),
+      reason: FORBIDDEN_REASONS[i] ?? 'sunrise',
+    })),
+    nowMinutes: minutes(now),
+    toMinutes: minutes,
+    placeClockZone,
   };
 }
 
-export function formatClock(minutes: number): string {
-  const h = Math.floor(minutes / 60) % 24;
-  const m = Math.floor(minutes % 60);
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+/** When the current prayer began: core's own start for the prayer date or the place's day, the latest not after
+ *  `now`. Only when neither has begun (Maghrib before last night's ʿIshāʾ, far north) yesterday's is estimated. */
+export function currentStart(day: HomeDay, id: PrayerId, now: Date): Date | null {
+  const t = now.getTime();
+  const core = [day.timelineTimes[id], day.times[id]].map((d) => d.getTime()).filter((s) => s <= t);
+  if (core.length) return new Date(Math.max(...core));
+  const guess = day.times[id].getTime() - 864e5;
+  return guess <= t ? new Date(guess) : null;
+}
+
+/** The listed row that IS core's next prayer: same instant, not just the same name. After ʿIshāʾ begins (and
+ *  after midnight, when the list is still last evening's prayer date) the next Fajr is tomorrow's, which the list
+ *  does not show, so no row is the next one. Within a minute, as the website compares widget times. */
+export function nextRowId(day: HomeDay): PrayerId | null {
+  const next = day.widget.nextMandatoryTime.getTime();
+  return day.prayers.find((p) => Math.abs(p.at.getTime() - next) < 60_000)?.id ?? null;
+}
+
+export type FastingMark = { kind: 'suhoor' | 'iftar'; at: Date; msLeft: number };
+
+/** Suhoor ends at core's `sehri` of the fast date, the fast ends at its Maghrib; nothing after Maghrib. */
+export function fastingMark(day: HomeDay, now: Date): FastingMark | null {
+  const t = now.getTime();
+  const { sehri, maghrib } = day.fastTimes;
+  if (t < sehri.getTime()) return { kind: 'suhoor', at: sehri, msLeft: sehri.getTime() - t };
+  if (t < maghrib.getTime()) return { kind: 'iftar', at: maghrib, msLeft: maghrib.getTime() - t };
+  return null;
 }
 
 /** HH:MM:SS for a countdown. */
@@ -75,86 +150,4 @@ export function formatCountdown(ms: number): string {
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
   return [h, m, s].map((n) => String(n).padStart(2, '0')).join(':');
-}
-
-// ---- Current state of the day (prototype, SAMPLE rules) ---------------------------------------
-// Forbidden windows and prayer end times below are placeholders so the Home hero can show every
-// state. Real windows come from `@bustandeen/core` in Phase 3 and need a rule source and a test
-// (docs/08). Do not reuse these numbers.
-
-export type ForbiddenReason = 'sunrise' | 'zenith' | 'sunset';
-
-/** Sample windows in minutes after midnight: [start, end, reason]. */
-export const SAMPLE_FORBIDDEN: readonly [number, number, ForbiddenReason][] = [
-  [6 * 60 + 20, 6 * 60 + 35, 'sunrise'],
-  [11 * 60 + 46, 11 * 60 + 52, 'zenith'],
-  [17 * 60 + 11, 17 * 60 + 26, 'sunset'],
-];
-
-export type DayState =
-  | {
-      kind: 'prayer';
-      id: PrayerId;
-      start: number;
-      end: number;
-      /** ms until this prayer's time ends. */
-      msLeft: number;
-      /** 0 to 1 through the window. */
-      elapsed: number;
-    }
-  | { kind: 'forbidden'; reason: ForbiddenReason; start: number; end: number; msLeft: number }
-  | { kind: 'between'; end: number; msLeft: number };
-
-const DAY = 24 * 60;
-
-/** Where `now` sits: inside a forbidden window, inside a prayer's time, or between two prayers. */
-export function dayState(now: Date, day: readonly SamplePrayer[] = SAMPLE_DAY): DayState {
-  const m = minutesOfDay(now);
-  const at = (id: PrayerId) => day.find((p) => p.id === id)!.minutes;
-  for (const [start, end, reason] of SAMPLE_FORBIDDEN) {
-    if (m >= start && m < end)
-      return { kind: 'forbidden', reason, start, end, msLeft: (end - m) * 60000 };
-  }
-  // Prayer windows: each runs until the next prayer (Fajr until sunrise, Isha until the next Fajr).
-  const windows: [PrayerId, number, number][] = [
-    ['fajr', at('fajr'), at('sunrise')],
-    ['dhuhr', at('dhuhr'), at('asr')],
-    ['asr', at('asr'), at('maghrib')],
-    ['maghrib', at('maghrib'), at('isha')],
-    ['isha', at('isha'), at('fajr') + DAY],
-    ['isha', at('isha') - DAY, at('fajr')],
-  ];
-  for (const [id, start, end] of windows) {
-    if (m >= start && m < end) {
-      return {
-        kind: 'prayer',
-        id,
-        start,
-        end,
-        msLeft: (end - m) * 60000,
-        elapsed: (m - start) / (end - start),
-      };
-    }
-  }
-  return { kind: 'between', end: at('dhuhr'), msLeft: (at('dhuhr') - m) * 60000 };
-}
-
-export interface FastingMark {
-  kind: 'suhoor' | 'iftar';
-  /** Minutes after midnight of the event (Fajr for suhoor, Maghrib for iftar). */
-  at: number;
-  msLeft: number;
-}
-
-/** Suhoor ends at Fajr, the fast ends at Maghrib; nothing after Maghrib. */
-export function fastingMark(
-  now: Date,
-  day: readonly SamplePrayer[] = SAMPLE_DAY
-): FastingMark | null {
-  const m = minutesOfDay(now);
-  const fajr = day.find((p) => p.id === 'fajr')!.minutes;
-  const maghrib = day.find((p) => p.id === 'maghrib')!.minutes;
-  if (m < fajr) return { kind: 'suhoor', at: fajr, msLeft: (fajr - m) * 60000 };
-  if (m < maghrib) return { kind: 'iftar', at: maghrib, msLeft: (maghrib - m) * 60000 };
-  return null;
 }

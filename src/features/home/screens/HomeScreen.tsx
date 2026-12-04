@@ -20,13 +20,16 @@ import { CounterValue, QuickCard, TrackerValue } from '../components/QuickCards'
 import { FastingSheet, TimesSheet, TrackerSheet } from '../components/Sheets';
 import { SkyHero } from '../components/SkyHero';
 import { VerseCard } from '../components/VerseCard';
+import { SetPlaceCard, ZoneMismatchCard } from '../components/PlaceCards';
 import { heroInfo } from '../heroInfo';
-import { useNow } from '../hooks';
+import { useHomeDay, useNow, usePlaceLabel, useZoneMismatch } from '../hooks';
 import { applySim, setProto, useProto } from '../proto';
-import { dayState, SAMPLE_DAY, type PrayerId } from '../schedule';
+import { nextRowId, type PrayerId } from '../schedule';
 import { verseOfDay } from '../verses';
 import { useTranslation } from 'react-i18next';
-import { islamicDay, noonOf } from '@/lib/days';
+import { formatTime } from '@bustandeen/core';
+
+import { calendarDay, islamicDay, noonOf } from '@/lib/days';
 import { digits } from '@/lib/format';
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
@@ -52,6 +55,9 @@ function hijriText(d: Date, lang: Lang): string | null {
 
 type SheetKey = 'times' | 'tracker' | 'fasting' | null;
 
+/** The five prayers a day; sunrise is shown but not tracked. */
+const TRACKED = 5;
+
 function HomeBody({ active }: { active: boolean }) {
   const lang = useLang();
   const { t } = useTranslation();
@@ -73,13 +79,26 @@ function HomeBody({ active }: { active: boolean }) {
   const [sheet, setSheet] = useState<SheetKey>(null);
 
   const num = (n: number | string) => digits(n, lang);
-  const info = useMemo(() => heroInfo(now, t, lang, proto.fasting), [now, t, lang, proto.fasting]);
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const tracked = SAMPLE_DAY.filter((p) => p.tracked);
-  const state = dayState(now);
-  const window = state.kind === 'prayer' ? { start: state.start, end: state.end } : null;
+  // The saved place's day from core (null with no place); the hero and the sheets read only this.
+  const day = useHomeDay(now);
+  const placeLabel = usePlaceLabel();
+  const mismatch = useZoneMismatch(now);
+  const clock = (d: Date) => num(formatTime(d));
+  const info = useMemo(
+    () => (day ? heroInfo(day, now, t, lang, proto.fasting) : null),
+    [day, now, t, lang, proto.fasting]
+  );
+  const prayers = day?.prayers ?? [];
+  const tracked = prayers.filter((p) => p.tracked);
+  // Minutes on the display clock, counted from the prayer date's midnight (schedule.ts); drawing only.
+  const nowMinutes = day ? day.nowMinutes + now.getSeconds() / 60 : 0;
+  // The current prayer's window on the arc: from its start to where core ends it (Fajr ends at sunrise).
+  const end = day?.widget.currentMandatoryEnd;
+  const current =
+    info?.kind === 'prayer' ? day?.prayers.find((p) => p.id === info.currentId) : null;
+  const window = day && current && end ? { start: current.minutes, end: day.toMinutes(end) } : null;
   // The latest prayer whose time has started, so the timeline keeps a "you are here" through a
-  // forbidden time or a gap (null before Fajr).
+  // forbidden time or a gap.
   const startedId = [...tracked].reverse().find((p) => p.minutes <= nowMinutes)?.id ?? null;
   const doneCount = tracked.filter((p) => done[p.id]).length;
   const names = {
@@ -100,7 +119,12 @@ function HomeBody({ active }: { active: boolean }) {
   };
 
   const locale = lang === 'bn' ? 'bn-BD' : 'en-US';
-  const date = now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  // Today's date at the saved place (the phone's without one), as on the website's Home.
+  const date = noonOf(calendarDay(now)).toLocaleDateString(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  });
   const hijri = hijriText(noonOf(islamicDay(now)), lang) ?? t('app.hijriFallback');
   const open = (key: Exclude<SheetKey, null>) => () => setSheet(key);
   const lbl = (name: string) => t('app.openCard', { name });
@@ -116,46 +140,72 @@ function HomeBody({ active }: { active: boolean }) {
             <Text variant="small" tone="gold" weight="medium">
               {hijri}
             </Text>
+            {day?.placeClockZone && placeLabel ? (
+              <Text variant="caption" tone="gold" weight="medium">
+                {t('home.placeClock', { place: placeLabel })}
+              </Text>
+            ) : null}
           </View>
-          <Chip label={t('app.location')} />
+          {placeLabel ? (
+            <Chip
+              label={placeLabel}
+              onPress={() => router.push('/place')}
+              testID="home-place-chip"
+            />
+          ) : null}
         </View>
       </Block>
 
+      {mismatch ? (
+        <ZoneMismatchCard
+          place={mismatch.place}
+          time={num(mismatch.time)}
+          onKeep={mismatch.keep}
+          onUpdate={() => router.push('/place')}
+        />
+      ) : null}
+
       <Block index={1}>
-        <HeroFrame frame={proto.frame}>
-          {proto.layout === 'a' ? (
-            <ArchInfo info={info}>
-              <PrayerTimeline
+        {day && info ? (
+          <HeroFrame frame={proto.frame}>
+            {proto.layout === 'a' ? (
+              <ArchInfo info={info}>
+                <PrayerTimeline
+                  prayers={prayers}
+                  nowMinutes={nowMinutes}
+                  currentId={startedId}
+                  done={done}
+                  names={names}
+                  onToggle={toggle}
+                />
+              </ArchInfo>
+            ) : (
+              <SkyHero
+                day={day}
+                info={info}
                 nowMinutes={nowMinutes}
-                currentId={startedId}
+                window={window}
                 done={done}
                 names={names}
                 onToggle={toggle}
+                row={
+                  proto.prayerRow ? (
+                    <PrayerTimeline
+                      prayers={prayers}
+                      nowMinutes={nowMinutes}
+                      currentId={startedId}
+                      done={done}
+                      names={names}
+                      onToggle={toggle}
+                    />
+                  ) : undefined
+                }
               />
-            </ArchInfo>
-          ) : (
-            <SkyHero
-              info={info}
-
-              nowMinutes={nowMinutes}
-              window={window}
-              done={done}
-              names={names}
-              onToggle={toggle}
-              row={
-                proto.prayerRow ? (
-                  <PrayerTimeline
-                    nowMinutes={nowMinutes}
-                    currentId={startedId}
-                    done={done}
-                    names={names}
-                    onToggle={toggle}
-                  />
-                ) : undefined
-              }
-            />
-          )}
-        </HeroFrame>
+            )}
+          </HeroFrame>
+        ) : (
+          <SetPlaceCard onPress={() => router.push('/place')} />
+        )}
       </Block>
 
       <Block index={2}>
@@ -169,14 +219,22 @@ function HomeBody({ active }: { active: boolean }) {
               icon="clock"
               title={t('app.cardTimes')}
               label={lbl(t('app.cardTimes'))}
-              onPress={open('times')}
+              onPress={day ? open('times') : () => router.push('/place')}
             >
-              <Text variant="small" tone="muted">
-                {info.next.name}
-              </Text>
-              <Text variant="h2" tabular>
-                {info.next.time}
-              </Text>
+              {info ? (
+                <>
+                  <Text variant="small" tone="muted">
+                    {info.next.name}
+                  </Text>
+                  <Text variant="h2" tabular>
+                    {info.next.time}
+                  </Text>
+                </>
+              ) : (
+                <Text variant="small" tone="emerald" weight="semibold">
+                  {t('home.setLocationShort')}
+                </Text>
+              )}
             </QuickCard>
           </View>
           <View className="flex-1">
@@ -184,12 +242,12 @@ function HomeBody({ active }: { active: boolean }) {
               icon="check"
               title={t('app.cardTracker')}
               label={lbl(t('app.cardTracker'))}
-              onPress={open('tracker')}
+              onPress={day ? open('tracker') : () => router.push('/place')}
             >
               <TrackerValue
                 done={doneCount}
-                total={tracked.length}
-                label={`${t('app.prayersToday')}: ${doneCount}/${tracked.length}`}
+                total={TRACKED}
+                label={`${t('app.prayersToday')}: ${doneCount}/${TRACKED}`}
                 num={num}
               />
             </QuickCard>
@@ -262,20 +320,25 @@ function HomeBody({ active }: { active: boolean }) {
       <TimesSheet
         visible={sheet === 'times'}
         onClose={() => setSheet(null)}
-
-        num={num}
-        nextId={info.next.id}
+        prayers={prayers}
+        clock={clock}
+        nextId={day ? nextRowId(day) : null}
       />
       <TrackerSheet
         visible={sheet === 'tracker'}
         onClose={() => setSheet(null)}
-
-        num={num}
+        prayers={prayers}
+        clock={clock}
         done={done}
         onToggle={toggle}
-        nextId={info.next.id}
+        nextId={day ? nextRowId(day) : null}
       />
-      <FastingSheet visible={sheet === 'fasting'} onClose={() => setSheet(null)} num={num} />
+      <FastingSheet
+        visible={sheet === 'fasting'}
+        onClose={() => setSheet(null)}
+        fast={day ? { sehri: day.fastTimes.sehri, maghrib: day.fastTimes.maghrib } : null}
+        clock={clock}
+      />
     </Screen>
   );
 }

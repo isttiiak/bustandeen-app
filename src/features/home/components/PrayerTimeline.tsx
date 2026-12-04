@@ -4,7 +4,7 @@ import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
-import { SAMPLE_DAY, type PrayerId } from '../schedule';
+import type { DayPrayer, PrayerId } from '../schedule';
 
 const ORDER: PrayerId[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const NODE = 28;
@@ -21,19 +21,22 @@ export function segmentFill(now: number, from: number, to: number): number {
  * Each node is a button, so the first screen is also a quick tracker.
  */
 export function PrayerTimeline({
+  prayers,
   nowMinutes,
   currentId,
   done,
   names,
   onToggle,
 }: {
+  /** The prayer date's times, in minutes on the display clock (schedule.ts). */
+  prayers: readonly DayPrayer[];
   nowMinutes: number;
   currentId: PrayerId | null;
   done: Record<string, boolean>;
   names: Record<PrayerId, string>;
   onToggle: (id: PrayerId) => void;
 }) {
-  const at = (id: PrayerId) => SAMPLE_DAY.find((p) => p.id === id)!.minutes;
+  const at = (id: PrayerId) => prayers.find((p) => p.id === id)?.minutes ?? 0;
   return (
     <View className="mt-3 w-full">
       <View className="w-full">

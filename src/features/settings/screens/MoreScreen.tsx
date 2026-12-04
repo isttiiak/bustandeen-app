@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { CalendarSettingsSheet } from '@/features/events/components/CalendarSettingsSheet';
 import { SAMPLE_COUNTRY } from '@/features/events/data/source';
 import { useCalendarPrefs } from '@/features/events/store';
+import { useSavedPlace } from '@/features/place/store';
 import { GoalSheet } from '@/features/zikr/components/GoalSheet';
 import { useZikr, zikrStore } from '@/features/zikr/store';
 import { digits } from '@/lib/format';
@@ -63,6 +64,7 @@ export function MoreScreen() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const calendars = useCalendarPrefs(SAMPLE_COUNTRY);
   const router = useRouter();
+  const place = useSavedPlace();
   const num = (n: number) => digits(n, lang);
   const { t } = useTranslation();
   const modes: { value: ThemeMode; label: string }[] = [
@@ -117,6 +119,15 @@ export function MoreScreen() {
           );
         })}
       </View>
+      <SectionTitle icon="location">{t('nav.prayerTimes')}</SectionTitle>
+      {/* The website's SavedLocationRow; the place screen has the Clear button. */}
+      <ListItem
+        title={t('settings.prayerLocation')}
+        subtitle={place ? t('place.storedOnPhoneNamed', { name: place.name }) : t('place.notSet')}
+        leading={<Icon name="location" size={20} color="emerald" />}
+        onPress={() => router.push('/place')}
+        testID="settings-place"
+      />
       <SectionTitle icon="book">{t('settings.language')}</SectionTitle>
       <Segmented
         options={[

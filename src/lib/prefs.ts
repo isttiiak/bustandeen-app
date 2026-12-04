@@ -33,6 +33,11 @@ export const PREF_KEYS = {
   calendarWeekStart: 'bustandeen_calendar_week_start',
   calendarWeekend: 'bustandeen_calendar_weekend',
   calendarShow: 'bustandeen_calendar_show',
+  /** Web key, this phone only (not synced on the website either): the saved prayer place, JSON
+   *  `{ latitude, longitude, name }`, read by core's readSavedPlace. Never logged or sent (rule 6). */
+  location: 'bustandeen_location',
+  /** Web key (synced on the website): where place names come from, 'device' (default) or 'osm' (D32). */
+  placeLookup: 'bustandeen_place_lookup',
 } as const;
 
 /** The small part of the key-value store the preference code needs; a fake in unit tests. */

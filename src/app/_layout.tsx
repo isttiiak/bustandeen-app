@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useAuthStart } from '@/features/auth/store';
 import { ErrorScreen } from '@/features/errors/ErrorScreen';
 import { installErrorHooks, useTrackRoute } from '@/features/errors/reporting';
+import { startPrayerPlace } from '@/features/place/store';
 import { I18nProvider } from '@/features/settings/I18nProvider';
 import { useZikrSync } from '@/features/zikr/sync';
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -20,6 +21,10 @@ LogBox.ignoreLogs(['ImageBackground is deprecated']);
 
 // Crash reports for uncaught errors and unhandled promise failures (release builds only).
 installErrorHooks();
+
+// Prayer defaults kept for someone who already had a place, then the zone map if a place is saved (the
+// website's main.tsx; TIME-03 P1-05).
+startPrayerPlace();
 
 /** A screen that crashes while drawing shows a calm error screen instead of a blank app. */
 export const ErrorBoundary = ErrorScreen;

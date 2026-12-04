@@ -22,7 +22,7 @@
     "allDone": "All five prayers done",
     "quickQibla": "Qibla",
     "soon": "Coming in a later phase",
-    "sampleNote": "Sample times for design review",
+    "sampleNote": "Tracker, Quran and fasting cards show sample data for design review",
     "location": "Dhaka (sample)",
     "themeSystem": "System",
     "themeNight": "Night",
@@ -111,10 +111,29 @@
       "zikr": "Zikr"
     },
     "timelineDone": "Done",
-    "next": "Next"
+    "next": "Next",
+    "enablePrayerTimes": "Enable Prayer Times",
+    "enablePrayerTimesDetail": "Tap to share your location and see live prayer times here",
+    "placeClock": "{{place}} time",
+    "zoneMismatchTitle": "Your phone is on a different time zone",
+    "zoneMismatchDesc": "Prayer times and today's date follow {{place}}, where it is {{time}} now. Travelling? Set your location to where you are.",
+    "zoneMismatchKeep": "Keep {{place}}",
+    "zoneMismatchUpdate": "Update location",
+    "bestUntil": "Best until {{time}}",
+    "ishaLate": "Best time has passed, still valid until {{time}}",
+    "naflTime": "Nafl Time",
+    "freeTime": "Free Time",
+    "nextPrayerComing": "Next prayer coming up",
+    "setLocationShort": "Set Location",
+    "bestTimeLeftLabel": "Best time left",
+    "naflAlongside": "{{name}} time until {{time}}"
   },
   "salatNames": {
-    "sunrise": "Sunrise"
+    "sunrise": "Sunrise",
+    "tahajjud": "Tahajjud",
+    "ishraq": "Ishraq",
+    "duha": "Duha (Chasht)",
+    "awwabin": "Awwabin"
   },
   "prayerTimes": {
     "fajr": "Fajr",
@@ -122,7 +141,23 @@
     "asr": "Asr",
     "maghrib": "Maghrib",
     "isha": "Isha",
-    "endsIn": "Ends in"
+    "endsIn": "Ends in",
+    "setLocationPrompt": "Set your location to see prayer times",
+    "or": "or",
+    "citySearchDesc": "Search by city. No GPS needed, and the times are just as accurate.",
+    "cityPlaceholder": "e.g. Dhaka, London, Karachi...",
+    "search": "Search",
+    "cityNotFoundDevice": "Not in the on-device city list. Try a nearby larger city, or switch place names to OpenStreetMap below.",
+    "cityNotFound": "City not found. Try a different name.",
+    "searchFailed": "Search failed. Check your internet connection.",
+    "pickCity": "Pick your city:",
+    "placeLookupTitle": "Finding place names",
+    "placeLookupDevice": "On this device",
+    "placeLookupOsm": "OpenStreetMap",
+    "placeLookupDeviceHint": "Private, ~1,450 cities",
+    "placeLookupOsmHint": "Any town or village",
+    "placeLookupDeviceNote": "Your location never leaves this device. Place names come from a city list inside the app.",
+    "placeLookupOsmNote": "To name your place, its location rounded to about 1 km (or the city you type) is sent to OpenStreetMap's free Nominatim service. Prayer times are still calculated on this device and nothing is sent to Bustandeen."
   },
   "settings": {
     "appearanceSection": "Appearance",
@@ -137,7 +172,12 @@
     "reduceMotionOn": "On",
     "reduceMotionOff": "Off",
     "zikrLibrary": "Zikr library",
-    "zikrLibrarySubtitle": "Ṣalawāt, istighfār, the weighty words: verified adhkār to add to your counter"
+    "zikrLibrarySubtitle": "Ṣalawāt, istighfār, the weighty words: verified adhkār to add to your counter",
+    "prayerLocation": "Prayer times location",
+    "clearLocation": "Clear",
+    "toast": {
+      "locationCleared": "Saved location cleared."
+    }
   },
   "proto": {
     "prototype": "Design prototype: sample data, nothing is saved",
@@ -161,7 +201,8 @@
   },
   "nav": {
     "home": "Home",
-    "signOut": "Sign Out"
+    "signOut": "Sign Out",
+    "prayerTimes": "Prayer Times"
   },
   "zikr": {
     "meanings": {
@@ -307,5 +348,17 @@
   "specialDays": {
     "notFound": "Special day not found.",
     "referencesLabel": "References"
+  },
+  "place": {
+    "useMyLocation": "Use my location",
+    "useMyLocationDesc": "Your phone finds your city once. The location stays on this phone.",
+    "useMyLocationDescOsm": "Your phone finds your city once. To name it, the location rounded to about 1 km is sent to OpenStreetMap. It is kept only on this phone.",
+    "gpsDenied": "Location not allowed. Type your city below.",
+    "gpsFailed": "Could not find your location. Type your city below.",
+    "storedOnPhone": "Stored only on this phone",
+    "storedOnPhoneNamed": "{{name}}, stored only on this phone",
+    "notSet": "Not set",
+    "saved": "Prayer times set for {{name}}",
+    "credit": "City names: GeoNames (CC BY 4.0)."
   }
 }

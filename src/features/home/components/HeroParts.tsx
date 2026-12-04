@@ -80,6 +80,11 @@ export function ArchInfo({
           {info.countdown}
         </Text>
       </View>
+      {info.extra ? (
+        <Text variant="caption" tone="heroGold" className="text-center">
+          {info.extra}
+        </Text>
+      ) : null}
       {children}
       <NextFastRow info={info} />
     </View>
