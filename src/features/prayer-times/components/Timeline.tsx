@@ -160,7 +160,11 @@ export function Timeline({
             key={key}
             testID={`pt-${key}`}
             style={
-              open ? (forbidden ? glowDanger : glowEmerald).shadow : past ? undefined : raised.shadow
+              open
+                ? (forbidden ? glowDanger : glowEmerald).shadow
+                : past
+                  ? undefined
+                  : raised.shadow
             }
             className={`rounded-card border ${
               open
