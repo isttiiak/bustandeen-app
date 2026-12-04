@@ -6,6 +6,8 @@ node_modules/
 # Expo
 .expo/
 dist/
+# The synced core ships its built dist/ (scripts/sync-core.mjs).
+!packages/core/dist/
 web-build/
 expo-env.d.ts
 

@@ -109,3 +109,6 @@ jest.mock('./src/lib/kv', () => {
     },
   };
 });
+
+// @bustandeen/core bound as in the app (src/platform/coreEnv.ts), over the in-memory kv above.
+require('./src/platform/coreEnv');

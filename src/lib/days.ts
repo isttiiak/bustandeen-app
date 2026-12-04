@@ -4,23 +4,24 @@
 //   islamicDay    sunset    Hijri date, Islamic events, and the night: tahajjud, tarawih
 //   calendarDay   midnight  English and Bengali dates, holidays, a fast's date
 //   counterDay    setting   zikr, Quran, adhkar, hifz: the only one the person can change
-//   prayer date   Fajr      the five prayers (Isha after midnight is still last evening's). Comes with core.
+//   prayer date   Fajr      the five prayers (Isha after midnight is still last evening's): core `prayerDate`.
 //
 // From Fajr to sunset they are all the same date.
 //
-// TODO(core): each becomes one call into `@bustandeen/core` (`getIslamicDay`, `placeToday`, `counterDay`,
-// `prayerDate`). Until a place is saved there is no sunset or Fajr, so all are the phone's date, as on the
-// website. No boundary is worked out here.
+// Each is one call into `@bustandeen/core`, bound to the phone in `src/platform/coreEnv.ts`. Until a place is
+// saved there is no sunset or Fajr, so all are the phone's date, as on the website. No boundary is worked out
+// here. The prayer date (`prayerDate`) and the others core names (fast date, night) are called from core
+// directly where a tracker needs them.
 
-/** YYYY-MM-DD of `now` in the phone's time zone. */
-function phoneDate(now: Date): string {
-  const two = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-}
+import { getIslamicDay, getTrackingDay, placeToday } from '@bustandeen/core';
 
-export const islamicDay = (now: Date): string => phoneDate(now);
-export const calendarDay = (now: Date): string => phoneDate(now);
-export const counterDay = (now: Date): string => phoneDate(now);
+// Binds core to the phone before the first call below (routes may not import src/platform themselves).
+import '@/platform/coreEnv';
+
+export const islamicDay = (now: Date): string => getIslamicDay(now);
+export const calendarDay = (now: Date): string => placeToday(now);
+/** The person's own day setting (`bustandeen_day_start_mode`, Fajr by default), as on the website. */
+export const counterDay = (now: Date): string => getTrackingDay(now);
 
 /** The YYYY-MM-DD `delta` days after `day` (calendar arithmetic, no time zone involved). */
 export function addDays(day: string, delta: number): string {
