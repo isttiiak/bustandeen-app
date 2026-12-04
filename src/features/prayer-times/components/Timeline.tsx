@@ -17,6 +17,11 @@ import {
   PRAYER_NAME_KEY,
 } from '../logic/timeline';
 
+/** A row that is over: a quieter card (no fill, a fainter border), its text at full strength. The website fades the
+ *  whole row to 70%, which takes small muted text below readable contrast (doc 06: 50% ink is decoration only);
+ *  the owner chose readable text (2026-12-04). */
+const PAST_CARD = 'border-border/50 bg-transparent';
+
 /**
  * The day in time order (website `PrayerTimeline.tsx`): the five prayers with their ends, sunset, and the
  * forbidden and nafl windows, each window a row that opens to its note, hadith and sunnah.com link.
@@ -73,7 +78,7 @@ export function Timeline({
                   : isNext
                     ? 'border-emerald/40 bg-deep'
                     : past
-                      ? 'border-border bg-deep/60 opacity-70'
+                      ? PAST_CARD
                       : 'border-border bg-deep'
               }`}
             >
@@ -117,8 +122,8 @@ export function Timeline({
               key={key}
               testID={`pt-${key}`}
               accessible
-              className={`flex-row items-center justify-between gap-3 rounded-control border border-border bg-shade/20 px-4 py-2.5 ${
-                past ? 'opacity-70' : ''
+              className={`flex-row items-center justify-between gap-3 rounded-control border px-4 py-2.5 ${
+                past ? PAST_CARD : 'border-border bg-shade/20'
               }`}
             >
               <Icon name="sun" size={20} color="gold" />
@@ -147,14 +152,16 @@ export function Timeline({
             key={key}
             testID={`pt-${key}`}
             className={`overflow-hidden rounded-card border ${
-              forbidden
-                ? open
+              open
+                ? forbidden
                   ? 'border-danger bg-danger/10'
-                  : 'border-danger/40 bg-deep'
-                : open
-                  ? 'border-emerald bg-emerald/10'
-                  : 'border-border bg-deep'
-            } ${past ? 'opacity-70' : ''}`}
+                  : 'border-emerald bg-emerald/10'
+                : past
+                  ? PAST_CARD
+                  : forbidden
+                    ? 'border-danger/40 bg-deep'
+                    : 'border-border bg-deep'
+            }`}
           >
             <PressableScale
               haptic="select"
