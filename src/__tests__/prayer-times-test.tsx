@@ -252,6 +252,18 @@ describe('Prayer Times screen', () => {
     }
   });
 
+  it('rows still to come stand off the page with a shadow; rows that are over stay flat', async () => {
+    await renderPage();
+    // 13:00: Dhuhr is current, ʿAṣr and the sunset window are ahead, Fajr is over.
+    const shadowOf = (id: string) =>
+      (screen.getByTestId(id).props.style as { boxShadow?: string } | undefined)?.boxShadow;
+    for (const id of ['pt-prayer-dhuhr', 'pt-prayer-asr', 'pt-forbidden-forbidden-sunset']) {
+      expect(shadowOf(id)).toMatch(/^0px/);
+    }
+    expect(screen.getByTestId('pt-prayer-asr').props.className).toContain('bg-surface');
+    expect(shadowOf('pt-prayer-fajr')).toBeUndefined();
+  });
+
   it('?settings=1 opens the settings sheet (Home time-zone card)', async () => {
     mockParams = { settings: '1' };
     await renderPage();
