@@ -3,7 +3,7 @@ import { useEffect as mockUseEffect } from 'react';
 
 import { islamicDay } from '@/lib/days';
 import { digits } from '@/lib/format';
-import { formatTime, loadZoneLookup, placeYmd } from '@bustandeen/core';
+import { formatTime, getNight, loadZoneLookup, placeYmd } from '@bustandeen/core';
 
 import {
   buildHomeDay,
@@ -98,7 +98,17 @@ describe("Home's day against core's recorded answers (fiqh-adjacent, rule 4)", (
       const now = new Date(atMs);
       // The record keeps 2026-12-21's times for 48 hours; Home uses the place's day of `now`.
       if (placeYmd(DHAKA.latitude, DHAKA.longitude, now) !== '2026-12-21') continue;
-      const w = buildHomeDay(DHAKA.latitude, DHAKA.longitude, now).widget;
+      const day = buildHomeDay(DHAKA.latitude, DHAKA.longitude, now);
+      const w = day.widget;
+      // The record is core 0.8.0 without a place: the night's ends were today's ʿIshāʾ - 24 h and Fajr + 24 h.
+      // Home now passes the place (core 0.9.0), so ʿIshāʾ's ends and tomorrow's Fajr are the real night's
+      // (`getNight`), as on the Prayer Times page; the change is at most a minute.
+      const night = getNight(day.times, DHAKA, now);
+      const end = current === 'isha' ? (ishaBest ? night.middle : night.end).getTime() : currentEnd;
+      const nt =
+        next === 'fajr' && atMs >= day.times.fajr.getTime() ? night.end.getTime() : nextTime;
+      expect(Math.abs((end ?? 0) - (currentEnd ?? 0))).toBeLessThanOrEqual(60_000);
+      expect(Math.abs(nt - nextTime)).toBeLessThanOrEqual(60_000);
       expect([
         w.forbiddenWindow?.label ?? null,
         w.currentMandatory,
@@ -107,7 +117,7 @@ describe("Home's day against core's recorded answers (fiqh-adjacent, rule 4)", (
         w.naflWindow?.id ?? null,
         w.nextMandatory,
         w.nextMandatoryTime.getTime(),
-      ]).toEqual([forbidden, current, currentEnd, ishaBest, nafl, next, nextTime]);
+      ]).toEqual([forbidden, current, end, ishaBest, nafl, next, nt]);
       checked++;
     }
     expect(checked).toBe(72); // a whole day, every 20 minutes
@@ -323,10 +333,10 @@ describe('Home screen', () => {
     await act(async () => setProto({ prayerRow: false, frame: 'arch' }));
   });
 
-  it('opens the full prayer times from the card', async () => {
+  it('the Prayer times card opens the Prayer Times page (P3-02), not a drawer', async () => {
     await renderHome();
     await fireEvent.press(screen.getByRole('button', { name: 'Open Prayer times' }));
-    expect(screen.getByText('Sunrise')).toBeOnTheScreen();
+    expect(mockPush).toHaveBeenCalledWith('/prayer-times');
   });
 
   it('ʿIshāʾ: best time until the middle of the night, as on the website', async () => {

@@ -1,0 +1,134 @@
+import { getCurrentAndNextPrayer } from '@bustandeen/core';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
+
+import { useNow } from '@/features/home/hooks';
+import { applySim, useProto } from '@/features/home/proto';
+import { PlacePicker } from '@/features/place/components/PlacePicker';
+import { useRenameRawPlace } from '@/features/place/hooks/usePlacePicker';
+import { useLang } from '@/features/settings/langStore';
+import { calendarDay, islamicDay, noonOf } from '@/lib/days';
+import { hijriText } from '@/lib/hijri';
+import { IconButton } from '@/ui/Button';
+import { Card } from '@/ui/Card';
+import { Chip } from '@/ui/Inputs';
+import { useToast } from '@/ui/Overlays';
+import { Screen } from '@/ui/Screen';
+import { Text } from '@/ui/Text';
+
+import { DefaultsSuggestion } from '../components/DefaultsSuggestion';
+import { LiveClock } from '../components/LiveClock';
+import { SettingsSheet } from '../components/SettingsSheet';
+import { Sources } from '../components/Sources';
+import { Timeline } from '../components/Timeline';
+import { usePrayerDay } from '../hooks/usePrayerDay';
+
+/**
+ * The Prayer Times page (F-20, website `pages/PrayerTimes.tsx`), opened from Home's "Prayer times" card. In the
+ * website's order: the toolbar (place, settings), the "usual times" card, the arch with the live clock, the day's
+ * timeline and the sources. `/prayer-times?settings=1` opens the settings sheet. Qibla (F-22) and Musafir mode
+ * (F-26) are their own tasks, so their toolbar button and settings row wait for them.
+ */
+export function PrayerTimesScreen() {
+  const { t } = useTranslation();
+  const lang = useLang();
+  const router = useRouter();
+  const toast = useToast();
+  const params = useLocalSearchParams<{ settings?: string }>();
+  const proto = useProto();
+  const sim = (d: Date) => applySim(d, proto.simMinutes, proto.simAt);
+  // A minute tick for the timeline's past / now / next; the clock card ticks every second on its own.
+  const now = sim(useNow(60_000));
+  const day = usePrayerDay(now);
+  useRenameRawPlace();
+
+  const [settingsOpen, setSettingsOpen] = useState(params.settings === '1');
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+
+  const info = useMemo(
+    () => (day ? getCurrentAndNextPrayer(day.times, now, day.place) : null),
+    [day, now]
+  );
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  const locale = lang === 'bn' ? 'bn-BD' : 'en-US';
+  const date = noonOf(calendarDay(now)).toLocaleDateString(locale, {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  const hijri = hijriText(noonOf(islamicDay(now)), lang) ?? t('app.hijriFallback');
+
+  return (
+    <Screen scroll testID="prayer-times-screen">
+      <View className="flex-row items-center gap-2">
+        <IconButton icon="chevron-start" label={t('common.back')} onPress={back} />
+        <View className="flex-1 flex-row justify-end">
+          {day ? (
+            <Chip
+              label={day.place.name}
+              onPress={() => setSettingsOpen(true)}
+              testID="pt-place-chip"
+            />
+          ) : null}
+        </View>
+        <IconButton
+          icon="sliders"
+          label={t('prayerTimeSettings.title')}
+          onPress={() => setSettingsOpen(true)}
+          testID="pt-settings"
+        />
+      </View>
+
+      {day ? <DefaultsSuggestion /> : null}
+
+      {!day ? (
+        <Card className="gap-3 p-4">
+          <Text weight="semibold">{t('prayerTimes.setLocationPrompt')}</Text>
+          <PlacePicker onSaved={(p) => toast.show(t('place.saved', { name: p.name }), 'success')} />
+        </Card>
+      ) : null}
+
+      <LiveClock
+        times={day?.times ?? null}
+        entries={day?.entries ?? []}
+        place={day?.place ?? null}
+        onSimNow={proto.simMinutes == null ? undefined : sim}
+        header={
+          <>
+            <Text variant="h1" tone="hero" className="text-center">
+              {t('prayerTimes.title')}
+            </Text>
+            <Text variant="small" tone="hero" className="text-center opacity-80">
+              {date}
+            </Text>
+            <Text variant="caption" tone="heroGold" className="text-center">
+              {hijri}
+            </Text>
+          </>
+        }
+      />
+
+      {day && info ? (
+        <>
+          <Timeline
+            entries={day.entries}
+            now={now}
+            current={info.current}
+            next={{ id: info.next, time: info.nextTime }}
+            inForbiddenGap={info.inForbiddenGap}
+            expanded={expanded}
+            onToggle={(key) => setExpanded((k) => (k === key ? null : key))}
+          />
+          <Sources open={sourcesOpen} onToggle={() => setSourcesOpen((o) => !o)} />
+        </>
+      ) : null}
+
+      <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
+    </Screen>
+  );
+}
