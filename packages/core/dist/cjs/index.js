@@ -1,7 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getMaghribTime = exports.getFajrTime = exports.getDayStartMode = exports.prayerDate = exports.openPrayerDate = exports.nightDate = exports.getIslamicDay = exports.fastDate = exports.counterDayRange = exports.counterDay = exports.translateSalatName = exports.getPrayerEndTime = exports.getNight = exports.getMandatoryWidget = exports.getIstiwaStart = exports.getIshaPhase = exports.getForbiddenWindows = exports.getCurrentNaflWindow = exports.getCurrentAndNextPrayer = exports.formatTime = exports.calcPrayerTimesForDay = exports.calcPrayerTimes = exports.asrBySchool = exports.PRAYER_META = exports.setCalcMethod = exports.setAsrMadhab = exports.regionPrayerDefaults = exports.regionCountry = exports.migratePrayerDefaultsOnce = exports.getPrayerDefaultsSuggestion = exports.getCalcMethod = exports.getAsrMadhab = exports.dismissPrayerDefaultsSuggestion = exports.countryAt = exports.acceptPrayerDefaultsSuggestion = exports.DEFAULT_CALC_METHOD = exports.DEFAULT_ASR_MADHAB = exports.CALC_METHODS = exports.ASR_MADHABS = exports.sehriEnd = exports.prayerDefaultsForCountry = exports.deviceCountry = exports.countryTimeAdjustments = exports.countryName = exports.countryFromTimeZone = exports.applyTimeAdjustments = exports.FALLBACK_PRAYER_DEFAULTS = exports.COUNTRY_TIME_ADJUSTMENTS = exports.COUNTRY_PRAYER_DEFAULTS = exports.configureCore = void 0;
-exports.CORE_VERSION = exports.getUserTimezoneOffset = exports.zoneOffsetMin = exports.zoneMismatch = exports.ymdNoon = exports.weekdayOfYmd = exports.resetZoneLookupForTests = exports.readSavedPlace = exports.placeZone = exports.placeYmd = exports.placeToday = exports.placeShortName = exports.placeOffsetMin = exports.placeNoonTs = exports.placeMidnight = exports.placeClockOffsetMin = exports.loadZoneLookup = exports.foreignPlaceZone = exports.dismissZoneMismatch = exports.deviceZone = exports.deviceYmd = exports.addDaysYmd = exports.calcQiblaBearing = exports.dayTimeline = exports.setDayStartModeLocal = exports.isNewTrackingDay = exports.getTrackingDayMiddayTsDaysBack = exports.getTrackingDayMiddayTs = exports.getTrackingDayDaysBack = exports.getTrackingDay = void 0;
+exports.CORE_VERSION = exports.getUserTimezoneOffset = exports.zoneOffsetMin = exports.zoneMismatch = exports.ymdNoon = exports.weekdayOfYmd = exports.resetZoneLookupForTests = exports.readSavedPlace = exports.placeZone = exports.placeYmd = exports.placeToday = exports.placeShortName = exports.placeOffsetMin = exports.placeNoonTs = exports.placeMidnight = exports.placeClockOffsetMin = exports.loadZoneLookup = exports.foreignPlaceZone = exports.dismissZoneMismatch = exports.deviceZone = exports.deviceYmd = exports.addDaysYmd = exports.calcQiblaBearing = exports.countryCodeFromName = exports.autoHijriCountry = exports.ummAlQura = exports.resolveHijriToday = exports.resolveHijriDay = exports.recordShift = exports.nextHijriMonth = exports.daysBetween = exports.clampOffset = exports.addDays = exports.dayTimeline = exports.setDayStartModeLocal = exports.isNewTrackingDay = exports.getTrackingDayMiddayTsDaysBack = exports.getTrackingDayMiddayTs = exports.getTrackingDayDaysBack = exports.getTrackingDay = void 0;
 // The public API. Anything not exported here is internal and may change without notice.
 var env_js_1 = require("./env.js");
 Object.defineProperty(exports, "configureCore", { enumerable: true, get: function () { return env_js_1.configureCore; } });
@@ -67,6 +67,18 @@ Object.defineProperty(exports, "isNewTrackingDay", { enumerable: true, get: func
 Object.defineProperty(exports, "setDayStartModeLocal", { enumerable: true, get: function () { return trackingDay_js_1.setDayStartModeLocal; } });
 var dayTimeline_js_1 = require("./dayTimeline.js");
 Object.defineProperty(exports, "dayTimeline", { enumerable: true, get: function () { return dayTimeline_js_1.dayTimeline; } });
+var hijriOffset_js_1 = require("./hijriOffset.js");
+Object.defineProperty(exports, "addDays", { enumerable: true, get: function () { return hijriOffset_js_1.addDays; } });
+Object.defineProperty(exports, "clampOffset", { enumerable: true, get: function () { return hijriOffset_js_1.clampOffset; } });
+Object.defineProperty(exports, "daysBetween", { enumerable: true, get: function () { return hijriOffset_js_1.daysBetween; } });
+Object.defineProperty(exports, "nextHijriMonth", { enumerable: true, get: function () { return hijriOffset_js_1.nextHijriMonth; } });
+Object.defineProperty(exports, "recordShift", { enumerable: true, get: function () { return hijriOffset_js_1.recordShift; } });
+Object.defineProperty(exports, "resolveHijriDay", { enumerable: true, get: function () { return hijriOffset_js_1.resolveHijriDay; } });
+Object.defineProperty(exports, "resolveHijriToday", { enumerable: true, get: function () { return hijriOffset_js_1.resolveHijriToday; } });
+Object.defineProperty(exports, "ummAlQura", { enumerable: true, get: function () { return hijriOffset_js_1.ummAlQura; } });
+var hijriCountry_js_1 = require("./hijriCountry.js");
+Object.defineProperty(exports, "autoHijriCountry", { enumerable: true, get: function () { return hijriCountry_js_1.autoHijriCountry; } });
+Object.defineProperty(exports, "countryCodeFromName", { enumerable: true, get: function () { return hijriCountry_js_1.countryCodeFromName; } });
 var qibla_js_1 = require("./qibla.js");
 Object.defineProperty(exports, "calcQiblaBearing", { enumerable: true, get: function () { return qibla_js_1.calcQiblaBearing; } });
 var placeClock_js_1 = require("./placeClock.js");
@@ -93,4 +105,4 @@ Object.defineProperty(exports, "zoneOffsetMin", { enumerable: true, get: functio
 var timezone_js_1 = require("./timezone.js");
 Object.defineProperty(exports, "getUserTimezoneOffset", { enumerable: true, get: function () { return timezone_js_1.getUserTimezoneOffset; } });
 /** Core's own version (package.json), not the website's. */
-exports.CORE_VERSION = '0.9.0';
+exports.CORE_VERSION = '0.10.0';
