@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useWindowDimensions, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
+import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { Button, IconButton } from '@/ui/Button';
@@ -22,8 +23,7 @@ import { calendarStore, useCalendarPrefs } from '../store';
 const WEEK_STARTS = [6, 0, 1] as const;
 
 /**
- * The calendar's settings (web `CalendarSettingsSheet`). Changes apply at once. The Hijri date choice and the
- * place arrive with core (EV-07).
+ * The calendar's settings (web `CalendarSettingsSheet`). Changes apply at once. The place row is not here yet.
  */
 export function CalendarSettingsSheet({
   visible,
@@ -224,6 +224,15 @@ export function CalendarSettingsSheet({
               onPress={() => save({ weekStart: w })}
             />
           ))}
+        </View>
+
+        {/* The Hijri date: the same setting as on the More screen, as on the website. */}
+        <View className="gap-2">
+          <SectionTitle>{t('settings.hijriSection')}</SectionTitle>
+          <Text variant="small" tone="muted">
+            {t('settings.hijriSubtitle')}
+          </Text>
+          <HijriDateSetting />
         </View>
       </ScrollView>
       <View className="pt-3">

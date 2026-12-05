@@ -3,10 +3,8 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { authStore } from '@/features/auth/store';
-import { api } from '@/lib/api';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
-import { createOutbox } from '@/sync/outbox/engine';
-import { createOutboxRepo } from '@/sync/outbox/repo';
+import { appOutbox, syncAccount } from '@/sync/appOutbox';
 
 import { fetchToday } from './api/summary';
 import { openZikrDatabase } from './data/sqlite';
@@ -49,10 +47,7 @@ const clock = (): SyncClock => {
   };
 };
 
-const account = (): string | null => {
-  const a = authStore().get();
-  return a.status === 'signed_in' && a.verified ? (a.user?.uid ?? null) : null;
-};
+const account = syncAccount;
 
 function refresh(): void {
   const uid = account();
@@ -98,16 +93,10 @@ export function useZikrSync(): void {
       await store.start();
       const db = await openZikrDatabase();
       if (!alive) return;
-      const newId = () => Crypto.randomUUID();
-      const outbox = createOutbox({
-        repo: createOutboxRepo(db),
-        request: (path, opts) => api.request(path, opts),
-        owner: account,
-        newId,
-        now: () => Date.now(),
-      });
-      outbox.recover();
-      repo = createZikrSyncRepo(db, newId);
+      // The app's one engine (src/sync/appOutbox.ts): it also sends other features' writes.
+      const outbox = await appOutbox();
+      if (!alive) return;
+      repo = createZikrSyncRepo(db, () => Crypto.randomUUID());
       sync = createZikrSyncer({
         repo: () => repo!,
         account,

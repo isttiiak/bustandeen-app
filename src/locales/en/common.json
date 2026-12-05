@@ -234,7 +234,25 @@
     "clearLocation": "Clear",
     "toast": {
       "locationCleared": "Saved location cleared."
-    }
+    },
+    "hijriSection": "Hijri date adjustment",
+    "hijriSubtitle": "Match your country's moon sighting. Affects special days and fasting rules everywhere",
+    "hijriAuto": "Automatic",
+    "hijriAutoRecord": "Following {{country}}'s moon sighting since {{date}}: {{shift}}.",
+    "hijriAutoNone": "No moon-sighting announcement for {{country}} yet, so the Umm al-Qura calendar is used.",
+    "hijriAutoNoCountry": "Your country is not known on this device, so the Umm al-Qura calendar is used. Add it in your profile.",
+    "hijriAutoSource": "Announcement",
+    "hijriShiftBehind": "one day after Umm al-Qura",
+    "hijriShiftAhead": "one day before Umm al-Qura",
+    "hijriShiftBehind2": "two days after Umm al-Qura",
+    "hijriShiftAhead2": "two days before Umm al-Qura",
+    "hijriShiftSame": "the same as Umm al-Qura",
+    "hijriManualLabel": "Or set it yourself (your choice always wins):",
+    "hijriMinus": "−1 day",
+    "hijriDefault": "Umm al-Qura",
+    "hijriPlus": "+1 day",
+    "hijriToday": "Today:",
+    "hijriNote": "Bangladesh, India and Pakistan are often a day after Umm al-Qura"
   },
   "proto": {
     "prototype": "Design prototype: sample data, nothing is saved",

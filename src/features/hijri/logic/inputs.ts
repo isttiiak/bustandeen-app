@@ -75,3 +75,17 @@ export function applyServerHijri(store: PrefStore, user: unknown): boolean {
   }
   return changed;
 }
+
+/** The person's own -1 / 0 / +1 (web `setHijriAdjustment`), or Automatic for null (web `setHijriAutomatic`: the
+ *  offset back to 0, not chosen). True when anything changed. */
+export function applyHijriChoice(store: PrefStore, days: number | null): boolean {
+  const offset = days === null ? '0' : String(clampOffset(days));
+  let changed = writeHijriInput(store, PREF_KEYS.hijriOffset, offset);
+  changed = writeHijriInput(store, PREF_KEYS.hijriManual, days === null ? '0' : '1') || changed;
+  return changed;
+}
+
+/** The current choice: the person's offset, or null for Automatic. */
+export function readHijriChoice(store: PrefStore): number | null {
+  return isHijriManual(store) ? readUserOffset(store) : null;
+}

@@ -9,6 +9,6 @@ export async function verifyAccount(uid: string): Promise<unknown> {
     body: {},
     asUid: uid,
   });
-  syncHijriFromServer(res?.user);
+  await syncHijriFromServer(uid, res?.user);
   return res;
 }
