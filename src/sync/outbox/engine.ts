@@ -110,6 +110,16 @@ export function createOutbox(deps: OutboxDeps) {
       return id;
     },
 
+    /** Queues a set-semantics write in place of the domain's waiting ones (`repo.replace`). Does not send. */
+    replace(op: NewOp): string {
+      const id = deps.newId();
+      repo.replace(op, id, deps.now());
+      return id;
+    },
+
+    /** Writes of the domain not yet on the server. */
+    unsent: (owner: string, domain: string) => repo.unsent(owner, domain),
+
     /** Call once when the app starts, before the first flush. */
     recover: () => repo.recover(),
 

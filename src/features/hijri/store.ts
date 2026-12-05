@@ -1,5 +1,6 @@
 import {
   autoHijriCountry,
+  clampOffset,
   loadZoneLookup,
   resolveHijriDay,
   type HijriDaySource,
@@ -10,9 +11,16 @@ import { AppState } from 'react-native';
 import { usePlaceVersion } from '@/features/place/store';
 import { islamicDay } from '@/lib/days';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
+import { appOutbox, syncAccount, useAppOutbox } from '@/sync/appOutbox';
 
 import { fetchMoonSighting } from './api/moonSighting';
-import { applyServerHijri, readHijriInputs, writeHijriInput } from './logic/inputs';
+import {
+  applyHijriChoice,
+  applyServerHijri,
+  readHijriChoice,
+  readHijriInputs,
+  writeHijriInput,
+} from './logic/inputs';
 
 // Keeps the Hijri date's inputs current and redraws the screens that show it when one changes (the website's
 // `MoonSightingSync` and `HIJRI_INPUTS_EVENT`).
@@ -32,9 +40,70 @@ const subscribe = (l: () => void) => {
 /** Changes when an input of the Hijri date changed. */
 export const useHijriRev = (): number => useSyncExternalStore(subscribe, () => rev);
 
-/** The server's copy at sign-in (called after `/auth/verify`). */
-export function syncHijriFromServer(user: unknown): void {
+/** The outbox domain of the choice: one `PATCH /user/me` with `hijriOffset`, the latest replacing any unsent. */
+export const HIJRI_DOMAIN = 'profile.hijri';
+
+/**
+ * The server's copy at sign-in (called after `/auth/verify`). While a choice made on this phone is still on its
+ * way, the phone's copy is the newer one and stays (the website sends at once, so it has no such gap).
+ */
+export async function syncHijriFromServer(uid: string, user: unknown): Promise<void> {
+  try {
+    const outbox = await appOutbox();
+    if (outbox.unsent(uid, HIJRI_DOMAIN) > 0) return;
+  } catch {
+    // No database: nothing can be waiting in it.
+  }
   if (applyServerHijri(prefStore, user)) bump();
+}
+
+/**
+ * The person's choice (web `HijriDateSetting`): their own -1 / 0 / +1, or null for Automatic. Applies on this
+ * phone at once; signed in, it goes to the profile through the outbox (`hijriOffset`, null = Automatic).
+ */
+export function chooseHijri(days: number | null): void {
+  if (applyHijriChoice(prefStore, days)) bump();
+  const uid = syncAccount();
+  if (!uid) return;
+  void appOutbox()
+    .then((outbox) => {
+      outbox.replace({
+        ownerUid: uid,
+        domain: HIJRI_DOMAIN,
+        method: 'PATCH',
+        path: '/user/me',
+        body: { hijriOffset: days === null ? null : clampOffset(days) },
+      });
+      return outbox.flush();
+    })
+    .catch((e: unknown) =>
+      console.error('Hijri choice not queued', e instanceof Error ? e.name : 'unknown')
+    );
+}
+
+/** The current choice, redrawn when it changes: the person's offset, or null for Automatic. Read as the store's
+ *  snapshot, so the React Compiler cannot keep an old read (a plain read here has no input it can see change). */
+export function useHijriChoice(): number | null {
+  return useSyncExternalStore(subscribe, () => readHijriChoice(prefStore));
+}
+
+/** What Automatic gives on the Islamic day, whichever option is chosen now: the stored country and core's answer
+ *  with no offset of the person's own (web `HijriAutoOption`). */
+export function useHijriAutomatic(now: Date): { country: string | null; auto: HijriDaySource } {
+  const day = islamicDay(now);
+  const r = useHijriRev();
+  return useMemo(
+    () => {
+      const inputs = readHijriInputs(prefStore);
+      return {
+        country: inputs.country,
+        auto: resolveHijriDay({ ...inputs, manual: false, userOffset: 0, day }),
+      };
+    },
+    // `r` is the inputs' version: they are read from storage, outside React.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+    [day, r]
+  );
 }
 
 /** As the website's query: a committee announces in the evening, so look again when the app returns, at most
@@ -68,9 +137,12 @@ export function syncHijriCountry(): void {
   if (writeHijriInput(prefStore, PREF_KEYS.hijriCountry, autoHijriCountry(null))) bump();
 }
 
-/** Mounted once at the root: records on start and on return to the app; the country when the place changes
+/** Mounted once at the root: the outbox; records on start and on return to the app; the country when the place changes
  *  and once the zone map has loaded. */
 export function useHijriSync(): void {
+  // The app's outbox runs from here: route files import only from features, and this is the first feature
+  // with a write in release builds (zikr sync is development only, D27).
+  useAppOutbox();
   const placeVersion = usePlaceVersion();
   useEffect(() => {
     let live = true;

@@ -9,7 +9,6 @@ import {
   RECORDS_STALE_MS,
   refreshMoonSighting,
   resetHijriSyncForTests,
-  syncHijriFromServer,
 } from '@/features/hijri/store';
 import { PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 
@@ -82,13 +81,7 @@ describe('Hijri inputs (web keys and rules, T4.1)', () => {
     expect(applyServerHijri(store, null)).toBe(false);
   });
 
-  it('writes the server copy to the phone store', () => {
-    syncHijriFromServer({ hijriOffset: 1, hijriManual: false });
-    expect(prefStore.getString(PREF_KEYS.hijriOffset)).toBe('1');
-    expect(prefStore.getString(PREF_KEYS.hijriManual)).toBe('0');
-    prefStore.remove(PREF_KEYS.hijriOffset);
-    prefStore.remove(PREF_KEYS.hijriManual);
-  });
+  // The server copy through the store, with the outbox: hijri-setting-test.tsx.
 });
 
 describe('moon-sighting records', () => {

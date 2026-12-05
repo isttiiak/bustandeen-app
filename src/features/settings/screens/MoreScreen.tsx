@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { CalendarSettingsSheet } from '@/features/events/components/CalendarSettingsSheet';
 import { SAMPLE_COUNTRY } from '@/features/events/data/source';
+import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
 import { useCalendarPrefs } from '@/features/events/store';
 import { useSavedPlace } from '@/features/place/store';
 import { GoalSheet } from '@/features/zikr/components/GoalSheet';
@@ -24,7 +25,7 @@ import { Text } from '@/ui/Text';
 import { DesignReview } from '../components/DesignReview';
 import { setLang, useLang } from '../langStore';
 
-// Settings (task P2-17a): appearance, language, the zikr goal and accessibility. Everything is saved on
+// Settings (task P2-17a): appearance, language, the Hijri date (EV-07), the zikr goal and accessibility. Everything is saved on
 // the phone under the web's keys where the web has one; P2-14 syncs them. Prototype review switches
 // follow in dev builds only.
 
@@ -137,6 +138,12 @@ export function MoreScreen() {
         value={lang}
         onChange={setLang}
       />
+
+      <SectionTitle icon="moon">{t('settings.hijriSection')}</SectionTitle>
+      <Text variant="small" tone="muted">
+        {t('settings.hijriSubtitle')}
+      </Text>
+      <HijriDateSetting />
 
       <SectionTitle icon="counter">{t('home.quick.zikr')}</SectionTitle>
       <ValueRow

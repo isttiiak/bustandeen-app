@@ -37,22 +37,49 @@ const COLUMNS = `id, owner_uid AS ownerUid, domain, method, path, body, tracking
   created_at AS createdAt, attempts, next_attempt_at AS nextAttemptAt, state, last_error AS lastError`;
 
 export function createOutboxRepo(db: SqlRunner) {
+  /** Inside the caller's transaction when there is one, so the write and its local effect are one step. */
+  const insert = (op: NewOp, id: string, now: number): void => {
+    db.run(
+      `INSERT INTO outbox (id, owner_uid, domain, method, path, body, tracking_day, created_at, state)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+      [
+        id,
+        op.ownerUid,
+        op.domain,
+        op.method,
+        op.path,
+        JSON.stringify(op.body),
+        op.trackingDay ?? null,
+        now,
+      ]
+    );
+  };
+
   return {
-    /** Inside the caller's transaction when there is one, so the write and its local effect are one step. */
-    insert(op: NewOp, id: string, now: number): void {
-      db.run(
-        `INSERT INTO outbox (id, owner_uid, domain, method, path, body, tracking_day, created_at, state)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
-        [
-          id,
+    insert,
+
+    /**
+     * For a setting where only the latest value matters (set semantics): the waiting ops of the domain go and
+     * this one takes their place, in one step. One already on its way stays; the new one follows it.
+     */
+    replace(op: NewOp, id: string, now: number): void {
+      db.transaction(() => {
+        db.run(`DELETE FROM outbox WHERE owner_uid = ? AND domain = ? AND state = 'pending'`, [
           op.ownerUid,
           op.domain,
-          op.method,
-          op.path,
-          JSON.stringify(op.body),
-          op.trackingDay ?? null,
-          now,
-        ]
+        ]);
+        insert(op, id, now);
+      });
+    },
+
+    /** Writes of the domain not yet on the server (waiting or on their way). */
+    unsent(owner: string, domain: string): number {
+      return (
+        db.all<{ n: number }>(
+          `SELECT COUNT(*) AS n FROM outbox WHERE owner_uid = ? AND domain = ?
+           AND state IN ('pending', 'sending')`,
+          [owner, domain]
+        )[0]?.n ?? 0
       );
     },
 

@@ -216,3 +216,36 @@ describe('outbox', () => {
     expect(new Set(t.sent.map((s) => s.opts.opId)).size).toBe(2);
   });
 });
+
+describe('outbox replace (set-semantics settings)', () => {
+  const choice = (hijriOffset: number | null): NewOp =>
+    write({ domain: 'profile.hijri', method: 'PATCH', path: '/user/me', body: { hijriOffset } });
+
+  it('keeps only the latest waiting choice, and leaves other domains alone', () => {
+    const { outbox, repo } = setup();
+    outbox.enqueue(write());
+    outbox.replace(choice(-1));
+    outbox.replace(choice(1));
+    const ops = repo.list('u1');
+    expect(ops.map((o) => [o.domain, o.body])).toEqual([
+      ['zikr', JSON.stringify({ today: '2026-11-29' })],
+      ['profile.hijri', JSON.stringify({ hijriOffset: 1 })],
+    ]);
+    expect(outbox.unsent('u1', 'profile.hijri')).toBe(1);
+    expect(outbox.unsent('u2', 'profile.hijri')).toBe(0);
+  });
+
+  it('never drops a choice already on its way: the new one follows it', async () => {
+    const { outbox, repo, sent } = setup();
+    outbox.replace(choice(-1));
+    const first = repo.next('u1', 'profile.hijri')!;
+    repo.sending(first.id);
+    outbox.replace(choice(null));
+    expect(outbox.unsent('u1', 'profile.hijri')).toBe(2);
+    repo.recover();
+    await outbox.flush();
+    expect(sent.map((s) => s.opts.body)).toEqual([{ hijriOffset: -1 }, { hijriOffset: null }]);
+    expect(sent.every((s) => s.opts.method === 'PATCH' && s.opts.opId)).toBe(true);
+    expect(outbox.unsent('u1', 'profile.hijri')).toBe(0);
+  });
+});
