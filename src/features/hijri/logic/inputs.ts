@@ -1,0 +1,77 @@
+import { clampOffset, type HijriInputs, type MoonSightingRecord } from '@bustandeen/core';
+
+import { PREF_KEYS, type PrefStore } from '@/lib/prefs';
+
+// The Hijri date's inputs on this phone, under the website's keys and rules (web `utils/islamicCalendar.ts`,
+// T4.1). In this order the first that applies wins: the person's own -1/0/+1, then their country's
+// moon-sighting records ("Automatic"), then plain Umm al-Qura. Core's `resolveHijriDay` applies the order;
+// this file only stores and reads what it needs. Nothing here leaves the phone.
+
+/** The person's own offset; used only when they chose it (`isHijriManual`). */
+export function readUserOffset(store: PrefStore): number {
+  return clampOffset(parseInt(store.getString(PREF_KEYS.hijriOffset) ?? '0', 10));
+}
+
+/** '1' = chose their own offset, '0' = Automatic. Absent on devices from before T4.1: a non-zero offset counts as
+ *  chosen (0 was the default), as on the website. */
+export function isHijriManual(store: PrefStore): boolean {
+  const raw = store.getString(PREF_KEYS.hijriManual);
+  if (raw === '1') return true;
+  if (raw === '0') return false;
+  return readUserOffset(store) !== 0;
+}
+
+/** The cached records, keeping only well-formed ones (web `readMoonSightingCache`). */
+export function parseRecords(raw: string | undefined): MoonSightingRecord[] {
+  try {
+    const parsed: unknown = JSON.parse(raw ?? '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (r): r is MoonSightingRecord =>
+        !!r &&
+        typeof r === 'object' &&
+        typeof (r as MoonSightingRecord).country === 'string' &&
+        typeof (r as MoonSightingRecord).startDate === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test((r as MoonSightingRecord).startDate) &&
+        typeof (r as MoonSightingRecord).hijriYear === 'number' &&
+        typeof (r as MoonSightingRecord).hijriMonth === 'number'
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** Everything the Hijri date depends on besides the day, read once. */
+export function readHijriInputs(store: PrefStore): HijriInputs {
+  return {
+    manual: isHijriManual(store),
+    userOffset: readUserOffset(store),
+    country: store.getString(PREF_KEYS.hijriCountry) ?? null,
+    records: parseRecords(store.getString(PREF_KEYS.moonSighting)),
+  };
+}
+
+/** Stores one input (null removes it); true only when the stored value changed. */
+export function writeHijriInput(
+  store: PrefStore,
+  key: (typeof PREF_KEYS)[keyof typeof PREF_KEYS],
+  value: string | null
+): boolean {
+  if ((store.getString(key) ?? null) === value) return false;
+  if (value === null) store.remove(key);
+  else store.setString(key, value);
+  return true;
+}
+
+/** The server's copy at sign-in (`/auth/verify`: `hijriOffset`, `hijriManual`), as the website's
+ *  `syncHijriFromServer`. True when anything changed. */
+export function applyServerHijri(store: PrefStore, user: unknown): boolean {
+  if (typeof user !== 'object' || user === null) return false;
+  const { hijriOffset, hijriManual } = user as { hijriOffset?: unknown; hijriManual?: unknown };
+  if (typeof hijriOffset !== 'number') return false;
+  let changed = writeHijriInput(store, PREF_KEYS.hijriOffset, String(clampOffset(hijriOffset)));
+  if (typeof hijriManual === 'boolean') {
+    changed = writeHijriInput(store, PREF_KEYS.hijriManual, hijriManual ? '1' : '0') || changed;
+  }
+  return changed;
+}

@@ -9,8 +9,9 @@ import { applySim, useProto } from '@/features/home/proto';
 import { PlacePicker } from '@/features/place/components/PlacePicker';
 import { useRenameRawPlace } from '@/features/place/hooks/usePlacePicker';
 import { useLang } from '@/features/settings/langStore';
-import { calendarDay, islamicDay, noonOf } from '@/lib/days';
-import { hijriText } from '@/lib/hijri';
+import { formatHijri } from '@/features/hijri/logic/format';
+import { useHijriToday } from '@/features/hijri/store';
+import { calendarDay, noonOf } from '@/lib/days';
 import { IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Inputs';
@@ -61,7 +62,7 @@ export function PrayerTimesScreen() {
     month: 'long',
     day: 'numeric',
   });
-  const hijri = hijriText(noonOf(islamicDay(now)), lang) ?? t('app.hijriFallback');
+  const hijri = formatHijri(useHijriToday(now).hijri, lang) ?? t('app.hijriFallback');
 
   return (
     <Screen scroll testID="prayer-times-screen">

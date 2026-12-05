@@ -1,5 +1,14 @@
+import { syncHijriFromServer } from '@/features/hijri/store';
 import { api } from '@/lib/api';
 
-/** Tells the server this account signed in; it creates the account's row the first time. */
-export const verifyAccount = (uid: string): Promise<unknown> =>
-  api.request('/auth/verify', { method: 'POST', body: {}, asUid: uid });
+/** Tells the server this account signed in; it creates the account's row the first time. The reply carries the
+ *  person's Hijri offset and choice, copied to this phone as on the website (`App.tsx` after verify). */
+export async function verifyAccount(uid: string): Promise<unknown> {
+  const res = await api.request<{ user?: unknown }>('/auth/verify', {
+    method: 'POST',
+    body: {},
+    asUid: uid,
+  });
+  syncHijriFromServer(res?.user);
+  return res;
+}

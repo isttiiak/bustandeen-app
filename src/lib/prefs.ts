@@ -38,6 +38,14 @@ export const PREF_KEYS = {
   location: 'bustandeen_location',
   /** Web key (synced on the website): where place names come from, 'device' (default) or 'osm' (D32). */
   placeLookup: 'bustandeen_place_lookup',
+  /** Web keys (T4.1), this phone: the person's own Hijri offset -1/0/+1 and whether they chose it ('1') or
+   *  follow Automatic ('0'); copied from the server at sign-in, as on the website. */
+  hijriOffset: 'bustandeen_hijri_offset',
+  hijriManual: 'bustandeen_hijri_manual',
+  /** Web key: the ISO country whose moon-sighting records apply on Automatic (core `autoHijriCountry`). */
+  hijriCountry: 'bustandeen_hijri_country',
+  /** Web key: the active moon-sighting records, JSON, from the public `/calendar/moon-sighting`. */
+  moonSighting: 'bustandeen_moon_sighting',
 } as const;
 
 /** The small part of the key-value store the preference code needs; a fake in unit tests. */

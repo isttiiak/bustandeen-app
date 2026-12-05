@@ -29,8 +29,9 @@ import { verseOfDay } from '../verses';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '@bustandeen/core';
 
-import { calendarDay, islamicDay, noonOf } from '@/lib/days';
-import { hijriText } from '@/lib/hijri';
+import { formatHijri } from '@/features/hijri/logic/format';
+import { useHijriToday } from '@/features/hijri/store';
+import { calendarDay, noonOf } from '@/lib/days';
 import { digits } from '@/lib/format';
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
@@ -109,7 +110,7 @@ function HomeBody({ active }: { active: boolean }) {
     day: 'numeric',
     month: 'long',
   });
-  const hijri = hijriText(noonOf(islamicDay(now)), lang) ?? t('app.hijriFallback');
+  const hijri = formatHijri(useHijriToday(now).hijri, lang) ?? t('app.hijriFallback');
   const open = (key: Exclude<SheetKey, null>) => () => setSheet(key);
   const lbl = (name: string) => t('app.openCard', { name });
 

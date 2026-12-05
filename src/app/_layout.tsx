@@ -9,6 +9,7 @@ import { ErrorScreen } from '@/features/errors/ErrorScreen';
 import { installErrorHooks, useTrackRoute } from '@/features/errors/reporting';
 import { startPrayerPlace } from '@/features/place/store';
 import { I18nProvider } from '@/features/settings/I18nProvider';
+import { useHijriSync } from '@/features/hijri/store';
 import { useZikrSync } from '@/features/zikr/sync';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { MotionPreference } from '@/ui/motion';
@@ -33,6 +34,7 @@ export default function RootLayout() {
   useTrackRoute();
   useAuthStart();
   useZikrSync();
+  useHijriSync();
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <I18nProvider>
