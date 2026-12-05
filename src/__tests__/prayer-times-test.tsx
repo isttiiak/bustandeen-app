@@ -21,6 +21,7 @@ import { entryKey } from '@/features/prayer-times/logic/timeline';
 import { PrayerTimesScreen } from '@/features/prayer-times/screens/PrayerTimesScreen';
 import { setLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
+import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { translateReference } from '@/lib/reference';
 import { ToastProvider } from '@/ui/Overlays';
 
@@ -262,6 +263,71 @@ describe('Prayer Times screen', () => {
     }
     expect(screen.getByTestId('pt-prayer-asr').props.className).toContain('bg-surface');
     expect(shadowOf('pt-prayer-fajr')).toBeUndefined();
+  });
+
+  describe('Hijri date', () => {
+    // A test record, not a real committee decision: Rajab 1448 began a day after Umm al-Qura's 10 December in BD.
+    const LATE_RAJAB = {
+      id: 'test-bd-rajab-1448',
+      country: 'BD',
+      hijriYear: 1448,
+      hijriMonth: 7,
+      startDate: '2026-12-11',
+      effectiveFrom: '2026-12-10',
+      offset: -1,
+      note: '',
+    };
+    afterEach(() => {
+      for (const k of [
+        PREF_KEYS.hijriCountry,
+        PREF_KEYS.moonSighting,
+        PREF_KEYS.hijriOffset,
+        PREF_KEYS.hijriManual,
+      ]) {
+        prefStore.remove(k);
+      }
+    });
+
+    const withRecord = () => {
+      prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+      prefStore.setString(PREF_KEYS.moonSighting, JSON.stringify([LATE_RAJAB]));
+    };
+
+    it("follows the country's moon-sighting record", async () => {
+      withRecord();
+      await renderPage();
+      // 13:00 on 21 December: Umm al-Qura says 12 Rajab; Bangladesh began a day later.
+      expect(screen.getByText('11 Rajab 1448 AH')).toBeTruthy();
+      expect(screen.queryByText('12 Rajab 1448 AH')).toBeNull();
+    });
+
+    it('turns at Maghrib (17:19), not at midnight', async () => {
+      withRecord();
+      jest.setSystemTime(dhakaAt(17, 30));
+      await renderPage();
+      expect(screen.getByText('12 Rajab 1448 AH')).toBeTruthy();
+    });
+
+    it("the person's own offset wins over the record", async () => {
+      withRecord();
+      prefStore.setString(PREF_KEYS.hijriOffset, '1');
+      prefStore.setString(PREF_KEYS.hijriManual, '1');
+      await renderPage();
+      expect(screen.getByText('13 Rajab 1448 AH')).toBeTruthy();
+    });
+
+    it('Automatic with no record for the country is plain Umm al-Qura', async () => {
+      prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+      await renderPage();
+      expect(screen.getByText('12 Rajab 1448 AH')).toBeTruthy();
+    });
+
+    it('is written in Bangla with Bangla digits', async () => {
+      setLang('bn');
+      withRecord();
+      await renderPage();
+      expect(screen.getByText('১১ রজব ১৪৪৮ হিজরি')).toBeTruthy();
+    });
   });
 
   it('?settings=1 opens the settings sheet (Home time-zone card)', async () => {
