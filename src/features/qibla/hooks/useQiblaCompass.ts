@@ -32,13 +32,7 @@ import {
  * is never logged (doc 05, S1).
  */
 export type SensorState =
-  | 'checking'
-  | 'needs-permission'
-  | 'denied'
-  | 'waiting'
-  | 'active'
-  | 'unavailable'
-  | 'unsupported';
+  'checking' | 'needs-permission' | 'denied' | 'waiting' | 'active' | 'unavailable' | 'unsupported';
 
 /** The website's wait before "No compass sensor detected". */
 export const NO_READING_MS = 2500;

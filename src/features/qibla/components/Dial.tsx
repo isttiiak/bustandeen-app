@@ -71,13 +71,36 @@ export function Dial({
       importantForAccessibility="no-hide-descendants"
       testID="qibla-dial"
     >
-      <Svg width={20} height={16} viewBox="0 0 20 16" style={{ position: 'absolute', top: 0, start: C - 10 }}>
+      <Svg
+        width={20}
+        height={16}
+        viewBox="0 0 20 16"
+        style={{ position: 'absolute', top: 0, start: C - 10 }}
+      >
         <Path d="M10 15 2 1h16z" fill={gold} />
       </Svg>
-      <Animated.View style={[{ position: 'absolute', top: POINTER, width: SIZE, height: SIZE }, style]}>
+      <Animated.View
+        style={[{ position: 'absolute', top: POINTER, width: SIZE, height: SIZE }, style]}
+      >
         <Svg width={SIZE} height={SIZE}>
-          <Circle cx={C} cy={C} r={r} fill={theme.color('surface')} fillOpacity={0.6} stroke={border} strokeWidth={2} />
-          <Circle cx={C} cy={C} r={r - 12} fill="none" stroke={border} strokeWidth={1} strokeDasharray="4 4" />
+          <Circle
+            cx={C}
+            cy={C}
+            r={r}
+            fill={theme.color('surface')}
+            fillOpacity={0.6}
+            stroke={border}
+            strokeWidth={2}
+          />
+          <Circle
+            cx={C}
+            cy={C}
+            r={r - 12}
+            fill="none"
+            stroke={border}
+            strokeWidth={1}
+            strokeDasharray="4 4"
+          />
           {cardinal.map((c) => (
             <SvgText
               key={c.label}
@@ -93,10 +116,34 @@ export function Dial({
             </SvgText>
           ))}
           <G rotation={bearing} origin={`${C}, ${C}`} testID="qibla-marker">
-            <Line x1={C} y1={C} x2={C} y2={C - r * 0.52} stroke={gold} strokeOpacity={0.6} strokeWidth={2} strokeLinecap="round" />
-            <Circle cx={C} cy={markerY} r={22} fill={theme.color('deep')} stroke={ring} strokeOpacity={aligned ? 1 : 0.5} strokeWidth={aligned ? 2 : 1} />
+            <Line
+              x1={C}
+              y1={C}
+              x2={C}
+              y2={C - r * 0.52}
+              stroke={gold}
+              strokeOpacity={0.6}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+            <Circle
+              cx={C}
+              cy={markerY}
+              r={22}
+              fill={theme.color('deep')}
+              stroke={ring}
+              strokeOpacity={aligned ? 1 : 0.5}
+              strokeWidth={aligned ? 2 : 1}
+            />
             <G transform={`translate(${C - 14}, ${markerY - 14}) scale(${28 / 24})`}>
-              <Path d={KAABA} fill="none" stroke={gold} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+              <Path
+                d={KAABA}
+                fill="none"
+                stroke={gold}
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
             </G>
           </G>
           <Circle cx={C} cy={C} r={5} fill={gold} />

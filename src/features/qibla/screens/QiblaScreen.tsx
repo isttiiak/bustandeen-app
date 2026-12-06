@@ -94,7 +94,12 @@ export function QiblaScreen() {
                 </Text>
               </View>
             ) : null}
-            <Dial bearing={bearing} unwrapped={compass.unwrapped} active={active} aligned={aligned} />
+            <Dial
+              bearing={bearing}
+              unwrapped={compass.unwrapped}
+              active={active}
+              aligned={aligned}
+            />
             {aligned ? (
               <Text
                 weight="bold"
@@ -138,7 +143,10 @@ export function QiblaScreen() {
           ) : null}
 
           {compass.calibrate ? (
-            <View className="gap-1 self-stretch rounded-control border border-gold/30 bg-gold/10 p-3" testID="qibla-calibrate">
+            <View
+              className="gap-1 self-stretch rounded-control border border-gold/30 bg-gold/10 p-3"
+              testID="qibla-calibrate"
+            >
               <Text variant="small" className="text-center">
                 {t('qibla.calibrate')}
               </Text>
@@ -160,7 +168,10 @@ export function QiblaScreen() {
           ) : null}
 
           {compass.state === 'unavailable' ? (
-            <View className="self-stretch rounded-control border border-gold/30 bg-gold/10 p-3" testID="qibla-no-sensor">
+            <View
+              className="self-stretch rounded-control border border-gold/30 bg-gold/10 p-3"
+              testID="qibla-no-sensor"
+            >
               <Text variant="small" className="text-center">
                 {t('qibla.noSensor')}
               </Text>
@@ -168,7 +179,10 @@ export function QiblaScreen() {
           ) : null}
 
           {compass.state === 'denied' ? (
-            <View className="items-center gap-2 self-stretch rounded-control border border-gold/30 bg-gold/10 p-3" testID="qibla-denied">
+            <View
+              className="items-center gap-2 self-stretch rounded-control border border-gold/30 bg-gold/10 p-3"
+              testID="qibla-denied"
+            >
               <Text variant="small" className="text-center">
                 {t('qibla.permissionDenied')}
               </Text>

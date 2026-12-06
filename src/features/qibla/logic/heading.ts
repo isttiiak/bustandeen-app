@@ -39,7 +39,7 @@ export function unwrap(prev: { raw: number; unwrapped: number } | null, raw: num
 
 /** Degrees to turn to face the Qibla: positive = turn right (clockwise), in -180..180. */
 export function turnToQibla(bearing: number, heading: number): number {
-  const d = (((bearing - heading) % 360) + 540) % 360 - 180;
+  const d = ((((bearing - heading) % 360) + 540) % 360) - 180;
   return d === -180 ? 180 : d;
 }
 

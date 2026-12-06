@@ -49,7 +49,12 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ back: jest.fn(), canGoBack: () => true, replace: jest.fn(), push: jest.fn() }),
+  useRouter: () => ({
+    back: jest.fn(),
+    canGoBack: () => true,
+    replace: jest.fn(),
+    push: jest.fn(),
+  }),
   useFocusEffect: (effect: () => void) => mockUseEffect(effect, [effect]),
 }));
 
@@ -70,9 +75,8 @@ describe('the bearing is core’s (fiqh-adjacent, rule 4)', () => {
 });
 
 describe('where the live compass runs (D34)', () => {
-  const { compassSupported: supported } = jest.requireActual<typeof import('@/platform/location')>(
-    '@/platform/location'
-  );
+  const { compassSupported: supported } =
+    jest.requireActual<typeof import('@/platform/location')>('@/platform/location');
   it('Android 12 (API 31) and up, and iOS; not Android 11 and older', () => {
     expect(supported('android', 31)).toBe(true);
     expect(supported('android', 36)).toBe(true);
@@ -169,7 +173,9 @@ describe('the Qibla screen', () => {
     setLang('bn');
     savePlace(DHAKA);
     await show();
-    expect(screen.getByTestId('qibla-bearing')).toHaveTextContent('কিবলা সত্যিকারের উত্তর থেকে ২৭৮° কোণে');
+    expect(screen.getByTestId('qibla-bearing')).toHaveTextContent(
+      'কিবলা সত্যিকারের উত্তর থেকে ২৭৮° কোণে'
+    );
   });
 
   it('turns aligned within 5 degrees, with one haptic, and says so', async () => {
@@ -271,7 +277,8 @@ describe('the Qibla screen', () => {
 
 describe('Qibla screen source (the website’s T3.2 checks)', () => {
   const strip = (code: string) => code.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-  const read = (f: string) => strip(readFileSync(join(__dirname, '..', 'features', 'qibla', f), 'utf8'));
+  const read = (f: string) =>
+    strip(readFileSync(join(__dirname, '..', 'features', 'qibla', f), 'utf8'));
   const screenCode = read('screens/QiblaScreen.tsx');
   const dialCode = read('components/Dial.tsx');
 

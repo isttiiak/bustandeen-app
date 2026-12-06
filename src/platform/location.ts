@@ -39,13 +39,20 @@ export type CompassPermission = 'granted' | 'ask' | 'blocked';
 export const COMPASS_MIN_ANDROID_API = 31;
 
 /** Whether the live compass may run on this phone. False: show the angle only and never start the heading watch. */
-export function compassSupported(os: string = Platform.OS, version: string | number = Platform.Version): boolean {
+export function compassSupported(
+  os: string = Platform.OS,
+  version: string | number = Platform.Version
+): boolean {
   if (os !== 'android') return true;
   return Number(version) >= COMPASS_MIN_ANDROID_API;
 }
 
 const permissionOf = (perm: Location.LocationPermissionResponse): CompassPermission =>
-  perm.status === Location.PermissionStatus.GRANTED ? 'granted' : perm.canAskAgain ? 'ask' : 'blocked';
+  perm.status === Location.PermissionStatus.GRANTED
+    ? 'granted'
+    : perm.canAskAgain
+      ? 'ask'
+      : 'blocked';
 
 /** Reads the permission without asking. */
 export async function compassPermission(): Promise<CompassPermission> {
