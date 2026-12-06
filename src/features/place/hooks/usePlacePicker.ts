@@ -56,14 +56,15 @@ export function usePlacePicker(onSaved?: (place: StoredPlace) => void) {
     setSearchError('');
   }, []);
 
-  const locate = useCallback(async () => {
+  /** One fix, named and saved. Resolves true when a place was saved. */
+  const locate = useCallback(async (): Promise<boolean> => {
     setLocating(true);
     setLocError('');
     const fix = await getOneFix();
     if (fix.kind !== 'ok') {
       setLocError(fix.kind === 'denied' ? t('place.gpsDenied') : t('place.gpsFailed'));
       setLocating(false);
-      return;
+      return false;
     }
     const city = await nameFor(fix.latitude, fix.longitude, lookup);
     save({
@@ -72,6 +73,7 @@ export function usePlacePicker(onSaved?: (place: StoredPlace) => void) {
       name: city ?? coordinatesLabel(fix.latitude, fix.longitude),
     });
     setLocating(false);
+    return true;
   }, [lookup, save, t]);
 
   const search = useCallback(async () => {

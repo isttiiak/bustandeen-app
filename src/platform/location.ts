@@ -1,7 +1,8 @@
 import * as Location from 'expo-location';
+import { Platform } from 'react-native';
 
 // One location fix for "Use my location" (D31). Foreground ("when in use") permission only, asked here and
-// nowhere else; approximate accuracy, as a city-level fix is enough for prayer times. No watching, no
+// by the compass's "Enable compass" below (D34); approximate accuracy, as a city-level fix is enough for prayer times. No watching, no
 // background task. The coordinates are returned to the caller and never logged (rule 6).
 
 export type FixResult =
@@ -25,4 +26,45 @@ export async function getOneFix(): Promise<FixResult> {
     // Location services off, no provider, or the module missing: the city search still works.
     return { kind: 'failed' };
   }
+}
+
+// The compass for the Qibla screen (D34): the OS heading, on the same foreground permission as above. Watched only
+// while the Qibla screen is in front; the caller removes the watch. On Android the library reads the last known
+// fix (or one new fix) on the phone for the magnetic declination; nothing is sent anywhere, nothing is logged.
+
+export type CompassPermission = 'granted' | 'ask' | 'blocked';
+
+/** Android 12 (API 31). Below it, expo-location's heading reads the GPS provider, which needs fine location (blocked
+ *  by D31), and crashes the app when it resumes (P3-04 section 9, seen on Android 10). */
+export const COMPASS_MIN_ANDROID_API = 31;
+
+/** Whether the live compass may run on this phone. False: show the angle only and never start the heading watch. */
+export function compassSupported(os: string = Platform.OS, version: string | number = Platform.Version): boolean {
+  if (os !== 'android') return true;
+  return Number(version) >= COMPASS_MIN_ANDROID_API;
+}
+
+const permissionOf = (perm: Location.LocationPermissionResponse): CompassPermission =>
+  perm.status === Location.PermissionStatus.GRANTED ? 'granted' : perm.canAskAgain ? 'ask' : 'blocked';
+
+/** Reads the permission without asking. */
+export async function compassPermission(): Promise<CompassPermission> {
+  return permissionOf(await Location.getForegroundPermissionsAsync());
+}
+
+/** Asks for the permission (only from the person's tap on "Enable compass"). */
+export async function askCompassPermission(): Promise<CompassPermission> {
+  return permissionOf(await Location.requestForegroundPermissionsAsync());
+}
+
+export interface CompassReading {
+  trueHeading: number;
+  magHeading: number;
+  accuracy: number;
+}
+
+export function watchCompass(
+  onReading: (r: CompassReading) => void
+): Promise<{ remove: () => void }> {
+  return Location.watchHeadingAsync(onReading);
 }

@@ -454,5 +454,27 @@
     "asrTitle": "ʿAṣr timing (madhab)",
     "asrDesc": "Madhabs differ on when ʿAṣr begins. Because Ẓuhr lasts until ʿAṣr starts, this moves both. Follow your local mosque.",
     "using": "Using"
+  },
+  "qibla": {
+    "title": "Qibla Compass",
+    "subtitle": "Point your phone flat and turn until the Kaaba marker points straight up.",
+    "enableCompass": "Enable compass",
+    "needLocation": "Set your location to find the Qibla direction.",
+    "bearingLabel": "Qibla is {{deg}}° from true North",
+    "noSensor": "No compass sensor detected. This works best on a mobile phone; use the angle above with a physical compass instead.",
+    "refreshLocation": "Refresh my location",
+    "geoFailed": "Could not get your location. Allow location access and try again",
+    "aligned": "You are facing the Qibla",
+    "headingLabel": "Your phone faces {{deg}}°",
+    "accuracy": "Compass accuracy: {{level}}",
+    "accuracyLow": "Low",
+    "accuracyMedium": "Medium",
+    "accuracyHigh": "High",
+    "calibrate": "Move your phone in a figure-eight a few times to improve the compass.",
+    "metal": "Keep away from metal, magnets and other electronics.",
+    "permissionNote": "The compass uses your phone's location permission. Your location stays on this phone.",
+    "permissionDenied": "Location is not allowed, so the compass cannot turn. Use the angle above, or allow location in settings.",
+    "openSettings": "Open settings",
+    "oldAndroid": "The live compass needs Android 12 or newer. Use the angle above with a physical compass instead."
   }
 }
