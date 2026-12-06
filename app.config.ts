@@ -23,8 +23,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: APP_ID,
-    // Never in git: from an EAS file secret, or next to this file on a developer's machine (rule 11).
-    googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json',
+    // Never in git: from an EAS file secret, or in the gitignored `credentials/` folder on a developer's machine
+    // (rule 11).
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './credentials/google-services.json',
     adaptiveIcon: {
       backgroundColor: '#E6F4FE',
       foregroundImage: './assets/images/android-icon-foreground.png',
@@ -60,7 +61,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-location',
       {
         locationWhenInUsePermission:
-          'Bustandeen uses your location once, on this phone, to work out prayer times for where you are. It is never sent anywhere.',
+          'Bustandeen uses your location on this phone to work out prayer times for where you are and to turn the Qibla compass. It is never sent anywhere.',
         isAndroidBackgroundLocationEnabled: false,
         isAndroidForegroundServiceEnabled: false,
         isIosBackgroundLocationEnabled: false,

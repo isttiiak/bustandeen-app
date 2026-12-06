@@ -50,6 +50,10 @@ const paths = {
     'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
   sliders:
     'M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4',
+  // The website's CompassIcon and KaabaIcon (`components/icons/IslamicIcons.tsx`), as single paths.
+  compass: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM15.5 8.5l-2.3 4.7-4.7 2.3 2.3-4.7z',
+  kaaba:
+    'M4 8.5L12 5l8 3.5v8L12 20l-8-3.5zM4 8.5L12 12l8-3.5M12 12v8M4 10.8l8 3.5 8-3.5M14.6 13.2v4.4',
   moon: 'M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z',
 } as const;
 

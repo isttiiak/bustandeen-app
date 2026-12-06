@@ -29,8 +29,8 @@ import { usePrayerDay } from '../hooks/usePrayerDay';
 /**
  * The Prayer Times page (F-20, website `pages/PrayerTimes.tsx`), opened from Home's "Prayer times" card. In the
  * website's order: the toolbar (place, settings), the "usual times" card, the arch with the live clock, the day's
- * timeline and the sources. `/prayer-times?settings=1` opens the settings sheet. Qibla (F-22) and Musafir mode
- * (F-26) are their own tasks, so their toolbar button and settings row wait for them.
+ * timeline and the sources. `/prayer-times?settings=1` opens the settings sheet. The compass button opens the Qibla
+ * screen (F-22). Musafir mode (F-26) is its own task, so its settings row waits for it.
  */
 export function PrayerTimesScreen() {
   const { t } = useTranslation();
@@ -68,6 +68,12 @@ export function PrayerTimesScreen() {
     <Screen scroll testID="prayer-times-screen">
       <View className="flex-row items-center gap-2">
         <IconButton icon="chevron-start" label={t('common.back')} onPress={back} />
+        <IconButton
+          icon="compass"
+          label={t('qibla.title')}
+          onPress={() => router.push('/qibla')}
+          testID="pt-qibla"
+        />
         <View className="flex-1 flex-row justify-end">
           {day ? (
             <Chip

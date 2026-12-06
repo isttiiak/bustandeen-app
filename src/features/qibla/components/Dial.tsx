@@ -1,0 +1,154 @@
+import { useEffect } from 'react';
+import { View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
+
+import { useTheme } from '@/theme/ThemeProvider';
+import { useReduceMotion } from '@/ui/motion';
+
+const SIZE = 260;
+const C = SIZE / 2;
+const POINTER = 20; // the fixed pointer's band above the dial (web: top 20)
+
+// The website's KaabaIcon, drawn inside the marker (24-unit box).
+const KAABA =
+  'M4 8.5L12 5l8 3.5v8L12 20l-8-3.5zM4 8.5L12 12l8-3.5M12 12v8M4 10.8l8 3.5 8-3.5M14.6 13.2v4.4';
+
+/**
+ * The website's dial (`QiblaCompass.tsx`): a fixed gold pointer at the top (the top of the phone), the dial turned
+ * by `-heading` so north on the dial points to real north, and the Kaaba marker on the dial at the bearing. Still
+ * until a reading arrives. The marker ring turns emerald while the phone faces the Qibla (D34, native addition).
+ * Hidden from screen readers: the screen says the bearing and the alignment in words.
+ */
+export function Dial({
+  bearing,
+  unwrapped,
+  active,
+  aligned,
+}: {
+  bearing: number;
+  /** The unwrapped heading: the dial turns by its negative. */
+  unwrapped: number;
+  active: boolean;
+  aligned: boolean;
+}) {
+  const theme = useTheme();
+  const reduce = useReduceMotion();
+  const rotation = useSharedValue(0);
+
+  useEffect(() => {
+    const to = active ? -unwrapped : 0;
+    // The web's 150 ms linear tween; it follows the hand, so reduce motion only drops the easing.
+    rotation.value = reduce ? to : withTiming(to, { duration: 150, easing: Easing.linear });
+  }, [active, unwrapped, reduce, rotation]);
+
+  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
+
+  const gold = theme.color('hero-gold');
+  const ink = theme.color('hero-ink');
+  const border = theme.color('border');
+  const ring = aligned ? theme.color('emerald') : gold;
+  const r = C - 2;
+  const cardinal = [
+    { label: 'N', x: C, y: 22, color: gold },
+    { label: 'E', x: SIZE - 18, y: C + 4, color: ink },
+    { label: 'S', x: C, y: SIZE - 12, color: ink },
+    { label: 'W', x: 18, y: C + 4, color: ink },
+  ];
+  // Marker centre: near the rim, at the top before the bearing turn (web: top-9, 44 px wide).
+  const markerY = 36 + 22;
+
+  return (
+    <View
+      style={{ width: SIZE, height: SIZE + POINTER }}
+      className="self-center"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID="qibla-dial"
+    >
+      <Svg
+        width={20}
+        height={16}
+        viewBox="0 0 20 16"
+        style={{ position: 'absolute', top: 0, start: C - 10 }}
+      >
+        <Path d="M10 15 2 1h16z" fill={gold} />
+      </Svg>
+      <Animated.View
+        style={[{ position: 'absolute', top: POINTER, width: SIZE, height: SIZE }, style]}
+      >
+        <Svg width={SIZE} height={SIZE}>
+          <Circle
+            cx={C}
+            cy={C}
+            r={r}
+            fill={theme.color('surface')}
+            fillOpacity={0.6}
+            stroke={border}
+            strokeWidth={2}
+          />
+          <Circle
+            cx={C}
+            cy={C}
+            r={r - 12}
+            fill="none"
+            stroke={border}
+            strokeWidth={1}
+            strokeDasharray="4 4"
+          />
+          {cardinal.map((c) => (
+            <SvgText
+              key={c.label}
+              x={c.x}
+              y={c.y}
+              fill={c.color}
+              fillOpacity={c.label === 'N' ? 1 : 0.7}
+              fontSize={12}
+              fontWeight="bold"
+              textAnchor="middle"
+            >
+              {c.label}
+            </SvgText>
+          ))}
+          <G rotation={bearing} origin={`${C}, ${C}`} testID="qibla-marker">
+            <Line
+              x1={C}
+              y1={C}
+              x2={C}
+              y2={C - r * 0.52}
+              stroke={gold}
+              strokeOpacity={0.6}
+              strokeWidth={2}
+              strokeLinecap="round"
+            />
+            <Circle
+              cx={C}
+              cy={markerY}
+              r={22}
+              fill={theme.color('deep')}
+              stroke={ring}
+              strokeOpacity={aligned ? 1 : 0.5}
+              strokeWidth={aligned ? 2 : 1}
+            />
+            <G transform={`translate(${C - 14}, ${markerY - 14}) scale(${28 / 24})`}>
+              <Path
+                d={KAABA}
+                fill="none"
+                stroke={gold}
+                strokeWidth={1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </G>
+          </G>
+          <Circle cx={C} cy={C} r={5} fill={gold} />
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+}

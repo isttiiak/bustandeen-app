@@ -65,7 +65,8 @@ tasks/
 # Research briefs are private: this also covers their README, which the exception above would allow.
 docs/research/
 
-# Secrets: never commit.
+# Secrets: never commit. Local copies live in credentials/ (Firebase config, keystores).
+/credentials/
 .env
 .env.*
 !.env.example
