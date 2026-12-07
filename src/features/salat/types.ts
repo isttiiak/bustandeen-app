@@ -1,0 +1,62 @@
+// The salat tracker's server shapes, as the website reads them (`hooks/useSalatLog.ts`, `useSalatDebt.ts`,
+// web v5.203.1). Field names are the server's.
+
+export const PRAYER_IDS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+export type PrayerId = (typeof PRAYER_IDS)[number];
+
+export type PrayerStatus = 'completed' | 'kaza' | 'missed' | 'pending';
+export type PrayerLocation = 'home' | 'mosque' | 'jamat';
+
+export const MISSED_REASONS = ['sleep', 'travel', 'forgot', 'busy', 'other'] as const;
+export type MissedReason = (typeof MISSED_REASONS)[number];
+
+export type JamKind = 'taqdim' | 'takhir';
+
+export interface PrayerEntry {
+  status: PrayerStatus;
+  /** The moment of the tap, kept by the server. */
+  prayedAt?: string;
+  location?: PrayerLocation;
+  tasbeeh?: boolean;
+  ayatulKursi?: boolean;
+  windowStart?: string;
+  windowEnd?: string;
+  missedReason?: MissedReason;
+  /** Musafir (not in the app before its wave): kept as the server sends it, never changed here. */
+  qasr?: boolean;
+  jam?: JamKind;
+  /** Missed by the server's sweep, not by the person (WEB-04); any mark of theirs clears it. */
+  auto?: boolean;
+}
+
+/** The web's nafl type ids (`NAFL_TYPE_IDS`); the card that uses them comes with P4-10. */
+export type NaflType = string;
+
+export interface NaflEntry {
+  completed: boolean;
+  types: NaflType[];
+  rakat: number;
+  completedAt?: string;
+}
+
+export interface SalatLog {
+  _id: string;
+  userId: string;
+  /** The prayer date (CLAUDE.md rule 5). */
+  date: string;
+  prayers: Record<PrayerId, PrayerEntry>;
+  nafl: NaflEntry;
+}
+
+export interface SalatDebt {
+  owed: Record<PrayerId, number>;
+  totalOwed: number;
+  /** The day the current counting period started; null with no debt record yet. */
+  since: string | null;
+  /** Dates to confirm after the switch to prayer dates (absent in some replies). */
+  confirmDates?: string[];
+  /** A new person's first day: the prayers that had begun before they started are not counted. */
+  firstDay?: { date: string; notCounted: PrayerId[] } | null;
+  /** "Count kaza debt" (WEB-04). Absent from an older server: on. */
+  counting?: boolean;
+}
