@@ -136,6 +136,10 @@
     "duha": "Duha (Chasht)",
     "awwabin": "Awwabin"
   },
+  "salatWrites": {
+    "offline": "You're offline. This will sync automatically once you're back online.",
+    "dropped": "A prayer update you made earlier could not be saved. Please check that day and mark it again."
+  },
   "prayerTimes": {
     "fajr": "Fajr",
     "dhuhr": "Dhuhr",

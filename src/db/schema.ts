@@ -1,8 +1,8 @@
 import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 // Drizzle schema for the encrypted local database (doc 04 section 3). Tables are added through
-// migrations only. Migration 0000_init: `meta`, `outbox`, `query_cache`; 0001_zikr: zikr counts. Content, Quran and cycle
-// tables arrive with the features that need them.
+// migrations only. Migration 0000_init: `meta`, `outbox`, `query_cache`; 0001_zikr: zikr counts;
+// 0002_outbox_key: `outbox.op_key`. Content, Quran and cycle tables arrive with the features that need them.
 
 /** Schema and content versions, owner uid. */
 export const meta = sqliteTable('meta', {
@@ -30,6 +30,9 @@ export const outbox = sqliteTable(
     /** 'pending' | 'sending' | 'failed' | 'dead' */
     state: text('state').notNull(),
     lastError: text('last_error'),
+    /** Set-semantics writes of one thing (a prayer of a day): a later write with the same key replaces the
+     *  waiting one (`repo.replaceKeyed`). Null for every other write. */
+    opKey: text('op_key'),
   },
   (t) => [index('outbox_owner_state_idx').on(t.ownerUid, t.state, t.createdAt)]
 );
