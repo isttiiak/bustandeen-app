@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { LogBox } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { ServerDataProvider } from '@/features/auth/ServerDataProvider';
 import { useAuthStart } from '@/features/auth/store';
 import { ErrorScreen } from '@/features/errors/ErrorScreen';
 import { installErrorHooks, useTrackRoute } from '@/features/errors/reporting';
@@ -37,19 +38,21 @@ export default function RootLayout() {
   useHijriSync();
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <I18nProvider>
-        <ThemeProvider>
-          <ToastProvider>
-            <MotionPreference />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: 'transparent' },
-              }}
-            />
-          </ToastProvider>
-        </ThemeProvider>
-      </I18nProvider>
+      <ServerDataProvider>
+        <I18nProvider>
+          <ThemeProvider>
+            <ToastProvider>
+              <MotionPreference />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: 'transparent' },
+                }}
+              />
+            </ToastProvider>
+          </ThemeProvider>
+        </I18nProvider>
+      </ServerDataProvider>
     </GestureHandlerRootView>
   );
 }

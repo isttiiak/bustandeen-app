@@ -8,6 +8,7 @@
     "@photostructure/tz-lookup": "11.8.0",
     "@react-native-firebase/app": "26.4.2",
     "@react-native-firebase/auth": "26.4.2",
+    "@tanstack/react-query": "5.108.4",
     "adhan": "4.4.6",
     "drizzle-orm": "^0.45.4",
     "expo": "~58.0.26",
