@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -10,7 +10,12 @@ import { MAX_OP_AGE_MS, backoffMs, outcomeOf } from '@/sync/outbox/rules';
 
 function openDb(): SqlRunner {
   const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(join(__dirname, '../db/migrations/0000_init.sql'), 'utf8'));
+  const dir = join(__dirname, '../db/migrations');
+  for (const f of readdirSync(dir)
+    .filter((n) => n.endsWith('.sql'))
+    .sort()) {
+    db.exec(readFileSync(join(dir, f), 'utf8'));
+  }
   return {
     run: (sql, params = []) => void db.prepare(sql).run(...params),
     all: <T>(sql: string, params: readonly (string | number | null)[] = []) =>
@@ -247,5 +252,67 @@ describe('outbox replace (set-semantics settings)', () => {
     expect(sent.map((s) => s.opts.body)).toEqual([{ hijriOffset: -1 }, { hijriOffset: null }]);
     expect(sent.every((s) => s.opts.method === 'PATCH' && s.opts.opId)).toBe(true);
     expect(outbox.unsent('u1', 'profile.hijri')).toBe(0);
+  });
+});
+
+describe('outbox keyed replace (set-semantics writes of one thing)', () => {
+  const mark = (key: string, status: string, owner = 'u1'): NewOp & { key: string } => ({
+    ...write({
+      ownerUid: owner,
+      domain: 'salat',
+      method: 'PATCH',
+      path: '/salat/prayer',
+      body: { status },
+    }),
+    key,
+  });
+  const bodies = (repo: ReturnType<typeof setup>['repo'], owner = 'u1') =>
+    repo.list(owner).map((o) => [o.key, JSON.parse(o.body) as unknown]);
+
+  it('replaces the waiting op of the same key only, for the same account only', () => {
+    const { outbox, repo } = setup();
+    outbox.enqueue(write());
+    outbox.replaceKeyed(mark('fajr', 'completed'));
+    outbox.replaceKeyed(mark('isha', 'completed'));
+    outbox.replaceKeyed(mark('fajr', 'missed'));
+    outbox.replaceKeyed(mark('fajr', 'kaza', 'u2'));
+    expect(bodies(repo)).toEqual([
+      [null, { today: '2026-11-29' }],
+      ['isha', { status: 'completed' }],
+      ['fajr', { status: 'missed' }],
+    ]);
+    expect(bodies(repo, 'u2')).toEqual([['fajr', { status: 'kaza' }]]);
+  });
+
+  it('lets merge see the latest unsent body, including one on its way, and keeps that one', async () => {
+    const { outbox, repo, sent } = setup();
+    outbox.replaceKeyed(mark('fajr', 'completed'));
+    repo.sending(repo.next('u1', 'salat')!.id);
+    const seen: unknown[] = [];
+    outbox.replaceKeyed(mark('fajr', 'completed'), (earlier) => {
+      seen.push(earlier);
+      return { status: 'completed', merged: true };
+    });
+    expect(seen).toEqual([{ status: 'completed' }]);
+    expect(outbox.unsentOps('u1', 'salat').map((o) => o.state)).toEqual(['sending', 'pending']);
+    repo.recover();
+    await outbox.flush();
+    expect(sent.map((s) => s.opts.body)).toEqual([
+      { status: 'completed' },
+      { status: 'completed', merged: true },
+    ]);
+  });
+
+  it('does not merge with a write the server refused', () => {
+    const { outbox, repo } = setup();
+    const id = outbox.replaceKeyed(mark('fajr', 'completed'));
+    repo.close(id, 'failed', 'HTTP 400');
+    const merge = jest.fn((e: unknown) => e);
+    outbox.replaceKeyed(mark('fajr', 'missed'), merge);
+    expect(merge).not.toHaveBeenCalled();
+    expect(outbox.unsentOps('u1', 'salat').map((o) => JSON.parse(o.body) as unknown)).toEqual([
+      { status: 'missed' },
+    ]);
+    expect(repo.list('u1')).toHaveLength(2);
   });
 });

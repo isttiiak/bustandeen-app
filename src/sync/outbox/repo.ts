@@ -15,6 +15,8 @@ export interface NewOp {
   body: unknown;
   /** The day the person acted on, captured now and never recomputed. */
   trackingDay?: string;
+  /** The one thing a set-semantics write sets (for example `prayer:2026-12-07:fajr`); see `replaceKeyed`. */
+  key?: string;
 }
 
 export interface OutboxOp {
@@ -31,17 +33,19 @@ export interface OutboxOp {
   nextAttemptAt: number | null;
   state: 'pending' | 'sending' | 'failed' | 'dead';
   lastError: string | null;
+  key: string | null;
 }
 
 const COLUMNS = `id, owner_uid AS ownerUid, domain, method, path, body, tracking_day AS trackingDay,
-  created_at AS createdAt, attempts, next_attempt_at AS nextAttemptAt, state, last_error AS lastError`;
+  created_at AS createdAt, attempts, next_attempt_at AS nextAttemptAt, state, last_error AS lastError,
+  op_key AS key`;
 
 export function createOutboxRepo(db: SqlRunner) {
   /** Inside the caller's transaction when there is one, so the write and its local effect are one step. */
   const insert = (op: NewOp, id: string, now: number): void => {
     db.run(
-      `INSERT INTO outbox (id, owner_uid, domain, method, path, body, tracking_day, created_at, state)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+      `INSERT INTO outbox (id, owner_uid, domain, method, path, body, tracking_day, created_at, state, op_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
       [
         id,
         op.ownerUid,
@@ -51,6 +55,7 @@ export function createOutboxRepo(db: SqlRunner) {
         JSON.stringify(op.body),
         op.trackingDay ?? null,
         now,
+        op.key ?? null,
       ]
     );
   };
@@ -70,6 +75,43 @@ export function createOutboxRepo(db: SqlRunner) {
         ]);
         insert(op, id, now);
       });
+    },
+
+    /**
+     * For a set-semantics write of one thing inside a domain (one prayer of one day): the account's waiting op
+     * with the same key goes and this one takes its place, in one step; other keys keep their place. One already
+     * on its way stays and the new one follows it. `merge` sees the body of the latest unsent op with the key
+     * (waiting or on its way), if any, and returns the body to store (the web's `keepFirstMoment`).
+     */
+    replaceKeyed(
+      op: NewOp & { key: string },
+      id: string,
+      now: number,
+      merge?: (earlier: unknown) => unknown
+    ): void {
+      db.transaction(() => {
+        const earlier = db.all<{ body: string }>(
+          `SELECT body FROM outbox WHERE owner_uid = ? AND domain = ? AND op_key = ?
+           AND state IN ('pending', 'sending') ORDER BY rowid DESC LIMIT 1`,
+          [op.ownerUid, op.domain, op.key]
+        )[0];
+        db.run(
+          `DELETE FROM outbox WHERE owner_uid = ? AND domain = ? AND op_key = ? AND state = 'pending'`,
+          [op.ownerUid, op.domain, op.key]
+        );
+        const body = earlier && merge ? merge(JSON.parse(earlier.body) as unknown) : op.body;
+        insert({ ...op, body }, id, now);
+      });
+    },
+
+    /** The account's writes of the domain not yet on the server, oldest first: what the screen lays over the
+     *  server's copy until they are sent. */
+    unsentOps(owner: string, domain: string): OutboxOp[] {
+      return db.all<OutboxOp>(
+        `SELECT ${COLUMNS} FROM outbox WHERE owner_uid = ? AND domain = ?
+         AND state IN ('pending', 'sending') ORDER BY rowid`,
+        [owner, domain]
+      );
     },
 
     /** Writes of the domain not yet on the server (waiting or on their way). */

@@ -50,7 +50,7 @@ const tables = (sqlite: DatabaseSync) =>
 
 const ALL_TABLES = ['meta', 'outbox', 'query_cache', 'zikr_day', 'zikr_unsent'];
 
-describe('migrations (0000_init, 0001_zikr)', () => {
+describe('migrations (0000_init, 0001_zikr, 0002_outbox_key)', () => {
   it('bundles exactly the SQL files drizzle-kit wrote', () => {
     for (const e of journal.entries) {
       const key = `m${String(e.idx).padStart(4, '0')}` as keyof typeof migrations;
@@ -66,7 +66,15 @@ describe('migrations (0000_init, 0001_zikr)', () => {
       (c) => c.name
     );
     expect(cols).toEqual(
-      expect.arrayContaining(['id', 'owner_uid', 'domain', 'body', 'tracking_day', 'state'])
+      expect.arrayContaining([
+        'id',
+        'owner_uid',
+        'domain',
+        'body',
+        'tracking_day',
+        'state',
+        'op_key',
+      ])
     );
   });
 
@@ -89,7 +97,7 @@ describe('migrations (0000_init, 0001_zikr)', () => {
     expect(applied.n).toBe(journal.entries.length);
   });
 
-  it('upgrades a 0000_init database to 0001_zikr without touching outbox rows', async () => {
+  it('upgrades a 0000_init database to the latest without touching outbox rows', async () => {
     // A folder holding only the first migration plays the database of the previous app version.
     const old = mkdtempSync(join(tmpdir(), 'mig-'));
     try {
@@ -111,8 +119,8 @@ describe('migrations (0000_init, 0001_zikr)', () => {
 
       await migrate(db, run, { migrationsFolder: FOLDER });
       expect(tables(sqlite)).toEqual(ALL_TABLES);
-      expect(sqlite.prepare('SELECT id, state FROM outbox').all()).toEqual([
-        expect.objectContaining({ id: 'op-9', state: 'pending' }),
+      expect(sqlite.prepare('SELECT id, state, op_key FROM outbox').all()).toEqual([
+        expect.objectContaining({ id: 'op-9', state: 'pending', op_key: null }),
       ]);
     } finally {
       rmSync(old, { recursive: true, force: true });

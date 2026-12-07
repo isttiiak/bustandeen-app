@@ -7,7 +7,7 @@ import { authStore } from '@/features/auth/store';
 import { api } from '@/lib/api';
 
 import { createOutbox, type Outbox } from './outbox/engine';
-import { createOutboxRepo } from './outbox/repo';
+import { createOutboxRepo, type OutboxOp } from './outbox/repo';
 
 // The app's one outbox (doc 04 section 5): every queued write of every feature goes through this engine, so two
 // engines never walk the same table.
@@ -17,6 +17,31 @@ import { createOutboxRepo } from './outbox/repo';
 export function syncAccount(): string | null {
   const a = authStore().get();
   return a.status === 'signed_in' && a.verified ? (a.user?.uid ?? null) : null;
+}
+
+/** What happened to a queued write: on the server, or not going through (refused, too old). */
+export type OutboxEvent =
+  { type: 'sent'; op: OutboxOp } | { type: 'given_up'; op: OutboxOp; state: 'failed' | 'dead' };
+
+export type OutboxListener = (event: OutboxEvent) => void;
+
+const listeners = new Set<OutboxListener>();
+
+/** Features follow their own writes here (each checks `op.domain`). Returns the unsubscribe. */
+export function subscribeAppOutbox(listener: OutboxListener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** One listener that throws must not keep the others from hearing (the engine already guards the call). */
+function emit(event: OutboxEvent): void {
+  listeners.forEach((l) => {
+    try {
+      l(event);
+    } catch (e) {
+      console.error('Outbox listener failed', e instanceof Error ? e.name : 'unknown');
+    }
+  });
 }
 
 let ready: Promise<Outbox> | null = null;
@@ -30,6 +55,8 @@ export function appOutbox(): Promise<Outbox> {
       owner: syncAccount,
       newId: () => Crypto.randomUUID(),
       now: () => Date.now(),
+      onSent: (op) => emit({ type: 'sent', op }),
+      onGivenUp: (op, state) => emit({ type: 'given_up', op, state }),
     });
     outbox.recover();
     return outbox;

@@ -117,8 +117,21 @@ export function createOutbox(deps: OutboxDeps) {
       return id;
     },
 
+    /**
+     * Queues a set-semantics write of one thing (`op.key`) in place of the waiting write of the same thing
+     * (`repo.replaceKeyed`); `merge` may carry something over from the earlier one. Does not send.
+     */
+    replaceKeyed(op: NewOp & { key: string }, merge?: (earlier: unknown) => unknown): string {
+      const id = deps.newId();
+      repo.replaceKeyed(op, id, deps.now(), merge);
+      return id;
+    },
+
     /** Writes of the domain not yet on the server. */
     unsent: (owner: string, domain: string) => repo.unsent(owner, domain),
+
+    /** Those writes themselves, oldest first. */
+    unsentOps: (owner: string, domain: string) => repo.unsentOps(owner, domain),
 
     /** Call once when the app starts, before the first flush. */
     recover: () => repo.recover(),
