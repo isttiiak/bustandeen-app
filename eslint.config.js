@@ -18,6 +18,12 @@ const HTTP_IMPORTS = ['axios', 'ky', 'got', 'superagent', 'node-fetch', 'cross-f
     message: 'No HTTP clients outside src/lib/api and src/features/*/api.',
   })
 );
+const QUERY_IMPORT = {
+  name: '@tanstack/react-query',
+  importNames: ['useQuery', 'useQueries', 'useSuspenseQuery', 'useInfiniteQuery'],
+  message:
+    'Server reads go through useOwnedQuery (src/lib/query): every key starts with the account (doc 04 section 6).',
+};
 const HTTP_GLOBALS = ['fetch', 'XMLHttpRequest'].map((name) => ({
   name,
   message: 'No network calls outside src/lib/api and src/features/*/api (screen -> hook -> api).',
@@ -35,7 +41,11 @@ function importRuleFor(dirMayHttp, dirMayPlatform, extraPatterns = []) {
   return [
     'error',
     {
-      paths: [...(dirMayPlatform ? [] : [PLATFORM_IMPORT]), ...(dirMayHttp ? [] : HTTP_IMPORTS)],
+      paths: [
+        QUERY_IMPORT,
+        ...(dirMayPlatform ? [] : [PLATFORM_IMPORT]),
+        ...(dirMayHttp ? [] : HTTP_IMPORTS),
+      ],
       patterns: extraPatterns,
     },
   ];

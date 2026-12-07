@@ -36,6 +36,18 @@ describe('layer boundaries (lint)', () => {
     expect(await messages(code, 'src/lib/api/client.ts')).not.toContain(RESTRICTED_IMPORT);
   });
 
+  it('server reads go through useOwnedQuery, never a bare useQuery', async () => {
+    const code = "import { useQuery } from '@tanstack/react-query';\nexport const q = useQuery;\n";
+    expect(await messages(code, 'src/features/salat/hooks/useSalatLog.ts')).toContain(
+      RESTRICTED_IMPORT
+    );
+    const ok =
+      "import { useQueryClient } from '@tanstack/react-query';\nexport const q = useQueryClient;\n";
+    expect(await messages(ok, 'src/features/salat/hooks/useSalatLog.ts')).not.toContain(
+      RESTRICTED_IMPORT
+    );
+  });
+
   it('keeps src/ui free of feature imports', async () => {
     const code = "import { x } from '@/features/salat/logic/x';\nexport const y = x;\n";
     expect(await messages(code, 'src/ui/Card.tsx')).toContain(RESTRICTED_IMPORT);
