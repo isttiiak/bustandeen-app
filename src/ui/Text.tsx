@@ -31,6 +31,8 @@ export type TextTone =
   | 'gold'
   | 'emerald'
   | 'info'
+  | 'warm'
+  | 'pink'
   | 'danger'
   | 'onColor'
   | 'hero'
@@ -73,6 +75,8 @@ const toneClass: Record<TextTone, string> = {
   emerald: 'text-emerald',
   /** Voluntary prayers (nafl, Tahajjud), as on the website. */
   info: 'text-info',
+  warm: 'text-warm',
+  pink: 'text-pink',
   danger: 'text-danger',
   /** Always-white text on a solid coloured fill. */
   onColor: 'text-on-color',
