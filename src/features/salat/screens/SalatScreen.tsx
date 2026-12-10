@@ -1,4 +1,4 @@
-import { formatTime, ummAlQura } from '@bustandeen/core';
+import { formatTime, placeToday, ummAlQura } from '@bustandeen/core';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { useAccountGender } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
 import { civil } from '@/features/events/logic/text';
 import { formatHijri } from '@/features/hijri/logic/format';
+import { useHijriToday } from '@/features/hijri/store';
 import { useSavedPlace } from '@/features/place/store';
 import { useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useLang } from '@/features/settings/langStore';
@@ -31,16 +32,18 @@ import { Text } from '@/ui/Text';
 
 import { ExcusedDayCard } from '../components/ExcusedDayCard';
 import { KazaDebtCard } from '../components/KazaDebtCard';
+import { NaflCard } from '../components/NaflCard';
 import { PrayerCard } from '../components/PrayerCard';
 import { SalatHero, type HeroMark } from '../components/SalatHero';
 import { SalatSettingsSheet } from '../components/SalatSettingsSheet';
+import { TahajjudCard } from '../components/TahajjudCard';
 import {
   useResetSalatDebt,
   useSalatDebtCounting,
   useSalatDebtEdit,
 } from '../hooks/useSalatDebtEdit';
 import { useSalatDebt } from '../hooks/useSalatReads';
-import { useSalatDayLog, useSalatWrites } from '../hooks/useSalatWrites';
+import { useSalatDayLog, useSalatWrites, useTahajjudNight } from '../hooks/useSalatWrites';
 import { planDebtEdit, readNoteSeen, showCountingNote } from '../logic/debt';
 import {
   getAutoCountDhikr,
@@ -54,8 +57,21 @@ import {
   type TasbihMode,
 } from '../logic/dhikr';
 import { countsAsPrayed, rowKind, type RowKind } from '../logic/display';
+import {
+  EMPTY_NAFL,
+  MIN_RAKAT,
+  naflChoices,
+  planNaflToggle,
+  planNaflType,
+  planTypeRakat,
+  totalRakat,
+  typeRakat,
+  type NaflPlan,
+  type RakatOverrides,
+} from '../logic/nafl';
 import { salatOpenDay, salatToday } from '../logic/salatDay';
 import { firstDayOpen, isCounting } from '../logic/status';
+import { tahajjudNight } from '../logic/tahajjud';
 import {
   dayClock,
   isJumuah,
@@ -69,7 +85,7 @@ import {
 } from '../logic/tracker';
 import type { UpdatePrayerVars } from '../logic/writes';
 import { salatWrites } from '../store';
-import { PRAYER_IDS, type PrayerId } from '../types';
+import { PRAYER_IDS, type NaflType, type PrayerId } from '../types';
 
 // The Salat tab (task P4-06): the day's arch with a leaf per prayer and a card per prayer with Done / Kaza / Miss,
 // on the server's log with the person's unsent marks laid over it (P4-04). The rules are the website's
@@ -131,6 +147,8 @@ export function SalatScreen() {
   const [sheetNotice, setSheetNotice] = useState<string | null>(null);
   const [autoCount, setAutoCountState] = useState(() => getAutoCountDhikr(prefStore));
   const [tasbihMode, setTasbihModeState] = useState<TasbihMode>(() => getTasbihMode(prefStore));
+  const [naflOpen, setNaflOpen] = useState(false);
+  const [overrides, setOverrides] = useState<RakatOverrides>({});
   const setSettingsOpen = (open: boolean) => {
     setSheetNotice(null);
     setSettingsOpenState(open);
@@ -154,6 +172,15 @@ export function SalatScreen() {
   const setDebt = useSalatDebtEdit();
   const excuse = useRayhanahExcuse(selected);
   const clock = useMemo(() => dayClock(selected, now, place), [selected, now, place]);
+  // Tahajjud by night (rule 5): the night of the date on screen, or tonight's from Isha to Fajr.
+  const { night, tonight } = useMemo(
+    () => tahajjudNight(selected, isToday, now),
+    // `place`: a new saved place moves Isha and Fajr.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+    [selected, isToday, now, place]
+  );
+  const { data: tahajjud } = useTahajjudNight(night, writes);
+  const ramadan = useHijriToday(now).hijri.month === 9;
 
   // A change the server refused for good: say so once (P4-04).
   useEffect(() => {
@@ -290,6 +317,59 @@ export function SalatScreen() {
     if (plan.kind === 'guest') return guest();
     send(plan.vars);
   };
+  // The day's nafl (web `useSalatNaflDebt`), sent for the date on screen.
+  const nafl = log?.nafl ?? EMPTY_NAFL;
+  const sendNafl = (plan: NaflPlan) => {
+    setOverrides(plan.overrides);
+    if (plan.expand !== undefined) setNaflOpen(plan.expand);
+    void writes.setNafl({ ...plan.vars, date: selected }).catch((e: unknown) => {
+      console.error('Nafl not queued', e instanceof Error ? e.name : 'unknown');
+      toast.show(t('salatWrites.dropped'), 'warning');
+    });
+  };
+  const onNaflDone = () => (signedIn ? sendNafl(planNaflToggle(nafl, overrides)) : guest());
+  const onNaflType = (type: NaflType) =>
+    signedIn ? sendNafl(planNaflType(nafl, type, overrides)) : guest();
+  const onNaflRakat = (type: NaflType, delta: 1 | -1) =>
+    signedIn ? sendNafl(planTypeRakat(nafl, type, delta, overrides)) : guest();
+
+  // One night's Tahajjud (web `useSetTahajjud`): the moment is kept only when it is marked that night.
+  const tahajjudRakat = tahajjud?.entry?.rakat ?? MIN_RAKAT;
+  const saveTahajjud = (done: boolean, rakat: number) => {
+    if (!signedIn) return guest();
+    const at = new Date();
+    void writes
+      .setTahajjud({
+        night,
+        done,
+        rakat,
+        ...(done && tonight ? { at: at.toISOString(), date: placeToday(at) } : {}),
+      })
+      .catch((e: unknown) => {
+        console.error('Tahajjud not queued', e instanceof Error ? e.name : 'unknown');
+        toast.show(t('tahajjud.fail'), 'warning');
+      });
+  };
+  const nightDay = civil(night, lang, { weekday: 'long', day: 'numeric', month: 'short' });
+  const tahajjudEntry = tahajjud?.entry ?? null;
+  const tahajjudNote = [
+    tahajjudEntry?.at && tahajjudEntry.date
+      ? t('tahajjud.prayedAt', {
+          date: civil(tahajjudEntry.date, lang, {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+          }),
+          time: digits(formatTime(new Date(tahajjudEntry.at)), lang),
+        })
+      : t('tahajjud.once'),
+    tahajjud && tahajjud.currentStreak > 1
+      ? t('tahajjud.streak', { n: digits(tahajjud.currentStreak, lang) })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   const onTick = (id: PrayerId, type: DhikrTick, on: boolean) => {
     const plan = planTick(ctx, id, type, on);
     if (plan.kind === 'guest') return guest();
@@ -459,6 +539,36 @@ export function SalatScreen() {
           })}
         </Block>
       )}
+
+      <Block index={2}>
+        <TahajjudCard
+          heading={
+            tonight
+              ? t('tahajjud.tonight', { day: nightDay })
+              : t('tahajjud.nightOf', { day: nightDay })
+          }
+          note={tahajjudNote}
+          rakat={tahajjudRakat}
+          done={!!tahajjudEntry}
+          waiting={ops.some((o) => o.kind === 'tahajjud' && o.body.night === night)}
+          onDone={() => saveTahajjud(!tahajjudEntry, tahajjudRakat)}
+          onRakat={(r) => saveTahajjud(true, r)}
+          lang={lang}
+        />
+        <NaflCard
+          entry={nafl}
+          total={totalRakat(nafl.types ?? [], overrides)}
+          choices={naflChoices(nafl.types ?? [], ramadan)}
+          rakatOf={(type) => typeRakat(type, overrides)}
+          expanded={naflOpen}
+          waiting={ops.some((o) => o.kind === 'nafl' && o.body.date === selected)}
+          onDone={onNaflDone}
+          onType={onNaflType}
+          onRakat={onNaflRakat}
+          onExpand={() => setNaflOpen((v) => !v)}
+          lang={lang}
+        />
+      </Block>
 
       {noteShown ? (
         <Card className="gap-3 p-4" testID="kaza-counting-note">

@@ -195,6 +195,8 @@ describe('every salat read sends the sweep day', () => {
       const source = readFileSync(join(dir, file), 'utf8');
       const reads = source.split('export async function').slice(1);
       for (const fn of reads.filter((f) => f.includes("'GET'") || !f.includes('method:'))) {
+        // `GET /api/salat/tahajjud` reads one night and runs no sweep (backend `getTahajjud`).
+        if (fn.trimStart().startsWith('fetchTahajjud(')) continue;
         expect(/salatDayQuery\(|salatWindow\(/.test(fn)).toBe(true);
       }
     }

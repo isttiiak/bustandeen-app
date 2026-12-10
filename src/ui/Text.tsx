@@ -25,7 +25,16 @@ export const textVariants = [
 export type TextVariant = (typeof textVariants)[number];
 
 export type TextTone =
-  'ink' | 'muted' | 'faint' | 'gold' | 'emerald' | 'danger' | 'onColor' | 'hero' | 'heroGold';
+  | 'ink'
+  | 'muted'
+  | 'faint'
+  | 'gold'
+  | 'emerald'
+  | 'info'
+  | 'danger'
+  | 'onColor'
+  | 'hero'
+  | 'heroGold';
 export type TextWeight = 'regular' | 'medium' | 'semibold' | 'bold';
 export type TextScript = 'latin' | 'bangla';
 
@@ -62,6 +71,8 @@ const toneClass: Record<TextTone, string> = {
   faint: 'text-ink/50',
   gold: 'text-gold',
   emerald: 'text-emerald',
+  /** Voluntary prayers (nafl, Tahajjud), as on the website. */
+  info: 'text-info',
   danger: 'text-danger',
   /** Always-white text on a solid coloured fill. */
   onColor: 'text-on-color',

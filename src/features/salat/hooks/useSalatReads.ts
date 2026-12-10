@@ -1,7 +1,8 @@
 import { useOwnedQuery } from '@/lib/query';
 
-import { fetchSalatDebt, fetchSalatLog } from '../api/salat';
+import { fetchSalatDebt, fetchSalatLog, fetchTahajjud } from '../api/salat';
 import { emptySalatLog } from '../logic/status';
+import type { TahajjudState } from '../logic/writes';
 import type { SalatDebt, SalatLog } from '../types';
 
 // The salat reads of the tracker (web `useSalatLog`, `useSalatDebt`): a minute fresh, as on the website.
@@ -26,6 +27,16 @@ export function useSalatDebt() {
     domain: SALAT,
     key: ['debt'],
     fetch: (uid) => fetchSalatDebt(uid),
+    staleTime: FRESH_MS,
+  });
+}
+
+/** One night's Tahajjud (web `useTahajjud`). `night` comes from `tahajjudNight`, never a prayer date. */
+export function useTahajjud(night: string) {
+  return useOwnedQuery<TahajjudState>({
+    domain: SALAT,
+    key: ['tahajjud', night],
+    fetch: (uid) => fetchTahajjud(uid, night),
     staleTime: FRESH_MS,
   });
 }

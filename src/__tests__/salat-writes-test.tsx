@@ -7,7 +7,9 @@ import { useSalatDayLog, useSalatWrites } from '@/features/salat/hooks/useSalatW
 import { emptySalatLog } from '@/features/salat/logic/status';
 import {
   applySalatOps,
+  applyTahajjudOps,
   NAFL_PATH,
+  TAHAJJUD_PATH,
   PRAYER_PATH,
   prayerEntryAfter,
   type PrayerBody,
@@ -15,7 +17,7 @@ import {
   type UpdatePrayerVars,
 } from '@/features/salat/logic/writes';
 import { createSalatWrites } from '@/features/salat/store';
-import type { SalatLog } from '@/features/salat/types';
+import type { NaflType, SalatLog } from '@/features/salat/types';
 import { api } from '@/lib/api';
 import type { RequestOptions } from '@/lib/api/client';
 import { ApiError, httpError } from '@/lib/api/errors';
@@ -293,7 +295,7 @@ describe('the moment of a tap', () => {
 
   it('nafl: a new rakat count keeps the first moment, another prayer is a new one', async () => {
     const t = await offline();
-    const nafl = (types: string[], rakat: number, ms: number) => {
+    const nafl = (types: NaflType[], rakat: number, ms: number) => {
       t.shared.now = ms;
       return t.writes.setNafl({ completed: true, types, rakat, date: DAY });
     };
@@ -487,5 +489,96 @@ describe('the screen hooks', () => {
     });
     await waitFor(() => expect(result.current.day.data?.prayers.fajr.status).toBe('completed'));
     expect(result.current.writes.ops).toHaveLength(1);
+  });
+});
+
+// P4-10: Tahajjud by night (web `useSetTahajjud`): one PUT per night through the outbox.
+describe('tahajjud writes', () => {
+  const NIGHT = '2026-03-02';
+  const at = iso(T0);
+
+  it('sends the night (never a prayer date) by PUT with an op id; the latest change of a night replaces it', async () => {
+    const t = await setup();
+    t.ctl.always = new ApiError({ kind: 'network' });
+    await t.writes.setTahajjud({ night: NIGHT, done: true, rakat: 2, at, date: '2026-03-01' });
+    t.shared.now = T0 + 3_600_000;
+    await t.writes.setTahajjud({
+      night: NIGHT,
+      done: true,
+      rakat: 4,
+      at: iso(T0 + 3_600_000),
+      date: '2026-03-01',
+    });
+    expect(t.writes.get().ops).toHaveLength(1);
+    await t.settle();
+    t.ctl.always = undefined;
+    t.shared.now = T0 + 86_400_000; // past the retry wait
+    await t.outbox.flush();
+    const last = t.sent.at(-1)!;
+    expect([last.path, last.opts.method]).toEqual([TAHAJJUD_PATH, 'PUT']);
+    expect(last.opts.opId).toMatch(/^[A-Za-z0-9-]{8,64}$/);
+    // A rakat change is not praying again: the first moment stays.
+    expect(last.opts.body).toEqual({ night: NIGHT, done: true, rakat: 4, at, date: '2026-03-01' });
+    expect(t.writes.get().ops).toEqual([]);
+  });
+
+  it('un-marking sends no moment; marking again after it is a new moment', async () => {
+    const t = await setup();
+    t.ctl.always = new ApiError({ kind: 'network' });
+    await t.writes.setTahajjud({ night: NIGHT, done: true, rakat: 2, at, date: '2026-03-01' });
+    await t.writes.setTahajjud({ night: NIGHT, done: false, rakat: 2 });
+    expect(t.writes.get().ops[0]!.body).toEqual({ night: NIGHT, done: false, rakat: 2 });
+    const later = iso(T0 + 60_000);
+    await t.writes.setTahajjud({
+      night: NIGHT,
+      done: true,
+      rakat: 2,
+      at: later,
+      date: '2026-03-01',
+    });
+    expect(t.writes.get().ops[0]!.body).toMatchObject({ at: later });
+  });
+
+  it('survives a kill and is shown on the night only, never on a day log', async () => {
+    const t = await setup();
+    t.ctl.always = new ApiError({ kind: 'network' });
+    await t.writes.setTahajjud({ night: NIGHT, done: true, rakat: 6, at, date: NIGHT });
+    const next = launch(t.sqlite, t.shared);
+    await next.writes.start();
+    const ops = next.writes.get().ops;
+    expect(applyTahajjudOps(undefined, NIGHT, ops)).toEqual({
+      nights: 0,
+      currentStreak: 0,
+      bestStreak: 0,
+      entry: { rakat: 6, at, date: NIGHT },
+    });
+    expect(applyTahajjudOps(undefined, '2026-03-03', ops)).toBeUndefined();
+    // Its `date` is the moment's date, not a row: the day log of that date is untouched.
+    const day = emptySalatLog(NIGHT);
+    expect(applySalatOps(day, ops)).toBe(day);
+  });
+
+  it("keeps the server's streak and first moment when the rakat changes", () => {
+    const server = {
+      entry: { rakat: 2, at: '2026-03-01T21:00:00.000Z', date: '2026-03-02' },
+      nights: 5,
+      currentStreak: 3,
+      bestStreak: 4,
+    };
+    const op: SalatOp = {
+      id: 'x',
+      kind: 'tahajjud',
+      body: { night: NIGHT, done: true, rakat: 8, at, date: '2026-03-01' },
+    };
+    expect(applyTahajjudOps(server, NIGHT, [op])).toEqual({
+      ...server,
+      entry: { rakat: 8, at: '2026-03-01T21:00:00.000Z', date: '2026-03-02' },
+    });
+    expect(
+      applyTahajjudOps(server, NIGHT, [{ ...op, body: { ...op.body, done: false } }])
+    ).toMatchObject({
+      entry: null,
+      currentStreak: 3,
+    });
   });
 });
