@@ -1,0 +1,432 @@
+import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+
+import { Icon, type IconName } from '@/ui/Icon';
+import { useReduceMotion } from '@/ui/motion';
+import { PressableScale } from '@/ui/PressableScale';
+import { Text } from '@/ui/Text';
+
+import {
+  hasDetails,
+  isOverdue,
+  pressedStatus,
+  readsOwed,
+  type PrayerTiming,
+  type RowKind,
+} from '../logic/display';
+import {
+  MISSED_REASONS,
+  type MissedReason,
+  type PrayerEntry,
+  type PrayerId,
+  type PrayerLocation,
+} from '../types';
+import { PrayerMark } from './PrayerMark';
+
+type Mark = 'completed' | 'kaza' | 'missed';
+
+const BUTTONS: {
+  s: Mark;
+  icon: IconName;
+  key: string;
+  on: string;
+  iconOn: 'emerald' | 'gold' | 'danger';
+}[] = [
+  {
+    s: 'completed',
+    icon: 'check',
+    key: 'salatTracker.done',
+    on: 'border-emerald bg-emerald/15',
+    iconOn: 'emerald',
+  },
+  {
+    s: 'kaza',
+    icon: 'clock',
+    key: 'salatTracker.kaza',
+    on: 'border-gold bg-gold/15',
+    iconOn: 'gold',
+  },
+  {
+    s: 'missed',
+    icon: 'close',
+    key: 'salatTracker.miss',
+    on: 'border-danger bg-danger/10',
+    iconOn: 'danger',
+  },
+];
+
+const LOCATIONS: { value: PrayerLocation; icon: IconName; label: string; note: string }[] = [
+  {
+    value: 'mosque',
+    icon: 'mosque',
+    label: 'salatTracker.locMosque',
+    note: 'salatTracker.locMosqueNote',
+  },
+  {
+    value: 'jamat',
+    icon: 'users',
+    label: 'salatTracker.locJamat',
+    note: 'salatTracker.locJamatNote',
+  },
+  { value: 'home', icon: 'home', label: 'salatTracker.locHome', note: 'salatTracker.locHomeNote' },
+];
+
+/** A small labelled pill inside a card (a state, not a control). */
+function Tag({
+  icon,
+  label,
+  tone,
+  dashed,
+}: {
+  icon?: IconName;
+  label: string;
+  tone: 'emerald' | 'gold' | 'danger' | 'muted';
+  dashed?: boolean;
+}) {
+  const border = {
+    emerald: 'border-emerald/60',
+    gold: 'border-gold/60',
+    danger: 'border-danger/60',
+    muted: 'border-border',
+  }[tone];
+  return (
+    <View
+      className={`flex-row items-center gap-1 rounded-full border px-2 py-0.5 ${border} ${dashed ? 'border-dashed' : 'border-solid'}`}
+    >
+      {icon ? <Icon name={icon} size={13} color={tone === 'muted' ? 'ink' : tone} /> : null}
+      <Text variant="caption" tight weight="semibold" tone={tone === 'muted' ? 'muted' : tone}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+/** A choice chip in the details drawer: 48 dp tall, with an icon and a pressed state. */
+function DrawerChip({
+  label,
+  note,
+  icon,
+  selected,
+  tone,
+  onPress,
+}: {
+  label: string;
+  note?: string;
+  icon?: IconName;
+  selected: boolean;
+  tone: 'emerald' | 'danger';
+  onPress: () => void;
+}) {
+  const on = tone === 'emerald' ? 'border-emerald bg-emerald/15' : 'border-danger bg-danger/10';
+  return (
+    <PressableScale
+      haptic="select"
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected, checked: selected }}
+      accessibilityLabel={note ? `${label}, ${note}` : label}
+      className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border px-3 ${selected ? on : 'border-border bg-surface/50'}`}
+    >
+      {icon ? <Icon name={icon} size={16} color={selected ? tone : 'ink'} /> : null}
+      <Text variant="small" tight weight={selected ? 'bold' : 'medium'}>
+        {label}
+      </Text>
+    </PressableScale>
+  );
+}
+
+export interface PrayerCardProps {
+  id: PrayerId;
+  name: string;
+  entry: PrayerEntry;
+  kind: RowKind;
+  timing?: PrayerTiming;
+  /** Today's window, already formatted. */
+  start?: string;
+  end?: string;
+  jumuah: boolean;
+  /** The mark waits in the outbox (offline). */
+  waiting: boolean;
+  expanded: boolean;
+  onMark: (s: Mark) => void;
+  onToggle: () => void;
+  onLocation: (l: PrayerLocation) => void;
+  onReason: (r: MissedReason) => void;
+}
+
+/**
+ * One prayer: name, where it stands, and Done / Kaza / Miss as three wide buttons under it (one-thumb reach, room
+ * for Bangla at large text). An automatic Miss carries a dashed outline and the word "Automatic", not just a colour.
+ */
+export function PrayerCard(p: PrayerCardProps) {
+  const { t } = useTranslation();
+  const reduce = useReduceMotion();
+  const { kind, timing } = p;
+  const pressed = pressedStatus(kind);
+  const overdue = isOverdue(kind, timing);
+  const current = kind === 'open' && timing === 'current';
+  const auto = kind === 'autoMiss';
+
+  if (kind === 'excused') {
+    return (
+      <View
+        className="flex-row items-center gap-3 rounded-card border border-pink/40 bg-pink/10 px-4 py-3"
+        accessible
+        accessibilityLabel={`${p.name}, ${t('salatTracker.excusedPrayerNote')}`}
+      >
+        <PrayerMark kind="excused" size={28} onHero={false} />
+        <View className="flex-1">
+          <Text weight="bold">{p.name}</Text>
+          <Text variant="small" tone="muted">
+            {t('salatTracker.excusedPrayerNote')}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  const frame = current
+    ? 'border-emerald bg-emerald/10'
+    : overdue
+      ? 'border-gold/60 bg-gold/5'
+      : kind === 'done'
+        ? 'border-emerald/40 bg-deep'
+        : kind === 'kaza'
+          ? 'border-gold/40 bg-deep'
+          : readsOwed(kind)
+            ? 'border-danger/40 bg-danger/5'
+            : 'border-border bg-deep';
+  const outline = auto ? 'border-dashed' : 'border-solid';
+
+  const showTime = p.start && p.end;
+  const owedLabel = auto
+    ? t('salatTracker.autoMissed')
+    : kind === 'notLogged' || kind === 'owedUnlogged'
+      ? t('salatTracker.notLogged')
+      : null;
+
+  return (
+    <View
+      className={`overflow-hidden rounded-card border ${frame} ${outline}`}
+      testID={`prayer-${p.id}`}
+    >
+      <View className="gap-3 p-4">
+        {/* Name line */}
+        <View className="flex-row items-start gap-3">
+          <View className="h-10 w-10 items-center justify-center rounded-full border border-border bg-surface/40">
+            <PrayerMark kind={kind} size={24} onHero={false} />
+          </View>
+          <View className="flex-1 gap-1">
+            <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+              <Text
+                weight="bold"
+                variant="lead"
+                tone={current ? 'emerald' : overdue ? 'gold' : 'ink'}
+              >
+                {p.jumuah ? t('salatNames.jumuah') : p.name}
+              </Text>
+              {current ? <Tag label={t('salatTracker.nowTag')} tone="emerald" /> : null}
+              {overdue ? (
+                <Tag
+                  icon="warning"
+                  label={
+                    p.id === 'isha' ? t('salatTracker.ishaLateTag') : t('salatTracker.overdueTag')
+                  }
+                  tone="gold"
+                />
+              ) : null}
+              {auto ? (
+                <Tag icon="refresh" label={t('salatTracker.autoBadge')} tone="danger" dashed />
+              ) : null}
+              {p.waiting ? (
+                <Tag icon="cloud" label={t('salatTracker.willSync')} tone="muted" />
+              ) : null}
+            </View>
+            {showTime ? (
+              <Text variant="small" tone="muted" tabular>
+                {current
+                  ? `${p.start} · ${t('salatTracker.until', { time: p.end })}`
+                  : `${p.start} – ${p.end}`}
+              </Text>
+            ) : null}
+            {owedLabel ? (
+              <Text variant="small" tone="muted">
+                {owedLabel}
+              </Text>
+            ) : null}
+            {p.jumuah ? (
+              <Text variant="small" tone="emerald">
+                {t('salatTracker.jumuahReplacesDhuhr')}
+              </Text>
+            ) : null}
+            {auto ? (
+              <Text variant="caption" tone="muted">
+                {t('salatTracker.autoHint')}
+              </Text>
+            ) : null}
+            {overdue ? (
+              <Text variant="caption" tone="muted">
+                {t('salatTracker.overdueHint')}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+
+        {/* Done / Kaza / Miss, or "not yet" */}
+        {kind === 'locked' ? (
+          <View
+            className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-control border border-border bg-surface/40 px-3"
+            accessible
+            accessibilityLabel={`${p.name}: ${t('salatTracker.notYet')}, ${t('salatTracker.startsAt', { time: p.start })}`}
+          >
+            <Icon name="lock" size={16} color="ink" />
+            <Text variant="small" tone="muted" weight="semibold">
+              {t('salatTracker.notYet')}
+            </Text>
+            {p.start ? (
+              <Text variant="small" tone="muted" tabular>
+                {`· ${t('salatTracker.startsAt', { time: p.start })}`}
+              </Text>
+            ) : null}
+          </View>
+        ) : (
+          <View
+            className="flex-row gap-2"
+            accessibilityRole="radiogroup"
+            accessibilityLabel={p.name}
+          >
+            {BUTTONS.map((b) => {
+              const on = pressed === b.s;
+              const label = t(b.key);
+              return (
+                <PressableScale
+                  key={b.s}
+                  haptic={b.s === 'completed' && !on ? 'medium' : 'select'}
+                  onPress={() => p.onMark(b.s)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on, selected: on }}
+                  accessibilityLabel={t(
+                    on && auto ? 'salatTracker.autoA11y' : 'salatTracker.statusA11y',
+                    {
+                      status: label,
+                      prayer: p.jumuah ? t('salatNames.jumuah') : p.name,
+                    }
+                  )}
+                  containerClassName="flex-1"
+                  className={`min-h-[48px] flex-row items-center justify-center gap-1.5 rounded-control border px-1 ${
+                    on
+                      ? `${b.on} ${auto ? 'border-dashed' : 'border-solid'}`
+                      : 'border-solid border-border bg-surface/40'
+                  }`}
+                >
+                  <Icon name={b.icon} size={16} color={on ? b.iconOn : 'ink'} />
+                  <Text
+                    variant="small"
+                    tight
+                    weight={on ? 'bold' : 'medium'}
+                    tone={on ? b.iconOn : 'muted'}
+                  >
+                    {label}
+                  </Text>
+                </PressableScale>
+              );
+            })}
+          </View>
+        )}
+      </View>
+
+      {/* Details drawer */}
+      {hasDetails(kind) ? (
+        <>
+          {p.expanded ? (
+            <Animated.View
+              entering={reduce ? undefined : FadeIn.duration(180)}
+              exiting={reduce ? undefined : FadeOut.duration(120)}
+              className="gap-2 border-t border-border px-4 py-3"
+            >
+              {kind === 'done' && p.jumuah ? (
+                <View className="flex-row items-start gap-2">
+                  <Icon name="mosque" size={16} color="emerald" />
+                  <Text variant="small" tone="emerald" className="flex-1">
+                    {t('salatTracker.jumuahAutoMosque')}
+                  </Text>
+                </View>
+              ) : null}
+              {kind === 'done' && !p.jumuah ? (
+                <>
+                  <Text variant="small" tone="muted" weight="semibold">
+                    {t('salatTracker.whereLabel')}
+                  </Text>
+                  <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
+                    {LOCATIONS.map((l) => (
+                      <DrawerChip
+                        key={l.value}
+                        label={t(l.label)}
+                        note={t(l.note)}
+                        icon={l.icon}
+                        tone="emerald"
+                        selected={(p.entry.location ?? 'home') === l.value}
+                        onPress={() => p.onLocation(l.value)}
+                      />
+                    ))}
+                  </View>
+                </>
+              ) : null}
+              {kind === 'kaza' ? (
+                <Text variant="small" tone="muted">
+                  {t('salatTracker.kazaAloneNote')}
+                </Text>
+              ) : null}
+              {kind === 'miss' || kind === 'autoMiss' ? (
+                <>
+                  <Text variant="small" tone="muted" weight="semibold">
+                    {t('salatTracker.missedReasonLabel')}
+                  </Text>
+                  <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
+                    {MISSED_REASONS.map((r) => (
+                      <DrawerChip
+                        key={r}
+                        label={t(`salatTracker.missedReason.${r}`)}
+                        tone="danger"
+                        selected={p.entry.missedReason === r}
+                        onPress={() => p.onReason(r)}
+                      />
+                    ))}
+                  </View>
+                </>
+              ) : null}
+            </Animated.View>
+          ) : null}
+          <PressableScale
+            haptic="select"
+            onPress={p.onToggle}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: p.expanded }}
+            accessibilityLabel={t('salatTracker.detailsA11y', {
+              prayer: p.jumuah ? t('salatNames.jumuah') : p.name,
+            })}
+            className="min-h-[48px] flex-row items-center justify-center gap-1.5 border-t border-border/70"
+          >
+            <Text variant="small" tone="muted" tight>
+              {p.expanded ? t('salatTracker.less') : t('salatTracker.details')}
+            </Text>
+            {!p.expanded && p.entry.location && p.entry.location !== 'home' && kind === 'done' ? (
+              <Icon
+                name={p.entry.location === 'mosque' ? 'mosque' : 'users'}
+                size={14}
+                color="emerald"
+              />
+            ) : null}
+            {!p.expanded && p.entry.missedReason ? (
+              <Text variant="caption" tone="danger" tight>
+                {t(`salatTracker.missedReason.${p.entry.missedReason}`)}
+              </Text>
+            ) : null}
+            <Icon name={p.expanded ? 'chevron-up' : 'chevron-down'} size={14} color="ink" />
+          </PressableScale>
+        </>
+      ) : null}
+    </View>
+  );
+}
