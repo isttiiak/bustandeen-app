@@ -1,16 +1,22 @@
 import { formatTime, ummAlQura } from '@bustandeen/core';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useRouter } from 'expo-router';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { useAccountGender } from '@/features/auth/profile';
+import { useAuth } from '@/features/auth/store';
 import { civil } from '@/features/events/logic/text';
 import { formatHijri } from '@/features/hijri/logic/format';
-import { setLang, useLang } from '@/features/settings/langStore';
+import { useSavedPlace } from '@/features/place/store';
+import { useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
-import { Button, IconButton } from '@/ui/Button';
+import { prefStore } from '@/lib/prefs';
+import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
+import { Skeleton } from '@/ui/Feedback';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
 import { OfflineNote } from '@/ui/Layout';
@@ -18,32 +24,36 @@ import { useEntering, useReduceMotion } from '@/ui/motion';
 import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
-import { setThemeMode } from '@/theme/ThemeProvider';
-import { themeModes, type ThemeMode } from '@/theme/resolve';
 
-import { KazaDebtCard } from '../components/KazaDebtCard';
+import { ExcusedDayCard } from '../components/ExcusedDayCard';
 import { PrayerCard } from '../components/PrayerCard';
 import { SalatHero, type HeroMark } from '../components/SalatHero';
-import { SalatProtoSheet } from '../components/SalatProtoSheet';
-import { countsAsPrayed, rowKind, tapResult, type RowKind } from '../logic/display';
+import { useSalatDebt } from '../hooks/useSalatReads';
+import { useSalatDayLog, useSalatWrites } from '../hooks/useSalatWrites';
+import { countsAsPrayed, rowKind, type RowKind } from '../logic/display';
+import { salatOpenDay, salatToday } from '../logic/salatDay';
+import { firstDayOpen, isCounting } from '../logic/status';
 import {
-  SAMPLE_DAYS,
-  SAMPLE_DEBT,
-  SAMPLES,
-  sampleEntries,
-  setSalatProto,
-  useSalatProto,
-  type SampleDay,
-} from '../proto';
-import { PRAYER_IDS, type PrayerEntry, type PrayerId } from '../types';
+  dayClock,
+  isJumuah,
+  offsetDate,
+  planLocation,
+  planMissedReason,
+  planStatus,
+  prayerTiming,
+} from '../logic/tracker';
+import type { UpdatePrayerVars } from '../logic/writes';
+import { salatWrites } from '../store';
+import { PRAYER_IDS, type PrayerId } from '../types';
 
-// The Salat tab (task P4-05, prototype on sample days): the day's arch with a leaf per prayer, a card per prayer
-// with Done / Kaza / Miss, and the kaza debt summary. No server call; P4-06 builds the real screen on these parts.
+// The Salat tab (task P4-06): the day's arch with a leaf per prayer and a card per prayer with Done / Kaza / Miss,
+// on the server's log with the person's unsent marks laid over it (P4-04). The rules are the website's
+// (`SalatTracker`, `useSalatTrackerState`, `useSalatPrayerHandlers`, v5.203.1); the design is the approved P4-05.
 
 /** No bottom edge: the tab bar below already keeps clear of the system bar. */
 const EDGES = ['top', 'left', 'right'] as const;
-/** The sample days in date order, for the previous / next buttons. */
-const ORDER: SampleDay[] = ['friday', 'rayhanah', 'past', 'today'];
+/** Web key (device only): the first day the tracker goes back to. Absent: no limit. */
+const START_KEY = 'bustandeen_salat_start_date';
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
   const entering = useEntering(index);
@@ -55,32 +65,29 @@ function Block({ index, children }: { index: number; children: ReactNode }) {
   );
 }
 
-/**
- * Dev builds: a link can open a sample state for review and screenshots, e.g.
- * `bustandeen://salat?day=past&counting=0&open=asr&debt=1&offline=1&guest=1&theme=sand&lang=bn`.
- */
-function useReviewLink(): void {
-  const p = useLocalSearchParams<Record<string, string | undefined>>();
+/** The time each minute, and the prayer date it falls on. On return to the app the screen follows the prayer
+ *  date if it was showing the one that just ended (web `visibilitychange`), never while it is on screen. */
+function useSalatClock() {
+  const [now, setNow] = useState(() => new Date());
+  const [selected, setSelected] = useState(() => salatToday());
+  const openedOn = useRef(salatToday());
   useEffect(() => {
-    if (!__DEV__) return;
-    if (p.theme && (themeModes as readonly string[]).includes(p.theme))
-      setThemeMode(p.theme as ThemeMode);
-    if (p.lang === 'en' || p.lang === 'bn') setLang(p.lang);
-    const flag = (v?: string) => (v === undefined ? undefined : v === '1');
-    const patch = {
-      ...(p.day && (SAMPLE_DAYS as readonly string[]).includes(p.day)
-        ? { day: p.day as SampleDay }
-        : null),
-      ...(p.open !== undefined
-        ? { open: (PRAYER_IDS as readonly string[]).includes(p.open) ? (p.open as PrayerId) : null }
-        : null),
-      ...(flag(p.counting) !== undefined ? { counting: flag(p.counting) } : null),
-      ...(flag(p.offline) !== undefined ? { offline: flag(p.offline) } : null),
-      ...(flag(p.guest) !== undefined ? { guest: flag(p.guest) } : null),
-      ...(flag(p.debt) !== undefined ? { debtOpen: flag(p.debt) } : null),
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      const today = salatToday();
+      setNow(new Date());
+      if (today === openedOn.current) return;
+      const was = openedOn.current;
+      openedOn.current = today;
+      setSelected((d) => (d === was ? today : d));
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
     };
-    setSalatProto(patch);
-  }, [p.theme, p.lang, p.day, p.open, p.counting, p.offline, p.guest, p.debt]);
+  }, []);
+  return { now, selected, setSelected };
 }
 
 export function SalatScreen() {
@@ -88,40 +95,53 @@ export function SalatScreen() {
   const lang = useLang();
   const toast = useToast();
   const router = useRouter();
-  useReviewLink();
-  const proto = useSalatProto();
-  const [sheet, setSheet] = useState(false);
-  // The person's taps on the sample, per day, and which of them wait to sync (offline).
-  const [edits, setEdits] = useState<
-    Partial<Record<SampleDay, Partial<Record<PrayerId, PrayerEntry>>>>
-  >({});
-  const [waiting, setWaiting] = useState<Set<string>>(new Set());
+  const auth = useAuth();
+  const signedIn = auth.status === 'signed_in';
+  const female = useAccountGender() === 'female';
+  const place = useSavedPlace();
+  const { now, selected, setSelected } = useSalatClock();
+  const [expanded, setExpanded] = useState<PrayerId | null>(null);
 
-  const sample = SAMPLES[proto.day];
-  const entries = useMemo(
-    () => ({ ...sampleEntries(sample, proto.counting), ...edits[proto.day] }),
-    [sample, proto.counting, edits, proto.day]
-  );
-  const name = (id: PrayerId) => t(`prayerTimes.${id}`);
-  const names = Object.fromEntries(PRAYER_IDS.map((id) => [id, name(id)])) as Record<
-    PrayerId,
-    string
-  >;
-  const clock = (hhmm: string) => digits(formatTime(new Date(`${sample.date}T${hhmm}:00`)), lang);
+  const today = salatToday(now);
+  const isToday = selected === today;
+  const start = prefStore.getString(START_KEY) ?? null;
+  const atStart = start ? selected <= start : false;
+
+  const writes = salatWrites();
+  const { ops, dropped } = useSalatWrites(writes);
+  const { data: log, isLoading, isError } = useSalatDayLog(selected, writes);
+  const { data: debt } = useSalatDebt();
+  const excuse = useRayhanahExcuse(selected);
+  const clock = useMemo(() => dayClock(selected, now, place), [selected, now, place]);
+
+  // A change the server refused for good: say so once (P4-04).
+  useEffect(() => {
+    if (dropped > 0) {
+      toast.show(t('salatWrites.dropped'), 'warning');
+      writes.dismissDropped();
+    }
+  }, [dropped, toast, t, writes]);
+
+  const isPastDay = selected < salatOpenDay(now) && !debt?.confirmDates?.includes(selected);
+  const counting = isCounting(debt);
 
   const kinds = Object.fromEntries(
     PRAYER_IDS.map((id) => [
       id,
-      rowKind(entries[id], {
-        isToday: sample.isToday,
-        isPastDay: !sample.isToday,
-        counting: proto.counting,
-        timing: sample.prayers[id].timing,
-        excused: sample.excused.includes(id),
+      rowKind(log?.prayers[id], {
+        isToday,
+        isPastDay,
+        counting,
+        firstDayOpen: firstDayOpen(debt, selected, id),
+        timing: isToday ? prayerTiming(id, clock, now) : undefined,
+        excused: excuse.prayers.includes(id),
+        joinedEarly: !!log?.prayers[id]?.jam,
       }),
     ])
   ) as Record<PrayerId, RowKind>;
 
+  const name = (id: PrayerId) =>
+    isJumuah(selected, id, female) ? t('salatNames.jumuah') : t(`prayerTimes.${id}`);
   const stateLabel = (k: RowKind): string =>
     ({
       excused: t('salatTracker.excusedPrayer'),
@@ -134,92 +154,91 @@ export function SalatScreen() {
       notLogged: t('salatTracker.notLogged'),
       open: t('salatTracker.nowTag'),
     })[k];
-
   const marks: HeroMark[] = PRAYER_IDS.map((id) => ({
     id,
-    name: sample.jumuah && id === 'dhuhr' ? t('salatNames.jumuah') : name(id),
+    name: name(id),
     kind: kinds[id],
     state: stateLabel(kinds[id]),
   }));
   const prayed = PRAYER_IDS.filter((id) => countsAsPrayed(kinds[id])).length;
 
-  const at = ORDER.indexOf(proto.day);
-  const go = (d: number) => {
-    const next = ORDER[at + d];
-    if (next) setSalatProto({ day: next, open: null });
-  };
-  const title =
-    proto.day === 'today'
-      ? t('common.today')
-      : proto.day === 'past'
-        ? t('salatTracker.yesterday')
-        : civil(sample.date, lang, { weekday: 'long' });
-  const dateLine = civil(sample.date, lang, {
-    ...(proto.day === 'today' || proto.day === 'past' ? { weekday: 'long' } : null),
+  const yesterday = offsetDate(today, -1);
+  const title = isToday
+    ? t('common.today')
+    : selected === yesterday
+      ? t('salatTracker.yesterday')
+      : civil(selected, lang, { weekday: 'long' });
+  const dateLine = civil(selected, lang, {
+    weekday: 'long',
     day: 'numeric',
     month: 'long',
     year: 'numeric',
   });
+  const clockText = (d: Date | undefined) => (d ? digits(formatTime(d), lang) : undefined);
 
-  const save = (id: PrayerId, next: PrayerEntry) => {
-    setEdits((e) => ({ ...e, [proto.day]: { ...e[proto.day], [id]: next } }));
-    if (proto.offline) setWaiting((w) => new Set(w).add(`${proto.day}:${id}`));
+  const go = (delta: number) => {
+    setSelected(offsetDate(selected, delta));
+    setExpanded(null);
   };
+
+  const send = (vars: UpdatePrayerVars) => {
+    void writes.markPrayer(vars).catch((e: unknown) => {
+      console.error('Salat mark not queued', e instanceof Error ? e.name : 'unknown');
+      toast.show(t('salatWrites.dropped'), 'warning');
+    });
+  };
+  const guest = () => toast.show(t('salatTracker.guestTap'));
+  const ctx = { signedIn, date: selected, isToday, log, clock, now: new Date() };
+
   const mark = (id: PrayerId, s: 'completed' | 'kaza' | 'missed') => {
-    if (proto.guest) {
-      toast.show(t('salatTracker.guestTap'));
+    const plan = planStatus(ctx, id, s);
+    if (plan.kind === 'guest') return guest();
+    if (plan.kind === 'tooEarly') {
+      toast.show(t('salatTracker.tooEarly'), 'warning');
       return;
     }
-    const next = tapResult(entries[id], s);
-    save(id, next);
+    send(plan.vars);
+    setExpanded(plan.expand);
     // All five done: the success pattern (doc 06 section 7).
-    const after = {
-      ...kinds,
-      [id]: rowKind(next, {
-        isToday: sample.isToday,
-        isPastDay: !sample.isToday,
-        counting: proto.counting,
-      }),
-    };
-    if (next.status === 'completed' && PRAYER_IDS.every((p) => countsAsPrayed(after[p])))
-      haptic('success');
+    if (plan.allDone) haptic('success');
   };
+  const onLocation = (id: PrayerId, location: Parameters<typeof planLocation>[2]) => {
+    const plan = planLocation(ctx, id, location);
+    if (plan.kind === 'guest') return guest();
+    send(plan.vars);
+  };
+  const onReason = (id: PrayerId, reason: Parameters<typeof planMissedReason>[2]) => {
+    const plan = planMissedReason(ctx, id, reason);
+    if (plan.kind === 'guest') return guest();
+    send(plan.vars);
+  };
+
+  const waiting = (id: PrayerId) =>
+    ops.some((o) => o.kind === 'prayer' && o.body.date === selected && o.body.prayer === id);
 
   return (
     <Screen scroll edges={EDGES}>
-      <View className="flex-row items-center gap-2">
-        <Text variant="h1" className="flex-1">
-          {t('app.tabSalat')}
-        </Text>
-        {__DEV__ ? (
-          <IconButton
-            icon="sliders"
-            label={t('salatTracker.protoOpen')}
-            onPress={() => setSheet(true)}
-          />
-        ) : null}
-      </View>
+      <Text variant="h1">{t('app.tabSalat')}</Text>
 
-      {proto.offline && !proto.guest ? <OfflineNote message={t('salatWrites.offline')} /> : null}
+      {signedIn && isError && !log ? <OfflineNote message={t('salatWrites.offline')} /> : null}
 
       <Block index={0}>
         <SalatHero
           title={title}
           dateLine={dateLine}
-          hijri={formatHijri(ummAlQura(sample.date), lang)}
+          hijri={formatHijri(ummAlQura(selected), lang)}
           marks={marks}
           prayed={prayed}
-          excusedDay={false}
-          canGoPrev={at > 0}
-          canGoNext={at < ORDER.length - 1}
+          excusedDay={excuse.wholeDay}
+          canGoPrev={!atStart}
+          canGoNext={!isToday}
           onPrev={() => go(-1)}
           onNext={() => go(1)}
           lang={lang}
-          sampleLabel={t('salatTracker.sample')}
         />
       </Block>
 
-      {proto.guest ? (
+      {signedIn ? null : (
         <Block index={1}>
           <Card className="gap-3 p-4">
             <View className="flex-row items-start gap-3">
@@ -234,58 +253,46 @@ export function SalatScreen() {
             <Button label={t('common.signIn')} onPress={() => router.push('/sign-in')} fill />
           </Card>
         </Block>
-      ) : null}
-
-      <Block index={1}>
-        {PRAYER_IDS.map((id) => {
-          const p = sample.prayers[id];
-          return (
-            <PrayerCard
-              key={`${proto.day}-${id}`}
-              id={id}
-              name={name(id)}
-              entry={entries[id]}
-              kind={kinds[id]}
-              timing={p.timing}
-              start={sample.isToday ? clock(p.start) : undefined}
-              end={sample.isToday ? clock(p.end) : undefined}
-              jumuah={sample.jumuah && id === 'dhuhr'}
-              // Offline sample: today's Fajr was marked before the connection dropped, so it waits to sync.
-              waiting={
-                proto.offline &&
-                (waiting.has(`${proto.day}:${id}`) || (proto.day === 'today' && id === 'fajr'))
-              }
-              expanded={proto.open === id}
-              onMark={(s) => mark(id, s)}
-              onToggle={() => setSalatProto({ open: proto.open === id ? null : id })}
-              onLocation={(location) => save(id, { ...entries[id], location })}
-              onReason={(r) =>
-                save(id, {
-                  ...entries[id],
-                  missedReason: entries[id].missedReason === r ? undefined : r,
-                })
-              }
-            />
-          );
-        })}
-      </Block>
-
-      {proto.guest ? null : (
-        <Block index={2}>
-          <KazaDebtCard
-            debt={SAMPLE_DEBT}
-            counting={proto.counting}
-            since={civil(SAMPLE_DEBT.since ?? '', lang, { day: 'numeric', month: 'short' })}
-            names={names}
-            expanded={proto.debtOpen}
-            onToggle={() => setSalatProto({ debtOpen: !proto.debtOpen })}
-            onCounting={(v) => setSalatProto({ counting: v })}
-            lang={lang}
-          />
-        </Block>
       )}
 
-      {__DEV__ ? <SalatProtoSheet visible={sheet} onClose={() => setSheet(false)} /> : null}
+      {excuse.wholeDay ? (
+        <Block index={1}>
+          <ExcusedDayCard date={selected} />
+        </Block>
+      ) : signedIn && isLoading && !log ? (
+        <View className="gap-3">
+          {PRAYER_IDS.map((id) => (
+            <Skeleton key={id} height={112} radius={20} />
+          ))}
+        </View>
+      ) : (
+        <Block index={1}>
+          {PRAYER_IDS.map((id) => {
+            const timing = isToday ? prayerTiming(id, clock, now) : undefined;
+            const entry = log?.prayers[id] ?? { status: 'pending' as const };
+            return (
+              <PrayerCard
+                key={`${selected}-${id}`}
+                id={id}
+                name={t(`prayerTimes.${id}`)}
+                entry={entry}
+                kind={kinds[id]}
+                timing={timing}
+                start={isToday ? clockText(clock?.starts[id]) : undefined}
+                end={isToday ? clockText(clock?.ends[id]) : undefined}
+                ishaFinal={isToday && id === 'isha' ? clockText(clock?.ishaFinal) : undefined}
+                jumuah={isJumuah(selected, id, female)}
+                waiting={waiting(id)}
+                expanded={expanded === id}
+                onMark={(s) => mark(id, s)}
+                onToggle={() => setExpanded(expanded === id ? null : id)}
+                onLocation={(l) => onLocation(id, l)}
+                onReason={(r) => onReason(id, r)}
+              />
+            );
+          })}
+        </Block>
+      )}
     </Screen>
   );
 }

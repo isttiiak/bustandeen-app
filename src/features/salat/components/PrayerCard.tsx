@@ -145,6 +145,8 @@ export interface PrayerCardProps {
   /** Today's window, already formatted. */
   start?: string;
   end?: string;
+  /** Isha only: its final end, the next Fajr (web "window until"). */
+  ishaFinal?: string;
   jumuah: boolean;
   /** The mark waits in the outbox (offline). */
   waiting: boolean;
@@ -245,9 +247,14 @@ export function PrayerCard(p: PrayerCardProps) {
             </View>
             {showTime ? (
               <Text variant="small" tone="muted" tabular>
-                {current
+                {(current
                   ? `${p.start} · ${t('salatTracker.until', { time: p.end })}`
-                  : `${p.start} – ${p.end}`}
+                  : `${p.start} – ${p.end}`) + (p.ishaFinal ? ` (${t('salatTracker.best')})` : '')}
+              </Text>
+            ) : null}
+            {showTime && p.ishaFinal ? (
+              <Text variant="caption" tone="muted" tabular>
+                {t('salatTracker.ishaFinalWindow', { time: p.ishaFinal })}
               </Text>
             ) : null}
             {owedLabel ? (

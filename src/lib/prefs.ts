@@ -26,6 +26,9 @@ export const PREF_KEYS = {
   /** App-only, this phone: the account zikr counts belong to, and the guest counts it chose to leave here. */
   zikrOwner: 'bustandeen_app_zikr_owner',
   zikrGuestKept: 'bustandeen_app_zikr_guest_kept',
+  /** App-only, this phone: profile fields the server sent at sign-in (`/auth/verify`), JSON `{ uid, gender }`.
+   *  Gender decides Jumu'ah on a Friday and whether Rayhanah days are read (as on the website). */
+  profile: 'bustandeen_app_profile',
   /** Web key: the calendar the month grid follows, 'greg' or 'hijri'. */
   calendarGrid: 'bustandeen_calendar_grid',
   /** Web keys: the calendar's layers, week and what it shows (web `calendarPrefs.ts`). */

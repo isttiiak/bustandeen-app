@@ -1,0 +1,66 @@
+import { useSyncExternalStore } from 'react';
+
+import { PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
+
+import { useAuth } from './store';
+
+// Profile fields the website reads from the sign-in reply (`/auth/verify`, `toClientUser`): only gender so far.
+// Kept on the phone so it is known offline at the next start, for the account that sent it.
+
+export type Gender = 'male' | 'female';
+
+interface Saved {
+  uid: string;
+  gender: Gender | null;
+}
+
+const listeners = new Set<() => void>();
+let cache: { raw: string | undefined; value: Saved | null } | null = null;
+
+function read(store: PrefStore = prefStore): Saved | null {
+  const raw = store.getString(PREF_KEYS.profile);
+  if (cache && cache.raw === raw) return cache.value;
+  let value: Saved | null = null;
+  try {
+    const v = raw ? (JSON.parse(raw) as Partial<Saved>) : null;
+    if (v && typeof v.uid === 'string') {
+      value = {
+        uid: v.uid,
+        gender: v.gender === 'male' || v.gender === 'female' ? v.gender : null,
+      };
+    }
+  } catch {
+    value = null;
+  }
+  cache = { raw, value };
+  return value;
+}
+
+/** Copies the fields this app uses from the server's user (leniently; anything unknown is left out). */
+export function applyServerProfile(uid: string, user: unknown, store: PrefStore = prefStore): void {
+  const g = (user as { gender?: unknown } | null | undefined)?.gender;
+  const next: Saved = { uid, gender: g === 'male' || g === 'female' ? g : null };
+  store.setString(PREF_KEYS.profile, JSON.stringify(next));
+  listeners.forEach((l) => l());
+}
+
+/** The gender of this account, if the server has told this phone; null when unknown or another account. */
+export function genderOf(
+  uid: string | null | undefined,
+  store: PrefStore = prefStore
+): Gender | null {
+  const saved = read(store);
+  return uid && saved?.uid === uid ? saved.gender : null;
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+/** The signed-in account's gender, or null. */
+export function useAccountGender(): Gender | null {
+  const auth = useAuth();
+  const uid = auth.status === 'signed_in' ? (auth.user?.uid ?? null) : null;
+  return useSyncExternalStore(subscribe, () => genderOf(uid));
+}

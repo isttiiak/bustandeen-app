@@ -200,17 +200,10 @@
     "guestTitle": "Sign in to keep your salat log",
     "guestBody": "Your marks are saved to your account, so they stay with you on every device.",
     "guestTap": "Sign in to save your prayers.",
-    "sample": "Sample",
-    "protoTitle": "Salat sample",
-    "protoDay": "Sample day",
-    "protoToday": "Today, 4 PM",
-    "protoPast": "Past day",
-    "protoFriday": "Friday",
-    "protoRayhanah": "Rayhanah",
-    "protoOffline": "Offline",
-    "protoGuest": "Signed out",
-    "protoOpen": "Open sample",
-    "kazaAloneNote": "Kaza is made up alone, so there is no place to choose."
+    "kazaAloneNote": "Kaza is made up alone, so there is no place to choose.",
+    "tooEarly": "This prayer's time hasn't arrived yet.",
+    "best": "best",
+    "ishaFinalWindow": "window until {{time}}"
   },
   "prayerTimes": {
     "fajr": "Fajr",
@@ -552,5 +545,13 @@
     "permissionDenied": "Location is not allowed, so the compass cannot turn. Use the angle above, or allow location in settings.",
     "openSettings": "Open settings",
     "oldAndroid": "The live compass needs Android 12 or newer. Use the angle above with a physical compass instead."
+  },
+  "excusedCard": {
+    "heading": "You are excused today",
+    "phrase1": "Rest is worship when Allah commands it",
+    "phrase2": "Your light shines without salat",
+    "phrase3": "He knows, and He has excused you",
+    "salatExplanation": "Allah has lifted salat from you during this time. Your Noor keeps shining from dhikr, Quran, and ṣalawāt.",
+    "source": "Ṣaḥīḥ Muslim 335"
   }
 }
