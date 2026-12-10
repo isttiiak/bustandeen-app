@@ -6,7 +6,8 @@
     "reset": "Reset",
     "cancel": "Cancel",
     "back": "Back",
-    "signIn": "Sign In"
+    "signIn": "Sign In",
+    "analyticsIntention": "A private mirror for your own growth. Only Allah knows what each deed is worth."
   },
   "app": {
     "tabSalat": "Salat",
@@ -762,5 +763,26 @@
       "kazaInsightsBody": "A closer look at your make-up prayers: which missed prayers you've been carrying longest, how quickly you usually pay them back, and which prayer tends to wait longest. Only counts prayers the tracker knows an exact missed date for."
     },
     "journeyTabTitle": "Your Journey"
+  },
+  "freshStart": {
+    "sinceChip": "Since {{date}}",
+    "sinceNote": "Totals and streaks count from your fresh start. History shows every day.",
+    "area": {
+      "salat": "Salat",
+      "kaza": "Kaza debt"
+    }
+  },
+  "journey": {
+    "trackerTitle": "Reset tracker",
+    "trackerSub": "How many times you started each area fresh, and when. Nothing was deleted by any of them.",
+    "loading": "Loading...",
+    "times_one": "{{n}} time",
+    "times_other": "{{n}} times",
+    "never": "Never reset",
+    "viaAll": "Reset all",
+    "owedCleared_one": "{{n}} prayer owed set to 0",
+    "owedCleared_other": "{{n}} prayers owed set to 0",
+    "showLess": "Show less",
+    "showAll": "Show all {{n}}"
   }
 }

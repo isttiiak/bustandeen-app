@@ -1,5 +1,5 @@
 import { formatTime, placeToday, ummAlQura } from '@bustandeen/core';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, View } from 'react-native';
@@ -47,7 +47,7 @@ import {
 } from '../hooks/useSalatDebtEdit';
 import { useSalatAnalytics, useSalatDebt } from '../hooks/useSalatReads';
 import { useSalatDayLog, useSalatWrites, useTahajjudNight } from '../hooks/useSalatWrites';
-import { countsByDate, missedDays, shiftMonth } from '../logic/calendar';
+import { canOpenDay, countsByDate, missedDays, shiftMonth } from '../logic/calendar';
 import { planDebtEdit, readNoteSeen, showCountingNote } from '../logic/debt';
 import {
   getAutoCountDhikr,
@@ -170,6 +170,19 @@ export function SalatScreen() {
   const isToday = selected === today;
   const start = prefStore.getString(START_KEY) ?? null;
   const atStart = start ? selected <= start : false;
+
+  // A day opened from elsewhere (the analytics heatmap, web `/salat?date=`): never after today or before the
+  // salat start. Read once per value, then the person moves freely.
+  const { date: dateParam } = useLocalSearchParams<{ date?: string }>();
+  const [routeDate, setRouteDate] = useState<string | undefined>(undefined);
+  if (dateParam !== routeDate) {
+    setRouteDate(dateParam);
+    if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) && canOpenDay(dateParam, today, start)) {
+      setSelected(dateParam);
+      setExpanded(null);
+      setCalendarOpen(false);
+    }
+  }
 
   const writes = salatWrites();
   const { ops, dropped } = useSalatWrites(writes);

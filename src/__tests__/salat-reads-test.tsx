@@ -197,6 +197,16 @@ describe('every salat read sends the sweep day', () => {
       for (const fn of reads.filter((f) => f.includes("'GET'") || !f.includes('method:'))) {
         // `GET /api/salat/tahajjud` reads one night and runs no sweep (backend `getTahajjud`).
         if (fn.trimStart().startsWith('fetchTahajjud(')) continue;
+        // The kaza ledger reads (history, insights), bounce back (finished days only, `today` = the open day)
+        // and the fresh-start list run no sweep either (backend `getDebtHistory`, `getDebtInsights`,
+        // `getBounceBack`, statsReset.service).
+        if (
+          /^(fetchDebtHistory|fetchDebtInsights|fetchBounceBack|fetchStatsResets)\(/.test(
+            fn.trimStart()
+          )
+        ) {
+          continue;
+        }
         expect(/salatDayQuery\(|salatWindow\(/.test(fn)).toBe(true);
       }
     }
