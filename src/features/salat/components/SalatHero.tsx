@@ -61,7 +61,6 @@ export function SalatHero({
   onPrev,
   onNext,
   lang,
-  sampleLabel,
 }: {
   title: string;
   dateLine: string;
@@ -74,21 +73,11 @@ export function SalatHero({
   onPrev: () => void;
   onNext: () => void;
   lang: Lang;
-  sampleLabel?: string;
 }) {
   const { t } = useTranslation();
   const all = prayed === 5;
   return (
     <ArchHero testID="salat-hero">
-      <View className="items-center gap-0.5">
-        {sampleLabel ? (
-          <View className="mb-1 rounded-full border border-hero-gold/50 px-2 py-0.5">
-            <Text variant="caption" tone="heroGold" tight weight="semibold">
-              {sampleLabel}
-            </Text>
-          </View>
-        ) : null}
-      </View>
       <View className="flex-row items-center gap-2">
         <NavButton
           icon="chevron-start"
