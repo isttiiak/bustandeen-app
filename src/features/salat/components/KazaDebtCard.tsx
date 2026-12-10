@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { useRef, useState } from 'react';
+import { TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { digits } from '@/lib/format';
@@ -9,12 +10,13 @@ import { Switch } from '@/ui/Inputs';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
+import { useTheme } from '@/theme/ThemeProvider';
 
 import { PRAYER_IDS, type PrayerId, type SalatDebt } from '../types';
 
 /**
- * The kaza debt summary (the website's SalatKazaDebtCard): how many prayers are owed, since when, and the
- * "Count kaza debt" switch. Editing the counts and the quick-mark dates come with P4-07.
+ * The kaza debt (the website's SalatKazaDebtCard): how many prayers are owed and since when, and each
+ * prayer's count, which the person can set exactly. The quick-mark dates need the calendar (P4-11).
  */
 export function KazaDebtCard({
   debt,
@@ -24,6 +26,7 @@ export function KazaDebtCard({
   expanded,
   onToggle,
   onCounting,
+  onCommit,
   lang,
 }: {
   debt: SalatDebt;
@@ -33,10 +36,30 @@ export function KazaDebtCard({
   names: Record<PrayerId, string>;
   expanded: boolean;
   onToggle: () => void;
-  onCounting: (v: boolean) => void;
+  /** The "Count kaza debt" switch; without it the switch is not shown (it comes with the settings, P4-08). */
+  onCounting?: (v: boolean) => void;
+  /** A count field lost focus with this text (web `commitDebtEdit`). */
+  onCommit: (prayer: PrayerId, raw: string) => void;
   lang: Lang;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme();
+  // What is being typed, per prayer; gone once committed, so the server's count shows again. The ref is read on
+  // commit: Enter and the blur that follows both commit, before the state has re-rendered, and must send once.
+  const [drafts, setDraftState] = useState<Partial<Record<PrayerId, string>>>({});
+  const draftsRef = useRef(drafts);
+  const setDrafts = (next: Partial<Record<PrayerId, string>>) => {
+    draftsRef.current = next;
+    setDraftState(next);
+  };
+  const commit = (id: PrayerId) => {
+    const raw = draftsRef.current[id];
+    if (raw === undefined) return;
+    const next = { ...draftsRef.current };
+    delete next[id];
+    setDrafts(next);
+    onCommit(id, raw);
+  };
   const reduce = useReduceMotion();
   const owed = debt.totalOwed > 0;
   const summary = [
@@ -83,42 +106,55 @@ export function KazaDebtCard({
           entering={reduce ? undefined : FadeIn.duration(180)}
           className="gap-3 border-t border-border px-4 py-3"
         >
-          <View className="flex-row items-center gap-3">
-            <View className="flex-1">
-              <Text variant="small" weight="semibold">
-                {t('salatTracker.kazaCountingLabel')}
-              </Text>
-              <Text variant="caption" tone="muted">
-                {counting
-                  ? t('salatTracker.kazaCountingOnHint')
-                  : t('salatTracker.kazaCountingOffHint')}
-              </Text>
+          {onCounting ? (
+            <View className="flex-row items-center gap-3">
+              <View className="flex-1">
+                <Text variant="small" weight="semibold">
+                  {t('salatTracker.kazaCountingLabel')}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {counting
+                    ? t('salatTracker.kazaCountingOnHint')
+                    : t('salatTracker.kazaCountingOffHint')}
+                </Text>
+              </View>
+              <Switch
+                value={counting}
+                onValueChange={onCounting}
+                label={t('salatTracker.kazaCountingLabel')}
+              />
             </View>
-            <Switch
-              value={counting}
-              onValueChange={onCounting}
-              label={t('salatTracker.kazaCountingLabel')}
-            />
-          </View>
-          <Text variant="caption" tone="muted" weight="semibold">
-            {t('salatTracker.kazaPerPrayer')}
+          ) : null}
+          <Text variant="caption" tone="muted">
+            {counting ? t('salatTracker.kazaDebtHint') : t('salatTracker.kazaDebtHintOff')}
           </Text>
-          <View className="flex-row gap-2">
-            {PRAYER_IDS.map((id) => {
+          <View>
+            {PRAYER_IDS.map((id, i) => {
               const n = debt.owed[id];
               return (
                 <View
                   key={id}
-                  className={`flex-1 items-center gap-0.5 rounded-control border py-2 ${n > 0 ? 'border-gold/40' : 'border-border'}`}
-                  accessible
-                  accessibilityLabel={`${names[id]}: ${digits(n, lang)}`}
+                  className={`min-h-[48px] flex-row items-center gap-3 py-1 ${i > 0 ? 'border-t border-border/60' : ''}`}
                 >
-                  <Text variant="lead" weight="bold" tabular tone={n > 0 ? 'gold' : 'muted'}>
-                    {digits(n, lang)}
-                  </Text>
-                  <Text variant="caption" tone="muted" tight numberOfLines={1}>
+                  <Text variant="small" weight="semibold" className="flex-1">
                     {names[id]}
                   </Text>
+                  <TextInput
+                    testID={`kaza-debt-${id}`}
+                    value={drafts[id] ?? digits(n, lang)}
+                    onChangeText={(v) => setDrafts({ ...draftsRef.current, [id]: v })}
+                    onBlur={() => commit(id)}
+                    onSubmitEditing={() => commit(id)}
+                    keyboardType="number-pad"
+                    returnKeyType="done"
+                    maxLength={4}
+                    selectTextOnFocus
+                    accessibilityLabel={`${names[id]}, ${t('salatTracker.kazaDebtSetCount')}`}
+                    accessibilityHint={t('salatTracker.kazaDebtOwed', { count: digits(n, lang) })}
+                    selectionColor={theme.color('gold')}
+                    style={{ fontSize: 16, fontVariant: ['tabular-nums'] }}
+                    className={`min-h-[48px] w-20 rounded-control border px-2 text-center font-bold ${n > 0 ? 'border-gold/50 text-gold' : 'border-border text-ink'} bg-surface/50`}
+                  />
                 </View>
               );
             })}
