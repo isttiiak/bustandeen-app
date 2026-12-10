@@ -32,7 +32,7 @@ export function TextField({ label, secret, showLabel, hideLabel, ref, ...rest }:
             onPress={() => setShown((s) => !s)}
             accessibilityRole="button"
             accessibilityLabel={toggle}
-            className="min-h-12 justify-center ps-4"
+            className="min-h-tap justify-center ps-4"
           >
             <Text tight variant="small" tone="muted">
               {toggle}
@@ -51,7 +51,7 @@ export function TextField({ label, secret, showLabel, hideLabel, ref, ...rest }:
         {...rest}
         secureTextEntry={!!secret && !shown}
         style={{ fontSize: 16 }}
-        className="min-h-12 rounded-control border border-border bg-surface/50 px-3 text-ink"
+        className="min-h-tap rounded-control border border-border bg-surface/50 px-3 text-ink"
       />
     </View>
   );

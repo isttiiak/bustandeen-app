@@ -88,7 +88,7 @@ export function GoalSheet({
           }
           placeholderTextColor={theme.color('ink').replace('rgb(', 'rgba(').replace(')', ', 0.5)')}
           accessibilityLabel={`${t('zikrAnalytics.enterGoal')}, ${t('app.settings.goalRange')}`}
-          className="min-h-12 rounded-control border border-border bg-surface/50 px-3 text-ink"
+          className="min-h-tap rounded-control border border-border bg-surface/50 px-3 text-ink"
           style={{ fontSize: 16 }}
           testID="goal-input"
         />

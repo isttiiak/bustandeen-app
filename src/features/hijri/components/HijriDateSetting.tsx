@@ -80,7 +80,7 @@ function AutoDetail({ active }: { active: boolean }) {
           onPress={() => void Linking.openURL(url)}
           accessibilityRole="link"
           accessibilityLabel={`${t('settings.hijriAutoSource')}: ${host}`}
-          className="min-h-12 flex-row items-center gap-1.5 px-1"
+          className="min-h-tap flex-row items-center gap-1.5 px-1"
           testID="hijri-source"
         >
           <Text variant="caption" tone="muted">
@@ -129,7 +129,7 @@ export function HijriDateSetting() {
               accessibilityLabel={label(d)}
               testID={`hijri-offset-${d}`}
               containerClassName="flex-1"
-              className={`min-h-12 flex-1 items-center justify-center rounded-control border px-2 py-2 ${
+              className={`min-h-tap flex-1 items-center justify-center rounded-control border px-2 py-2 ${
                 selected ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'
               }`}
             >

@@ -104,10 +104,12 @@ describe('choices', () => {
     expect(screen.getByRole('radio', { name: 'One' })).toBeSelected();
   });
 
-  it('Switch is named and reports changes', async () => {
+  it('Switch is named, reports its state and flips on press', async () => {
     const onValueChange = jest.fn();
     await render(<Switch value={false} onValueChange={onValueChange} label="Vibration" />);
-    await fireEvent(screen.getByRole('switch', { name: 'Vibration' }), 'valueChange', true);
+    const toggle = screen.getByRole('switch', { name: 'Vibration' });
+    expect(toggle).not.toBeChecked();
+    await fireEvent.press(toggle);
     expect(onValueChange).toHaveBeenCalledWith(true);
   });
 

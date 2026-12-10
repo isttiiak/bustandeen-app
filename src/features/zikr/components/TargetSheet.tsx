@@ -97,7 +97,7 @@ export function TargetSheet({
               .replace(')', ', 0.5)')}
             accessibilityLabel={`${t('zikr.tasbihCustom')}, ${t('app.zikr.customHint')}`}
             onSubmitEditing={applyCustom}
-            className="min-h-12 flex-1 rounded-control border border-border bg-surface/50 px-3 text-ink"
+            className="min-h-tap flex-1 rounded-control border border-border bg-surface/50 px-3 text-ink"
             style={{ fontSize: 16 }}
           />
           <Button label={t('app.zikr.useCustom')} variant="secondary" onPress={applyCustom} />

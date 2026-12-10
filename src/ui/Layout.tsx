@@ -43,7 +43,7 @@ export function ListItem({ title, subtitle, leading, trailing, onPress, testID }
     </>
   );
   const classes =
-    'min-h-12 flex-row items-center gap-3 rounded-control border border-border bg-surface/50 p-3';
+    'min-h-tap flex-row items-center gap-3 rounded-control border border-border bg-surface/50 p-3';
   return onPress ? (
     <PressableScale
       onPress={onPress}

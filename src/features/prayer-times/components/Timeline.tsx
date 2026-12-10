@@ -184,7 +184,7 @@ export function Timeline({
               accessibilityRole="button"
               accessibilityState={{ expanded: isExpanded }}
               accessibilityLabel={`${label}${open ? `, ${t('prayerTimes.nowBadge')}` : ''}, ${time(e.start)} → ${time(e.end)}`}
-              className="min-h-12 flex-row items-center gap-3 px-4 py-3"
+              className="min-h-tap flex-row items-center gap-3 px-4 py-3"
             >
               <Icon
                 name={forbidden ? 'ban' : 'sparkles'}
@@ -219,7 +219,7 @@ export function Timeline({
                   onPress={() => void Linking.openURL(words.url)}
                   accessibilityRole="link"
                   accessibilityLabel={`${t('prayerTimes.viewOnSunnah')}: ${words.url.replace('https://', '')}`}
-                  className="min-h-12 flex-row items-center gap-1 self-start"
+                  className="min-h-tap flex-row items-center gap-1 self-start"
                 >
                   <Icon name="book" size={14} color="gold" />
                   <Text variant="caption" tone="gold" className="underline">
