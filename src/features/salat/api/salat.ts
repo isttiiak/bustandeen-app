@@ -1,6 +1,7 @@
 import { api } from '@/lib/api';
 
 import { salatDayQuery } from '../logic/salatDay';
+import type { TahajjudState } from '../logic/writes';
 import type { PrayerId, SalatDebt, SalatLog } from '../types';
 
 // Salat reads. Each one runs the server's missed-prayer sweep, so each sends the day parameters of the
@@ -71,4 +72,15 @@ export async function resetSalatDebt(uid: string, today: string): Promise<SalatD
   });
   const { ok: _ok, ...debt } = res;
   return debt;
+}
+
+/** One night's Tahajjud and the nights around it (`GET /api/salat/tahajjud?night=`). `night` is a night (core
+ *  `nightDate`), never a prayer date. No sweep runs here, so no day parameters. */
+export async function fetchTahajjud(uid: string, night: string): Promise<TahajjudState> {
+  const res = await api.request<TahajjudState & { ok?: boolean }>('/salat/tahajjud', {
+    query: { night },
+    asUid: uid,
+  });
+  const { ok: _ok, ...state } = res;
+  return state;
 }

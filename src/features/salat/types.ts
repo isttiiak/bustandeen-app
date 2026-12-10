@@ -29,8 +29,20 @@ export interface PrayerEntry {
   auto?: boolean;
 }
 
-/** The web's nafl type ids (`NAFL_TYPE_IDS`); the card that uses them comes with P4-10. */
-export type NaflType = string;
+/** The web's nafl type ids (`NAFL_TYPE_IDS`, backend `updateNaflSchema`). */
+export const NAFL_TYPE_IDS = [
+  'tahajjud',
+  'ishraq',
+  'duha',
+  'awwabin',
+  'witr',
+  'tahiyyat_wudu',
+  'tahiyyat_masjid',
+  'hajat',
+  'istikharah',
+  'tarawih',
+] as const;
+export type NaflType = (typeof NAFL_TYPE_IDS)[number];
 
 export interface NaflEntry {
   completed: boolean;

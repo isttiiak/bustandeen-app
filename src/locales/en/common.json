@@ -135,7 +135,13 @@
     "ishraq": "Ishraq",
     "duha": "Duha (Chasht)",
     "awwabin": "Awwabin",
-    "jumuah": "Jumu'ah"
+    "jumuah": "Jumu'ah",
+    "witr": "Witr",
+    "tahiyyat_wudu": "Tahiyyat al-Wudu'",
+    "tahiyyat_masjid": "Tahiyyat al-Masjid",
+    "hajat": "Ṣalāt al-Ḥājat",
+    "istikharah": "Istikharah",
+    "tarawih": "Tarawih"
   },
   "salatWrites": {
     "offline": "You're offline. This will sync automatically once you're back online.",
@@ -231,7 +237,27 @@
     "dhikrMarkedOnly": "Marked. Count it yourself in Tasbih mode",
     "ayatulKursiMarkedOnly": "Ayatul Kursi marked",
     "ayatulKursiCounted": "Ayatul Kursi counted",
-    "ayatulKursiRemoved": "Ayatul Kursi removed"
+    "ayatulKursiRemoved": "Ayatul Kursi removed",
+    "naflPrayer": "Nafl Prayer",
+    "voluntaryPrayers": "voluntary prayers",
+    "rakatCount": "{{count}} rak'ah",
+    "markDoneBtn": "Mark Done",
+    "markDone": "Mark done",
+    "selectWhatYouPrayed": "Select what you prayed",
+    "fewerRakat": "Fewer rakʿah",
+    "moreRakat": "More rakʿah",
+    "naflNote": {
+      "tahajjud": "Night prayer, last third of night",
+      "ishraq": "~20 min after sunrise",
+      "duha": "Mid-morning, min 2 rak'ahs (4+ preferred)",
+      "awwabin": "2–6 rak'ahs after Maghrib",
+      "witr": "After Isha, odd rak'ahs",
+      "tahiyyat_wudu": "2 rak'ahs after wudu",
+      "tahiyyat_masjid": "2 rak'ahs upon entering mosque",
+      "hajat": "2 rak'ahs for a need",
+      "istikharah": "2 rak'ahs for guidance",
+      "tarawih": "Ramadan night prayers"
+    }
   },
   "prayerTimes": {
     "fajr": "Fajr",
@@ -599,5 +625,15 @@
     "phrase3": "He knows, and He has excused you",
     "salatExplanation": "Allah has lifted salat from you during this time. Your Noor keeps shining from dhikr, Quran, and ṣalawāt.",
     "source": "Ṣaḥīḥ Muslim 335"
+  },
+  "tahajjud": {
+    "tonight": "Tonight · {{day}}",
+    "nightOf": "Night of {{day}}",
+    "prayedAt": "Prayed {{date}}, {{time}}",
+    "once": "One night counts once",
+    "streak": "{{n}} nights in a row",
+    "fewer": "Two rak'ahs fewer",
+    "more": "Two rak'ahs more",
+    "fail": "Could not save tahajjud. Please try again."
   }
 }

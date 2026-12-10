@@ -11,14 +11,19 @@ import type { Outbox } from '@/sync/outbox/engine';
 
 import {
   applySalatOps,
+  applyTahajjudOps,
   keepFirstCompletedAt,
+  keepFirstTahajjudAt,
   keepFirstPrayedAt,
   naflOp,
   partsToRefresh,
   prayerOp,
   SALAT_DOMAIN,
   salatOpOf,
+  tahajjudOp,
   type SalatOp,
+  type TahajjudBody,
+  type TahajjudState,
   type UpdateNaflVars,
   type UpdatePrayerVars,
 } from './logic/writes';
@@ -90,7 +95,14 @@ export function createSalatWrites(deps: SalatWritesDeps) {
     const uid = event.op.ownerUid;
     if (event.type === 'sent') {
       // Keep what the person sees until the fresh copy comes (the web's optimistic cache stays the same way).
-      if (op) {
+      if (op?.kind === 'tahajjud') {
+        deps
+          .queryClient()
+          .setQueryData<TahajjudState>(
+            ownedKey(uid, SALAT_DOMAIN, 'tahajjud', op.body.night),
+            (old) => applyTahajjudOps(old, op.body.night, [op])
+          );
+      } else if (op) {
         deps
           .queryClient()
           .setQueryData<SalatLog>(ownedKey(uid, SALAT_DOMAIN, 'log', op.body.date), (old) =>
@@ -104,9 +116,8 @@ export function createSalatWrites(deps: SalatWritesDeps) {
     reload();
     if (uid === state.owner) publish({ ...state, dropped: state.dropped + 1 });
     if (op) {
-      void deps
-        .queryClient()
-        .invalidateQueries({ queryKey: ownedKey(uid, SALAT_DOMAIN, 'log', op.body.date) });
+      const part = op.kind === 'tahajjud' ? ['tahajjud', op.body.night] : ['log', op.body.date];
+      void deps.queryClient().invalidateQueries({ queryKey: ownedKey(uid, SALAT_DOMAIN, ...part) });
     }
   };
 
@@ -158,6 +169,14 @@ export function createSalatWrites(deps: SalatWritesDeps) {
       return queue((uid, at) => {
         const op = naflOp(uid, vars, at);
         return { op, merge: keepFirstCompletedAt(op.body) };
+      });
+    },
+
+    /** One night's Tahajjud: done or not and how many rakat (the moment only when marked that night). */
+    setTahajjud(body: TahajjudBody): Promise<string | null> {
+      return queue((uid) => {
+        const op = tahajjudOp(uid, body);
+        return { op, merge: keepFirstTahajjudAt(op.body) };
       });
     },
 
