@@ -188,12 +188,15 @@ export function Switch({
   value,
   onValueChange,
   label,
+  disabled = false,
   testID,
 }: {
   value: boolean;
   onValueChange: (value: boolean) => void;
   /** Required: names what the switch controls for screen readers. */
   label: string;
+  /** While a change is being saved, for example. */
+  disabled?: boolean;
   testID?: string;
 }) {
   const theme = useTheme();
@@ -205,11 +208,12 @@ export function Switch({
         haptic('select');
         onValueChange(!value);
       }}
+      disabled={disabled}
       accessibilityRole="switch"
-      accessibilityState={{ checked: value }}
+      accessibilityState={{ checked: value, disabled }}
       accessibilityLabel={label}
       testID={testID}
-      className="min-h-tap min-w-tap items-center justify-center"
+      className={`min-h-tap min-w-tap items-center justify-center ${disabled ? 'opacity-50' : ''}`}
     >
       <View
         pointerEvents="none"

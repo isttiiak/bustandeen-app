@@ -38,3 +38,34 @@ export function planDebtEdit(
   if (!signedIn) return { kind: 'guest' };
   return { kind: 'set', prayer, count };
 }
+
+/** How long a debt record counts as new for the one-time "counting can be turned off" note (P4 question 2). */
+export const NEW_RECORD_DAYS = 7;
+
+/**
+ * The one-time note on the tracker: shown to a signed-in person whose debt record is new (none yet, or started
+ * within NEW_RECORD_DAYS) while counting is on, until they close it. Dates are YYYY-MM-DD prayer dates.
+ */
+export function showCountingNote(args: {
+  signedIn: boolean;
+  counting: boolean;
+  since: string | null;
+  today: string;
+  seen: boolean;
+}): boolean {
+  const { signedIn, counting, since, today, seen } = args;
+  if (!signedIn || !counting || seen) return false;
+  if (since === null) return true;
+  const days = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${since}T00:00:00Z`)) / 86_400_000;
+  return days >= 0 && days < NEW_RECORD_DAYS;
+}
+
+/** The accounts on this phone that closed the note, as the pref stores them (a JSON list of uids). */
+export function readNoteSeen(raw: string | undefined): string[] {
+  try {
+    const v: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}

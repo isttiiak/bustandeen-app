@@ -207,7 +207,21 @@
     "kazaDebtHintOff": "Only a Miss you mark yourself is added. Owe some from before you started tracking, or need to correct a number? Just edit it directly below.",
     "kazaDebtSetCount": "Set exact count",
     "kazaDebtOffline": "You're offline. Connect to save this count.",
-    "kazaDebtFailed": "This count couldn't be saved. Please try again."
+    "kazaDebtFailed": "This count couldn't be saved. Please try again.",
+    "kazaDebtReset": "Reset kaza debt",
+    "kazaDebtResetConfirmTitle": "Reset kaza debt?",
+    "kazaDebtResetConfirmMsg": "All prayers owed will be set to 0 and counting restarts from today. Nothing is deleted: your logged prayers stay as they are, and you can add debt back by hand afterward if you need to.",
+    "kazaDebtResetConfirm": "Yes, start fresh",
+    "kazaDebtResetting": "Resetting…",
+    "kazaDebtResetDone": "Kaza debt reset. Counting fresh from today.",
+    "kazaDebtResetFail": "Could not reset. Please try again.",
+    "kazaDebtResetPointer": "Reset it in Salat settings",
+    "kazaCountingFromToday": "Turning it back on counts from that day on. Earlier days are never added.",
+    "kazaCountingFail": "Could not change this. Please try again.",
+    "needsConnection": "You're offline. Connect and try again.",
+    "kazaCountingNote": "Kaza debt is counted for you: a prayer not logged by the end of its day is added as owed. You can turn this off in Salat settings.",
+    "kazaCountingNoteOpen": "Open Salat settings",
+    "kazaCountingNoteClose": "Got it"
   },
   "prayerTimes": {
     "fajr": "Fajr",
@@ -526,7 +540,10 @@
     "calcMethodDesc": "Sets the Fajr/Isha twilight angles, the main reason prayer-time apps disagree. Match your local mosque if times feel off.",
     "asrTitle": "ʿAṣr timing (madhab)",
     "asrDesc": "Madhabs differ on when ʿAṣr begins. Because Ẓuhr lasts until ʿAṣr starts, this moves both. Follow your local mosque.",
-    "using": "Using"
+    "using": "Using",
+    "title": "Salat settings",
+    "close": "Close salat settings",
+    "kazaDebtResetDesc": "Fallen behind for a while? A running total can feel discouraging rather than useful, so reset it and count fresh from today. Your prayer history isn't affected, and you can always add debt back on the tracker if you need to."
   },
   "qibla": {
     "title": "Qibla Compass",

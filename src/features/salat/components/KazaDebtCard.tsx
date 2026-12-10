@@ -26,6 +26,8 @@ export function KazaDebtCard({
   expanded,
   onToggle,
   onCounting,
+  countingBusy = false,
+  onOpenSettings,
   onCommit,
   lang,
 }: {
@@ -36,8 +38,12 @@ export function KazaDebtCard({
   names: Record<PrayerId, string>;
   expanded: boolean;
   onToggle: () => void;
-  /** The "Count kaza debt" switch; without it the switch is not shown (it comes with the settings, P4-08). */
+  /** The "Count kaza debt" switch (WEB-04); without it the switch is not shown. */
   onCounting?: (v: boolean) => void;
+  /** The switch's change is being saved. */
+  countingBusy?: boolean;
+  /** Opens Salat settings, where the debt is reset (the web's pointer, shown while something is owed). */
+  onOpenSettings?: () => void;
   /** A count field lost focus with this text (web `commitDebtEdit`). */
   onCommit: (prayer: PrayerId, raw: string) => void;
   lang: Lang;
@@ -121,6 +127,7 @@ export function KazaDebtCard({
               <Switch
                 value={counting}
                 onValueChange={onCounting}
+                disabled={countingBusy}
                 label={t('salatTracker.kazaCountingLabel')}
               />
             </View>
@@ -159,6 +166,19 @@ export function KazaDebtCard({
               );
             })}
           </View>
+          {owed && onOpenSettings ? (
+            <View className="border-t border-border/60 pt-1">
+              <PressableScale
+                onPress={onOpenSettings}
+                accessibilityRole="button"
+                className="min-h-[48px] justify-center self-start"
+              >
+                <Text variant="caption" tone="gold" className="underline">
+                  {t('salatTracker.kazaDebtResetPointer')}
+                </Text>
+              </PressableScale>
+            </View>
+          ) : null}
         </Animated.View>
       ) : null}
     </View>
