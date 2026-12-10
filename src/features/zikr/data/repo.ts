@@ -29,15 +29,24 @@ export interface UnsentRow {
 }
 
 export function createZikrRepo(db: SqlRunner, owner: string = LOCAL_OWNER) {
-  const addUnsent = (day: string, type: string, delta: number, now: number, tap: boolean) => {
+  // `untimed`: part of the amount that is not a tap (salat credit), so it never shows as a zikr session.
+  const addUnsent = (
+    day: string,
+    type: string,
+    delta: number,
+    now: number,
+    tap: boolean,
+    untimed = 0
+  ) => {
     db.run(
       `INSERT INTO zikr_unsent (owner_uid, day, zikr_type, amount, untimed_amount, first_ts, last_ts)
-       VALUES (?, ?, ?, ?, 0, ?, ?)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (owner_uid, day, zikr_type) DO UPDATE SET
          amount = amount + excluded.amount,
+         untimed_amount = untimed_amount + excluded.untimed_amount,
          first_ts = COALESCE(first_ts, excluded.first_ts),
          last_ts = COALESCE(excluded.last_ts, last_ts)`,
-      [owner, day, type, delta, tap ? now : null, tap ? now : null]
+      [owner, day, type, delta, untimed, tap ? now : null, tap ? now : null]
     );
   };
 
@@ -91,6 +100,32 @@ export function createZikrRepo(db: SqlRunner, owner: string = LOCAL_OWNER) {
         changed = true;
       });
       return changed;
+    },
+
+    /**
+     * Counts added or taken back without a tap (the salat tasbih credit, web `addCounts`): today's count and the
+     * counter move together, never below 0, and the change is sent as untimed. Answers what was applied.
+     */
+    add(day: string, type: string, delta: number, now: number): number {
+      let applied = 0;
+      db.transaction(() => {
+        const [row] = db.all<{ count: number; shown: number }>(
+          `SELECT count, shown FROM zikr_day WHERE owner_uid = ? AND day = ? AND zikr_type = ?`,
+          [owner, day, type]
+        );
+        const count = row?.count ?? 0;
+        applied = Math.max(0, count + delta) - count;
+        if (applied === 0) return;
+        db.run(
+          `INSERT INTO zikr_day (owner_uid, day, zikr_type, count, shown, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (owner_uid, day, zikr_type) DO UPDATE SET
+             count = excluded.count, shown = MAX(0, shown + ?), updated_at = excluded.updated_at`,
+          [owner, day, type, count + applied, Math.max(0, applied), now, applied]
+        );
+        addUnsent(day, type, applied, now, false, applied);
+      });
+      return applied;
     },
 
     /** Reset (owner, Q2): the counter on screen goes to 0; today's recorded count keeps the taps. */

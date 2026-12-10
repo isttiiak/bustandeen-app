@@ -136,6 +136,38 @@ function DrawerChip({
   );
 }
 
+/** An after-salat tick (tasbih, Ayatul Kursi): on or off, 48 dp. */
+function TickChip({
+  label,
+  icon,
+  tone,
+  checked,
+  onPress,
+}: {
+  label: string;
+  icon: IconName;
+  tone: 'emerald' | 'gold';
+  checked: boolean;
+  onPress: () => void;
+}) {
+  const on = tone === 'emerald' ? 'border-emerald bg-emerald/15' : 'border-gold bg-gold/15';
+  return (
+    <PressableScale
+      haptic="select"
+      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={label}
+      className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border px-3 ${checked ? on : 'border-border bg-surface/50'}`}
+    >
+      <Icon name={checked ? 'check' : icon} size={16} color={checked ? tone : 'ink'} />
+      <Text variant="small" tight weight={checked ? 'bold' : 'medium'}>
+        {label}
+      </Text>
+    </PressableScale>
+  );
+}
+
 export interface PrayerCardProps {
   id: PrayerId;
   name: string;
@@ -155,6 +187,8 @@ export interface PrayerCardProps {
   onToggle: () => void;
   onLocation: (l: PrayerLocation) => void;
   onReason: (r: MissedReason) => void;
+  /** An after-salat tick changed (Done or Kaza only). */
+  onTick: (type: 'tasbeeh' | 'ayatulKursi', on: boolean) => void;
 }
 
 /**
@@ -384,6 +418,29 @@ export function PrayerCard(p: PrayerCardProps) {
                 <Text variant="small" tone="muted">
                   {t('salatTracker.kazaAloneNote')}
                 </Text>
+              ) : null}
+              {kind === 'done' || kind === 'kaza' ? (
+                <>
+                  <Text variant="small" tone="muted" weight="semibold">
+                    {t('salatTracker.afterSalat')}
+                  </Text>
+                  <View className="flex-row flex-wrap gap-2">
+                    <TickChip
+                      label={t('salatTracker.tasbeeh')}
+                      icon="counter"
+                      tone="emerald"
+                      checked={!!p.entry.tasbeeh}
+                      onPress={() => p.onTick('tasbeeh', !p.entry.tasbeeh)}
+                    />
+                    <TickChip
+                      label={t('salatTracker.ayatulKursi')}
+                      icon="book"
+                      tone="gold"
+                      checked={!!p.entry.ayatulKursi}
+                      onPress={() => p.onTick('ayatulKursi', !p.entry.ayatulKursi)}
+                    />
+                  </View>
+                </>
               ) : null}
               {kind === 'miss' || kind === 'autoMiss' ? (
                 <>

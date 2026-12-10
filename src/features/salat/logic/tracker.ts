@@ -189,6 +189,43 @@ export function planLocation(
   };
 }
 
+/** An after-salat tick (web `handleSubTag`, tasbih and Ayatul Kursi part). On an unmarked prayer it marks it Done. */
+export function planTick(
+  ctx: Pick<TapContext, 'signedIn' | 'date' | 'log'>,
+  prayer: PrayerId,
+  type: 'tasbeeh' | 'ayatulKursi',
+  on: boolean
+): { kind: 'guest' } | { kind: 'write'; vars: UpdatePrayerVars } {
+  if (!ctx.signedIn) return { kind: 'guest' };
+  const current = ctx.log?.prayers[prayer];
+  const status = normaliseStatus(current?.status);
+  return {
+    kind: 'write',
+    vars: {
+      prayer,
+      status: status === 'pending' ? 'completed' : status,
+      date: ctx.date,
+      location: current?.location ?? 'home',
+      tasbeeh: type === 'tasbeeh' ? on : (current?.tasbeeh ?? false),
+      ayatulKursi: type === 'ayatulKursi' ? on : (current?.ayatulKursi ?? false),
+      windowStart: current?.windowStart,
+      windowEnd: current?.windowEnd,
+    },
+  };
+}
+
+/** Ticks whose credit a status change takes back: moving a Done or Kaza prayer to anything else (web). */
+export function ticksLost(
+  current: PrayerEntry | undefined,
+  next: UpdatePrayerVars['status']
+): ('tasbeeh' | 'ayatulKursi')[] {
+  if (!isDone(current?.status) || isDone(next)) return [];
+  const out: ('tasbeeh' | 'ayatulKursi')[] = [];
+  if (current?.tasbeeh) out.push('tasbeeh');
+  if (current?.ayatulKursi) out.push('ayatulKursi');
+  return out;
+}
+
 /** The day one before or after (web `offsetDate`, at noon so a clock change cannot skip a day). */
 export function offsetDate(base: string, delta: number): string {
   const d = new Date(`${base}T12:00:00`);

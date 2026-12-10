@@ -12,6 +12,8 @@ import { formatHijri } from '@/features/hijri/logic/format';
 import { useSavedPlace } from '@/features/place/store';
 import { useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useLang } from '@/features/settings/langStore';
+import { zikrToday } from '@/features/zikr/logic/day';
+import { zikrStore } from '@/features/zikr/store';
 import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
@@ -40,6 +42,17 @@ import {
 import { useSalatDebt } from '../hooks/useSalatReads';
 import { useSalatDayLog, useSalatWrites } from '../hooks/useSalatWrites';
 import { planDebtEdit, readNoteSeen, showCountingNote } from '../logic/debt';
+import {
+  getAutoCountDhikr,
+  getTasbihMode,
+  planDhikrCredit,
+  setAutoCountDhikr,
+  setDhikrCredited,
+  setTasbihMode,
+  wasDhikrCredited,
+  type DhikrTick,
+  type TasbihMode,
+} from '../logic/dhikr';
 import { countsAsPrayed, rowKind, type RowKind } from '../logic/display';
 import { salatOpenDay, salatToday } from '../logic/salatDay';
 import { firstDayOpen, isCounting } from '../logic/status';
@@ -50,6 +63,8 @@ import {
   planLocation,
   planMissedReason,
   planStatus,
+  planTick,
+  ticksLost,
   prayerTiming,
 } from '../logic/tracker';
 import type { UpdatePrayerVars } from '../logic/writes';
@@ -114,6 +129,8 @@ export function SalatScreen() {
   const [debtOpen, setDebtOpen] = useState(false);
   const [settingsOpen, setSettingsOpenState] = useState(false);
   const [sheetNotice, setSheetNotice] = useState<string | null>(null);
+  const [autoCount, setAutoCountState] = useState(() => getAutoCountDhikr(prefStore));
+  const [tasbihMode, setTasbihModeState] = useState<TasbihMode>(() => getTasbihMode(prefStore));
   const setSettingsOpen = (open: boolean) => {
     setSheetNotice(null);
     setSettingsOpenState(open);
@@ -214,6 +231,46 @@ export function SalatScreen() {
   const guest = () => toast.show(t('salatTracker.guestTap'));
   const ctx = { signedIn, date: selected, isToday, log, clock, now: new Date() };
 
+  // A tick's counts on the zikr counter (web `creditDhikr`): added on the counter day of this moment, only for
+  // today's prayer date, and taken back only where they were added.
+  const dhikr = (id: PrayerId, type: DhikrTick, on: boolean) => {
+    const counterDay = zikrToday();
+    const plan = planDhikrCredit({
+      type,
+      on,
+      was: !!log?.prayers[id]?.[type],
+      date: selected,
+      today,
+      autoCount,
+      credited: wasDhikrCredited(prefStore, today, id, type, counterDay),
+      mode: tasbihMode,
+    });
+    if (plan.kind === 'none') return;
+    if (plan.kind === 'todayOnly') return toast.show(t('salatTracker.dhikrTodayOnly'));
+    if (plan.kind === 'markedOnly') {
+      toast.show(
+        t(
+          type === 'tasbeeh' ? 'salatTracker.dhikrMarkedOnly' : 'salatTracker.ayatulKursiMarkedOnly'
+        ),
+        'success'
+      );
+      return;
+    }
+    const label = t(`salatSettings.tasbihMode.${tasbihMode}.label`);
+    void zikrStore()
+      .addCounts(plan.deltas)
+      .then((day) => {
+        if (day || !on) setDhikrCredited(prefStore, today, id, type, on, day ?? undefined);
+        if (!day && on) return;
+        toast.show(
+          type === 'tasbeeh'
+            ? t(on ? 'salatTracker.dhikrAdded' : 'salatTracker.dhikrRemoved', { label })
+            : t(on ? 'salatTracker.ayatulKursiCounted' : 'salatTracker.ayatulKursiRemoved'),
+          'success'
+        );
+      });
+  };
+
   const mark = (id: PrayerId, s: 'completed' | 'kaza' | 'missed') => {
     const plan = planStatus(ctx, id, s);
     if (plan.kind === 'guest') return guest();
@@ -221,6 +278,8 @@ export function SalatScreen() {
       toast.show(t('salatTracker.tooEarly'), 'warning');
       return;
     }
+    // Leaving Done or Kaza: the server clears the ticks, so their counts are taken back.
+    for (const type of ticksLost(log?.prayers[id], plan.vars.status)) dhikr(id, type, false);
     send(plan.vars);
     setExpanded(plan.expand);
     // All five done: the success pattern (doc 06 section 7).
@@ -229,6 +288,12 @@ export function SalatScreen() {
   const onLocation = (id: PrayerId, location: Parameters<typeof planLocation>[2]) => {
     const plan = planLocation(ctx, id, location);
     if (plan.kind === 'guest') return guest();
+    send(plan.vars);
+  };
+  const onTick = (id: PrayerId, type: DhikrTick, on: boolean) => {
+    const plan = planTick(ctx, id, type, on);
+    if (plan.kind === 'guest') return guest();
+    dhikr(id, type, on);
     send(plan.vars);
   };
   const onReason = (id: PrayerId, reason: Parameters<typeof planMissedReason>[2]) => {
@@ -388,6 +453,7 @@ export function SalatScreen() {
                 onToggle={() => setExpanded(expanded === id ? null : id)}
                 onLocation={(l) => onLocation(id, l)}
                 onReason={(r) => onReason(id, r)}
+                onTick={(type, on) => onTick(id, type, on)}
               />
             );
           })}
@@ -451,6 +517,17 @@ export function SalatScreen() {
           resetBusy={resetDebt.isPending}
           onReset={onReset}
           notice={sheetNotice}
+          autoCount={autoCount}
+          onAutoCount={(on) => {
+            setAutoCountState(on);
+            setAutoCountDhikr(prefStore, on);
+          }}
+          tasbihMode={tasbihMode}
+          onTasbihMode={(mode) => {
+            setTasbihModeState(mode);
+            setTasbihMode(prefStore, mode);
+          }}
+          lang={lang}
         />
       ) : null}
     </Screen>
