@@ -1,7 +1,7 @@
 import { useOwnedQuery } from '@/lib/query';
 
 import { fetchSalatAnalytics, fetchSalatDebt, fetchSalatLog, fetchTahajjud } from '../api/salat';
-import { salatWindow } from '../logic/salatDay';
+import { salatToday, salatWindow } from '../logic/salatDay';
 import { emptySalatLog } from '../logic/status';
 import type { TahajjudState } from '../logic/writes';
 import type { SalatAnalytics, SalatDebt, SalatLog } from '../types';
@@ -42,14 +42,14 @@ export function useTahajjud(night: string) {
   });
 }
 
-/** Salat statistics over `days` (web `useSalatAnalytics(days, today)`): five minutes fresh, keyed by the window,
- *  so a new prayer date or open day reads again. */
-export function useSalatAnalytics(days: number, now: Date = new Date()) {
-  const span = salatWindow(undefined, undefined, now);
+/** Salat statistics over `days` ending on `until` or today (web `useSalatAnalytics(days, today, until)`): five
+ *  minutes fresh, keyed by the window, so a new prayer date or open day reads again. */
+export function useSalatAnalytics(days: number, now: Date = new Date(), until?: string) {
+  const span = salatWindow(salatToday(now), until, now);
   return useOwnedQuery<SalatAnalytics>({
     domain: SALAT,
     key: ['analytics', days, ...span.key],
-    fetch: (uid) => fetchSalatAnalytics(uid, days),
+    fetch: (uid) => fetchSalatAnalytics(uid, days, undefined, until),
     staleTime: 5 * 60_000,
   });
 }

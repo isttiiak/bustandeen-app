@@ -482,6 +482,14 @@ export function SalatScreen() {
         </Text>
         {signedIn ? (
           <IconButton
+            icon="chart"
+            label={t('salatAnalytics.title')}
+            onPress={() => router.push('/salat-analytics')}
+            testID="salat-analytics-open"
+          />
+        ) : null}
+        {signedIn ? (
+          <IconButton
             icon="sliders"
             label={t('salatSettings.title')}
             onPress={() => setSettingsOpen(true)}

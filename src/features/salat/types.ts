@@ -82,9 +82,52 @@ export interface SalatDayCount {
   logged?: boolean;
 }
 
-/** The parts of `GET /api/salat/analytics` the tracker reads (web `SalatAnalytics`); the analytics screen (P4-12)
- *  reads the rest. `calendarData` is the last 90 prayer dates, whatever `days` is. */
+/** One prayer's counts over the analytics window. */
+export interface SalatPrayerStats {
+  completed: number;
+  kaza: number;
+  missed: number;
+  pending: number;
+  mosque: number;
+  jamat: number;
+  tasbeeh: number;
+  currentStreak: number;
+  bestStreak: number;
+}
+
+/** `GET /api/salat/analytics` (web `SalatAnalytics`). `calendarData` is the last 90 prayer dates, whatever
+ *  `days` is. The server counts everything; the app only draws it. */
 export interface SalatAnalytics {
+  periodDays: number;
+  totalDays: number;
+  totalPossiblePrayers: number;
+  completedCount: number;
+  kazaCount: number;
+  missedCount: number;
+  prayedTotal: number;
+  mosqueCount: number;
+  jamaatCount: number;
+  homeCount: number;
+  tasbeehCount: number;
+  naflDays: number;
+  fridayCount: number;
+  jumuahAttendedCount: number;
+  completionRate: number;
+  currentStreak: number;
+  bestStreak: number;
+  perPrayer: Partial<Record<string, SalatPrayerStats>>;
   last7Days: SalatDayCount[];
   calendarData: SalatDayCount[];
+  weeklyMosqueTrend: {
+    weekStart: string;
+    weekEnd: string;
+    mosqueCount: number;
+    prayedCount: number;
+    rate: number;
+  }[];
+  byWeekday: Partial<
+    Record<number, { completed: number; kaza: number; missed: number; total: number }>
+  >;
+  debtRepaidCount: number;
+  missedReasons: Partial<Record<string, number>>;
 }

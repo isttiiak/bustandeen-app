@@ -87,17 +87,19 @@ export async function fetchTahajjud(uid: string, night: string): Promise<Tahajju
   return state;
 }
 
-/** Salat statistics over `days` up to today (`GET /api/salat/analytics`, web `useSalatAnalytics`): the window of
- *  the moment it is sent (`salatWindow`), and the offset of the place for the sign-up day. */
+/** Salat statistics over `days` ending on `until` or today (`GET /api/salat/analytics`, web `useSalatAnalytics`):
+ *  the window of the moment it is sent (`salatWindow`), and the offset of the place for the sign-up day. A past
+ *  month is named by `until`; `today` stays the real prayer date. */
 export async function fetchSalatAnalytics(
   uid: string,
   days: number,
-  now = new Date()
+  now = new Date(),
+  until?: string
 ): Promise<SalatAnalytics> {
   const res = await api.request<SalatAnalytics & { ok?: boolean }>('/salat/analytics', {
     query: {
       days: String(days),
-      ...salatWindow(salatToday(now), undefined, now).query,
+      ...salatWindow(salatToday(now), until, now).query,
       timezoneOffset: String(getUserTimezoneOffset()),
     },
     asUid: uid,
