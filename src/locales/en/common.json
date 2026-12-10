@@ -221,7 +221,17 @@
     "needsConnection": "You're offline. Connect and try again.",
     "kazaCountingNote": "Kaza debt is counted for you: a prayer not logged by the end of its day is added as owed. You can turn this off in Salat settings.",
     "kazaCountingNoteOpen": "Open Salat settings",
-    "kazaCountingNoteClose": "Got it"
+    "kazaCountingNoteClose": "Got it",
+    "afterSalat": "After salat",
+    "tasbeeh": "Tasbeeh",
+    "ayatulKursi": "Ayatul Kursi",
+    "dhikrAdded": "{{label}} added to your dhikr",
+    "dhikrRemoved": "{{label}} removed",
+    "dhikrTodayOnly": "Saved. Dhikr counts are only added for today.",
+    "dhikrMarkedOnly": "Marked. Count it yourself in Tasbih mode",
+    "ayatulKursiMarkedOnly": "Ayatul Kursi marked",
+    "ayatulKursiCounted": "Ayatul Kursi counted",
+    "ayatulKursiRemoved": "Ayatul Kursi removed"
   },
   "prayerTimes": {
     "fajr": "Fajr",
@@ -543,7 +553,22 @@
     "using": "Using",
     "title": "Salat settings",
     "close": "Close salat settings",
-    "kazaDebtResetDesc": "Fallen behind for a while? A running total can feel discouraging rather than useful, so reset it and count fresh from today. Your prayer history isn't affected, and you can always add debt back on the tracker if you need to."
+    "kazaDebtResetDesc": "Fallen behind for a while? A running total can feel discouraging rather than useful, so reset it and count fresh from today. Your prayer history isn't affected, and you can always add debt back on the tracker if you need to.",
+    "autoCountTitle": "Auto-count dhikr",
+    "autoCountDesc": "When on, tapping Tasbīḥ or Ayatul Kursi on a prayer adds the counts straight to your dhikr counter. Turn it off to just mark them as done, and count them yourself with Tasbih mode on the Zikr counter.",
+    "tasbihTitle": "After-ṣalāh tasbīḥ",
+    "tasbihDesc": "Both ways of reaching a hundred are authentic. Pick the one you actually pray: tapping \"Tasbīḥ\" on a prayer adds exactly these counts to your dhikr.",
+    "tahlil": "Tahlīl",
+    "tasbihMode": {
+      "tahlil": {
+        "label": "33 · 33 · 33 + tahlīl",
+        "summary": "Ninety-nine, then one tahlīl completes the hundred."
+      },
+      "takbir34": {
+        "label": "33 · 33 · 34",
+        "summary": "Thirty-four takbīrs complete the hundred."
+      }
+    }
   },
   "qibla": {
     "title": "Qibla Compass",

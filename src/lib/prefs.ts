@@ -32,6 +32,13 @@ export const PREF_KEYS = {
   /** App-only, this phone: the accounts that closed the one-time "counting can be turned off" note on the
    *  Salat tab, JSON list of uids (P4-08). */
   kazaNoteSeen: 'bustandeen_app_kaza_note_seen',
+  /** Web keys (synced on the website, this phone until prefs sync): which after-salat tasbih the person prays,
+   *  'takbir34' (default) or 'tahlil', and whether a tick adds the counts to the zikr counter ('1'/'0'). Not
+   *  `tasbihMode`, the counter's own countdown toggle. */
+  tasbihBreakdown: 'bustandeen_tasbih_breakdown',
+  salatAutoCount: 'bustandeen_salat_auto_count',
+  /** Web key, this phone only: which of today's ticks added counts, JSON `{ date, credited }` (web salatPrefs). */
+  salatDhikrCredited: 'bustandeen_salat_dhikr_credited',
   /** Web key: the calendar the month grid follows, 'greg' or 'hijri'. */
   calendarGrid: 'bustandeen_calendar_grid',
   /** Web keys: the calendar's layers, week and what it shows (web `calendarPrefs.ts`). */

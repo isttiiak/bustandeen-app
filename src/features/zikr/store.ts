@@ -189,6 +189,30 @@ export function createZikrStore(deps: ZikrStoreDeps) {
     },
 
     /** One less on the counter on screen (never below 0). True when something changed. */
+    /**
+     * Adds (or with negative amounts takes back) counts without a tap, as the salat tasbih tick does (web
+     * `addCounts`). They land on the counter day of this moment. Answers that day, or null if nothing changed.
+     */
+    async addCounts(entries: Record<string, number>): Promise<string | null> {
+      await this.start();
+      if (!repo) return null;
+      rollOver();
+      const rows = { ...snap.rows };
+      let changed = false;
+      for (const [type, delta] of Object.entries(entries)) {
+        if (!delta) continue;
+        const applied = repo.add(snap.day, type, delta, deps.now());
+        if (!applied) continue;
+        const cur = rows[type] ?? EMPTY;
+        rows[type] = { count: cur.count + applied, shown: Math.max(0, cur.shown + applied) };
+        changed = true;
+      }
+      if (!changed) return null;
+      emit({ rows, ...derive(snap.day, rows) });
+      countedListeners.forEach((l) => l());
+      return snap.day;
+    },
+
     undo(): boolean {
       if (!repo) return false;
       rollOver();
