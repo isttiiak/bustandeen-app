@@ -227,4 +227,9 @@ describe('days and Friday', () => {
     expect(isJumuah('2026-12-11', 'asr', false)).toBe(false);
     expect(isJumuah('2026-12-10', 'dhuhr', false)).toBe(false);
   });
+
+  it("a Friday Dhuhr logged shortened (qasr, Musafir on the website) is Dhuhr, not Jumu'ah", () => {
+    expect(isJumuah('2026-12-11', 'dhuhr', false, { qasr: true })).toBe(false);
+    expect(isJumuah('2026-12-11', 'dhuhr', false, { qasr: false })).toBe(true);
+  });
 });

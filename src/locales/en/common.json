@@ -206,7 +206,6 @@
     "guestTitle": "Sign in to keep your salat log",
     "guestBody": "Your marks are saved to your account, so they stay with you on every device.",
     "guestTap": "Sign in to save your prayers.",
-    "kazaAloneNote": "Kaza is made up alone, so there is no place to choose.",
     "tooEarly": "This prayer's time hasn't arrived yet.",
     "best": "best",
     "ishaFinalWindow": "window until {{time}}",
@@ -265,7 +264,9 @@
     "nextMonth": "Next month",
     "kazaJumpTitle": "Quick-mark kaza",
     "kazaJumpMore": "Show more dates ({{count}} more)",
-    "kazaJumpLess": "Show fewer dates"
+    "kazaJumpLess": "Show fewer dates",
+    "jumuahKazaAlone": "Made up as an ordinary Dhuhr, prayed alone. Jumu'ah itself has no kaza.",
+    "sisterJumuahHint": "Prayed Jumu'ah with the imam at the mosque? Choose At Mosque."
   },
   "prayerTimes": {
     "fajr": "Fajr",

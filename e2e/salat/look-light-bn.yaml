@@ -1,0 +1,46 @@
+# P4-13 device check (doc 09 journey 9): Light theme, Bangla, at the font scale run.sh sets (1.3). Screenshots
+# of the Salat tab and its analytics for review; then back to Dark and English.
+appId: com.bustandeen.app
+---
+- runFlow: _open-dev.yaml
+- tapOn:
+    id: 'tab-more'
+- tapOn: 'Light'
+- scrollUntilVisible:
+    element: 'বাংলা'
+    direction: DOWN
+- tapOn: 'বাংলা'
+- tapOn:
+    id: 'tab-salat'
+- extendedWaitUntil:
+    visible:
+      id: 'salat-hero'
+    timeout: 20000
+- takeScreenshot: salat-light-bn-top
+- scroll
+- takeScreenshot: salat-light-bn-cards
+- scrollUntilVisible:
+    element:
+      id: 'kaza-debt'
+    direction: DOWN
+    visibilityPercentage: 40
+    optional: true
+- takeScreenshot: salat-light-bn-kaza
+- openLink: bustandeen://salat-analytics
+- waitForAnimationToEnd
+- takeScreenshot: analytics-light-bn-top
+- scroll
+- takeScreenshot: analytics-light-bn-mid
+- scroll
+- takeScreenshot: analytics-light-bn-low
+- back
+- tapOn:
+    id: 'tab-more'
+- scrollUntilVisible:
+    element: 'ডার্ক'
+    direction: UP
+- tapOn: 'ডার্ক'
+- scrollUntilVisible:
+    element: 'English'
+    direction: DOWN
+- tapOn: 'English'

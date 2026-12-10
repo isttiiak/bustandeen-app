@@ -1,4 +1,10 @@
-import { clampOffset, type HijriInputs, type MoonSightingRecord } from '@bustandeen/core';
+import {
+  clampOffset,
+  resolveHijriDay,
+  type HijriDaySource,
+  type HijriInputs,
+  type MoonSightingRecord,
+} from '@bustandeen/core';
 
 import { PREF_KEYS, type PrefStore } from '@/lib/prefs';
 
@@ -88,4 +94,10 @@ export function applyHijriChoice(store: PrefStore, days: number | null): boolean
 /** The current choice: the person's offset, or null for Automatic. */
 export function readHijriChoice(store: PrefStore): number | null {
   return isHijriManual(store) ? readUserOffset(store) : null;
+}
+
+/** The Hijri date of a given day by the person's choices (web `getHijriDate`): their offset, else the
+ *  country's moon-sighting records on Automatic, else plain Umm al-Qura. */
+export function hijriOfDay(day: string, store: PrefStore): HijriDaySource['hijri'] {
+  return resolveHijriDay({ ...readHijriInputs(store), day }).hijri;
 }

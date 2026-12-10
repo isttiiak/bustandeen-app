@@ -44,6 +44,13 @@ export function monthCells(month: string): (string | null)[] {
   ];
 }
 
+/** A real calendar date in `YYYY-MM-DD` (not 2026-02-31 or 2026-00-10). */
+export function isRealDate(ymd: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
+  const [y = 0, m = 0, d = 0] = ymd.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10) === ymd;
+}
+
 /** A calendar day can be opened: not after today, not before the salat start (`bustandeen_salat_start_date`). */
 export const canOpenDay = (date: string, today: string, start: string | null): boolean =>
   date <= today && (start ? date >= start : true);

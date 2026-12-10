@@ -1,0 +1,38 @@
+# P4-13 / CLAUDE.md rule 5: between midnight and Fajr the prayer date is still the evening before. `run.sh`
+# sets the emulator clock to 01:00 local (or runs as is when it already is between 00:00 and Fajr) and passes
+# EXPECT_DATE, the evening before ("Thursday, 10 December 2026"). The tracker's Today is that day, Isha can be
+# marked, and the mark is written to that day (run.sh checks one `PATCH /salat/prayer` 200 per tap).
+appId: com.bustandeen.app
+---
+- runFlow: _open-dev.yaml
+- assertVisible: 'Today'
+- assertVisible: ${EXPECT_DATE}
+- scrollUntilVisible:
+    element:
+      id: 'mark-isha-completed'
+    direction: DOWN
+# Repeatable: if Isha is already Done, the first tap clears it.
+- runFlow:
+    when:
+      visible:
+        id: 'mark-isha-completed'
+        checked: true
+    commands:
+      - tapOn:
+          id: 'mark-isha-completed'
+- tapOn:
+    id: 'mark-isha-completed'
+- assertVisible:
+    id: 'mark-isha-completed'
+    checked: true
+# Reopen: still Today = the evening before, Isha still Done (read back from the server's day).
+- stopApp
+- runFlow: _open-dev.yaml
+- assertVisible: ${EXPECT_DATE}
+- scrollUntilVisible:
+    element:
+      id: 'mark-isha-completed'
+    direction: DOWN
+- assertVisible:
+    id: 'mark-isha-completed'
+    checked: true

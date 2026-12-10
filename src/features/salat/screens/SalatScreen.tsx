@@ -1,4 +1,4 @@
-import { formatTime, placeToday, ummAlQura } from '@bustandeen/core';
+import { formatTime, placeToday } from '@bustandeen/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +9,8 @@ import { useAccountGender } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
 import { civil } from '@/features/events/logic/text';
 import { formatHijri } from '@/features/hijri/logic/format';
-import { useHijriToday } from '@/features/hijri/store';
+import { hijriOfDay } from '@/features/hijri/logic/inputs';
+import { useHijriRev, useHijriToday } from '@/features/hijri/store';
 import { useSavedPlace } from '@/features/place/store';
 import { useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useLang } from '@/features/settings/langStore';
@@ -47,7 +48,7 @@ import {
 } from '../hooks/useSalatDebtEdit';
 import { useSalatAnalytics, useSalatDebt } from '../hooks/useSalatReads';
 import { useSalatDayLog, useSalatWrites, useTahajjudNight } from '../hooks/useSalatWrites';
-import { canOpenDay, countsByDate, missedDays, shiftMonth } from '../logic/calendar';
+import { canOpenDay, countsByDate, isRealDate, missedDays, shiftMonth } from '../logic/calendar';
 import { planDebtEdit, readNoteSeen, showCountingNote } from '../logic/debt';
 import {
   getAutoCountDhikr,
@@ -177,7 +178,7 @@ export function SalatScreen() {
   const [routeDate, setRouteDate] = useState<string | undefined>(undefined);
   if (dateParam !== routeDate) {
     setRouteDate(dateParam);
-    if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) && canOpenDay(dateParam, today, start)) {
+    if (dateParam && isRealDate(dateParam) && canOpenDay(dateParam, today, start)) {
       setSelected(dateParam);
       setExpanded(null);
       setCalendarOpen(false);
@@ -203,6 +204,10 @@ export function SalatScreen() {
   );
   const { data: tahajjud } = useTahajjudNight(night, writes);
   const ramadan = useHijriToday(now).hijri.month === 9;
+  // The hero's Hijri date follows the person's offset and the moon-sighting records (web `getHijriDate`);
+  // reading the version re-renders when either changes.
+  useHijriRev();
+  const hijriOf = (day: string) => hijriOfDay(day, prefStore);
 
   // A change the server refused for good: say so once (P4-04).
   useEffect(() => {
@@ -231,7 +236,9 @@ export function SalatScreen() {
   ) as Record<PrayerId, RowKind>;
 
   const name = (id: PrayerId) =>
-    isJumuah(selected, id, female) ? t('salatNames.jumuah') : t(`prayerTimes.${id}`);
+    isJumuah(selected, id, female, log?.prayers[id])
+      ? t('salatNames.jumuah')
+      : t(`prayerTimes.${id}`);
   const stateLabel = (k: RowKind): string =>
     ({
       excused: t('salatTracker.excusedPrayer'),
@@ -517,7 +524,7 @@ export function SalatScreen() {
         <SalatHero
           title={title}
           dateLine={dateLine}
-          hijri={formatHijri(ummAlQura(selected), lang)}
+          hijri={formatHijri(hijriOf(selected), lang)}
           marks={marks}
           prayed={prayed}
           excusedDay={excuse.wholeDay}
@@ -618,7 +625,10 @@ export function SalatScreen() {
                 start={isToday ? clockText(clock?.starts[id]) : undefined}
                 end={isToday ? clockText(clock?.ends[id]) : undefined}
                 ishaFinal={isToday && id === 'isha' ? clockText(clock?.ishaFinal) : undefined}
-                jumuah={isJumuah(selected, id, female)}
+                jumuah={isJumuah(selected, id, female, entry)}
+                sisterFriday={
+                  female && id === 'dhuhr' && new Date(`${selected}T12:00:00`).getDay() === 5
+                }
                 waiting={waiting(id)}
                 expanded={expanded === id}
                 onMark={(s) => mark(id, s)}
@@ -632,37 +642,40 @@ export function SalatScreen() {
         </Block>
       )}
 
-      <Block index={2}>
-        <TahajjudCard
-          heading={
-            tonight
-              ? t('tahajjud.tonight', { day: nightDay })
-              : t('tahajjud.nightOf', { day: nightDay })
-          }
-          note={tahajjudNote}
-          rakat={tahajjudRakat}
-          done={!!tahajjudEntry}
-          waiting={ops.some((o) => o.kind === 'tahajjud' && o.body.night === night)}
-          onDone={() => saveTahajjud(!tahajjudEntry, tahajjudRakat)}
-          onRakat={(r) => saveTahajjud(true, r)}
-          lang={lang}
-        />
-        <NaflCard
-          entry={nafl}
-          total={totalRakat(nafl.types ?? [], overrides)}
-          choices={naflChoices(nafl.types ?? [], ramadan)}
-          rakatOf={(type) => typeRakat(type, overrides)}
-          expanded={naflOpen}
-          waiting={ops.some((o) => o.kind === 'nafl' && o.body.date === selected)}
-          onDone={onNaflDone}
-          onType={onNaflType}
-          onRakat={onNaflRakat}
-          onExpand={() => setNaflOpen((v) => !v)}
-          lang={lang}
-        />
-      </Block>
+      {/* A whole Rayhanah day: the web hides Tahajjud, Nafl, the kaza card and its note too. */}
+      {excuse.wholeDay ? null : (
+        <Block index={2}>
+          <TahajjudCard
+            heading={
+              tonight
+                ? t('tahajjud.tonight', { day: nightDay })
+                : t('tahajjud.nightOf', { day: nightDay })
+            }
+            note={tahajjudNote}
+            rakat={tahajjudRakat}
+            done={!!tahajjudEntry}
+            waiting={ops.some((o) => o.kind === 'tahajjud' && o.body.night === night)}
+            onDone={() => saveTahajjud(!tahajjudEntry, tahajjudRakat)}
+            onRakat={(r) => saveTahajjud(true, r)}
+            lang={lang}
+          />
+          <NaflCard
+            entry={nafl}
+            total={totalRakat(nafl.types ?? [], overrides)}
+            choices={naflChoices(nafl.types ?? [], ramadan)}
+            rakatOf={(type) => typeRakat(type, overrides)}
+            expanded={naflOpen}
+            waiting={ops.some((o) => o.kind === 'nafl' && o.body.date === selected)}
+            onDone={onNaflDone}
+            onType={onNaflType}
+            onRakat={onNaflRakat}
+            onExpand={() => setNaflOpen((v) => !v)}
+            lang={lang}
+          />
+        </Block>
+      )}
 
-      {noteShown ? (
+      {noteShown && !excuse.wholeDay ? (
         <Card className="gap-3 p-4" testID="kaza-counting-note">
           <View className="flex-row items-start gap-3">
             <Icon name="info" size={20} color="gold" />
@@ -685,7 +698,7 @@ export function SalatScreen() {
         </Card>
       ) : null}
 
-      {signedIn && debt ? (
+      {signedIn && debt && !excuse.wholeDay ? (
         <Block index={2}>
           <KazaDebtCard
             debt={debt}

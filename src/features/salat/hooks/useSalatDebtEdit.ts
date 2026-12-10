@@ -20,8 +20,6 @@ export function useSalatDebtEdit() {
       if (!owner) return;
       qc.setQueryData<SalatDebt>(ownedKey(owner, SALAT_DOMAIN, 'debt'), debt);
       void qc.invalidateQueries({ queryKey: ownedKey(owner, SALAT_DOMAIN, 'debtHistory') });
-      // The reset tracker (Journey) lists every Kaza debt reset.
-      void qc.invalidateQueries({ queryKey: ownedKey(owner, SALAT_DOMAIN, 'statsResets') });
     },
   });
 }
@@ -60,6 +58,8 @@ export function useResetSalatDebt() {
       if (!owner) return;
       qc.setQueryData<SalatDebt>(ownedKey(owner, SALAT_DOMAIN, 'debt'), debt);
       void qc.invalidateQueries({ queryKey: ownedKey(owner, SALAT_DOMAIN, 'debtHistory') });
+      // The reset tracker (Journey) lists every Kaza debt reset (web `useResetSalatDebt`).
+      void qc.invalidateQueries({ queryKey: ownedKey(owner, SALAT_DOMAIN, 'statsResets') });
     },
   });
 }

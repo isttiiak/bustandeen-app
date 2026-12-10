@@ -1,0 +1,16 @@
+# Opens the dev client on Metro (localhost:8081 through `adb reverse`), then the Salat tab.
+# The link starts the app (no `launchApp`: it also grants every permission, and the app asks for its own).
+# A preview build uses `launchApp` with `permissions: { all: unset }` instead of the dev-client link.
+appId: com.bustandeen.app
+---
+- openLink: exp+bustandeen-app://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081
+- extendedWaitUntil:
+    visible:
+      id: 'tab-salat'
+    timeout: 60000
+- tapOn:
+    id: 'tab-salat'
+- extendedWaitUntil:
+    visible:
+      id: 'salat-hero'
+    timeout: 20000

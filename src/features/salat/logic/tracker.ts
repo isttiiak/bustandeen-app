@@ -233,7 +233,19 @@ export function offsetDate(base: string, delta: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** Friday by the calendar (web `isCivilFriday`). Jumu'ah is not for a sister (Sunan Abu Dawud 1067, web rule). */
-export function isJumuah(date: string, prayer: PrayerId, female: boolean): boolean {
-  return prayer === 'dhuhr' && !female && new Date(`${date}T12:00:00`).getDay() === 5;
+/** Friday by the calendar (web `isCivilFriday`). Jumu'ah is not for a sister (Sunan Abu Dawud 1067, web rule),
+ *  and a Dhuhr logged shortened (qasr, from Musafir on the website) is an ordinary Dhuhr, as the server keeps it
+ *  (web `!isQasrRow`). */
+export function isJumuah(
+  date: string,
+  prayer: PrayerId,
+  female: boolean,
+  entry?: { qasr?: boolean }
+): boolean {
+  return (
+    prayer === 'dhuhr' &&
+    !female &&
+    entry?.qasr !== true &&
+    new Date(`${date}T12:00:00`).getDay() === 5
+  );
 }

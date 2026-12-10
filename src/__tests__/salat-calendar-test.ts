@@ -129,3 +129,16 @@ describe('confirm days (web readsMissed)', () => {
     expect(isPastDay('2026-12-21', '2026-12-21', undefined)).toBe(false);
   });
 });
+
+describe('a day opened by link (?date=)', () => {
+  it('only a real calendar date opens', () => {
+    const { isRealDate } = jest.requireActual<typeof import('@/features/salat/logic/calendar')>(
+      '@/features/salat/logic/calendar'
+    );
+    expect(isRealDate('2026-12-02')).toBe(true);
+    expect(isRealDate('2028-02-29')).toBe(true);
+    expect(isRealDate('2026-02-31')).toBe(false);
+    expect(isRealDate('2026-00-10')).toBe(false);
+    expect(isRealDate('2026-12-2')).toBe(false);
+  });
+});

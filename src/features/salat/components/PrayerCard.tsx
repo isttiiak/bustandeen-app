@@ -180,6 +180,8 @@ export interface PrayerCardProps {
   /** Isha only: its final end, the next Fajr (web "window until"). */
   ishaFinal?: string;
   jumuah: boolean;
+  /** A sister's Friday Dhuhr (web `sisterFriday`): a hint that she may choose At Mosque. */
+  sisterFriday?: boolean;
   /** The mark waits in the outbox (offline). */
   waiting: boolean;
   expanded: boolean;
@@ -354,6 +356,7 @@ export function PrayerCard(p: PrayerCardProps) {
                       prayer: p.jumuah ? t('salatNames.jumuah') : p.name,
                     }
                   )}
+                  testID={`mark-${p.id}-${b.s}`}
                   containerClassName="flex-1"
                   className={`min-h-[48px] flex-row items-center justify-center gap-1.5 rounded-control border px-1 ${
                     on
@@ -394,6 +397,14 @@ export function PrayerCard(p: PrayerCardProps) {
                   </Text>
                 </View>
               ) : null}
+              {kind === 'done' && p.sisterFriday ? (
+                <View className="flex-row items-start gap-2">
+                  <Icon name="mosque" size={16} color="ink" />
+                  <Text variant="small" tone="muted" className="flex-1">
+                    {t('salatTracker.sisterJumuahHint')}
+                  </Text>
+                </View>
+              ) : null}
               {kind === 'done' && !p.jumuah ? (
                 <>
                   <Text variant="small" tone="muted" weight="semibold">
@@ -414,9 +425,9 @@ export function PrayerCard(p: PrayerCardProps) {
                   </View>
                 </>
               ) : null}
-              {kind === 'kaza' ? (
-                <Text variant="small" tone="muted">
-                  {t('salatTracker.kazaAloneNote')}
+              {kind === 'kaza' && p.jumuah ? (
+                <Text variant="small" tone="gold">
+                  {t('salatTracker.jumuahKazaAlone')}
                 </Text>
               ) : null}
               {kind === 'done' || kind === 'kaza' ? (

@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
-import { applySalatOps, applyTahajjudOps } from '../logic/writes';
+import { applyTahajjudOps, dayAsShown } from '../logic/writes';
 import { salatWrites, type SalatWrites, type SalatWritesState } from '../store';
 import { useSalatLog, useTahajjud } from './useSalatReads';
 
@@ -16,10 +16,7 @@ export function useSalatWrites(writes: SalatWrites = salatWrites()): SalatWrites
 export function useSalatDayLog(date: string, writes: SalatWrites = salatWrites()) {
   const query = useSalatLog(date);
   const { ops } = useSalatWrites(writes);
-  const data = useMemo(
-    () => (query.data ? applySalatOps(query.data, ops) : query.data),
-    [query.data, ops]
-  );
+  const data = useMemo(() => dayAsShown(query.data, date, ops), [query.data, date, ops]);
   return { ...query, data };
 }
 

@@ -115,10 +115,8 @@ export function createSalatWrites(deps: SalatWritesDeps) {
     }
     reload();
     if (uid === state.owner) publish({ ...state, dropped: state.dropped + 1 });
-    if (op) {
-      const part = op.kind === 'tahajjud' ? ['tahajjud', op.body.night] : ['log', op.body.date];
-      void deps.queryClient().invalidateQueries({ queryKey: ownedKey(uid, SALAT_DOMAIN, ...part) });
-    }
+    // A refused write: read again everything it would have changed (web: log, analytics, debt and its history).
+    if (op) refresh(uid, op);
   };
 
   /** Opens the outbox once and starts following it and the account. */

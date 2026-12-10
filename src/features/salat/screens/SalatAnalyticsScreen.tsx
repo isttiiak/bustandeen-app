@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 
 import { useAccountGender } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
@@ -56,7 +56,15 @@ export function SalatAnalyticsScreen() {
   const router = useRouter();
   const auth = useAuth();
   const sister = useAccountGender() === 'female';
-  const [now] = useState(() => new Date());
+  // The clock moves when the app comes back (web: the page re-reads on focus), so a screen left open across
+  // Fajr asks for the new prayer date; never while it is on screen.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setNow(new Date());
+    });
+    return () => sub.remove();
+  }, []);
   const today = salatToday(now);
   const [view, setView] = useState<'stats' | 'journey'>('stats');
   const [days, setDays] = useState(30);
@@ -169,7 +177,7 @@ export function SalatAnalyticsScreen() {
                 <>
                   <AnalyticsSummary
                     data={data}
-                    days={month ? span.days : days}
+                    days={days}
                     owed={debt?.totalOwed ?? 0}
                     sister={sister}
                     lang={lang}

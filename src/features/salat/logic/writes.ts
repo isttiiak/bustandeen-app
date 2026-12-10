@@ -1,5 +1,7 @@
 import type { NewOp, OutboxOp } from '@/sync/outbox/repo';
 
+import { emptySalatLog } from './status';
+
 import type {
   JamKind,
   MissedReason,
@@ -269,4 +271,17 @@ export function applyTahajjudOps(
     };
   }
   return out;
+}
+
+/** The day as the person should see it: the server's copy with their unsent ops laid over it. With no server
+ *  copy on the phone (offline after a restart, a day never opened) the ops go over an empty day, so a queued
+ *  mark still shows (P4-13: a whole day logged offline, the app killed, then reopened offline). */
+export function dayAsShown(
+  server: SalatLog | undefined,
+  date: string,
+  ops: readonly SalatOp[]
+): SalatLog | undefined {
+  if (server) return applySalatOps(server, ops);
+  const mine = ops.some((o) => o.kind !== 'tahajjud' && o.body.date === date);
+  return mine ? applySalatOps(emptySalatLog(date), ops) : undefined;
 }

@@ -1,0 +1,23 @@
+# P4-13: "Count kaza debt" off then on (P4-08). Off: the kaza card says nothing is being counted; on again:
+# the card is back to counting. The setting is the server's; the screen reads it back after each change.
+# Careful: turning counting on again restarts it from today on the server. Use a test account with no debt.
+appId: com.bustandeen.app
+---
+- runFlow: _open-dev.yaml
+- tapOn:
+    id: 'salat-settings-open'
+- extendedWaitUntil:
+    visible:
+      id: 'salat-settings-counting'
+    timeout: 10000
+- tapOn:
+    id: 'salat-settings-counting'
+- assertVisible:
+    id: 'salat-settings-counting'
+    checked: false
+- tapOn:
+    id: 'salat-settings-counting'
+- assertVisible:
+    id: 'salat-settings-counting'
+    checked: true
+- back
