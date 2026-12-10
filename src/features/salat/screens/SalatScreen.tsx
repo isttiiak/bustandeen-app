@@ -30,20 +30,24 @@ import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
+import { ConfirmDays } from '../components/ConfirmDays';
 import { ExcusedDayCard } from '../components/ExcusedDayCard';
 import { KazaDebtCard } from '../components/KazaDebtCard';
+import { MonthCalendar } from '../components/MonthCalendar';
 import { NaflCard } from '../components/NaflCard';
 import { PrayerCard } from '../components/PrayerCard';
 import { SalatHero, type HeroMark } from '../components/SalatHero';
 import { SalatSettingsSheet } from '../components/SalatSettingsSheet';
 import { TahajjudCard } from '../components/TahajjudCard';
+import { WeekStrip } from '../components/WeekStrip';
 import {
   useResetSalatDebt,
   useSalatDebtCounting,
   useSalatDebtEdit,
 } from '../hooks/useSalatDebtEdit';
-import { useSalatDebt } from '../hooks/useSalatReads';
+import { useSalatAnalytics, useSalatDebt } from '../hooks/useSalatReads';
 import { useSalatDayLog, useSalatWrites, useTahajjudNight } from '../hooks/useSalatWrites';
+import { countsByDate, missedDays, shiftMonth } from '../logic/calendar';
 import { planDebtEdit, readNoteSeen, showCountingNote } from '../logic/debt';
 import {
   getAutoCountDhikr,
@@ -70,7 +74,7 @@ import {
   type RakatOverrides,
 } from '../logic/nafl';
 import { salatOpenDay, salatToday } from '../logic/salatDay';
-import { firstDayOpen, isCounting } from '../logic/status';
+import { firstDayOpen, isCounting, isPastDay } from '../logic/status';
 import { tahajjudNight } from '../logic/tahajjud';
 import {
   dayClock,
@@ -148,6 +152,8 @@ export function SalatScreen() {
   const [autoCount, setAutoCountState] = useState(() => getAutoCountDhikr(prefStore));
   const [tasbihMode, setTasbihModeState] = useState<TasbihMode>(() => getTasbihMode(prefStore));
   const [naflOpen, setNaflOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [calMonth, setCalMonth] = useState(() => salatToday().slice(0, 7));
   const [overrides, setOverrides] = useState<RakatOverrides>({});
   const setSettingsOpen = (open: boolean) => {
     setSheetNotice(null);
@@ -169,6 +175,9 @@ export function SalatScreen() {
   const { ops, dropped } = useSalatWrites(writes);
   const { data: log, isLoading, isError } = useSalatDayLog(selected, writes);
   const { data: debt } = useSalatDebt();
+  // The week strip and calendar dots (web `useSalatAnalytics(7, today)`): the last 7 and 90 prayer dates.
+  const { data: week } = useSalatAnalytics(7, now);
+  const counts = useMemo(() => countsByDate(week?.calendarData), [week]);
   const setDebt = useSalatDebtEdit();
   const excuse = useRayhanahExcuse(selected);
   const clock = useMemo(() => dayClock(selected, now, place), [selected, now, place]);
@@ -190,7 +199,7 @@ export function SalatScreen() {
     }
   }, [dropped, toast, t, writes]);
 
-  const isPastDay = selected < salatOpenDay(now) && !debt?.confirmDates?.includes(selected);
+  const pastDay = isPastDay(selected, salatOpenDay(now), debt);
   const counting = isCounting(debt);
 
   const kinds = Object.fromEntries(
@@ -198,7 +207,7 @@ export function SalatScreen() {
       id,
       rowKind(log?.prayers[id], {
         isToday,
-        isPastDay,
+        isPastDay: pastDay,
         counting,
         firstDayOpen: firstDayOpen(debt, selected, id),
         timing: isToday ? prayerTiming(id, clock, now) : undefined,
@@ -248,6 +257,22 @@ export function SalatScreen() {
     setSelected(offsetDate(selected, delta));
     setExpanded(null);
   };
+  /** Opens a day from the strip, the calendar, a confirm date or a quick-mark date. */
+  const pick = (date: string) => {
+    setSelected(date);
+    setExpanded(null);
+    setCalendarOpen(false);
+  };
+  const dayName = (date: string) =>
+    date === today
+      ? t('common.today')
+      : date === yesterday
+        ? t('salatTracker.yesterday')
+        : civil(date, lang, { weekday: 'short', day: 'numeric', month: 'short' });
+  const dayNumber = (date: string) => digits(Number(date.slice(8)), lang);
+  const weekday = (date: string) => civil(date, lang, { weekday: 'narrow' });
+  // Sunday first, as the website's calendar (2026-11-29 is a Sunday).
+  const weekdays = Array.from({ length: 7 }, (_, i) => weekday(offsetDate('2026-11-29', i)));
 
   const send = (vars: UpdatePrayerVars) => {
     void writes.markPrayer(vars).catch((e: unknown) => {
@@ -483,6 +508,52 @@ export function SalatScreen() {
         />
       </Block>
 
+      {signedIn ? (
+        <ConfirmDays
+          dates={debt?.confirmDates ?? []}
+          selected={selected}
+          label={(d) => civil(d, lang, { weekday: 'long', day: 'numeric', month: 'short' })}
+          onPick={(d) => {
+            setSelected(d);
+            setExpanded(null);
+          }}
+        />
+      ) : null}
+
+      {signedIn ? (
+        <WeekStrip
+          days={week?.last7Days ?? []}
+          selected={selected}
+          today={today}
+          calendarOpen={calendarOpen}
+          weekday={weekday}
+          dayNumber={dayNumber}
+          num={(n) => digits(n, lang)}
+          monthLetter={civil(`${selected.slice(0, 7)}-15`, lang, { month: 'narrow' })}
+          dayName={dayName}
+          onPick={pick}
+          onCalendar={() => {
+            setCalMonth(selected.slice(0, 7));
+            setCalendarOpen((o) => !o);
+          }}
+        />
+      ) : null}
+      {signedIn && calendarOpen ? (
+        <MonthCalendar
+          month={calMonth}
+          title={civil(`${calMonth}-15`, lang, { month: 'long', year: 'numeric' })}
+          weekdays={weekdays}
+          counts={counts}
+          selected={selected}
+          today={today}
+          start={start}
+          dayNumber={dayNumber}
+          dayName={dayName}
+          onMonth={(d) => setCalMonth((m) => shiftMonth(m, d))}
+          onPick={pick}
+        />
+      ) : null}
+
       {signedIn ? null : (
         <Block index={1}>
           <Card className="gap-3 p-4">
@@ -611,6 +682,9 @@ export function SalatScreen() {
             countingBusy={setCounting.isPending}
             onOpenSettings={() => setSettingsOpen(true)}
             onCommit={onDebtCommit}
+            missed={missedDays(counts, salatOpenDay(now))}
+            dayLabel={dayName}
+            onPickDay={pick}
             lang={lang}
           />
         </Block>

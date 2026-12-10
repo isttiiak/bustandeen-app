@@ -1,9 +1,10 @@
 import { useOwnedQuery } from '@/lib/query';
 
-import { fetchSalatDebt, fetchSalatLog, fetchTahajjud } from '../api/salat';
+import { fetchSalatAnalytics, fetchSalatDebt, fetchSalatLog, fetchTahajjud } from '../api/salat';
+import { salatWindow } from '../logic/salatDay';
 import { emptySalatLog } from '../logic/status';
 import type { TahajjudState } from '../logic/writes';
-import type { SalatDebt, SalatLog } from '../types';
+import type { SalatAnalytics, SalatDebt, SalatLog } from '../types';
 
 // The salat reads of the tracker (web `useSalatLog`, `useSalatDebt`): a minute fresh, as on the website.
 // A guest makes no request and sees an empty day.
@@ -38,5 +39,17 @@ export function useTahajjud(night: string) {
     key: ['tahajjud', night],
     fetch: (uid) => fetchTahajjud(uid, night),
     staleTime: FRESH_MS,
+  });
+}
+
+/** Salat statistics over `days` (web `useSalatAnalytics(days, today)`): five minutes fresh, keyed by the window,
+ *  so a new prayer date or open day reads again. */
+export function useSalatAnalytics(days: number, now: Date = new Date()) {
+  const span = salatWindow(undefined, undefined, now);
+  return useOwnedQuery<SalatAnalytics>({
+    domain: SALAT,
+    key: ['analytics', days, ...span.key],
+    fetch: (uid) => fetchSalatAnalytics(uid, days),
+    staleTime: 5 * 60_000,
   });
 }

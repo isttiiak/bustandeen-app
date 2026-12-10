@@ -257,7 +257,14 @@
       "hajat": "2 rak'ahs for a need",
       "istikharah": "2 rak'ahs for guidance",
       "tarawih": "Ramadan night prayers"
-    }
+    },
+    "selectDay": "Select {{short}} ({{day}})",
+    "openCalendar": "Open month calendar",
+    "prevMonth": "Previous month",
+    "nextMonth": "Next month",
+    "kazaJumpTitle": "Quick-mark kaza",
+    "kazaJumpMore": "Show more dates ({{count}} more)",
+    "kazaJumpLess": "Show fewer dates"
   },
   "prayerTimes": {
     "fajr": "Fajr",
@@ -635,5 +642,9 @@
     "fewer": "Two rak'ahs fewer",
     "more": "Two rak'ahs more",
     "fail": "Could not save tahajjud. Please try again."
+  },
+  "confirmDays": {
+    "title": "Please check these prayers",
+    "body": "With the Hijri day, some prayers used to be kept under the date before. Each prayer now has its own date. Nothing on these dates was counted as missed. Open each one and mark what you prayed."
   }
 }
