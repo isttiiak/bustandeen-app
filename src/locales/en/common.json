@@ -195,7 +195,6 @@
     "kazaCountingLabel": "Count kaza debt",
     "kazaCountingOnHint": "A prayer not logged by the end of its day is counted as owed. You can change it in one tap.",
     "kazaCountingOffHint": "Nothing is counted for you. A prayer you do not log stays open until you mark it.",
-    "kazaPerPrayer": "Owed by prayer",
     "willSync": "Will sync",
     "guestTitle": "Sign in to keep your salat log",
     "guestBody": "Your marks are saved to your account, so they stay with you on every device.",
@@ -203,7 +202,12 @@
     "kazaAloneNote": "Kaza is made up alone, so there is no place to choose.",
     "tooEarly": "This prayer's time hasn't arrived yet.",
     "best": "best",
-    "ishaFinalWindow": "window until {{time}}"
+    "ishaFinalWindow": "window until {{time}}",
+    "kazaDebtHint": "Added automatically once a prayer's day passes without it being logged, so there is no need to tap Miss yourself. Owe some from before you started tracking, or need to correct a number? Just edit it directly below.",
+    "kazaDebtHintOff": "Only a Miss you mark yourself is added. Owe some from before you started tracking, or need to correct a number? Just edit it directly below.",
+    "kazaDebtSetCount": "Set exact count",
+    "kazaDebtOffline": "You're offline. Connect to save this count.",
+    "kazaDebtFailed": "This count couldn't be saved. Please try again."
   },
   "prayerTimes": {
     "fajr": "Fajr",

@@ -12,6 +12,7 @@ import { formatHijri } from '@/features/hijri/logic/format';
 import { useSavedPlace } from '@/features/place/store';
 import { useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useLang } from '@/features/settings/langStore';
+import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
 import { prefStore } from '@/lib/prefs';
 import { Button } from '@/ui/Button';
@@ -26,10 +27,13 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { ExcusedDayCard } from '../components/ExcusedDayCard';
+import { KazaDebtCard } from '../components/KazaDebtCard';
 import { PrayerCard } from '../components/PrayerCard';
 import { SalatHero, type HeroMark } from '../components/SalatHero';
+import { useSalatDebtEdit } from '../hooks/useSalatDebtEdit';
 import { useSalatDebt } from '../hooks/useSalatReads';
 import { useSalatDayLog, useSalatWrites } from '../hooks/useSalatWrites';
+import { planDebtEdit } from '../logic/debt';
 import { countsAsPrayed, rowKind, type RowKind } from '../logic/display';
 import { salatOpenDay, salatToday } from '../logic/salatDay';
 import { firstDayOpen, isCounting } from '../logic/status';
@@ -101,6 +105,7 @@ export function SalatScreen() {
   const place = useSavedPlace();
   const { now, selected, setSelected } = useSalatClock();
   const [expanded, setExpanded] = useState<PrayerId | null>(null);
+  const [debtOpen, setDebtOpen] = useState(false);
 
   const today = salatToday(now);
   const isToday = selected === today;
@@ -111,6 +116,7 @@ export function SalatScreen() {
   const { ops, dropped } = useSalatWrites(writes);
   const { data: log, isLoading, isError } = useSalatDayLog(selected, writes);
   const { data: debt } = useSalatDebt();
+  const setDebt = useSalatDebtEdit();
   const excuse = useRayhanahExcuse(selected);
   const clock = useMemo(() => dayClock(selected, now, place), [selected, now, place]);
 
@@ -213,6 +219,31 @@ export function SalatScreen() {
     send(plan.vars);
   };
 
+  // A count set by hand (web `commitDebtEdit`). Online only: offline it says so and nothing is kept.
+  const onDebtCommit = (id: PrayerId, raw: string) => {
+    const plan = planDebtEdit(id, debt?.owed[id] ?? 0, raw, signedIn);
+    if (plan.kind === 'none') return;
+    if (plan.kind === 'guest') return guest();
+    setDebt.mutate(
+      { prayer: plan.prayer, count: plan.count },
+      {
+        onError: (e) => {
+          const offline = e instanceof ApiError && (e.kind === 'network' || e.kind === 'timeout');
+          toast.show(
+            t(offline ? 'salatTracker.kazaDebtOffline' : 'salatTracker.kazaDebtFailed'),
+            'warning'
+          );
+        },
+      }
+    );
+  };
+  const sinceText = (date: string) =>
+    date === today
+      ? t('common.today')
+      : date === yesterday
+        ? t('salatTracker.yesterday')
+        : civil(date, lang, { day: 'numeric', month: 'short' });
+
   const waiting = (id: PrayerId) =>
     ops.some((o) => o.kind === 'prayer' && o.body.date === selected && o.body.prayer === id);
 
@@ -293,6 +324,26 @@ export function SalatScreen() {
           })}
         </Block>
       )}
+
+      {signedIn && debt ? (
+        <Block index={2}>
+          <KazaDebtCard
+            debt={debt}
+            counting={counting}
+            since={debt.since ? sinceText(debt.since) : null}
+            names={
+              Object.fromEntries(PRAYER_IDS.map((id) => [id, t(`prayerTimes.${id}`)])) as Record<
+                PrayerId,
+                string
+              >
+            }
+            expanded={debtOpen}
+            onToggle={() => setDebtOpen((v) => !v)}
+            onCommit={onDebtCommit}
+            lang={lang}
+          />
+        </Block>
+      ) : null}
     </Screen>
   );
 }
