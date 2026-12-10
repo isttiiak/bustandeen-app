@@ -146,7 +146,7 @@ export function ZikrCounterScreen() {
                 ? t('app.zikr.targetChip', { count: num(snap.target) })
                 : t('app.zikr.noTarget')
             }
-            className={`min-h-12 flex-row items-center gap-1.5 rounded-full border px-3 ${
+            className={`min-h-tap flex-row items-center gap-1.5 rounded-full border px-3 ${
               snap.targetOn ? 'border-gold bg-gold/10' : 'border-border bg-surface/50'
             }`}
           >
@@ -167,7 +167,7 @@ export function ZikrCounterScreen() {
             accessibilityRole="button"
             accessibilityLabel={`${name}, ${t('zikr.change')}`}
             accessibilityHint={t('app.zikr.listCount', { count: num(snap.list.length) })}
-            className="min-h-12 flex-row items-center gap-3 rounded-control border border-border bg-surface/50 px-4 py-2"
+            className="min-h-tap flex-row items-center gap-3 rounded-control border border-border bg-surface/50 px-4 py-2"
             testID="zikr-picker"
           >
             <View className="flex-1">
@@ -300,7 +300,7 @@ function BottomAction({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      className={`min-h-12 flex-row items-center gap-2 rounded-full bg-surface/60 px-4 ${
+      className={`min-h-tap flex-row items-center gap-2 rounded-full bg-surface/60 px-4 ${
         end ? 'flex-row-reverse' : ''
       }`}
     >

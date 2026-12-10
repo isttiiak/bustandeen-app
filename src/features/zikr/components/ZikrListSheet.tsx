@@ -92,7 +92,7 @@ export function ZikrListSheet({
             return (
               <View
                 key={type}
-                className="min-h-12 flex-row items-center gap-3 rounded-control border border-border bg-surface/50 p-3"
+                className="min-h-tap flex-row items-center gap-3 rounded-control border border-border bg-surface/50 p-3"
               >
                 <View className="flex-1">
                   <Text weight="semibold">{name}</Text>
@@ -110,7 +110,7 @@ export function ZikrListSheet({
                     onPress={() => setConfirm(type)}
                     accessibilityRole="button"
                     accessibilityLabel={t('zikr.removeAriaLabel', { name })}
-                    className="min-h-12 min-w-12 items-center justify-center rounded-full border border-danger/40 bg-danger/10 px-3"
+                    className="min-h-tap min-w-tap items-center justify-center rounded-full border border-danger/40 bg-danger/10 px-3"
                   >
                     <Text variant="small" tone="danger" weight="bold" tight>
                       {t('zikr.removeBtn')}
@@ -131,7 +131,7 @@ export function ZikrListSheet({
               accessibilityRole="radio"
               accessibilityState={{ selected: isSelected, checked: isSelected }}
               accessibilityLabel={`${name}, ${today}`}
-              className={`min-h-12 flex-row items-center gap-3 rounded-control border p-3 ${
+              className={`min-h-tap flex-row items-center gap-3 rounded-control border p-3 ${
                 isSelected ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'
               }`}
               testID={`zikr-option-${type}`}

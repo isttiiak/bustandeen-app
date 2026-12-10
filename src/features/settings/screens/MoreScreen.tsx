@@ -175,7 +175,7 @@ export function MoreScreen() {
       />
 
       <SectionTitle icon="info">{t('settings.accessibilitySection')}</SectionTitle>
-      <View className="min-h-12 flex-row items-center gap-3 rounded-control border border-border bg-surface/50 p-3">
+      <View className="min-h-tap flex-row items-center gap-3 rounded-control border border-border bg-surface/50 p-3">
         <View className="flex-1">
           <Text weight="semibold">{t('settings.vibration')}</Text>
           <Text variant="small" tone="muted">
@@ -246,7 +246,7 @@ function ValueRow({
       accessibilityLabel={`${title}: ${value}`}
       accessibilityHint={detail}
       testID={testID}
-      className="min-h-12 flex-row items-center gap-3 rounded-control border border-border bg-surface/50 p-3"
+      className="min-h-tap flex-row items-center gap-3 rounded-control border border-border bg-surface/50 p-3"
     >
       <View className="flex-1">
         <Text weight="semibold">{title}</Text>

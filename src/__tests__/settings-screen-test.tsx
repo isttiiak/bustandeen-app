@@ -45,10 +45,10 @@ describe('Settings', () => {
   it('turns every haptic off and on, saved under the web key', async () => {
     await renderSettings();
     const toggle = screen.getByRole('switch', { name: 'Vibration feedback' });
-    await fireEvent(toggle, 'valueChange', false);
+    await fireEvent.press(toggle);
     expect(hapticsEnabled()).toBe(false);
     expect(kv.getString(PREF_KEYS.vibration)).toBe('0');
-    await fireEvent(toggle, 'valueChange', true);
+    await fireEvent.press(toggle);
     expect(hapticsEnabled()).toBe(true);
     expect(kv.getString(PREF_KEYS.vibration)).toBe('1');
   });

@@ -69,7 +69,7 @@ export function PrayerRow({
           accessibilityState={{ checked: done }}
           accessibilityLabel={`${name}: ${done ? doneLabel : ''}`.trim()}
           accessibilityHint={actionLabel}
-          className="h-12 w-12 items-center justify-center"
+          className="h-tap w-tap items-center justify-center"
         >
           <Animated.View
             style={check}
@@ -79,7 +79,7 @@ export function PrayerRow({
           </Animated.View>
         </PressableScale>
       ) : (
-        <View className="h-12 w-12 items-center justify-center">
+        <View className="h-tap w-tap items-center justify-center">
           <Icon name="sun" size={20} color="gold" />
         </View>
       )}

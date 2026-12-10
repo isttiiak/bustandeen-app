@@ -21,7 +21,7 @@ export function Sources({ open, onToggle }: { open: boolean; onToggle: () => voi
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={t('prayerTimes.sourcesTitle')}
-        className="min-h-12 flex-row items-center gap-2 p-4"
+        className="min-h-tap flex-row items-center gap-2 p-4"
         testID="prayer-sources-toggle"
       >
         <Icon name="info" size={16} color="gold" />
@@ -49,7 +49,7 @@ export function Sources({ open, onToggle }: { open: boolean; onToggle: () => voi
                   onPress={() => void Linking.openURL(r.url)}
                   accessibilityRole="link"
                   accessibilityLabel={`${translateReference(r.cite, lang)}, ${r.url.replace('https://', '')}`}
-                  className="min-h-12 justify-center"
+                  className="min-h-tap justify-center"
                 >
                   <Text variant="caption" tone="muted">
                     {`${translateReference(r.cite, lang)} · `}

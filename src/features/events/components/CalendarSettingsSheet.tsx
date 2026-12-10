@@ -201,7 +201,7 @@ export function CalendarSettingsSheet({
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: on }}
                   accessibilityLabel={weekdayName(w, lang, 'long')}
-                  className={`min-h-12 min-w-[72px] items-center justify-center rounded-control border px-2 ${
+                  className={`min-h-tap min-w-[72px] items-center justify-center rounded-control border px-2 ${
                     on ? 'border-warm bg-warm/20' : 'border-border bg-surface/50'
                   }`}
                 >

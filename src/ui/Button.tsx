@@ -59,7 +59,7 @@ export function Button({
         accessibilityHint={accessibilityHint}
         accessibilityState={{ busy: !!loading }}
         testID={testID}
-        className={`min-h-12 flex-row items-center justify-center gap-2 rounded-control px-4 ${surface[variant]} ${disabled ? 'opacity-50' : ''}`}
+        className={`min-h-tap flex-row items-center justify-center gap-2 rounded-control px-4 ${surface[variant]} ${disabled ? 'opacity-50' : ''}`}
       >
         {loading ? (
           <ActivityIndicator color={theme.color(variant === 'primary' ? 'on-color' : 'ink')} />
@@ -92,7 +92,7 @@ export function IconButton({ icon, label, onPress, disabled, testID }: IconButto
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
-      className={`h-12 w-12 items-center justify-center rounded-full bg-surface/60 ${disabled ? 'opacity-50' : ''}`}
+      className={`h-tap w-tap items-center justify-center rounded-full bg-surface/60 ${disabled ? 'opacity-50' : ''}`}
     >
       <Icon name={icon} size={22} />
     </PressableScale>

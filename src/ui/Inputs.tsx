@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { I18nManager, Switch as RNSwitch, useWindowDimensions, View } from 'react-native';
+import {
+  I18nManager,
+  Pressable,
+  Switch as RNSwitch,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
 import { useTheme } from '@/theme/ThemeProvider';
@@ -33,7 +39,7 @@ export function Option({
       accessibilityState={{ selected, checked: selected }}
       accessibilityLabel={description ? `${label}, ${description}` : label}
       testID={testID}
-      className={`min-h-12 justify-center rounded-control border p-3 ${
+      className={`min-h-tap justify-center rounded-control border p-3 ${
         selected ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'
       }`}
     >
@@ -77,7 +83,8 @@ export function Chip({
   return (
     <PressableScale
       haptic="select"
-      hitSlop={8}
+      // The pill is about 30 dp tall; 10 dp above and below makes the touch area 48 dp.
+      hitSlop={10}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -133,7 +140,7 @@ export function Segmented<T extends string>({
       accessibilityRole="radiogroup"
       testID={testID}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      className={`min-h-12 rounded-control border border-border bg-surface/50 p-1 ${stacked ? 'gap-1' : 'flex-row'}`}
+      className={`rounded-control border border-border bg-surface/50 p-1 ${stacked ? 'gap-1' : 'flex-row'}`}
     >
       {segment > 0 && !stacked ? (
         <Animated.View
@@ -158,7 +165,7 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected: on, checked: on }}
             accessibilityLabel={o.label}
             containerClassName={stacked ? undefined : 'flex-1'}
-            className={`min-h-10 items-center justify-center rounded-control px-1 ${stacked ? (on ? 'bg-emerald-dim' : '') : 'flex-1'}`}
+            className={`min-h-tap items-center justify-center rounded-control px-1 ${stacked ? (on ? 'bg-emerald-dim' : '') : 'flex-1'}`}
           >
             <Text
               tight
@@ -190,19 +197,32 @@ export function Switch({
   testID?: string;
 }) {
   const theme = useTheme();
+  // The bare Android switch is about 47x27 dp and ignores size styles, so a 48 dp box owns the tap
+  // and the screen-reader role (doc 06 section 4); the native switch inside only draws the state.
   return (
-    <RNSwitch
-      value={value}
-      onValueChange={(v) => {
+    <Pressable
+      onPress={() => {
         haptic('select');
-        onValueChange(v);
+        onValueChange(!value);
       }}
-      accessibilityLabel={label}
       accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      accessibilityLabel={label}
       testID={testID}
-      trackColor={{ false: theme.color('border'), true: theme.color('emerald-dim') }}
-      thumbColor={theme.color('on-color')}
-      ios_backgroundColor={theme.color('border')}
-    />
+      className="min-h-tap min-w-tap items-center justify-center"
+    >
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <RNSwitch
+          value={value}
+          trackColor={{ false: theme.color('border'), true: theme.color('emerald-dim') }}
+          thumbColor={theme.color('on-color')}
+          ios_backgroundColor={theme.color('border')}
+        />
+      </View>
+    </Pressable>
   );
 }

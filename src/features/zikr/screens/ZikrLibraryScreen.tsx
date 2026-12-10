@@ -128,7 +128,7 @@ export function ZikrLibraryScreen() {
                 </Text>
                 {added ? (
                   <View
-                    className="min-h-12 flex-row items-center gap-1.5 px-2"
+                    className="min-h-tap flex-row items-center gap-1.5 px-2"
                     accessible
                     accessibilityLabel={`${name}: ${t('zikrLibrary.inList')}`}
                   >
@@ -143,7 +143,7 @@ export function ZikrLibraryScreen() {
                     onPress={() => add(item)}
                     accessibilityRole="button"
                     accessibilityLabel={`${t('zikrLibrary.addToList')}: ${name}`}
-                    className="min-h-12 flex-row items-center gap-1.5 rounded-full bg-emerald-dim px-4"
+                    className="min-h-tap flex-row items-center gap-1.5 rounded-full bg-emerald-dim px-4"
                     testID={`library-add-${item.name}`}
                   >
                     <Icon name="plus" size={18} color="on-color" />

@@ -51,6 +51,9 @@ module.exports = {
         bangla: ['Hind Siliguri'],
       },
       borderRadius: { card: '20px', control: '12px' },
+      // NativeWind's rem is 14, so `h-12` is 42 dp, not 48. Tap targets use `tap` (48 dp, doc 06
+      // section 4): `min-h-tap`, `h-tap w-tap`, `min-w-tap`. A test rejects `h-12`/`min-h-12`.
+      spacing: { tap: '48px' },
     },
   },
 };
