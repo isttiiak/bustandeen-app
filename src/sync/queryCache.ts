@@ -8,6 +8,7 @@ import {
 import { AppState } from 'react-native';
 
 import { openSqlRunner } from '@/db/runner';
+import { forgetAccountPrefs } from '@/lib/prefs';
 import type { AuthSnapshot } from '@/features/auth/store';
 import {
   KEEP_MS,
@@ -139,7 +140,10 @@ export function bindQueryCache({
     cancelSave = null;
     // Leaving an account: nothing of it stays, in memory or on the phone.
     client.clear();
-    if (prev) persister.forget(prev);
+    if (prev) {
+      persister.forget(prev);
+      forgetAccountPrefs(prev);
+    }
     setCacheOwner(next);
     if (next) persister.restore(next);
   };

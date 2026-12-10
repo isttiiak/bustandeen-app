@@ -8,6 +8,7 @@ import { emptySalatLog } from '@/features/salat/logic/status';
 import {
   applySalatOps,
   applyTahajjudOps,
+  dayAsShown,
   NAFL_PATH,
   TAHAJJUD_PATH,
   PRAYER_PATH,
@@ -447,6 +448,13 @@ describe("the optimistic entry (the web's onMutate)", () => {
       tasbeeh: false,
       ayatulKursi: false,
     });
+  });
+
+  it('with no server copy (offline after a restart), queued marks still show over an empty day', () => {
+    const ops: SalatOp[] = [{ id: '1', kind: 'prayer', body: body({ status: 'completed' }) }];
+    expect(dayAsShown(undefined, DAY, ops)?.prayers.fajr.status).toBe('completed');
+    expect(dayAsShown(undefined, '2026-02-28', ops)).toBeUndefined();
+    expect(dayAsShown(undefined, DAY, [])).toBeUndefined();
   });
 
   it('lays ops over the right day only, oldest first, and leaves the rest of the log alone', () => {

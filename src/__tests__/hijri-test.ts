@@ -116,3 +116,31 @@ describe('formatHijri', () => {
     expect(formatHijri({ year: 0, month: 0, day: 0 }, 'en')).toBeNull();
   });
 });
+
+describe("the Salat hero's Hijri date (P4-13, web getHijriDate)", () => {
+  const { hijriOfDay } = jest.requireActual<typeof import('@/features/hijri/logic/inputs')>(
+    '@/features/hijri/logic/inputs'
+  );
+  const mem = (init: Record<string, string>): PrefStore => {
+    const d = { ...init };
+    return {
+      getString: (k) => d[k],
+      setString: (k, v) => {
+        d[k] = v;
+      },
+      remove: (k) => {
+        delete d[k];
+      },
+    };
+  };
+
+  it("follows the person's own offset, not plain Umm al-Qura", () => {
+    const plain = hijriOfDay('2026-12-11', mem({}));
+    const minus = hijriOfDay(
+      '2026-12-11',
+      mem({ [PREF_KEYS.hijriOffset]: '-1', [PREF_KEYS.hijriManual]: '1' })
+    );
+    const plainDay = plain.day;
+    expect(minus.day === plainDay - 1 || (plainDay === 1 && minus.day >= 29)).toBe(true);
+  });
+});

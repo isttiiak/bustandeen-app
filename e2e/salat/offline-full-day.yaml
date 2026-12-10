@@ -1,0 +1,94 @@
+# P4-13 / doc 09 journey 3: log a whole past day offline, kill the app, reconnect: the five marks reach the
+# server once each and read back as Done from a fresh fetch. Needs a signed-in test account and the day before
+# yesterday left unmarked (run `e2e/salat/run.sh`, which resets nothing on the server: pick an unmarked day).
+appId: com.bustandeen.app
+---
+- runFlow: _open-dev.yaml
+- tapOn: 'Previous day'
+- tapOn: 'Previous day'
+- setAirplaneMode: enabled
+- scrollUntilVisible:
+    element:
+      id: 'mark-fajr-completed'
+    direction: DOWN
+- runFlow:
+    when:
+      notVisible:
+        id: 'mark-fajr-completed'
+        checked: true
+    commands:
+      - tapOn:
+          id: 'mark-fajr-completed'
+- scrollUntilVisible:
+    element:
+      id: 'mark-dhuhr-completed'
+    direction: DOWN
+- runFlow:
+    when:
+      notVisible:
+        id: 'mark-dhuhr-completed'
+        checked: true
+    commands:
+      - tapOn:
+          id: 'mark-dhuhr-completed'
+- scrollUntilVisible:
+    element:
+      id: 'mark-asr-completed'
+    direction: DOWN
+- runFlow:
+    when:
+      notVisible:
+        id: 'mark-asr-completed'
+        checked: true
+    commands:
+      - tapOn:
+          id: 'mark-asr-completed'
+- scrollUntilVisible:
+    element:
+      id: 'mark-maghrib-completed'
+    direction: DOWN
+- runFlow:
+    when:
+      notVisible:
+        id: 'mark-maghrib-completed'
+        checked: true
+    commands:
+      - tapOn:
+          id: 'mark-maghrib-completed'
+- scrollUntilVisible:
+    element:
+      id: 'mark-isha-completed'
+    direction: DOWN
+- runFlow:
+    when:
+      notVisible:
+        id: 'mark-isha-completed'
+        checked: true
+    commands:
+      - tapOn:
+          id: 'mark-isha-completed'
+- scrollUntilVisible:
+    element: 'All five prayers done, MashaAllah'
+    direction: UP
+# Kill with the five writes still queued.
+- stopApp
+- runFlow: _open-dev.yaml
+- tapOn: 'Previous day'
+- tapOn: 'Previous day'
+- scrollUntilVisible:
+    element: 'All five prayers done, MashaAllah'
+    direction: UP
+- setAirplaneMode: disabled
+# The outbox sends on reconnect: the "Will sync" tags go once the server has each mark (run.sh also counts five
+# `PATCH /salat/prayer` 200s in the Metro log, one per prayer).
+- extendedWaitUntil:
+    notVisible: 'Will sync'
+    timeout: 60000
+# Reopen: the day is read again from the server and still reads five Done.
+- stopApp
+- runFlow: _open-dev.yaml
+- tapOn: 'Previous day'
+- tapOn: 'Previous day'
+- extendedWaitUntil:
+    visible: 'All five prayers done, MashaAllah'
+    timeout: 20000

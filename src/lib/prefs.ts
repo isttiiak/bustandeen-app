@@ -92,3 +92,25 @@ export const prefStore: PrefStore = {
     }
   },
 };
+
+/** Leaving an account on this phone (sign-out or switch, doc 04: nothing of it stays): its saved profile and its
+ *  uid in the one-time note list go. Other accounts' entries and device-wide prefs stay. */
+export function forgetAccountPrefs(uid: string, store: PrefStore = prefStore): void {
+  const profile = store.getString(PREF_KEYS.profile);
+  try {
+    if (profile && (JSON.parse(profile) as { uid?: unknown }).uid === uid)
+      store.remove(PREF_KEYS.profile);
+  } catch {
+    store.remove(PREF_KEYS.profile);
+  }
+  const seenRaw = store.getString(PREF_KEYS.kazaNoteSeen);
+  if (!seenRaw) return;
+  try {
+    const seen: unknown = JSON.parse(seenRaw);
+    const rest = Array.isArray(seen) ? seen.filter((x) => typeof x === 'string' && x !== uid) : [];
+    if (rest.length) store.setString(PREF_KEYS.kazaNoteSeen, JSON.stringify(rest));
+    else store.remove(PREF_KEYS.kazaNoteSeen);
+  } catch {
+    store.remove(PREF_KEYS.kazaNoteSeen);
+  }
+}

@@ -73,6 +73,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, icons }: Ta
               containerClassName="flex-1"
               className="min-h-14 items-center justify-center gap-0.5"
               accessibilityRole="tab"
+              testID={`tab-${route.name}`}
               accessibilityState={{ selected: focused }}
               accessibilityLabel={descriptors[route.key]?.options.tabBarAccessibilityLabel ?? label}
               onPress={() => {
