@@ -43,3 +43,32 @@ export async function setSalatDebt(
   const { ok: _ok, ...debt } = res;
   return debt;
 }
+
+/** "Count kaza debt" on or off (`PUT /api/salat/debt/counting`, WEB-04), sent with the sweep's day like every
+ *  salat read. Online only. Answers the debt with the new `counting`. */
+export async function setSalatDebtCounting(
+  uid: string,
+  on: boolean,
+  now = new Date()
+): Promise<SalatDebt> {
+  const res = await api.request<SalatDebt & { ok?: boolean }>('/salat/debt/counting', {
+    method: 'PUT',
+    query: salatDayQuery(now),
+    body: { on },
+    asUid: uid,
+  });
+  const { ok: _ok, ...debt } = res;
+  return debt;
+}
+
+/** Sets every count to 0 and starts counting from `today` (`POST /api/salat/debt/reset`). Online only, never
+ *  queued: a reset replayed later would wipe what was counted since. Answers the new debt. */
+export async function resetSalatDebt(uid: string, today: string): Promise<SalatDebt> {
+  const res = await api.request<SalatDebt & { ok?: boolean }>('/salat/debt/reset', {
+    method: 'POST',
+    body: { today },
+    asUid: uid,
+  });
+  const { ok: _ok, ...debt } = res;
+  return debt;
+}

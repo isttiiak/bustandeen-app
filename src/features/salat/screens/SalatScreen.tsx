@@ -14,8 +14,9 @@ import { useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
-import { prefStore } from '@/lib/prefs';
-import { Button } from '@/ui/Button';
+import { PREF_KEYS, prefStore } from '@/lib/prefs';
+import { useCacheOwner } from '@/lib/query';
+import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Skeleton } from '@/ui/Feedback';
 import { haptic } from '@/ui/haptics';
@@ -30,10 +31,15 @@ import { ExcusedDayCard } from '../components/ExcusedDayCard';
 import { KazaDebtCard } from '../components/KazaDebtCard';
 import { PrayerCard } from '../components/PrayerCard';
 import { SalatHero, type HeroMark } from '../components/SalatHero';
-import { useSalatDebtEdit } from '../hooks/useSalatDebtEdit';
+import { SalatSettingsSheet } from '../components/SalatSettingsSheet';
+import {
+  useResetSalatDebt,
+  useSalatDebtCounting,
+  useSalatDebtEdit,
+} from '../hooks/useSalatDebtEdit';
 import { useSalatDebt } from '../hooks/useSalatReads';
 import { useSalatDayLog, useSalatWrites } from '../hooks/useSalatWrites';
-import { planDebtEdit } from '../logic/debt';
+import { planDebtEdit, readNoteSeen, showCountingNote } from '../logic/debt';
 import { countsAsPrayed, rowKind, type RowKind } from '../logic/display';
 import { salatOpenDay, salatToday } from '../logic/salatDay';
 import { firstDayOpen, isCounting } from '../logic/status';
@@ -106,6 +112,18 @@ export function SalatScreen() {
   const { now, selected, setSelected } = useSalatClock();
   const [expanded, setExpanded] = useState<PrayerId | null>(null);
   const [debtOpen, setDebtOpen] = useState(false);
+  const [settingsOpen, setSettingsOpenState] = useState(false);
+  const [sheetNotice, setSheetNotice] = useState<string | null>(null);
+  const setSettingsOpen = (open: boolean) => {
+    setSheetNotice(null);
+    setSettingsOpenState(open);
+  };
+  const owner = useCacheOwner();
+  const setCounting = useSalatDebtCounting();
+  const resetDebt = useResetSalatDebt();
+  const [noteSeen, setNoteSeen] = useState(() =>
+    readNoteSeen(prefStore.getString(PREF_KEYS.kazaNoteSeen))
+  );
 
   const today = salatToday(now);
   const isToday = selected === today;
@@ -227,29 +245,80 @@ export function SalatScreen() {
     setDebt.mutate(
       { prayer: plan.prayer, count: plan.count },
       {
-        onError: (e) => {
-          const offline = e instanceof ApiError && (e.kind === 'network' || e.kind === 'timeout');
+        onError: (e) =>
           toast.show(
-            t(offline ? 'salatTracker.kazaDebtOffline' : 'salatTracker.kazaDebtFailed'),
+            t(isOffline(e) ? 'salatTracker.kazaDebtOffline' : 'salatTracker.kazaDebtFailed'),
             'warning'
-          );
-        },
+          ),
       }
     );
   };
+  const isOffline = (e: unknown) =>
+    e instanceof ApiError && (e.kind === 'network' || e.kind === 'timeout');
+  // "Count kaza debt" and the reset are online only (web): offline they say so and change nothing.
+  // A failure is shown in the sheet when it is open (a toast is drawn under it) and as a toast otherwise.
+  const failed = (message: string) => {
+    if (settingsOpen) setSheetNotice(message);
+    else toast.show(message, 'warning');
+  };
+  const onCounting = (on: boolean) => {
+    setSheetNotice(null);
+    setCounting.mutate(on, {
+      onError: (e) =>
+        failed(t(isOffline(e) ? 'salatTracker.needsConnection' : 'salatTracker.kazaCountingFail')),
+    });
+  };
+  const onReset = () => {
+    setSheetNotice(null);
+    resetDebt.mutate(undefined, {
+      onSuccess: () => {
+        setSettingsOpen(false);
+        toast.show(t('salatTracker.kazaDebtResetDone'), 'success');
+      },
+      onError: (e) =>
+        failed(t(isOffline(e) ? 'salatTracker.needsConnection' : 'salatTracker.kazaDebtResetFail')),
+    });
+  };
+  const closeNote = () => {
+    if (!owner) return;
+    const next = [...noteSeen, owner];
+    setNoteSeen(next);
+    prefStore.setString(PREF_KEYS.kazaNoteSeen, JSON.stringify(next));
+  };
+  const noteShown =
+    !!debt &&
+    showCountingNote({
+      signedIn,
+      counting,
+      since: debt.since,
+      today,
+      seen: !!owner && noteSeen.includes(owner),
+    });
   const sinceText = (date: string) =>
     date === today
       ? t('common.today')
       : date === yesterday
         ? t('salatTracker.yesterday')
-        : civil(date, lang, { day: 'numeric', month: 'short' });
+        : civil(date, lang, { weekday: 'short', day: 'numeric', month: 'short' });
 
   const waiting = (id: PrayerId) =>
     ops.some((o) => o.kind === 'prayer' && o.body.date === selected && o.body.prayer === id);
 
   return (
     <Screen scroll edges={EDGES}>
-      <Text variant="h1">{t('app.tabSalat')}</Text>
+      <View className="flex-row items-center gap-3">
+        <Text variant="h1" className="flex-1">
+          {t('app.tabSalat')}
+        </Text>
+        {signedIn ? (
+          <IconButton
+            icon="sliders"
+            label={t('salatSettings.title')}
+            onPress={() => setSettingsOpen(true)}
+            testID="salat-settings-open"
+          />
+        ) : null}
+      </View>
 
       {signedIn && isError && !log ? <OfflineNote message={t('salatWrites.offline')} /> : null}
 
@@ -325,6 +394,29 @@ export function SalatScreen() {
         </Block>
       )}
 
+      {noteShown ? (
+        <Card className="gap-3 p-4" testID="kaza-counting-note">
+          <View className="flex-row items-start gap-3">
+            <Icon name="info" size={20} color="gold" />
+            <Text variant="small" className="flex-1">
+              {t('salatTracker.kazaCountingNote')}
+            </Text>
+          </View>
+          <View className="flex-row flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              label={t('salatTracker.kazaCountingNoteOpen')}
+              onPress={() => setSettingsOpen(true)}
+            />
+            <Button
+              variant="quiet"
+              label={t('salatTracker.kazaCountingNoteClose')}
+              onPress={closeNote}
+            />
+          </View>
+        </Card>
+      ) : null}
+
       {signedIn && debt ? (
         <Block index={2}>
           <KazaDebtCard
@@ -339,10 +431,27 @@ export function SalatScreen() {
             }
             expanded={debtOpen}
             onToggle={() => setDebtOpen((v) => !v)}
+            onCounting={onCounting}
+            countingBusy={setCounting.isPending}
+            onOpenSettings={() => setSettingsOpen(true)}
             onCommit={onDebtCommit}
             lang={lang}
           />
         </Block>
+      ) : null}
+
+      {signedIn ? (
+        <SalatSettingsSheet
+          visible={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          counting={counting}
+          countingBusy={setCounting.isPending}
+          onCounting={onCounting}
+          owed={debt?.totalOwed ?? 0}
+          resetBusy={resetDebt.isPending}
+          onReset={onReset}
+          notice={sheetNotice}
+        />
       ) : null}
     </Screen>
   );

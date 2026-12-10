@@ -29,6 +29,9 @@ export const PREF_KEYS = {
   /** App-only, this phone: profile fields the server sent at sign-in (`/auth/verify`), JSON `{ uid, gender }`.
    *  Gender decides Jumu'ah on a Friday and whether Rayhanah days are read (as on the website). */
   profile: 'bustandeen_app_profile',
+  /** App-only, this phone: the accounts that closed the one-time "counting can be turned off" note on the
+   *  Salat tab, JSON list of uids (P4-08). */
+  kazaNoteSeen: 'bustandeen_app_kaza_note_seen',
   /** Web key: the calendar the month grid follows, 'greg' or 'hijri'. */
   calendarGrid: 'bustandeen_calendar_grid',
   /** Web keys: the calendar's layers, week and what it shows (web `calendarPrefs.ts`). */
