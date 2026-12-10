@@ -72,3 +72,19 @@ export interface SalatDebt {
   /** "Count kaza debt" (WEB-04). Absent from an older server: on. */
   counting?: boolean;
 }
+
+/** One day's count in the analytics reply: the five that are Done, Kaza or excused. */
+export interface SalatDayCount {
+  date: string;
+  completed: number;
+  total: number;
+  /** calendarData only: a log row exists for the day. */
+  logged?: boolean;
+}
+
+/** The parts of `GET /api/salat/analytics` the tracker reads (web `SalatAnalytics`); the analytics screen (P4-12)
+ *  reads the rest. `calendarData` is the last 90 prayer dates, whatever `days` is. */
+export interface SalatAnalytics {
+  last7Days: SalatDayCount[];
+  calendarData: SalatDayCount[];
+}

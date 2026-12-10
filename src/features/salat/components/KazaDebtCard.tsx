@@ -12,11 +12,12 @@ import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { chipsShown } from '../logic/calendar';
 import { PRAYER_IDS, type PrayerId, type SalatDebt } from '../types';
 
 /**
- * The kaza debt (the website's SalatKazaDebtCard): how many prayers are owed and since when, and each
- * prayer's count, which the person can set exactly. The quick-mark dates need the calendar (P4-11).
+ * The kaza debt (the website's SalatKazaDebtCard): how many prayers are owed and since when, each prayer's
+ * count, which the person can set exactly, and the past days with a gap to open and mark kaza (quick-mark).
  */
 export function KazaDebtCard({
   debt,
@@ -29,6 +30,9 @@ export function KazaDebtCard({
   countingBusy = false,
   onOpenSettings,
   onCommit,
+  missed = [],
+  dayLabel,
+  onPickDay,
   lang,
 }: {
   debt: SalatDebt;
@@ -46,6 +50,11 @@ export function KazaDebtCard({
   onOpenSettings?: () => void;
   /** A count field lost focus with this text (web `commitDebtEdit`). */
   onCommit: (prayer: PrayerId, raw: string) => void;
+  /** Past days with a prayer not prayed, newest first (web `MissedDayChips`, from the 90-day calendar). */
+  missed?: readonly string[];
+  /** "Today", "Yesterday" or "Wed 25 Nov". */
+  dayLabel?: (date: string) => string;
+  onPickDay?: (date: string) => void;
   lang: Lang;
 }) {
   const { t } = useTranslation();
@@ -67,6 +76,8 @@ export function KazaDebtCard({
     onCommit(id, raw);
   };
   const reduce = useReduceMotion();
+  const [moreDates, setMoreDates] = useState(false);
+  const chips = chipsShown(missed.length, moreDates);
   const owed = debt.totalOwed > 0;
   const summary = [
     owed
@@ -166,6 +177,45 @@ export function KazaDebtCard({
               );
             })}
           </View>
+          {missed.length > 0 && onPickDay && dayLabel ? (
+            <View className="gap-2 border-t border-border/60 pt-2.5" testID="kaza-jump">
+              <Text variant="caption" weight="semibold" tone="muted">
+                {t('salatTracker.kazaJumpTitle')}
+              </Text>
+              <View className="flex-row flex-wrap gap-1.5">
+                {missed.slice(0, chips.visible).map((d) => (
+                  <PressableScale
+                    key={d}
+                    haptic="select"
+                    onPress={() => onPickDay(d)}
+                    accessibilityRole="button"
+                    className="min-h-[48px] justify-center rounded-control border border-gold/25 bg-deep px-3"
+                    testID={`kaza-jump-${d}`}
+                  >
+                    <Text variant="caption" weight="semibold" tone="gold">
+                      {dayLabel(d)}
+                    </Text>
+                  </PressableScale>
+                ))}
+              </View>
+              {chips.hasMore ? (
+                <PressableScale
+                  onPress={() => setMoreDates((v) => !v)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: moreDates }}
+                  className="min-h-[48px] justify-center self-start"
+                >
+                  <Text variant="caption" tone="muted" className="underline">
+                    {moreDates
+                      ? t('salatTracker.kazaJumpLess')
+                      : t('salatTracker.kazaJumpMore', {
+                          count: digits(missed.length - chips.visible, lang),
+                        })}
+                  </Text>
+                </PressableScale>
+              ) : null}
+            </View>
+          ) : null}
           {owed && onOpenSettings ? (
             <View className="border-t border-border/60 pt-1">
               <PressableScale

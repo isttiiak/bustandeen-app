@@ -1,0 +1,131 @@
+import { getUserTimezoneOffset, loadZoneLookup, setDayStartModeLocal } from '@bustandeen/core';
+
+import { clearPlace, savePlace } from '@/features/place/store';
+import { fetchSalatAnalytics } from '@/features/salat/api/salat';
+import {
+  canOpenDay,
+  chipsShown,
+  countsByDate,
+  dayDot,
+  missedDays,
+  monthCells,
+  shiftMonth,
+} from '@/features/salat/logic/calendar';
+import { rowKind } from '@/features/salat/logic/display';
+import { isPastDay } from '@/features/salat/logic/status';
+import { api } from '@/lib/api';
+
+// P4-11: the week strip, month calendar, quick-mark dates and confirm days (web `SalatWeekStrip`,
+// `SalatMonthCalendar`, `MissedDayChips`, `SalatConfirmDays`, `useSalatTrackerState` `readsMissed`, v5.203.1).
+
+jest.mock('@/lib/api', () => ({ api: { request: jest.fn() } }));
+const request = api.request as jest.Mock;
+
+const DHAKA = { latitude: 23.8103, longitude: 90.4125, name: 'Dhaka, Bangladesh' };
+const dhakaAt = (h: number, m = 0) => new Date(Date.UTC(2026, 11, 21, h - 6, m));
+
+beforeEach(async () => {
+  request.mockReset();
+  setDayStartModeLocal('fajr');
+  savePlace(DHAKA);
+  await loadZoneLookup();
+});
+afterAll(() => clearPlace());
+
+describe('the analytics read', () => {
+  it('sends days, the salat window of send time and the place offset', async () => {
+    request.mockResolvedValue({ ok: true, last7Days: [], calendarData: [] });
+    await fetchSalatAnalytics('A', 7, dhakaAt(16));
+    expect(request).toHaveBeenCalledWith('/salat/analytics', {
+      query: {
+        days: '7',
+        today: '2026-12-21',
+        begun: '3',
+        timezoneOffset: String(getUserTimezoneOffset()),
+      },
+      asUid: 'A',
+    });
+  });
+
+  it('before Fajr the window still ends on last evening, and that day is not yet over', async () => {
+    request.mockResolvedValue({ last7Days: [], calendarData: [] });
+    await fetchSalatAnalytics('A', 7, dhakaAt(3));
+    const query = (request.mock.calls[0] as [string, { query: Record<string, string> }])[1].query;
+    expect(query).toMatchObject({ days: '7', today: '2026-12-20' });
+  });
+});
+
+describe('dots and the month grid', () => {
+  it('the dot follows the web: 5, 3 or more, 1 or more, none', () => {
+    expect([5, 4, 3, 2, 1, 0].map(dayDot)).toEqual([
+      'data-good',
+      'data-mid',
+      'data-mid',
+      'data-low',
+      'data-low',
+      'data-none',
+    ]);
+  });
+
+  it('a month starts on its weekday, Sunday first, and has its days', () => {
+    const dec = monthCells('2026-12'); // 1 December 2026 is a Tuesday
+    expect(dec.slice(0, 3)).toEqual([null, null, '2026-12-01']);
+    expect(dec.filter(Boolean)).toHaveLength(31);
+    expect(monthCells('2026-02').filter(Boolean)).toHaveLength(28);
+    expect(monthCells('2026-11')[0]).toBe('2026-11-01'); // a Sunday
+  });
+
+  it('months move across a year', () => {
+    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
+    expect(shiftMonth('2026-12', 1)).toBe('2027-01');
+  });
+
+  it('no day after today or before the salat start opens', () => {
+    expect(canOpenDay('2026-12-21', '2026-12-21', null)).toBe(true);
+    expect(canOpenDay('2026-12-22', '2026-12-21', null)).toBe(false);
+    expect(canOpenDay('2026-12-01', '2026-12-21', '2026-12-05')).toBe(false);
+    expect(canOpenDay('2026-12-05', '2026-12-21', '2026-12-05')).toBe(true);
+  });
+});
+
+describe('quick-mark kaza dates', () => {
+  const counts = countsByDate([
+    { date: '2026-12-17', completed: 5, total: 5 },
+    { date: '2026-12-18', completed: 2, total: 5 },
+    { date: '2026-12-19', completed: 0, total: 5 },
+    { date: '2026-12-20', completed: 4, total: 5 },
+    { date: '2026-12-21', completed: 1, total: 5 },
+  ]);
+
+  it('days before the open one with a gap, newest first; an open day is never listed', () => {
+    expect(missedDays(counts, '2026-12-21')).toEqual(['2026-12-20', '2026-12-19', '2026-12-18']);
+    expect(missedDays(counts, '2026-12-20')).toEqual(['2026-12-19', '2026-12-18']);
+  });
+
+  it('one row of five, three rows when opened', () => {
+    expect(chipsShown(3, false)).toEqual({ visible: 3, hasMore: false });
+    expect(chipsShown(12, false)).toEqual({ visible: 5, hasMore: true });
+    expect(chipsShown(40, true)).toEqual({ visible: 15, hasMore: true });
+  });
+});
+
+describe('confirm days (web readsMissed)', () => {
+  const debt = { confirmDates: ['2026-12-10', '2026-12-11'] };
+  const ctx = (date: string) => ({
+    isToday: false,
+    isPastDay: isPastDay(date, '2026-12-21', debt),
+    counting: true,
+    firstDayOpen: false,
+  });
+
+  it('an unmarked prayer on a confirm date is not read as missed until it is marked', () => {
+    expect(rowKind({ status: 'pending' }, ctx('2026-12-10'))).toBe('notLogged');
+    expect(rowKind({ status: 'pending' }, ctx('2026-12-12'))).toBe('owedUnlogged');
+    expect(rowKind({ status: 'completed' }, ctx('2026-12-10'))).toBe('done');
+  });
+
+  it('a past day is one before the open day', () => {
+    expect(isPastDay('2026-12-20', '2026-12-21', undefined)).toBe(true);
+    expect(isPastDay('2026-12-21', '2026-12-21', undefined)).toBe(false);
+  });
+});

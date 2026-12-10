@@ -21,6 +21,16 @@ export function firstDayOpen(
   return first?.date === date && first.notCounted.includes(prayer);
 }
 
+/** A date whose unmarked prayers can read as owed (web `isPastDay`): before the earliest open day, and not one of
+ *  the dates the person is asked to confirm after the day-start switch (`confirmDates`). */
+export function isPastDay(
+  date: string,
+  openDay: string,
+  debt: Pick<SalatDebt, 'confirmDates'> | undefined
+): boolean {
+  return date < openDay && !debt?.confirmDates?.includes(date);
+}
+
 /** "Count kaza debt" is on unless the server says otherwise (an older server sends nothing). */
 export function isCounting(debt: Pick<SalatDebt, 'counting'> | undefined): boolean {
   return debt?.counting !== false;

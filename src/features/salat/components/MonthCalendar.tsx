@@ -1,0 +1,122 @@
+import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+
+import { IconButton } from '@/ui/Button';
+import { useReduceMotion } from '@/ui/motion';
+import { PressableScale } from '@/ui/PressableScale';
+import { Text } from '@/ui/Text';
+
+import { DOT_CLASS, canOpenDay, dayDot, monthCells } from '../logic/calendar';
+
+/**
+ * The month calendar (the website's SalatMonthCalendar): a dot per day the server counted (its last 90 prayer
+ * dates), a tap opens that day. Days after today or before the salat start cannot be opened.
+ */
+export function MonthCalendar({
+  month,
+  title,
+  weekdays,
+  counts,
+  selected,
+  today,
+  start,
+  dayNumber,
+  dayName,
+  onMonth,
+  onPick,
+}: {
+  /** YYYY-MM. */
+  month: string;
+  /** "December 2026", already formatted. */
+  title: string;
+  /** Seven narrow weekday names, Sunday first. */
+  weekdays: readonly string[];
+  counts: Map<string, number>;
+  selected: string;
+  today: string;
+  start: string | null;
+  dayNumber: (date: string) => string;
+  dayName: (date: string) => string;
+  onMonth: (delta: 1 | -1) => void;
+  onPick: (date: string) => void;
+}) {
+  const { t } = useTranslation();
+  const reduce = useReduceMotion();
+  const atLatest = month >= today.slice(0, 7);
+  return (
+    <Animated.View
+      entering={reduce ? undefined : FadeIn.duration(200)}
+      className="gap-2 rounded-card border border-border bg-deep p-3"
+      testID="month-calendar"
+    >
+      <View className="flex-row items-center justify-between">
+        <IconButton
+          icon="chevron-start"
+          label={t('salatTracker.prevMonth')}
+          onPress={() => onMonth(-1)}
+        />
+        <Text weight="bold" accessibilityRole="header">
+          {title}
+        </Text>
+        <IconButton
+          icon="chevron-end"
+          label={t('salatTracker.nextMonth')}
+          onPress={() => onMonth(1)}
+          disabled={atLatest}
+        />
+      </View>
+      <View className="flex-row">
+        {weekdays.map((w, i) => (
+          <Text
+            key={i}
+            variant="caption"
+            weight="bold"
+            tone="faint"
+            className="flex-1 text-center"
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          >
+            {w}
+          </Text>
+        ))}
+      </View>
+      <View className="flex-row flex-wrap">
+        {monthCells(month).map((date, i) => {
+          if (!date) return <View key={`b${i}`} className="w-[14.28%]" />;
+          const open = canOpenDay(date, today, start);
+          const count = counts.get(date);
+          const isSel = date === selected;
+          const isToday = date === today;
+          return (
+            <View key={date} className="w-[14.28%] p-0.5">
+              <PressableScale
+                haptic="select"
+                disabled={!open}
+                onPress={() => onPick(date)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSel, disabled: !open }}
+                accessibilityLabel={dayName(date)}
+                className={`min-h-[48px] items-center justify-center gap-0.5 rounded-control ${isSel ? 'border border-emerald/50 bg-emerald/25' : isToday ? 'border border-emerald/30' : ''} ${open ? '' : 'opacity-20'}`}
+                testID={`calendar-day-${date}`}
+              >
+                <Text
+                  variant="small"
+                  weight="bold"
+                  tone={isToday ? 'emerald' : 'muted'}
+                  tight
+                  tabular
+                >
+                  {dayNumber(date)}
+                </Text>
+                {count != null && open ? (
+                  <View className={`h-1 w-1 rounded-full ${DOT_CLASS[dayDot(count)]}`} />
+                ) : null}
+              </PressableScale>
+            </View>
+          );
+        })}
+      </View>
+    </Animated.View>
+  );
+}

@@ -1,8 +1,10 @@
+import { getUserTimezoneOffset } from '@bustandeen/core';
+
 import { api } from '@/lib/api';
 
-import { salatDayQuery } from '../logic/salatDay';
+import { salatDayQuery, salatToday, salatWindow } from '../logic/salatDay';
 import type { TahajjudState } from '../logic/writes';
-import type { PrayerId, SalatDebt, SalatLog } from '../types';
+import type { PrayerId, SalatAnalytics, SalatDebt, SalatLog } from '../types';
 
 // Salat reads. Each one runs the server's missed-prayer sweep, so each sends the day parameters of the
 // moment it is sent (`salatDayQuery`): a later day here would mark prayers missed early (doc 04 section 6).
@@ -83,4 +85,23 @@ export async function fetchTahajjud(uid: string, night: string): Promise<Tahajju
   });
   const { ok: _ok, ...state } = res;
   return state;
+}
+
+/** Salat statistics over `days` up to today (`GET /api/salat/analytics`, web `useSalatAnalytics`): the window of
+ *  the moment it is sent (`salatWindow`), and the offset of the place for the sign-up day. */
+export async function fetchSalatAnalytics(
+  uid: string,
+  days: number,
+  now = new Date()
+): Promise<SalatAnalytics> {
+  const res = await api.request<SalatAnalytics & { ok?: boolean }>('/salat/analytics', {
+    query: {
+      days: String(days),
+      ...salatWindow(salatToday(now), undefined, now).query,
+      timezoneOffset: String(getUserTimezoneOffset()),
+    },
+    asUid: uid,
+  });
+  const { ok: _ok, ...analytics } = res;
+  return analytics;
 }
