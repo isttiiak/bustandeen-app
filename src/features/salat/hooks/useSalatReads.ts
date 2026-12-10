@@ -1,7 +1,24 @@
 import { useOwnedQuery } from '@/lib/query';
 
-import { fetchSalatAnalytics, fetchSalatDebt, fetchSalatLog, fetchTahajjud } from '../api/salat';
-import { salatToday, salatWindow } from '../logic/salatDay';
+import {
+  fetchBounceBack,
+  fetchDebtHistory,
+  fetchDebtInsights,
+  fetchJourney,
+  fetchSalatAnalytics,
+  fetchSalatDebt,
+  fetchSalatLog,
+  fetchStatsResets,
+  fetchTahajjud,
+} from '../api/salat';
+import type {
+  BounceBack,
+  DebtBucket,
+  JourneyPhase,
+  KazaInsights,
+  StatsResets,
+} from '../logic/analyticsCharts';
+import { salatOpenDay, salatToday, salatWindow } from '../logic/salatDay';
 import { emptySalatLog } from '../logic/status';
 import type { TahajjudState } from '../logic/writes';
 import type { SalatAnalytics, SalatDebt, SalatLog } from '../types';
@@ -50,6 +67,57 @@ export function useSalatAnalytics(days: number, now: Date = new Date(), until?: 
     domain: SALAT,
     key: ['analytics', days, ...span.key],
     fetch: (uid) => fetchSalatAnalytics(uid, days, undefined, until),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Kaza added and paid back per bucket (web `useSalatDebtHistory(days, until)`): one minute fresh. */
+export function useDebtHistory(days: number, now: Date = new Date(), until?: string) {
+  const today = salatToday(now);
+  return useOwnedQuery<DebtBucket[]>({
+    domain: SALAT,
+    key: ['debtHistory', days, until ?? today],
+    fetch: (uid) => fetchDebtHistory(uid, days, undefined, until),
+    staleTime: 60_000,
+  });
+}
+
+/** Kaza insights from the itemized ledger (web `useSalatDebtInsights`). */
+export function useDebtInsights() {
+  return useOwnedQuery<KazaInsights>({
+    domain: SALAT,
+    key: ['debtInsights'],
+    fetch: (uid) => fetchDebtInsights(uid),
+    staleTime: 60_000,
+  });
+}
+
+/** How a missed day is followed (web `useSalatBounceBack`): finished days, half an hour fresh. */
+export function useBounceBack(now: Date = new Date()) {
+  return useOwnedQuery<BounceBack>({
+    domain: SALAT,
+    key: ['bounceBack', salatOpenDay(now)],
+    fetch: (uid) => fetchBounceBack(uid),
+    staleTime: 30 * 60_000,
+  });
+}
+
+/** Tracking phases (web `useSalatJourney(today)`): five minutes fresh. */
+export function useJourney(now: Date = new Date()) {
+  return useOwnedQuery<JourneyPhase[]>({
+    domain: SALAT,
+    key: ['journey', salatToday(now)],
+    fetch: (uid) => fetchJourney(uid),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Fresh starts and Kaza debt resets (web `useStatsResets`): five minutes fresh. */
+export function useStatsResets() {
+  return useOwnedQuery<StatsResets>({
+    domain: SALAT,
+    key: ['statsResets'],
+    fetch: (uid) => fetchStatsResets(uid),
     staleTime: 5 * 60_000,
   });
 }
