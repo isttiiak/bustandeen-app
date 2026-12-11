@@ -1,3 +1,4 @@
+import { getUserTimezoneOffset } from '@bustandeen/core';
 import * as Crypto from 'expo-crypto';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
@@ -13,11 +14,8 @@ import { zikrToday } from './logic/day';
 import { zikrStore } from './store';
 import { createZikrSyncer } from './syncer';
 
-// Connects zikr to the server.
-//
-// Development builds only (D27). `zikrToday()` is now core's counter day (P2-08, D29); turning sync on for
-// release builds is the owner's call.
-const SYNC_ENABLED = __DEV__;
+// Connects zikr to the server, in every build since P5-01 (D27's condition, core's counter day, is met:
+// `zikrToday()` is core's `getTrackingDay`, P2-08/D29; owner, 2026-12-11).
 
 /** Web `FLUSH_DELAY`. */
 const TAP_DELAY_MS = 800;
@@ -38,14 +36,17 @@ const listeners = new Set<() => void>();
 let repo: ZikrSyncRepo | null = null;
 let sync: () => Promise<void> = () => Promise.resolve();
 
-const clock = (): SyncClock => {
-  const now = new Date();
-  return {
-    now: now.getTime(),
-    today: zikrToday(now),
-    timezoneOffset: -now.getTimezoneOffset(),
-  };
-};
+/**
+ * The moment, its counter day and the offset sent with it. The offset is core's (the saved place's clock, else
+ * the phone's), as the website sends and as salat does, so a phone in another zone than its place sends the
+ * offset its day was counted in.
+ */
+export const syncClock = (now: Date = new Date()): SyncClock => ({
+  now: now.getTime(),
+  today: zikrToday(now),
+  timezoneOffset: getUserTimezoneOffset(),
+});
+const clock = (): SyncClock => syncClock();
 
 const account = syncAccount;
 
@@ -83,7 +84,6 @@ export function answerGuestOffer(add: boolean): void {
 /** Mount once at the root. */
 export function useZikrSync(): void {
   useEffect(() => {
-    if (!SYNC_ENABLED) return;
     let alive = true;
     let tapTimer: ReturnType<typeof setTimeout> | undefined;
     const stops: (() => void)[] = [];
