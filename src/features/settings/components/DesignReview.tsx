@@ -81,15 +81,6 @@ export function DesignReview() {
         value={proto.fasting ? 'on' : 'off'}
         onChange={(v: string) => setProto({ fasting: v === 'on' })}
       />
-      <SectionTitle>{t('proto.protoData')}</SectionTitle>
-      <Segmented
-        options={[
-          { value: 'active', label: t('proto.protoActive') },
-          { value: 'empty', label: t('proto.protoEmpty') },
-        ]}
-        value={proto.active ? 'active' : 'empty'}
-        onChange={(v: string) => setProto({ active: v === 'active' })}
-      />
       <Text variant="caption" tone="faint" className="text-center">
         {t('proto.prototype')}
       </Text>

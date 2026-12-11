@@ -23,7 +23,6 @@
     "allDone": "All five prayers done",
     "quickQibla": "Qibla",
     "soon": "Coming in a later phase",
-    "sampleNote": "Tracker, Quran and fasting cards show sample data for design review",
     "location": "Dhaka (sample)",
     "themeSystem": "System",
     "themeNight": "Night",
@@ -128,7 +127,15 @@
     "nextPrayerComing": "Next prayer coming up",
     "setLocationShort": "Set Location",
     "bestTimeLeftLabel": "Best time left",
-    "naflAlongside": "{{name}} time until {{time}}"
+    "naflAlongside": "{{name}} time until {{time}}",
+    "timelineTitle": "Today's prayers",
+    "timelineNow": "Now",
+    "timelineKaza": "Kaza",
+    "timelineMiss": "Miss",
+    "timelineKazaAria": "Mark {{prayer}} as Kaza",
+    "timelineMarkDone": "Mark Done",
+    "timelineOpenSalat": "Open Salat",
+    "excused": "Excused"
   },
   "salatNames": {
     "sunrise": "Sunrise",
@@ -399,9 +406,6 @@
     "rowHide": "Hide",
     "protoTime": "Pretend time of day",
     "protoFasting": "Fasting today",
-    "protoData": "Sample progress",
-    "protoActive": "Active",
-    "protoEmpty": "Empty",
     "protoLive": "Live clock",
     "protoOn": "On",
     "protoOff": "Off"
