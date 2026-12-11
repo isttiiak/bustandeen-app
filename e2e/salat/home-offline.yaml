@@ -1,0 +1,57 @@
+# P4-16: a Kaza made on Home while offline shows at once, the Salat tab agrees with "Will sync", and after the
+# network is back it reaches the server with no restart and no return to the app (the outbox retry timer).
+# Makes its own state: marks today's Fajr as Miss on the Salat tab, so Home offers a one-tap Kaza on it.
+# Fajr is over from sunrise until the next Fajr, so run outside Fajr to sunrise. Signed-in TEST account and a
+# local API only (run `e2e/salat/run.sh home-offline`, which also counts the writes that reach the server).
+appId: com.bustandeen.app
+---
+- runFlow: _open-dev.yaml
+- scrollUntilVisible:
+    element:
+      id: 'mark-fajr-missed'
+    direction: DOWN
+- runFlow:
+    when:
+      notVisible:
+        id: 'mark-fajr-missed'
+        checked: true
+    commands:
+      - tapOn:
+          id: 'mark-fajr-missed'
+- extendedWaitUntil:
+    visible:
+      id: 'mark-fajr-missed'
+      checked: true
+    timeout: 10000
+- tapOn:
+    id: 'tab-index'
+- scrollUntilVisible:
+    element:
+      id: 'timeline-kaza-fajr'
+    direction: DOWN
+- setAirplaneMode: enabled
+- tapOn:
+    id: 'timeline-kaza-fajr'
+# Shown at once: the Kaza button gives way to the Kaza tag.
+- extendedWaitUntil:
+    notVisible:
+      id: 'timeline-kaza-fajr'
+    timeout: 5000
+- tapOn:
+    id: 'tab-salat'
+- scrollUntilVisible:
+    element:
+      id: 'mark-fajr-kaza'
+    direction: DOWN
+- assertVisible:
+    id: 'mark-fajr-kaza'
+    checked: true
+- assertVisible: 'Will sync'
+- setAirplaneMode: disabled
+# No restart, no trip to the background: the retry timer sends it once its backoff (30 s, then 60 s) ends.
+- extendedWaitUntil:
+    notVisible: 'Will sync'
+    timeout: 120000
+- assertVisible:
+    id: 'mark-fajr-kaza'
+    checked: true

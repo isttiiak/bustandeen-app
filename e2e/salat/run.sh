@@ -14,7 +14,7 @@ trap restore_clock EXIT
 
 run() { maestro test "$@"; }
 
-flows=("${@:-offline-full-day counting-off-on isha-1am}")
+flows=("${@:-offline-full-day counting-off-on isha-1am home-offline}")
 for f in ${flows[@]}; do
   case "$f" in
     offline-full-day)
@@ -39,6 +39,17 @@ for f in ${flows[@]}; do
       run -e EXPECT_DATE="$expect" "$DIR/isha-1am.yaml"
       after=$(grep -c '"PATCH","path":"/salat/prayer","status":200' "$METRO_LOG" || true)
       echo "Isha writes: $((after - before))"
+      ;;
+    home-offline)
+      # Two writes reach the server: Fajr Miss (online), then the Kaza made on Home offline.
+      before=$(grep -c '"PATCH","path":"/salat/prayer","status":200' "$METRO_LOG" || true)
+      run "$DIR/home-offline.yaml"
+      # Airplane mode drops `adb reverse`; put it back for the next flow.
+      $ADB reverse tcp:8081 tcp:8081 >/dev/null
+      sleep 3
+      after=$(grep -c '"PATCH","path":"/salat/prayer","status":200' "$METRO_LOG" || true)
+      echo "salat writes on the server: $((after - before)) (expected 2)"
+      [ $((after - before)) -eq 2 ]
       ;;
     *) run "$DIR/$f.yaml" ;;
   esac
