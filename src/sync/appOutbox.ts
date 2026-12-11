@@ -57,6 +57,8 @@ export function appOutbox(): Promise<Outbox> {
       now: () => Date.now(),
       onSent: (op) => emit({ type: 'sent', op }),
       onGivenUp: (op, state) => emit({ type: 'given_up', op, state }),
+      // Every flush (a feature's write, the start, the return to the app) sets the retry timer.
+      onFlushed: () => scheduleRetry(outbox),
     });
     outbox.recover();
     return outbox;
@@ -66,6 +68,32 @@ export function appOutbox(): Promise<Outbox> {
     ready = null;
   });
   return ready;
+}
+
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let foreground = AppState.currentState === 'active';
+
+function clearRetryTimer(): void {
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+}
+
+/**
+ * While the app is open, wakes the outbox when its next backed-off write is due (30 s, 60 s, 2 min ... 15 min),
+ * so a mark made offline goes out soon after the network is back, without a network listener (P4-16).
+ */
+function scheduleRetry(outbox: Outbox): void {
+  clearRetryTimer();
+  if (!foreground) return;
+  const at = outbox.nextRetryAt();
+  if (at === null) return;
+  retryTimer = setTimeout(
+    () => {
+      retryTimer = null;
+      void flushAppOutbox();
+    },
+    Math.max(0, at - Date.now())
+  );
 }
 
 /** Sends what waits, ignoring a database that would not open (the writes stay queued for the next try). */
@@ -85,11 +113,15 @@ export function useAppOutbox(): void {
       if (syncAccount()) void flushAppOutbox();
     });
     const app = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void flushAppOutbox();
+      foreground = state === 'active';
+      // No timers in the background: the next return to the app sends what waits.
+      if (foreground) void flushAppOutbox();
+      else clearRetryTimer();
     });
     return () => {
       stopAuth();
       app.remove();
+      clearRetryTimer();
     };
   }, []);
 }
@@ -97,4 +129,6 @@ export function useAppOutbox(): void {
 /** For tests: forget the engine. */
 export function resetAppOutboxForTests(): void {
   ready = null;
+  clearRetryTimer();
+  foreground = true;
 }

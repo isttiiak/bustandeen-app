@@ -222,6 +222,53 @@ describe('outbox', () => {
   });
 });
 
+describe('outbox nextRetryAt (P4-16: the app wakes the queue at this time)', () => {
+  it('is null with nothing waiting, and for a guest', async () => {
+    const t = setup();
+    expect(t.outbox.nextRetryAt()).toBeNull();
+    t.outbox.enqueue(write());
+    t.state.owner = null;
+    expect(t.outbox.nextRetryAt()).toBeNull();
+  });
+
+  it('is the backoff time of a failed write, and null again once it is sent', async () => {
+    const t = setup();
+    t.outbox.enqueue(write());
+    expect(t.outbox.nextRetryAt()).toBeNull(); // waiting, never tried: a flush sends it, no timer needed
+    t.replies.push(new TypeError('Network request failed'));
+    await t.outbox.flush();
+    expect(t.outbox.nextRetryAt()).toBe(t.state.now + 30_000);
+    t.state.now += 30_000;
+    expect(t.outbox.nextRetryAt()).toBeNull(); // due now, not ahead
+    await t.outbox.flush();
+    expect(t.repo.list('u1')).toEqual([]);
+    expect(t.outbox.nextRetryAt()).toBeNull();
+  });
+
+  it('takes the earliest domain head; a later write behind a head does not count', async () => {
+    const t = setup();
+    t.outbox.enqueue(write({ body: 1 }));
+    t.outbox.enqueue(write({ domain: 'salat', path: '/salat/prayer', method: 'PATCH' }));
+    t.replies.push(http(503), http(503));
+    await t.outbox.flush();
+    const first = t.outbox.nextRetryAt();
+    t.state.now += 30_000;
+    t.replies.push(http(503));
+    await t.outbox.flush(); // both heads tried again: zikr fails a second time (60 s), salat goes through
+    expect(first).toBe(1_000_000 + 30_000);
+    expect(t.outbox.nextRetryAt()).toBe(t.state.now + 60_000);
+  });
+
+  it('never for a paused write (sign-in or date), so a timer cannot spin on it', async () => {
+    const t = setup();
+    t.outbox.enqueue(write());
+    t.replies.push(http(401));
+    await t.outbox.flush();
+    expect(t.events).toContain('paused auth');
+    expect(t.outbox.nextRetryAt()).toBeNull();
+  });
+});
+
 describe('outbox replace (set-semantics settings)', () => {
   const choice = (hijriOffset: number | null): NewOp =>
     write({ domain: 'profile.hijri', method: 'PATCH', path: '/user/me', body: { hijriOffset } });

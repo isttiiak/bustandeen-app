@@ -115,12 +115,13 @@ export function TodayTimeline({
                   <View className="flex-row items-center gap-2">
                     {item.waiting ? <Icon name="cloud" size={14} color="ink" /> : null}
                     {item.canKaza ? (
+                      // A 48 dp target with the tag-sized pill inside; the negative margin keeps the row's height.
                       <PressableScale
                         onPress={() => onKaza(item.id)}
                         haptic="select"
-                        hitSlop={12}
                         accessibilityRole="button"
                         accessibilityLabel={t('home.timelineKazaAria', { prayer: item.name })}
+                        containerClassName="-my-3 min-h-tap min-w-tap items-center justify-center"
                         className="rounded-full border border-gold bg-gold/25 px-3 py-1"
                         testID={`timeline-kaza-${item.id}`}
                       >

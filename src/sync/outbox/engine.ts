@@ -17,6 +17,8 @@ export interface OutboxDeps {
   /** The write will not go through: undo its optimistic effect and tell the person. */
   onGivenUp?: (op: OutboxOp, state: 'failed' | 'dead') => void;
   onPaused?: (why: 'auth' | 'clock') => void;
+  /** After every flush, whoever called it: the app sets its retry timer here (P4-16). */
+  onFlushed?: () => void;
 }
 
 const errorLabel = (e: unknown): string => (e instanceof Error ? e.message : 'unknown');
@@ -133,6 +135,23 @@ export function createOutbox(deps: OutboxDeps) {
     /** Those writes themselves, oldest first. */
     unsentOps: (owner: string, domain: string) => repo.unsentOps(owner, domain),
 
+    /**
+     * When the next backed-off write is due: the earliest retry time among the first waiting write of each
+     * domain, if it is still ahead. Null when nothing is backing off; a paused write (sign-in, date) has no
+     * retry time, so it never wakes a timer. The app flushes at this time while it is open (P4-16).
+     */
+    nextRetryAt(): number | null {
+      const owner = deps.owner();
+      if (!owner) return null;
+      const now = deps.now();
+      let due: number | null = null;
+      for (const domain of repo.domains(owner)) {
+        const at = repo.next(owner, domain)?.nextAttemptAt ?? null;
+        if (at !== null && at > now && (due === null || at < due)) due = at;
+      }
+      return due;
+    },
+
     /** Call once when the app starts, before the first flush. */
     recover: () => repo.recover(),
 
@@ -148,6 +167,7 @@ export function createOutbox(deps: OutboxDeps) {
             again = false;
             await run();
           } while (again);
+          tell(() => deps.onFlushed?.());
         } finally {
           running = null;
         }
