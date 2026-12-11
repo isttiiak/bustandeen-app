@@ -23,7 +23,6 @@
     "allDone": "পাঁচ ওয়াক্তই সম্পন্ন",
     "quickQibla": "কিবলা",
     "soon": "পরের ধাপে আসছে",
-    "sampleNote": "ট্র্যাকার, কুরআন ও রোযার কার্ডে ডিজাইন দেখার জন্য নমুনা তথ্য",
     "location": "ঢাকা (নমুনা)",
     "themeSystem": "সিস্টেম",
     "themeNight": "নাইট",
@@ -128,7 +127,15 @@
     "nextPrayerComing": "পরবর্তী নামায আসছে",
     "setLocationShort": "অবস্থান সেট করুন",
     "bestTimeLeftLabel": "উত্তম সময় বাকি",
-    "naflAlongside": "{{name}}-এর সময় {{time}} পর্যন্ত"
+    "naflAlongside": "{{name}}-এর সময় {{time}} পর্যন্ত",
+    "timelineTitle": "আজকের সালাত",
+    "timelineNow": "এখন",
+    "timelineKaza": "কাযা",
+    "timelineMiss": "ছুটে গেছে",
+    "timelineKazaAria": "{{prayer}} কাযা হিসেবে চিহ্নিত করুন",
+    "timelineMarkDone": "আদায় করেছি",
+    "timelineOpenSalat": "সালাত পাতা খুলুন",
+    "excused": "অব্যাহতি"
   },
   "salatNames": {
     "sunrise": "সূর্যোদয়",
@@ -399,9 +406,6 @@
     "rowHide": "Hide",
     "protoTime": "Pretend time of day",
     "protoFasting": "Fasting today",
-    "protoData": "Sample progress",
-    "protoActive": "Active",
-    "protoEmpty": "Empty",
     "protoLive": "Live clock",
     "protoOn": "On",
     "protoOff": "Off"

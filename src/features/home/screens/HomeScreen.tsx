@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -17,17 +17,32 @@ import { HeroFrame } from '../components/HeroFrame';
 import { ArchInfo } from '../components/HeroParts';
 import { PrayerTimeline } from '../components/PrayerTimeline';
 import { CounterValue, QuickCard, TrackerValue } from '../components/QuickCards';
-import { FastingSheet, TrackerSheet } from '../components/Sheets';
+import { TodayTimeline, type TimelineItem } from '../components/TodayTimeline';
+import {
+  buildTimeline,
+  canKazaFromHome,
+  canMarkFromHome,
+  TIMELINE_PRAYERS,
+  type TimelinePrayer,
+} from '../logic/todayTimeline';
 import { SkyHero } from '../components/SkyHero';
 import { VerseCard } from '../components/VerseCard';
 import { SetPlaceCard, ZoneMismatchCard } from '../components/PlaceCards';
 import { heroInfo } from '../heroInfo';
 import { useHomeDay, useNow, usePlaceLabel, useZoneMismatch } from '../hooks';
 import { applySim, setProto, useProto } from '../proto';
-import { nextRowId, type PrayerId } from '../schedule';
+import { type PrayerId } from '../schedule';
 import { verseOfDay } from '../verses';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '@bustandeen/core';
+import { useAuth } from '@/features/auth/store';
+import { useSavedPlace } from '@/features/place/store';
+import { useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import { useSalatDayLog, useSalatWrites } from '@/features/salat/hooks/useSalatWrites';
+import { prayerDateTimes, salatToday } from '@/features/salat/logic/salatDay';
+import { dayClock, planStatus } from '@/features/salat/logic/tracker';
+import { salatWrites } from '@/features/salat/store';
+import { haptic } from '@/ui/haptics';
 
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
@@ -38,12 +53,10 @@ function Block({ index, children }: { index: number; children: ReactNode }) {
   return <Animated.View entering={useEntering(index)}>{children}</Animated.View>;
 }
 
-type SheetKey = 'tracker' | 'fasting' | null;
-
 /** The five prayers a day; sunrise is shown but not tracked. */
 const TRACKED = 5;
 
-function HomeBody({ active }: { active: boolean }) {
+function HomeBody() {
   const lang = useLang();
   const { t } = useTranslation();
   const router = useRouter();
@@ -51,9 +64,23 @@ function HomeBody({ active }: { active: boolean }) {
   const proto = useProto();
   const now = applySim(useNow(), proto.simMinutes, proto.simAt);
 
-  const [done, setDone] = useState<Record<string, boolean>>(
-    active ? { fajr: true, dhuhr: true } : {}
-  );
+  // The real salat day (P4-15): the prayer date's log with queued marks laid over it, as on the Salat tab.
+  const auth = useAuth();
+  const signedIn = auth.status === 'signed_in';
+  const place = useSavedPlace();
+  const writes = salatWrites();
+  const { ops } = useSalatWrites(writes);
+  const salatDate = salatToday(now);
+  const { data: log } = useSalatDayLog(salatDate, writes);
+  const excuse = useRayhanahExcuse(salatDate);
+  const isDone = (id: string) => {
+    const st = log?.prayers[id as TimelinePrayer]?.status;
+    return st === 'completed' || st === 'kaza';
+  };
+  const done = Object.fromEntries(TIMELINE_PRAYERS.map((id) => [id, isDone(id)])) as Record<
+    string,
+    boolean
+  >;
   // Real zikr data (local, task P2-zikr-counter); the other cards are still samples.
   const zikr = useZikr();
   useFocusEffect(
@@ -61,7 +88,6 @@ function HomeBody({ active }: { active: boolean }) {
       zikrStore().refreshDay();
     }, [])
   );
-  const [sheet, setSheet] = useState<SheetKey>(null);
 
   const num = (n: number | string) => digits(n, lang);
   // The saved place's day from core (null with no place); the hero and the sheets read only this.
@@ -95,10 +121,57 @@ function HomeBody({ active }: { active: boolean }) {
     isha: t('prayerTimes.isha'),
   } satisfies Record<PrayerId, string>;
 
-  const toggle = (id: PrayerId) => {
-    const nowDone = !done[id];
-    setDone((d) => ({ ...d, [id]: nowDone }));
-    if (nowDone && tracked.filter((p) => p.id !== id).every((p) => done[p.id])) {
+  // The arch shows the day's marks; logging is in the timeline and on the Salat tab.
+  const openSalat = () => router.navigate('/salat');
+
+  // The timeline (web `TodayTimeline`): the prayer date's times from core, so Isha after midnight is still open.
+  const times = useMemo(() => prayerDateTimes(now), [now]);
+  const timeline: TimelineItem[] = useMemo(() => {
+    if (!times) return [];
+    const statuses = Object.fromEntries(
+      TIMELINE_PRAYERS.map((id) => [id, log?.prayers[id]?.status])
+    ) as Record<TimelinePrayer, string | undefined>;
+    const excused = excuse.wholeDay;
+    return buildTimeline(times, now, statuses).map((row) => {
+      const rules = { status: row.status, times, now, excused, travelling: false };
+      return {
+        id: row.id,
+        name: names[row.id],
+        time: clock(row.time),
+        status: row.status,
+        current: row.current,
+        canMark: row.current && canMarkFromHome(rules),
+        canKaza: canKazaFromHome({ ...rules, prayer: row.id }),
+        waiting: ops.some(
+          (o) => o.kind === 'prayer' && o.body.date === salatDate && o.body.prayer === row.id
+        ),
+      };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- names and clock follow lang, which `num` covers
+  }, [times, now, log, excuse.wholeDay, ops, salatDate, lang]);
+
+  /** Mark Done or Kaza from Home: the same plan and write as the Salat tab, on the prayer date. */
+  const markFromHome = (id: TimelinePrayer, status: 'completed' | 'kaza') => {
+    const plan = planStatus(
+      {
+        signedIn,
+        date: salatDate,
+        isToday: true,
+        log,
+        clock: dayClock(salatDate, now, place),
+        now: new Date(),
+      },
+      id,
+      status
+    );
+    if (plan.kind === 'guest') return toast.show(t('salatTracker.guestTap'));
+    if (plan.kind === 'tooEarly') return toast.show(t('salatTracker.tooEarly'), 'warning');
+    void writes.markPrayer(plan.vars).catch((e: unknown) => {
+      console.error('Salat mark not queued', e instanceof Error ? e.name : 'unknown');
+      toast.show(t('salatWrites.dropped'), 'warning');
+    });
+    if (plan.allDone) {
+      haptic('success');
       toast.show(t('app.allDone'), 'success');
     }
   };
@@ -111,7 +184,6 @@ function HomeBody({ active }: { active: boolean }) {
     month: 'long',
   });
   const hijri = formatHijri(useHijriToday(now).hijri, lang) ?? t('app.hijriFallback');
-  const open = (key: Exclude<SheetKey, null>) => () => setSheet(key);
   const lbl = (name: string) => t('app.openCard', { name });
 
   return (
@@ -161,7 +233,9 @@ function HomeBody({ active }: { active: boolean }) {
                   currentId={startedId}
                   done={done}
                   names={names}
-                  onToggle={toggle}
+                  onToggle={openSalat}
+                  doneLabel={t('home.timelineDone')}
+                  openHint={t('home.timelineOpenSalat')}
                 />
               </ArchInfo>
             ) : (
@@ -172,7 +246,9 @@ function HomeBody({ active }: { active: boolean }) {
                 window={window}
                 done={done}
                 names={names}
-                onToggle={toggle}
+                onToggle={openSalat}
+                doneLabel={t('home.timelineDone')}
+                openHint={t('home.timelineOpenSalat')}
                 row={
                   proto.prayerRow ? (
                     <PrayerTimeline
@@ -181,7 +257,9 @@ function HomeBody({ active }: { active: boolean }) {
                       currentId={startedId}
                       done={done}
                       names={names}
-                      onToggle={toggle}
+                      onToggle={openSalat}
+                      doneLabel={t('home.timelineDone')}
+                      openHint={t('home.timelineOpenSalat')}
                     />
                   ) : undefined
                 }
@@ -192,6 +270,18 @@ function HomeBody({ active }: { active: boolean }) {
           <SetPlaceCard onPress={() => router.push('/place')} />
         )}
       </Block>
+
+      {day && timeline.length ? (
+        <Block index={2}>
+          <TodayTimeline
+            items={timeline}
+            excused={excuse.wholeDay}
+            onDone={(id) => markFromHome(id, 'completed')}
+            onKaza={(id) => markFromHome(id, 'kaza')}
+            onOpenSalat={openSalat}
+          />
+        </Block>
+      ) : null}
 
       <Block index={2}>
         <VerseCard verse={verseOfDay(now)} lang={lang} />
@@ -227,7 +317,7 @@ function HomeBody({ active }: { active: boolean }) {
               icon="check"
               title={t('app.cardTracker')}
               label={lbl(t('app.cardTracker'))}
-              onPress={day ? open('tracker') : () => router.push('/place')}
+              onPress={day ? openSalat : () => router.push('/place')}
             >
               <TrackerValue
                 done={doneCount}
@@ -260,68 +350,13 @@ function HomeBody({ active }: { active: boolean }) {
               />
             </QuickCard>
           </View>
-          <View className="flex-1">
-            <QuickCard
-              icon="book"
-              title={t('home.quick.quran')}
-              label={lbl(t('home.quick.quran'))}
-              onPress={() => router.navigate('/quran')}
-            >
-              <CounterValue
-                count={0}
-                streak={active ? 4 : 0}
-                countLabel={t('app.pagesToday')}
-                streakLabel={t('app.dayStreak')}
-                word={t('home.quick.quran')}
-                num={num}
-              />
-            </QuickCard>
-          </View>
         </View>
       </Block>
-
-      <Block index={5}>
-        <QuickCard
-          icon="moon"
-          title={t('app.cardFasting')}
-          label={lbl(t('app.cardFasting'))}
-          onPress={open('fasting')}
-        >
-          <CounterValue
-            count={active ? 6 : 0}
-            streak={0}
-            countLabel={t('app.daysThisMonth')}
-            streakLabel={t('app.dayStreak')}
-            word={t('app.cardFasting')}
-            num={num}
-          />
-        </QuickCard>
-      </Block>
-
-      <Text variant="caption" tone="faint" className="text-center">
-        {t('app.sampleNote')}
-      </Text>
-
-      <TrackerSheet
-        visible={sheet === 'tracker'}
-        onClose={() => setSheet(null)}
-        prayers={prayers}
-        clock={clock}
-        done={done}
-        onToggle={toggle}
-        nextId={day ? nextRowId(day) : null}
-      />
-      <FastingSheet
-        visible={sheet === 'fasting'}
-        onClose={() => setSheet(null)}
-        fast={day ? { sehri: day.fastTimes.sehri, maghrib: day.fastTimes.maghrib } : null}
-        clock={clock}
-      />
     </Screen>
   );
 }
 
-/** Dev only: `bustandeen://?theme=night&layout=b&t=780&fast=0&active=0&lang=bn` sets the prototype
+/** Dev only: `bustandeen://?theme=night&layout=b&t=780&fast=0&lang=bn` sets the prototype
  *  state from a link, so a phone or an emulator can open any state directly. */
 function useProtoLink() {
   const p = useLocalSearchParams<{
@@ -330,7 +365,6 @@ function useProtoLink() {
     frame?: string;
     t?: string;
     fast?: string;
-    active?: string;
     lang?: string;
   }>();
   useEffect(() => {
@@ -344,14 +378,11 @@ function useProtoLink() {
       ...(p.frame === 'arch' || p.frame === 'plain' ? { frame: p.frame } : null),
       ...(p.t ? { simMinutes: p.t === 'live' ? null : Number(p.t) } : null),
       ...(p.fast ? { fasting: p.fast === '1' } : null),
-      ...(p.active ? { active: p.active === '1' } : null),
     });
-  }, [p.theme, p.layout, p.frame, p.t, p.fast, p.active, p.lang]);
+  }, [p.theme, p.layout, p.frame, p.t, p.fast, p.lang]);
 }
 
 export function HomeScreen() {
   useProtoLink();
-  const { active } = useProto();
-  // A new key rebuilds the body with the other sample state (first-run empty or active).
-  return <HomeBody key={String(active)} active={active} />;
+  return <HomeBody />;
 }

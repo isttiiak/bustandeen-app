@@ -33,6 +33,8 @@ export function SkyHero({
   done,
   names,
   onToggle,
+  doneLabel,
+  openHint,
   row,
 }: {
   /** The day at the saved place (schedule.ts): prayer and forbidden minutes on the display clock. */
@@ -43,7 +45,12 @@ export function SkyHero({
   window: { start: number; end: number } | null;
   done: Record<string, boolean>;
   names: Record<PrayerId, string>;
+  /** Opens the Salat tab: Home logs in its timeline, the arch only shows the day's marks (P4-15). */
   onToggle: (id: PrayerId) => void;
+  /** "Done", read after a done prayer's name. */
+  doneLabel: string;
+  /** What a tap does, for screen readers. */
+  openHint: string;
   /** Optional prayer row (the website's five nodes) under the arc. */
   row?: ReactNode;
 }) {
@@ -150,9 +157,9 @@ export function SkyHero({
                   <PressableScale
                     haptic="select"
                     onPress={() => onToggle(id)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: isDone }}
-                    accessibilityLabel={names[id]}
+                    accessibilityRole="button"
+                    accessibilityLabel={isDone ? `${names[id]}, ${doneLabel}` : names[id]}
+                    accessibilityHint={openHint}
                     className="h-full w-full items-center justify-center"
                   >
                     <View

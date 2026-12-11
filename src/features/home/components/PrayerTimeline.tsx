@@ -27,6 +27,8 @@ export function PrayerTimeline({
   done,
   names,
   onToggle,
+  doneLabel,
+  openHint,
 }: {
   /** The prayer date's times, in minutes on the display clock (schedule.ts). */
   prayers: readonly DayPrayer[];
@@ -34,7 +36,12 @@ export function PrayerTimeline({
   currentId: PrayerId | null;
   done: Record<string, boolean>;
   names: Record<PrayerId, string>;
+  /** Opens the Salat tab: Home logs in its timeline, the arch only shows the day's marks (P4-15). */
   onToggle: (id: PrayerId) => void;
+  /** "Done", read after a done prayer's name. */
+  doneLabel: string;
+  /** What a tap does, for screen readers. */
+  openHint: string;
 }) {
   const at = (id: PrayerId) => prayers.find((p) => p.id === id)?.minutes ?? 0;
   return (
@@ -66,9 +73,9 @@ export function PrayerTimeline({
                 <PressableScale
                   haptic="select"
                   onPress={() => onToggle(id)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: isDone }}
-                  accessibilityLabel={names[id]}
+                  accessibilityRole="button"
+                  accessibilityLabel={isDone ? `${names[id]}, ${doneLabel}` : names[id]}
+                  accessibilityHint={openHint}
                   className="min-h-14 w-full items-center gap-1"
                 >
                   <View style={{ height: 48 }} className="items-center justify-center">

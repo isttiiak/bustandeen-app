@@ -33,8 +33,9 @@ jest.mock('@/lib/days', () => ({
   islamicDay: jest.fn(jest.requireActual('@/lib/days').islamicDay),
 }));
 const mockPush = jest.fn();
+const mockNavigate = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ navigate: jest.fn(), push: mockPush }),
+  useRouter: () => ({ navigate: mockNavigate, push: mockPush }),
   useLocalSearchParams: () => ({}),
   // Runs the focus callback once on mount, like a screen that gains focus when it first shows.
   useFocusEffect: (effect: () => void) => mockUseEffect(effect, [effect]),
@@ -45,6 +46,24 @@ const mockZikr = { todayTotal: 0, streak: 0 };
 jest.mock('@/features/zikr/store', () => ({
   useZikr: () => mockZikr,
   zikrStore: () => ({ refreshDay: () => false }),
+}));
+
+// Home's salat day (P4-15): the Salat tab's hooks and writes. Tests set the day's statuses and read the writes.
+const mockLog: { prayers: Record<string, { status: string }> } = { prayers: {} };
+const mockMark = jest.fn((_vars: unknown) => Promise.resolve());
+let mockSignedIn = true;
+jest.mock('@/features/salat/hooks/useSalatWrites', () => ({
+  useSalatDayLog: (date: string) => ({ data: { _id: '', date, ...mockLog } }),
+  useSalatWrites: () => ({ owner: 'user-a', ops: [], dropped: 0 }),
+}));
+jest.mock('@/features/salat/store', () => ({
+  salatWrites: () => ({ markPrayer: mockMark }),
+}));
+jest.mock('@/features/rayhanah/hooks/useRayhanahExcuse', () => ({
+  useRayhanahExcuse: () => ({ wholeDay: false, prayers: [] }),
+}));
+jest.mock('@/features/auth/store', () => ({
+  useAuth: () => ({ status: mockSignedIn ? 'signed_in' : 'signed_out' }),
 }));
 
 // Home's day comes from core at the saved place (P3-01). The clock is pinned: Dhaka's zone, and a fixed
@@ -210,6 +229,12 @@ describe('verse of the day', () => {
 });
 
 describe('Home screen', () => {
+  beforeEach(() => {
+    mockLog.prayers = {};
+    mockMark.mockClear();
+    mockNavigate.mockClear();
+    mockSignedIn = true;
+  });
   beforeEach(async () => {
     setLang('en');
     savePlace(DHAKA);
@@ -223,7 +248,6 @@ describe('Home screen', () => {
       frame: 'arch',
       simMinutes: null,
       fasting: true,
-      active: true,
     });
   });
   afterEach(() => {
@@ -253,8 +277,12 @@ describe('Home screen', () => {
     expect(screen.getByRole('button', { name: 'Dhaka' })).toBeOnTheScreen();
     expect(screen.getByText('Iftar')).toBeOnTheScreen();
     expect(screen.getByText('Verse of the day')).toBeOnTheScreen();
-    for (const name of ['Prayer times', 'Tracker', 'Zikr', 'Quran', 'Fasting']) {
+    for (const name of ['Prayer times', 'Tracker', 'Zikr']) {
       expect(screen.getByRole('button', { name: `Open ${name}` })).toBeOnTheScreen();
+    }
+    // Sample cards are hidden until their features are ported (owner, 2026-12-11).
+    for (const name of ['Quran', 'Fasting']) {
+      expect(screen.queryByRole('button', { name: `Open ${name}` })).toBeNull();
     }
   });
 
@@ -297,40 +325,76 @@ describe('Home screen', () => {
     expect(mockPush).toHaveBeenCalledWith('/zikr');
   });
 
-  it('other counter cards still follow the same rule on sample data', async () => {
-    await renderHome();
-    expect(screen.getAllByText('day streak').length).toBeGreaterThan(0); // quran streak 4
-  });
-
-  it('layout B ticks a prayer from the hero and updates the tracker ring', async () => {
+  it('the arch shows the real day and opens the Salat tab; nothing is sample data', async () => {
+    mockLog.prayers = { fajr: { status: 'completed' }, dhuhr: { status: 'kaza' } };
     setProto({ layout: 'b' });
     await renderHome();
-    const asr = screen.getByRole('checkbox', { name: 'Asr' });
-    expect(asr).not.toBeChecked();
-    await fireEvent.press(asr);
-    expect(screen.getByRole('checkbox', { name: 'Asr' })).toBeChecked();
-    expect(screen.getByRole('progressbar', { name: 'Prayers today: 3/5' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Fajr, Done' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Dhuhr, Done' })).toBeOnTheScreen();
+    expect(screen.getByRole('progressbar', { name: 'Prayers today: 2/5' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Asr' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/salat');
+    expect(mockMark).not.toHaveBeenCalled();
   });
 
-  it('layout A: the timeline ticks a prayer and works in the plain frame too', async () => {
+  it('layout A and the plain frame show the same marks', async () => {
+    mockLog.prayers = { asr: { status: 'completed' } };
     setProto({ frame: 'plain' });
     await renderHome();
     expect(screen.getByTestId('hero')).toBeOnTheScreen();
-    const asr = screen.getByRole('checkbox', { name: 'Asr' });
-    expect(asr).not.toBeChecked();
-    await fireEvent.press(asr);
-    expect(screen.getByRole('checkbox', { name: 'Asr' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Asr, Done' })).toBeOnTheScreen();
   });
 
   it('layout B can also show the website-style prayer row, in either frame', async () => {
     setProto({ layout: 'b', prayerRow: false });
     await renderHome();
-    expect(screen.getAllByRole('checkbox', { name: 'Asr' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Asr' })).toHaveLength(1);
     await act(async () => setProto({ prayerRow: true }));
-    expect(screen.getAllByRole('checkbox', { name: 'Asr' })).toHaveLength(2);
-    await act(async () => setProto({ frame: 'plain' }));
-    expect(screen.getAllByRole('checkbox', { name: 'Asr' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Asr' })).toHaveLength(2);
     await act(async () => setProto({ prayerRow: false, frame: 'arch' }));
+  });
+
+  it('timeline: Mark Done on the current prayer writes it on the prayer date', async () => {
+    await renderHome(); // 13:00, Dhuhr is current
+    expect(screen.getByTestId('today-timeline')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('timeline-done-dhuhr'));
+    expect(mockMark).toHaveBeenCalledWith(
+      expect.objectContaining({ prayer: 'dhuhr', status: 'completed', date: '2026-12-21' })
+    );
+  });
+
+  it('timeline: one-tap Kaza once a prayer is over (Fajr after sunrise), never Isha', async () => {
+    await renderHome();
+    expect(screen.queryByTestId('timeline-kaza-dhuhr')).toBeNull(); // Dhuhr is still on
+    expect(screen.queryByTestId('timeline-kaza-isha')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Mark Fajr as Kaza' }));
+    expect(mockMark).toHaveBeenCalledWith(
+      expect.objectContaining({ prayer: 'fajr', status: 'kaza', date: '2026-12-21' })
+    );
+  });
+
+  it('timeline: a Done prayer offers nothing more; its tag says Done', async () => {
+    mockLog.prayers = { fajr: { status: 'completed' }, dhuhr: { status: 'completed' } };
+    await renderHome();
+    expect(screen.queryByTestId('timeline-done-dhuhr')).toBeNull();
+    expect(screen.queryByTestId('timeline-kaza-fajr')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Open Salat' })).toBeOnTheScreen();
+  });
+
+  it('timeline at 1 AM: Isha of the evening before, written on that date', async () => {
+    jest.setSystemTime(new Date(Date.UTC(2026, 11, 21, 1 - 6)));
+    await renderHome();
+    await fireEvent.press(screen.getByTestId('timeline-done-isha'));
+    expect(mockMark).toHaveBeenCalledWith(
+      expect.objectContaining({ prayer: 'isha', status: 'completed', date: '2026-12-20' })
+    );
+  });
+
+  it('timeline for a guest: no write, the sign-in note instead', async () => {
+    mockSignedIn = false;
+    await renderHome();
+    await fireEvent.press(screen.getByTestId('timeline-done-dhuhr'));
+    expect(mockMark).not.toHaveBeenCalled();
   });
 
   it('the Prayer times card opens the Prayer Times page (P3-02), not a drawer', async () => {
