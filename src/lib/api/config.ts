@@ -1,5 +1,6 @@
-// Where the API lives. `EXPO_PUBLIC_API_URL` comes from the EAS profile or an untracked `.env.local`, never
-// from a tracked file, and there is no default: a build without it makes no calls at all.
+// Where the API lives. `EXPO_PUBLIC_API_URL` comes from the production profile in `eas.json` (the public address),
+// from the EAS environment of the other profiles, or from an untracked `.env.local`: the staging address is never in
+// a tracked file. There is no default: a build without it makes no calls at all.
 
 const PRODUCTION_HOST = /(^|\.)bustandeen\.com$/;
 

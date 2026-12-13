@@ -1,7 +1,9 @@
 import type { ConfigContext } from 'expo/config';
 
+import { resolveBaseUrl } from '@/lib/api/config';
 import { hex } from '@/theme/tokens';
 import appConfig, { APP_ID, APP_SCHEME } from '../../app.config';
+import eas from '../../eas.json';
 
 // The store identity can never change after the first release (decision O13).
 // This test fails loudly if someone edits it by accident.
@@ -43,5 +45,22 @@ describe('app identity', () => {
     };
     expect(options.backgroundColor).toBe(hex('light', 'void'));
     expect(options.dark.backgroundColor).toBe(hex('dark', 'void'));
+  });
+});
+
+// A wrong value here only shows after a store build is installed.
+describe('build profiles', () => {
+  it('sends only the production build to the live API', () => {
+    const { development, preview, production } = eas.build;
+    const url = production.env.EXPO_PUBLIC_API_URL;
+    expect(url).toBe('https://bustandeen.com/api');
+    expect(resolveBaseUrl(url, false)).toBe(url);
+    // The staging address is public nowhere: it lives in the EAS environment.
+    expect(JSON.stringify([development, preview])).not.toContain('http');
+  });
+
+  it('lets EAS raise the version code of each store build', () => {
+    expect(eas.cli.appVersionSource).toBe('remote');
+    expect(eas.build.production.autoIncrement).toBe(true);
   });
 });
