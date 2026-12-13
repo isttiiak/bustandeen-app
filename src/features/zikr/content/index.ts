@@ -1,6 +1,7 @@
 import {
   CORE_ZIKR,
   DEFAULT_MEANINGS,
+  FULL_PREDEFINED,
   PREDEFINED_TYPES,
   ZIKR_DISPLAY_BN,
   ZIKR_LIBRARY,
@@ -59,6 +60,58 @@ export function zikrDisplay(
     transliteration: item.transliteration ?? '',
     meaning: lang === 'bn' && item.meaningBn ? item.meaningBn : (item.shortMeaning ?? item.meaning),
   };
+}
+
+/** The library item when it holds a fuller form than the counter card shows (`shortArabic` / `shortMeaning`). */
+function fullerLibraryItem(type: string): LibraryItem | undefined {
+  const item = findLibraryItem(type);
+  return item && (item.shortArabic || item.shortMeaning) ? item : undefined;
+}
+
+/**
+ * The whole zikr for the "Read in full" sheet. Like the web's `ZikrReferencePanel`: a library item's full text,
+ * else the built-in's full text the library does not hold (Ayatul Kursi), else what the counter shows, untrimmed.
+ * One difference: a built-in whose library entry is no longer than the card keeps its own wording, so the sheet
+ * continues the text the arch began (the web would switch to the library's wording).
+ */
+export function zikrFullText(
+  type: string,
+  lang: string,
+  t: (key: string) => string
+): ZikrDisplay | null {
+  const item = DEFAULT_MEANINGS[type] ? fullerLibraryItem(type) : findLibraryItem(type);
+  if (item) {
+    return {
+      arabic: item.arabic,
+      transliteration: item.transliteration ?? '',
+      meaning: lang === 'bn' && item.meaningBn ? item.meaningBn : item.meaning,
+    };
+  }
+  const full = FULL_PREDEFINED[type];
+  if (full) return { arabic: full.arabic, transliteration: '', meaning: t(full.meaningKey) };
+  return zikrDisplay(type, lang, t);
+}
+
+/** True when the zikr has more text than the counter card holds. A card cut short by its line limits
+ *  (`ARCH_LINES`) is found on the screen, from the text layout. */
+export function hasFullerText(type: string): boolean {
+  return !!fullerLibraryItem(type) || !!FULL_PREDEFINED[type];
+}
+
+/** Lines the arch gives each part, so even the longest zikr fits it. */
+export const ARCH_LINES = { arabic: 2, transliteration: 2, meaning: 3 } as const;
+
+/** True when a text drawn in `maxLines` lines was cut: more lines than allowed, or fewer characters drawn than
+ *  the text has (Android reports only the lines it draws; iOS reports them all). */
+export function wasCut(
+  text: string,
+  lines: readonly { text: string }[],
+  maxLines: number
+): boolean {
+  const strip = (s: string) => s.replace(/[\s\u2026]/g, '');
+  return (
+    lines.length > maxLines || strip(lines.map((l) => l.text).join('')).length < strip(text).length
+  );
 }
 
 /** The library item's meaning in the language (the web shows `meaningBn` in Bangla). */

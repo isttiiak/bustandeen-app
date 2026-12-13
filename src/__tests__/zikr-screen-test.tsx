@@ -4,6 +4,7 @@ import { useEffect as mockUseEffect } from 'react';
 import * as Haptics from 'expo-haptics';
 
 import { setLang } from '@/features/settings/langStore';
+import { FULL_PREDEFINED } from '@/features/zikr/content';
 import { ZikrCounterScreen } from '@/features/zikr/screens/ZikrCounterScreen';
 import { zikrStore } from '@/features/zikr/store';
 import { ToastProvider } from '@/ui/Overlays';
@@ -163,5 +164,56 @@ describe('Zikr counter screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Yes, remove' }));
     expect(zikrStore().get().list).not.toContain('Durud Ibrahim');
     expect(zikrStore().get().selected).toBe('SubhanAllah');
+  });
+
+  describe('long zikr (P5-03)', () => {
+    const choose = async (name: string) => {
+      await act(async () => {
+        zikrStore().addToList(name);
+        zikrStore().select(name);
+      });
+    };
+
+    it('a short zikr shows in full with no "Read in full"; the arch keeps to its lines', async () => {
+      await renderCounter();
+      await choose('SubhanAllah');
+      expect(screen.queryByTestId('zikr-read-full')).toBeNull();
+      expect(screen.getByTestId('zikr-arch-arabic').props.numberOfLines).toBe(2);
+      expect(screen.getByTestId('zikr-arch-transliteration').props.numberOfLines).toBe(2);
+      expect(screen.getByTestId('zikr-arch-meaning').props.numberOfLines).toBe(3);
+    });
+
+    it('Ayatul Kursi opens the whole verse, and the dial still counts', async () => {
+      await renderCounter();
+      await choose('Ayatul Kursi');
+      // With the control showing, the dial is still the tap target.
+      const before = zikrStore().get().rows['Ayatul Kursi']?.count ?? 0;
+      await tap();
+      expect(zikrStore().get().rows['Ayatul Kursi']!.count).toBe(before + 1);
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Read in full: Ayatul Kursi' }));
+      const arabic = screen.getByTestId('zikr-full-arabic');
+      expect(arabic).toHaveTextContent(FULL_PREDEFINED['Ayatul Kursi']!.arabic);
+      expect(arabic.props.accessibilityLanguage).toBe('ar');
+    });
+
+    it('tapping the zikr text opens it too', async () => {
+      await renderCounter();
+      await choose('Durud Ibrahim');
+      await fireEvent.press(screen.getByTestId('zikr-text'));
+      expect(screen.getByTestId('zikr-full-meaning')).toBeOnTheScreen();
+    });
+
+    it('a card cut short by its lines gains "Read in full"', async () => {
+      await renderCounter();
+      await choose('Astaghfirullah');
+      expect(screen.queryByTestId('zikr-read-full')).toBeNull();
+      await act(async () => {
+        await fireEvent(screen.getByTestId('zikr-arch-meaning'), 'textLayout', {
+          nativeEvent: { lines: [{ text: 'I seek ' }, { text: 'forgiveness ' }, { text: 'fr…' }] },
+        });
+      });
+      expect(screen.getByTestId('zikr-read-full')).toBeOnTheScreen();
+    });
   });
 });

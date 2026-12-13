@@ -17,9 +17,18 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { CounterDial, type DialBeat } from '../components/CounterDial';
+import { FullTextSheet } from '../components/FullTextSheet';
 import { TargetSheet } from '../components/TargetSheet';
 import { ZikrListSheet } from '../components/ZikrListSheet';
-import { DEFAULT_ZIKR, zikrDisplay, zikrName } from '../content';
+import {
+  ARCH_LINES,
+  DEFAULT_ZIKR,
+  hasFullerText,
+  wasCut,
+  zikrDisplay,
+  zikrFullText,
+  zikrName,
+} from '../content';
 import { reachesGoal } from '../logic/goal';
 import { completesSet, isMilestone, setProgress } from '../logic/target';
 import { countsOf, useZikr, zikrStore } from '../store';
@@ -37,6 +46,16 @@ export function ZikrCounterScreen() {
   const zikr = { type, ...zikrDisplay(type, lang, t) };
   const name = zikrName(type, lang);
   const [picker, setPicker] = useState(false);
+  // A long zikr shows its start in the arch; the whole text opens in a sheet (P5-03). `cut` names the zikr whose
+  // card text did not fit its lines.
+  const [cut, setCut] = useState<string | null>(null);
+  const canReadFull = hasFullerText(type) || cut === type;
+  const [fullOpen, setFullOpen] = useState(false);
+  const onLayoutOf =
+    (text: string, maxLines: number) =>
+    (e: { nativeEvent: { lines: readonly { text: string }[] } }) => {
+      if (cut !== type && wasCut(text, e.nativeEvent.lines, maxLines)) setCut(type);
+    };
   const todayCounts = Object.fromEntries(
     Object.entries(snap.rows).map(([k, v]) => [k, v.count])
   ) as Record<string, number>;
@@ -190,25 +209,71 @@ export function ZikrCounterScreen() {
               key={zikr.type}
               entering={FadeIn.duration(duration.slow)}
               className="items-center gap-1"
-              accessible
-              accessibilityLabel={name}
+              accessible={!canReadFull}
+              accessibilityLabel={canReadFull ? undefined : name}
             >
-              <Text
-                variant="h2"
-                weight="regular"
-                tone="hero"
-                className="self-stretch text-center"
-                style={{ writingDirection: 'rtl', lineHeight: 44, fontSize: 28 }}
-                accessibilityLanguage="ar"
+              <ZikrTextTap
+                enabled={canReadFull}
+                label={name}
+                hint={t('app.zikr.readFull')}
+                onPress={() => setFullOpen(true)}
               >
-                {zikr.arabic ?? ''}
-              </Text>
-              <Text variant="small" tone="heroGold" className="self-stretch text-center">
-                {zikr.transliteration ?? ''}
-              </Text>
-              <Text variant="small" tone="hero" className="self-stretch text-center opacity-80">
-                {zikr.meaning ?? ''}
-              </Text>
+                <Text
+                  variant="h2"
+                  weight="regular"
+                  tone="hero"
+                  // Side room keeps the first line inside the arch's curve, which clips (a long line wrapped
+                  // past it at 411 dp).
+                  className="self-stretch px-6 text-center"
+                  style={{ writingDirection: 'rtl', lineHeight: 44, fontSize: 28 }}
+                  accessibilityLanguage="ar"
+                  numberOfLines={ARCH_LINES.arabic}
+                  onTextLayout={onLayoutOf(zikr.arabic ?? '', ARCH_LINES.arabic)}
+                  testID="zikr-arch-arabic"
+                >
+                  {zikr.arabic ?? ''}
+                </Text>
+                <Text
+                  variant="small"
+                  tone="heroGold"
+                  className="self-stretch text-center"
+                  fullWidth
+                  numberOfLines={canReadFull ? 1 : ARCH_LINES.transliteration}
+                  onTextLayout={onLayoutOf(zikr.transliteration ?? '', ARCH_LINES.transliteration)}
+                  testID="zikr-arch-transliteration"
+                >
+                  {zikr.transliteration ?? ''}
+                </Text>
+                {/* A long zikr keeps the arch calm: its meaning is in the full-text sheet (owner, 2026-12-13). */}
+                {canReadFull ? null : (
+                  <Text
+                    variant="small"
+                    tone="hero"
+                    className="self-stretch text-center opacity-80"
+                    fullWidth
+                    numberOfLines={ARCH_LINES.meaning}
+                    onTextLayout={onLayoutOf(zikr.meaning ?? '', ARCH_LINES.meaning)}
+                    testID="zikr-arch-meaning"
+                  >
+                    {zikr.meaning ?? ''}
+                  </Text>
+                )}
+              </ZikrTextTap>
+              {canReadFull ? (
+                <PressableScale
+                  onPress={() => setFullOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('app.zikr.readFull')}: ${name}`}
+                  containerClassName="min-h-tap items-center justify-center"
+                  className="flex-row items-center gap-1 rounded-full border border-hero-gold/40 px-3 py-1"
+                  testID="zikr-read-full"
+                >
+                  <Icon name="book" size={16} color="hero-gold" />
+                  <Text variant="small" tone="heroGold" weight="semibold">
+                    {t('app.zikr.readFull')}
+                  </Text>
+                </PressableScale>
+              ) : null}
             </Animated.View>
           </ArchHero>
         </Enter>
@@ -257,6 +322,12 @@ export function ZikrCounterScreen() {
         onSelect={onSelect}
         onRemove={(n) => store.removeFromList(n)}
         onOpenLibrary={() => router.push('/zikr/library')}
+      />
+      <FullTextSheet
+        visible={fullOpen}
+        onClose={() => setFullOpen(false)}
+        title={name}
+        text={fullOpen ? zikrFullText(type, lang, t) : null}
       />
       <TargetSheet
         visible={sheet}
@@ -326,5 +397,35 @@ function Enter({
     <Animated.View entering={useEntering(index)} className={className}>
       {children}
     </Animated.View>
+  );
+}
+
+/** The arch text: a tap opens the whole zikr when there is more of it; otherwise plain text. */
+function ZikrTextTap({
+  enabled,
+  label,
+  hint,
+  onPress,
+  children,
+}: {
+  enabled: boolean;
+  label: string;
+  hint: string;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  if (!enabled) return <>{children}</>;
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      containerClassName="self-stretch"
+      className="items-center gap-1"
+      testID="zikr-text"
+    >
+      {children}
+    </PressableScale>
   );
 }

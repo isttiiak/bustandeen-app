@@ -146,6 +146,17 @@ export const DEFAULT_MEANINGS: Readonly<Record<string, CounterMeaning>> = {
   },
 };
 
+/** The full text of a built-in zikr the library does not hold (web `FULL_PREDEFINED`, zikrCounterData.ts): the
+ *  counter card shows only its opening. Copied verbatim from the web; the citation is in the web's register
+ *  (`quran:2:255`). */
+export const FULL_PREDEFINED: Readonly<Record<string, { arabic: string; meaningKey: string }>> = {
+  'Ayatul Kursi': {
+    arabic:
+      'اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ ۚ لَهُ مَا فِي السَّمَاوَاتِ وَمَا فِي الْأَرْضِ ۗ مَنْ ذَا الَّذِي يَشْفَعُ عِنْدَهُ إِلَّا بِإِذْنِهِ ۚ يَعْلَمُ مَا بَيْنَ أَيْدِيهِمْ وَمَا خَلْفَهُمْ ۖ وَلَا يُحِيطُونَ بِشَيْءٍ مِنْ عِلْمِهِ إِلَّا بِمَا شَاءَ ۚ وَسِعَ كُرْسِيُّهُ السَّمَاوَاتِ وَالْأَرْضَ ۖ وَلَا يَئُودُهُ حِفْظُهُمَا ۚ وَهُوَ الْعَلِيُّ الْعَظِيمُ',
+    meaningKey: 'zikr.meanings.ayatulKursiFull',
+  },
+};
+
 /** The curated library, by category. */
 export const ZIKR_LIBRARY: readonly LibraryCategory[] = [
   {

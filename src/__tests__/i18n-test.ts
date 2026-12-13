@@ -59,6 +59,13 @@ describe('the check fails on bad files (fixtures)', () => {
         { x: { aHadith: '"দুই রাকাত — তিনি"' } }
       )
     ).toEqual([]);
+    // The full Ayatul Kursi translation (Quran 2:255), copied verbatim from the website.
+    expect(
+      checkLocales(
+        { zikr: { meanings: { ayatulKursiFull: 'Allah — there is no deity' } } },
+        { zikr: { meanings: { ayatulKursiFull: 'আল্লাহ — তিনি' } } }
+      )
+    ).toEqual([]);
     expect(checkLocales({ x: { aNote: 'a — b' } }, { x: { aNote: 'ক — খ' } })).toEqual([
       { key: 'x.aNote', problem: 'em dash in copy' },
     ]);
