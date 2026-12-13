@@ -1,7 +1,9 @@
 import {
+  EmailAuthProvider,
   getAuth,
   getIdToken,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signOut,
 } from '@react-native-firebase/auth';
@@ -17,6 +19,13 @@ export const firebaseBackend: AuthBackend = {
     ),
   signIn: async (email, password) => {
     await signInWithEmailAndPassword(getAuth(), email, password);
+  },
+  reauthenticate: async (password) => {
+    const user = getAuth().currentUser;
+    if (!user?.email) throw new Error('No signed-in email account');
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+    // The server reads the moment of this check from the token (`auth_time`), so the old one will not do.
+    await getIdToken(user, true);
   },
   signOut: () => signOut(getAuth()),
   session: async (force) => {

@@ -77,6 +77,15 @@ export function SignInScreen({ store = authStore() }: { store?: AuthStore }) {
         </Card>
       ) : null}
       {auth.status === 'signed_in' && auth.verified ? <ZikrAccountCard /> : null}
+      {inAccount ? (
+        <Button
+          fill
+          variant="danger"
+          label={t('settings.deleteAccount')}
+          onPress={() => router.push('/delete-account')}
+          testID="delete-account"
+        />
+      ) : null}
       {inAccount ? null : (
         <Card className="gap-4 p-4">
           {message ? (

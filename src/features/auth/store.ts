@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { ApiError, setSessionProvider } from '@/lib/api';
 
 import type { AuthBackend, AuthUser } from './logic/backend';
+import type { DeleteOutcome } from './logic/deleteAccount';
 
 // Who is signed in. The app renders from Firebase's local session at once and talks to the server in the
 // background, like the web (`App.tsx` `onUser`).
@@ -21,11 +22,12 @@ export interface AuthSnapshot {
 export interface AuthDeps {
   backend: AuthBackend;
   verify: (uid: string) => Promise<unknown>;
+  remove?: (backend: AuthBackend, uid: string, password: string) => Promise<DeleteOutcome>;
 }
 
 const GUEST: AuthSnapshot = { status: 'guest', user: null, verified: false, ended: null };
 
-export function createAuthStore({ backend, verify }: AuthDeps) {
+export function createAuthStore({ backend, verify, remove }: AuthDeps) {
   const listeners = new Set<() => void>();
   let snap: AuthSnapshot = { ...GUEST, status: 'loading' };
   let verifying: string | null = null;
@@ -85,6 +87,12 @@ export function createAuthStore({ backend, verify }: AuthDeps) {
     /** Rejects with Firebase's error; the screen turns it into a message. */
     signIn: (email: string, password: string) => backend.signIn(email.trim(), password),
     signOut: () => backend.signOut(),
+    /** Deletes the account for good (logic/deleteAccount.ts); on success the person is a guest. */
+    async deleteAccount(password: string): Promise<DeleteOutcome> {
+      const uid = snap.user?.uid;
+      if (!uid || !remove) return 'settings.toast.deleteAccountFailed';
+      return remove(backend, uid, password);
+    },
   };
 }
 
@@ -99,9 +107,15 @@ export function authStore(): AuthStore {
     const { firebaseBackend } =
       require('@/platform/firebaseAuth') as typeof import('@/platform/firebaseAuth');
     const { verifyAccount } = require('./api/verify') as typeof import('./api/verify');
+    const { removeAccount } =
+      require('./api/deleteAccount') as typeof import('./api/deleteAccount');
     /* eslint-enable @typescript-eslint/no-require-imports */
     setSessionProvider(firebaseBackend.session);
-    shared = createAuthStore({ backend: firebaseBackend, verify: verifyAccount });
+    shared = createAuthStore({
+      backend: firebaseBackend,
+      verify: verifyAccount,
+      remove: removeAccount,
+    });
   }
   return shared;
 }

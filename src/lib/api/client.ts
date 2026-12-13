@@ -99,31 +99,63 @@ export function createApiClient(deps: ApiDeps) {
     return session.token;
   }
 
+  async function call<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+    const base = deps.baseUrl();
+    if (!base) throw new ApiError({ kind: 'config' });
+    if (opts.opId !== undefined && !OP_ID.test(opts.opId)) {
+      throw new TypeError('Invalid op id');
+    }
+    const token = await tokenFor(opts, false);
+    let { res, text } = await send(base, path, opts, token);
+    if (res.status === 401 && token) {
+      const fresh = await tokenFor(opts, true);
+      ({ res, text } = await send(base, path, opts, fresh));
+    }
+    let body: unknown;
+    let isJson = true;
+    try {
+      body = text ? JSON.parse(text) : undefined;
+    } catch {
+      isJson = false;
+    }
+    if (!res.ok) throw httpError(res.status, body, res.headers.get('Retry-After'));
+    // For example a login page from a proxy, answered with 200.
+    if (!isJson) throw new ApiError({ kind: 'decode', status: res.status });
+    return body as T;
+  }
+
+  /** Signed-in calls on their way, and whether new ones are refused (`alone`). */
+  const underway = new Set<Promise<unknown>>();
+  let held = false;
+
   return {
+    /**
+     * Runs `work` with the signed-in calls to itself: those on their way finish first, new ones are refused as
+     * signed out (the outbox keeps its writes). For deleting the account: its token still works for a while, so a
+     * late write or sign-in check would create the account's data again.
+     */
+    async alone<T>(work: (request: typeof call) => Promise<T>): Promise<T> {
+      if (held) throw new ApiError({ kind: 'signed_out' });
+      held = true;
+      try {
+        await Promise.allSettled([...underway]);
+        return await work(call);
+      } finally {
+        held = false;
+      }
+    },
+
     /** `path` starts after `/api`, e.g. `/zikr/summary`. The answer is not validated here. */
     async request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-      const base = deps.baseUrl();
-      if (!base) throw new ApiError({ kind: 'config' });
-      if (opts.opId !== undefined && !OP_ID.test(opts.opId)) {
-        throw new TypeError('Invalid op id');
-      }
-      const token = await tokenFor(opts, false);
-      let { res, text } = await send(base, path, opts, token);
-      if (res.status === 401 && token) {
-        const fresh = await tokenFor(opts, true);
-        ({ res, text } = await send(base, path, opts, fresh));
-      }
-      let body: unknown;
-      let isJson = true;
+      if (opts.auth === 'none') return call<T>(path, opts);
+      if (held) throw new ApiError({ kind: 'signed_out' });
+      const sent = call<T>(path, opts);
+      underway.add(sent);
       try {
-        body = text ? JSON.parse(text) : undefined;
-      } catch {
-        isJson = false;
+        return await sent;
+      } finally {
+        underway.delete(sent);
       }
-      if (!res.ok) throw httpError(res.status, body, res.headers.get('Retry-After'));
-      // For example a login page from a proxy, answered with 200.
-      if (!isJson) throw new ApiError({ kind: 'decode', status: res.status });
-      return body as T;
     },
   };
 }

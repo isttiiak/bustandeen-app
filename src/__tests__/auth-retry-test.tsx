@@ -20,6 +20,7 @@ async function mount(start: AuthUser | null) {
       },
       signIn: async () => undefined,
       signOut: async () => undefined,
+      reauthenticate: async () => undefined,
       session: async () => null,
     },
     verify,

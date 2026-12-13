@@ -125,6 +125,20 @@
       "offer": "You counted {{n}} zikr on this phone before signing in. Add it to your account?",
       "add": "Add to my account",
       "keep": "Keep on this phone"
+    },
+    "deleteAccount": {
+      "gone": "What is deleted",
+      "goneLogs": "Everything you logged, in the app and on the website.",
+      "goneProfile": "Your profile, your friends and the settings saved in your account.",
+      "goneLogin": "Your login. You will not be able to sign in with it again.",
+      "kept": "What stays",
+      "keptMessages": "Messages you sent us, without your name or email.",
+      "keptSadaqah": "Sadaqah records, with the details you entered on the form, no longer linked to your account.",
+      "keptRecords": "Your account ID alone, in rate-limit records (30 days) and in a log of admin actions.",
+      "keptPhone": "On this phone: the look, the language and your saved place.",
+      "backup": "Want a copy first? Download a backup from Settings on bustandeen.com.",
+      "noUndo": "This cannot be undone.",
+      "done": "Your account has been deleted."
     }
   },
   "home": {
@@ -394,7 +408,10 @@
     "prayerLocation": "Prayer times location",
     "clearLocation": "Clear",
     "toast": {
-      "locationCleared": "Saved location cleared."
+      "locationCleared": "Saved location cleared.",
+      "deleteAccountFailed": "Account deletion failed. Please try again or contact support.",
+      "deleteBlockedStaff": "This login is also an admin account. Ask the Servant to deactivate it in the admin panel first.",
+      "reauthRequired": "Your sign-in is too old for this. Please verify again."
     },
     "hijriSection": "Hijri date adjustment",
     "hijriSubtitle": "Match your country's moon sighting. Affects special days and fasting rules everywhere",
@@ -413,7 +430,15 @@
     "hijriDefault": "Umm al-Qura",
     "hijriPlus": "+1 day",
     "hijriToday": "Today:",
-    "hijriNote": "Bangladesh, India and Pakistan are often a day after Umm al-Qura"
+    "hijriNote": "Bangladesh, India and Pakistan are often a day after Umm al-Qura",
+    "deleteAccount": "Delete account",
+    "yesDeleteAccount": "Yes, delete my account",
+    "reauthPrompt": "For your security, please verify it’s really you before we delete everything.",
+    "reauthPasswordPlaceholder": "Your password",
+    "reauthAndDelete": "Verify & delete",
+    "reauthWrongPassword": "Incorrect password. Please try again.",
+    "reauthTooManyRequests": "Too many attempts. Please wait and try again.",
+    "reauthFailed": "Verification failed. Please try again."
   },
   "proto": {
     "prototype": "Design prototype: sample data, nothing is saved",
