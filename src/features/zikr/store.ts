@@ -3,10 +3,11 @@ import { AppState } from 'react-native';
 
 import { PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 
-import { DEFAULT_ZIKR } from './content';
+import type { AccountStreak } from './api/account';
+import { DEFAULT_ZIKR, isPredefined } from './content';
 import { createZikrRepo, LOCAL_OWNER, type SqlRunner, type ZikrRepo } from './data/repo';
 import { addDays, zikrToday } from './logic/day';
-import { parseGoal, type ZikrGoal } from './logic/goal';
+import { DEFAULT_GOAL, parseGoal, type ZikrGoal } from './logic/goal';
 import { addZikr, inList, myList, parseNames, removeZikr, type ListState } from './logic/list';
 import { zikrStreak } from './logic/streak';
 import { clampTarget, parseStoredTarget } from './logic/target';
@@ -34,7 +35,7 @@ export interface ZikrSnapshot {
   /** The web's "tasbih mode". */
   targetOn: boolean;
   target: number;
-  /** Daily goal and grace days for the streak and the goal moment (on the phone until sync). */
+  /** Daily goal and grace days for the streak and the goal moment: the account's when signed in (P5-02). */
   goal: ZikrGoal;
   /** The user's zikr list, in order (built-in, then added from the library). */
   list: readonly string[];
@@ -48,6 +49,42 @@ export interface ZikrStoreDeps {
 
 const EMPTY: ZikrCounts = { count: 0, shown: 0 };
 
+/** The signed-in account's zikr data as last read (P5-02): its added zikr, its goal and its streak. */
+export interface AccountZikr {
+  uid: string;
+  added: readonly string[];
+  goal: ZikrGoal;
+  streak: AccountStreak | null;
+}
+
+/** A change the person made to the account's list or goal, to be sent (features/zikr/account.ts). */
+export type AccountEdit =
+  | { kind: 'add' | 'remove'; uid: string; name: string }
+  | { kind: 'goal'; uid: string; goal: ZikrGoal };
+
+/** The cached data of `uid`, or an empty start until the server answers (features/zikr/account.ts). */
+export function accountZikrFor(raw: string | undefined, uid: string): AccountZikr {
+  return readAccountZikr(raw, uid) ?? { uid, added: [], goal: DEFAULT_GOAL, streak: null };
+}
+
+export function readAccountZikr(raw: string | undefined, uid: string): AccountZikr | null {
+  try {
+    const v = JSON.parse(raw ?? '') as Partial<AccountZikr>;
+    if (v.uid !== uid) return null;
+    return {
+      uid,
+      added: parseNames(JSON.stringify(v.added ?? [])),
+      goal: parseGoal(JSON.stringify(v.goal ?? {})),
+      streak:
+        v.streak && typeof v.streak.current === 'number'
+          ? { current: v.streak.current, state: v.streak.state ?? 'none' }
+          : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function createZikrStore(deps: ZikrStoreDeps) {
   const listeners = new Set<() => void>();
   const countedListeners = new Set<() => void>();
@@ -58,13 +95,23 @@ export function createZikrStore(deps: ZikrStoreDeps) {
   let owner = deps.prefs.getString(PREF_KEYS.zikrOwner) ?? LOCAL_OWNER;
   let opening: Promise<void> | null = null;
   let totals = new Map<string, number>();
+  const editListeners = new Set<(edit: AccountEdit) => void>();
+  /** The account's data while its counts are shown; null for a guest (the phone's own list and goal). */
+  let account: AccountZikr | null =
+    owner === LOCAL_OWNER
+      ? null
+      : accountZikrFor(deps.prefs.getString(PREF_KEYS.zikrAccount), owner);
 
   let listState: ListState = {
     hidden: parseNames(deps.prefs.getString(PREF_KEYS.zikrHidden)),
     added: parseNames(deps.prefs.getString(PREF_KEYS.zikrAdded)),
   };
+  /** The list as shown: hidden built-ins from this phone, added zikr from the account when signed in. */
+  const shownState = (): ListState =>
+    account ? { hidden: listState.hidden, added: account.added } : listState;
+  const localGoal = () => parseGoal(deps.prefs.getString(PREF_KEYS.zikrGoal));
   const storedSelected = deps.prefs.getString(PREF_KEYS.zikrSelected);
-  const initialList = myList(listState);
+  const initialList = myList(shownState());
   let snap: ZikrSnapshot = {
     status: 'idle',
     day: zikrToday(new Date(deps.now())),
@@ -72,12 +119,12 @@ export function createZikrStore(deps: ZikrStoreDeps) {
     todayTotal: 0,
     streak: 0,
     selected:
-      storedSelected && inList(listState, storedSelected)
+      storedSelected && inList(shownState(), storedSelected)
         ? storedSelected
         : (initialList[0] ?? DEFAULT_ZIKR),
     targetOn: deps.prefs.getString(PREF_KEYS.tasbihMode) === '1',
     target: parseStoredTarget(deps.prefs.getString(PREF_KEYS.tasbihTarget)),
-    goal: parseGoal(deps.prefs.getString(PREF_KEYS.zikrGoal)),
+    goal: account?.goal ?? localGoal(),
     list: initialList,
   };
 
@@ -86,8 +133,26 @@ export function createZikrStore(deps: ZikrStoreDeps) {
     listeners.forEach((l) => l());
   };
 
+  /** The account's streak when signed in (the server's, with pause and grace); else the phone's own count. */
   const streakNow = (day: string, goal: ZikrGoal = snap.goal) =>
-    zikrStreak(totals, day, goal.dailyTarget, goal.graceDays);
+    account?.streak
+      ? account.streak.current
+      : zikrStreak(totals, day, goal.dailyTarget, goal.graceDays);
+
+  const saveAccount = () => {
+    if (account) deps.prefs.setString(PREF_KEYS.zikrAccount, JSON.stringify(account));
+  };
+
+  /** Shows the list, goal and streak of the current owner. */
+  const showOwnerData = () => {
+    const list = myList(shownState());
+    const goal = account?.goal ?? localGoal();
+    const selected = inList(shownState(), snap.selected)
+      ? snap.selected
+      : (list[0] ?? DEFAULT_ZIKR);
+    emit({ list, goal, selected });
+    emit({ streak: streakNow(snap.day, goal) });
+  };
 
   const derive = (day: string, rows: Record<string, ZikrCounts>) => {
     const todayTotal = Object.values(rows).reduce((sum, r) => sum + r.count, 0);
@@ -112,11 +177,22 @@ export function createZikrStore(deps: ZikrStoreDeps) {
     return true;
   };
 
-  const saveList = (next: ListState) => {
-    listState = next;
+  /** Saves a list change: hidden built-ins on the phone; added zikr to the account (and sent) or the phone. */
+  const saveList = (next: ListState, changed: string, add: boolean) => {
+    listState = { ...listState, hidden: next.hidden };
     deps.prefs.setString(PREF_KEYS.zikrHidden, JSON.stringify(next.hidden));
-    deps.prefs.setString(PREF_KEYS.zikrAdded, JSON.stringify(next.added));
-    emit({ list: myList(next) });
+    if (account) {
+      account = { ...account, added: next.added };
+      saveAccount();
+      if (!isPredefined(changed)) {
+        const edit: AccountEdit = { kind: add ? 'add' : 'remove', uid: account.uid, name: changed };
+        editListeners.forEach((l) => l(edit));
+      }
+    } else {
+      listState = next;
+      deps.prefs.setString(PREF_KEYS.zikrAdded, JSON.stringify(next.added));
+    }
+    emit({ list: myList(shownState()) });
   };
 
   const write = (type: string, counts: ZikrCounts) => {
@@ -154,9 +230,36 @@ export function createZikrStore(deps: ZikrStoreDeps) {
       owner = next;
       if (uid) deps.prefs.setString(PREF_KEYS.zikrOwner, uid);
       else deps.prefs.remove(PREF_KEYS.zikrOwner);
+      account = uid ? accountZikrFor(deps.prefs.getString(PREF_KEYS.zikrAccount), uid) : null;
+      showOwnerData();
       if (!db) return;
       repo = createZikrRepo(db, owner);
       load();
+    },
+
+    /**
+     * The account's data as the server gave it (features/zikr/account.ts). Applies only while that account's
+     * counts are shown; a part left out keeps the phone's copy (a change of it is still on its way).
+     */
+    applyAccount(uid: string, data: Partial<Omit<AccountZikr, 'uid'>>): void {
+      if (owner !== uid) return;
+      account = {
+        uid,
+        added: data.added ?? account?.added ?? [],
+        goal: data.goal ?? account?.goal ?? localGoal(),
+        streak: data.streak !== undefined ? data.streak : (account?.streak ?? null),
+      };
+      saveAccount();
+      showOwnerData();
+    },
+
+    /** The account's data shown now, or null for a guest. */
+    accountData: (): AccountZikr | null => account,
+
+    /** The person changed the account's list or goal. Returns the unsubscribe. */
+    onAccountEdit(listener: (edit: AccountEdit) => void): () => void {
+      editListeners.add(listener);
+      return () => void editListeners.delete(listener);
     },
 
     /** Re-reads the counts after sync changed them. */
@@ -234,24 +337,26 @@ export function createZikrStore(deps: ZikrStoreDeps) {
     },
 
     select(type: string): void {
-      if (!inList(listState, type) || type === snap.selected) return;
+      if (!inList(shownState(), type) || type === snap.selected) return;
       deps.prefs.setString(PREF_KEYS.zikrSelected, type);
       emit({ selected: type });
     },
 
     /** Adds a zikr from the library (or brings back a removed built-in). True when the list changed. */
     addToList(name: string): boolean {
-      const next = addZikr(listState, name);
-      if (next === listState) return false;
-      saveList(next);
+      const cur = shownState();
+      const next = addZikr(cur, name);
+      if (next === cur) return false;
+      saveList(next, name, true);
       return true;
     },
 
     /** Removes a zikr from the list (its counts stay). Core zikr cannot be removed. */
     removeFromList(name: string): boolean {
-      const next = removeZikr(listState, name);
-      if (next === listState) return false;
-      saveList(next);
+      const cur = shownState();
+      const next = removeZikr(cur, name);
+      if (next === cur) return false;
+      saveList(next, name, false);
       if (!inList(next, snap.selected)) {
         const first = snap.list[0] ?? DEFAULT_ZIKR;
         deps.prefs.setString(PREF_KEYS.zikrSelected, first);
@@ -263,7 +368,14 @@ export function createZikrStore(deps: ZikrStoreDeps) {
     /** Saves the daily goal and grace days; the streak follows at once. */
     setGoal(goal: ZikrGoal): void {
       const next = parseGoal(JSON.stringify(goal));
-      deps.prefs.setString(PREF_KEYS.zikrGoal, JSON.stringify(next));
+      if (account) {
+        account = { ...account, goal: next };
+        saveAccount();
+        const edit: AccountEdit = { kind: 'goal', uid: account.uid, goal: next };
+        editListeners.forEach((l) => l(edit));
+      } else {
+        deps.prefs.setString(PREF_KEYS.zikrGoal, JSON.stringify(next));
+      }
       emit({ goal: next, streak: streakNow(snap.day, next) });
     },
 

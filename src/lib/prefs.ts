@@ -25,6 +25,11 @@ export const PREF_KEYS = {
   zikrGoal: 'bustandeen_app_zikr_goal',
   /** App-only, this phone: the account zikr counts belong to, and the guest counts it chose to leave here. */
   zikrOwner: 'bustandeen_app_zikr_owner',
+  /** App-only, this phone: the signed-in account's zikr list, goal and streak as last read (P5-02), so the
+   *  counter works offline. `{ uid, added, goal, streak }`; forgotten with the account. */
+  zikrAccount: 'bustandeen_app_zikr_account',
+  /** App-only, this phone: '1' once the list and goal kept on the phone before P5-02 went to an account. */
+  zikrListMoved: 'bustandeen_app_zikr_list_moved',
   zikrGuestKept: 'bustandeen_app_zikr_guest_kept',
   /** App-only, this phone: profile fields the server sent at sign-in (`/auth/verify`), JSON `{ uid, gender }`.
    *  Gender decides Jumu'ah on a Friday and whether Rayhanah days are read (as on the website). */
@@ -96,6 +101,14 @@ export const prefStore: PrefStore = {
 /** Leaving an account on this phone (sign-out or switch, doc 04: nothing of it stays): its saved profile and its
  *  uid in the one-time note list go. Other accounts' entries and device-wide prefs stay. */
 export function forgetAccountPrefs(uid: string, store: PrefStore = prefStore): void {
+  for (const key of [PREF_KEYS.zikrAccount]) {
+    const raw = store.getString(key);
+    try {
+      if (raw && (JSON.parse(raw) as { uid?: unknown }).uid === uid) store.remove(key);
+    } catch {
+      store.remove(key);
+    }
+  }
   const profile = store.getString(PREF_KEYS.profile);
   try {
     if (profile && (JSON.parse(profile) as { uid?: unknown }).uid === uid)
