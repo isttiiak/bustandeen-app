@@ -31,6 +31,11 @@ export const PREF_KEYS = {
   /** App-only, this phone: '1' once the list and goal kept on the phone before P5-02 went to an account. */
   zikrListMoved: 'bustandeen_app_zikr_list_moved',
   zikrGuestKept: 'bustandeen_app_zikr_guest_kept',
+  /** App-only, this phone: the language of zikr meanings, 'app' (follow the app, default), 'bn' or 'en' (P5-04;
+   *  the web always follows its language). */
+  zikrMeaningLang: 'bustandeen_app_zikr_meaning_lang',
+  /** App-only, this phone: '0' lets the screen sleep while counting; anything else keeps it awake (default). */
+  zikrKeepAwake: 'bustandeen_app_zikr_keep_awake',
   /** App-only, this phone: profile fields the server sent at sign-in (`/auth/verify`), JSON `{ uid, gender }`.
    *  Gender decides Jumu'ah on a Friday and whether Rayhanah days are read (as on the website). */
   profile: 'bustandeen_app_profile',

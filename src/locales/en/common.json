@@ -71,7 +71,22 @@
       "done": "Done",
       "removeNote": "Its counts stay. You can add it back from the library.",
       "selected": "Selected",
-      "readFull": "Read in full"
+      "readFull": "Read in full",
+      "customize": {
+        "title": "Zikr settings",
+        "open": "Zikr settings",
+        "target": "Target",
+        "targetOff": "No target",
+        "meaningLang": "Meaning language",
+        "meaningLangDetail": "The language of the meaning under each zikr. App follows the app's language.",
+        "followApp": "App",
+        "vibration": "Vibration",
+        "vibrationDetail": "A light tap on every count. The same switch is in More.",
+        "keepAwake": "Keep the screen on",
+        "keepAwakeDetail": "Only while the counter is open.",
+        "editList": "Manage my zikr list",
+        "editListDetail": "Add from the library, remove, or choose."
+      }
     },
     "settings": {
       "appearanceNote": "Choose how Bustandeen looks.",
