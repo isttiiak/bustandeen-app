@@ -5,8 +5,10 @@ import { AppState } from 'react-native';
 
 import { authStore } from '@/features/auth/store';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
-import { appOutbox, syncAccount } from '@/sync/appOutbox';
+import { appOutbox, subscribeAppOutbox, syncAccount } from '@/sync/appOutbox';
 
+import { createZikrAccount, isAccountZikrDomain } from './account';
+import { fetchGoal, fetchStreak, fetchTypes } from './api/account';
 import { fetchToday } from './api/summary';
 import { openZikrDatabase } from './data/sqlite';
 import { createZikrSyncRepo, type SyncClock, type ZikrSyncRepo } from './data/sync';
@@ -97,7 +99,24 @@ export function useZikrSync(): void {
       const outbox = await appOutbox();
       if (!alive) return;
       repo = createZikrSyncRepo(db, () => Crypto.randomUUID());
-      sync = createZikrSyncer({
+      // The account's list, goal and streak (P5-02).
+      const zikrAccount = createZikrAccount({
+        store,
+        outbox: () => Promise.resolve(outbox),
+        account,
+        clock,
+        prefs: prefStore,
+        fetchTypes,
+        fetchGoal,
+        fetchStreak,
+      });
+      stops.push(store.onAccountEdit((edit) => void zikrAccount.send(edit)));
+      stops.push(
+        subscribeAppOutbox((e) => {
+          if (isAccountZikrDomain(e.op.domain)) void zikrAccount.refresh();
+        })
+      );
+      const counts = createZikrSyncer({
         repo: () => repo!,
         account,
         clock,
@@ -108,6 +127,8 @@ export function useZikrSync(): void {
           refresh();
         },
       }).sync;
+      // After counts reach the server, its streak may have moved.
+      sync = () => counts().then(() => zikrAccount.refreshStreak());
 
       const onAuth = () => {
         const a = authStore().get();
@@ -116,6 +137,7 @@ export function useZikrSync(): void {
         store.setOwner(a.status === 'signed_in' ? (a.user?.uid ?? null) : null);
         refresh();
         void sync();
+        void zikrAccount.refresh();
       };
       onAuth();
       stops.push(authStore().subscribe(onAuth));
@@ -125,7 +147,11 @@ export function useZikrSync(): void {
           tapTimer = setTimeout(() => void sync(), TAP_DELAY_MS);
         })
       );
-      const app = AppState.addEventListener('change', () => void sync());
+      const app = AppState.addEventListener('change', (next) => {
+        void sync();
+        // Back in front: what changed on the website (list, goal) shows, as the web reads again on focus.
+        if (next === 'active') void zikrAccount.refresh();
+      });
       const retry = setInterval(() => {
         if (state.queued > 0 && AppState.currentState === 'active') void sync();
       }, RETRY_MS);
