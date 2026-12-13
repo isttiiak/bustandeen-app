@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { useAuth } from '@/features/auth/store';
 import { CalendarSettingsSheet } from '@/features/events/components/CalendarSettingsSheet';
 import { SAMPLE_COUNTRY } from '@/features/events/data/source';
 import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
@@ -66,6 +67,7 @@ export function MoreScreen() {
   const calendars = useCalendarPrefs(SAMPLE_COUNTRY);
   const router = useRouter();
   const place = useSavedPlace();
+  const auth = useAuth();
   const num = (n: number) => digits(n, lang);
   const { t } = useTranslation();
   const modes: { value: ThemeMode; label: string }[] = [
@@ -80,8 +82,10 @@ export function MoreScreen() {
   return (
     <Screen scroll>
       <Text variant="h1">{t('app.moreTitle')}</Text>
+      {/* Only a guest is asked to sign in. While Firebase reads its session (`loading`) it is not known yet. */}
       <ListItem
-        title={t('common.signIn')}
+        title={t(auth.status === 'guest' ? 'common.signIn' : 'app.auth.account')}
+        subtitle={auth.user?.email ?? undefined}
         onPress={() => router.push('/sign-in')}
         testID="settings-sign-in"
       />
