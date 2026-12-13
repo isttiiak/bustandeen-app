@@ -24,6 +24,15 @@ jest.mock('@/features/zikr/data/sqlite', () => ({
   },
 }));
 
+const mockAuth: { status: string; user: { uid: string; email: string } | null } = {
+  status: 'guest',
+  user: null,
+};
+jest.mock('@/features/auth/store', () => {
+  const store = { get: () => mockAuth, subscribe: () => () => true };
+  return { authStore: () => store, useAuth: () => mockAuth };
+});
+
 async function renderSettings() {
   await render(<MoreScreen />);
   await act(async () => {
@@ -40,6 +49,24 @@ describe('Settings', () => {
       expect(screen.getByText(title)).toBeOnTheScreen();
     }
     expect(screen.getByRole('button', { name: 'Daily target: 100' })).toBeOnTheScreen();
+  });
+
+  it('asks only a guest to sign in, and shows the account otherwise', async () => {
+    await renderSettings();
+    expect(screen.getByRole('button', { name: 'Sign In' })).toBeOnTheScreen();
+    await screen.unmount();
+
+    try {
+      for (const status of ['signed_in', 'unverified']) {
+        Object.assign(mockAuth, { status, user: { uid: 'u1', email: 'test@example.com' } });
+        await renderSettings();
+        expect(screen.getByRole('button', { name: 'Account, test@example.com' })).toBeOnTheScreen();
+        expect(screen.queryByText('Sign In')).toBeNull();
+        await screen.unmount();
+      }
+    } finally {
+      Object.assign(mockAuth, { status: 'guest', user: null });
+    }
   });
 
   it('turns every haptic off and on, saved under the web key', async () => {

@@ -112,6 +112,7 @@
       "refsLater": "References appear here after each one is checked at its source."
     },
     "auth": {
+      "account": "Account",
       "unverified": "Please confirm your email on bustandeen.com, then sign in again.",
       "connected": "Connected to your account.",
       "connecting": "Signed in. Waiting for the server."
