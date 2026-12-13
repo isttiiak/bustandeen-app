@@ -86,6 +86,11 @@
         "keepAwakeDetail": "Only while the counter is open.",
         "editList": "Manage my zikr list",
         "editListDetail": "Add from the library, remove, or choose."
+      },
+      "focus": {
+        "open": "Full screen",
+        "openLabel": "Count in full screen",
+        "leave": "Leave"
       }
     },
     "settings": {

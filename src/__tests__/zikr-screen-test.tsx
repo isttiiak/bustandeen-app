@@ -8,7 +8,7 @@ import { FULL_PREDEFINED } from '@/features/zikr/content';
 import { zikrSettings } from '@/features/zikr/settings';
 import { uiPrefs } from '@/lib/uiPrefs';
 import { ZikrCounterScreen } from '@/features/zikr/screens/ZikrCounterScreen';
-import { zikrStore } from '@/features/zikr/store';
+import { countsOf, zikrStore } from '@/features/zikr/store';
 import { ToastProvider } from '@/ui/Overlays';
 
 jest.mock('expo-haptics', () => ({
@@ -267,6 +267,63 @@ describe('Zikr counter screen', () => {
       keepAwake.activateKeepAwakeAsync.mockClear();
       await renderCounter();
       expect(keepAwake.activateKeepAwakeAsync).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('full-screen mode (P5-05)', () => {
+    const today = () => countsOf(zikrStore().get(), 'SubhanAllah').count;
+    const openFocus = async () => {
+      await fireEvent.press(screen.getByRole('button', { name: 'Count in full screen' }));
+      await act(async () => {
+        await fireEvent(screen.getByTestId('zikr-focus-tap-area'), 'layout', {
+          nativeEvent: { layout: { width: 360, height: 600 } },
+        });
+      });
+    };
+
+    it('counts into the same store as the dial, and undo takes one back', async () => {
+      await renderCounter();
+      await act(async () => zikrStore().select('SubhanAllah'));
+      const before = today();
+      await tap();
+      await openFocus();
+      for (let i = 0; i < 5; i++) await fireEvent.press(screen.getByTestId('zikr-focus-tap-area'));
+      expect(today()).toBe(before + 6);
+      await fireEvent.press(screen.getByTestId('zikr-focus-undo'));
+      expect(today()).toBe(before + 5);
+    });
+
+    it('leaving by the control or by back keeps the count', async () => {
+      await renderCounter();
+      await act(async () => zikrStore().select('SubhanAllah'));
+      const before = today();
+      await openFocus();
+      await fireEvent.press(screen.getByTestId('zikr-focus-tap-area'));
+      await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
+      expect(screen.queryByTestId('zikr-focus')).toBeNull();
+      await openFocus();
+      await fireEvent.press(screen.getByTestId('zikr-focus-tap-area'));
+      // Android back: the modal's request to close.
+      await fireEvent(screen.getByTestId('zikr-focus-modal'), 'requestClose');
+      expect(screen.queryByTestId('zikr-focus')).toBeNull();
+      expect(today()).toBe(before + 2);
+    });
+
+    it('a completed set plays its success haptic once, not again on leaving', async () => {
+      await renderCounter();
+      await act(async () => zikrStore().select('SubhanAllah'));
+      await act(async () => zikrStore().setTarget(33));
+      await openFocus();
+      const success = () =>
+        (Haptics.notificationAsync as jest.Mock).mock.calls.filter((c) => c[0] === 'success')
+          .length;
+      jest.clearAllMocks();
+      for (let i = 0; i < 33; i++) await fireEvent.press(screen.getByTestId('zikr-focus-tap-area'));
+      expect(success()).toBe(1);
+      await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
+      expect(success()).toBe(1);
+      expect(screen.queryByText('33 done, set complete')).toBeNull();
+      await act(async () => zikrStore().setTarget(null));
     });
   });
 });

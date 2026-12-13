@@ -19,6 +19,7 @@ import { Text } from '@/ui/Text';
 
 import { CounterDial, type DialBeat } from '../components/CounterDial';
 import { CustomizeSheet } from '../components/CustomizeSheet';
+import { FocusMode } from '../components/FocusMode';
 import { FullTextSheet } from '../components/FullTextSheet';
 import { TargetSheet } from '../components/TargetSheet';
 import { ZikrListSheet } from '../components/ZikrListSheet';
@@ -87,6 +88,7 @@ export function ZikrCounterScreen() {
 
   const [sheet, setSheet] = useState(false);
   const [customize, setCustomize] = useState(false);
+  const [focus, setFocus] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
   useFocusEffect(
@@ -161,6 +163,20 @@ export function ZikrCounterScreen() {
         today: num(count),
       })
     : t('app.zikr.todayCount', { count: num(count) });
+
+  // One set of dial props for the counter and for full-screen mode, so both count the same way (P5-05).
+  const dial = {
+    value: num(value),
+    progress: target ? target.progress : (shown % 33) / 33,
+    unit: target ? t('app.zikr.left') : undefined,
+    caption,
+    label: `${t('zikr.countBtn')}: ${name}`,
+    hint: t('app.zikr.tapHint'),
+    completeLabel: t('zikr.tasbihSetComplete', { count: num(snap.target) }),
+    completeKey: completed,
+    beat,
+    onPress: onCount,
+  };
 
   return (
     <Screen>
@@ -310,23 +326,20 @@ export function ZikrCounterScreen() {
               </Text>
             </View>
           ) : (
-            <CounterDial
-              value={num(value)}
-              progress={target ? target.progress : (shown % 33) / 33}
-              unit={target ? t('app.zikr.left') : undefined}
-              caption={caption}
-              label={`${t('zikr.countBtn')}: ${name}`}
-              hint={t('app.zikr.tapHint')}
-              completeLabel={t('zikr.tasbihSetComplete', { count: num(snap.target) })}
-              completeKey={completed}
-              beat={beat}
-              onPress={onCount}
-            />
+            <CounterDial {...dial} active={!focus} />
           )}
         </Enter>
 
         <Enter index={4} className="flex-row items-center justify-between">
           <BottomAction icon="undo" label={t('app.zikr.undo')} onPress={onUndo} mirror />
+          {snap.status === 'error' ? null : (
+            <IconButton
+              icon="expand"
+              label={t('app.zikr.focus.openLabel')}
+              onPress={() => setFocus(true)}
+              testID="zikr-focus-open"
+            />
+          )}
           <BottomAction
             icon="refresh"
             label={t('zikr.resetBtn')}
@@ -336,6 +349,14 @@ export function ZikrCounterScreen() {
         </Enter>
       </View>
 
+      <FocusMode
+        visible={focus}
+        onClose={() => setFocus(false)}
+        name={name}
+        arabic={zikr.arabic ?? ''}
+        dial={dial}
+        onUndo={onUndo}
+      />
       <CustomizeSheet
         visible={customize}
         onClose={() => setCustomize(false)}

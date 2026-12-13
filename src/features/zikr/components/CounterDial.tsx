@@ -41,6 +41,8 @@ export function CounterDial({
   completeKey,
   beat,
   onPress,
+  testID = 'zikr-tap-area',
+  active = true,
 }: {
   /** The big number, already in the language's digits. */
   value: string;
@@ -58,6 +60,9 @@ export function CounterDial({
   completeKey: number;
   beat: DialBeat;
   onPress: () => void;
+  testID?: string;
+  /** False while another dial (full-screen mode) shows the same count: this one then plays no completion. */
+  active?: boolean;
 }) {
   const reduce = useReduceMotion();
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -139,11 +144,14 @@ export function CounterDial({
   // words stay for a moment. The next tap starts the new set at once.
   // The completion moment shows while `completeKey` is newer than the last one dismissed.
   const [dismissedKey, setDismissedKey] = useState(0);
-  const showDone = completeKey !== 0 && completeKey !== dismissedKey;
+  // While inactive, each completion counts as already seen, so it does not replay when this dial is back.
+  if (!active && dismissedKey !== completeKey) setDismissedKey(completeKey);
+  const showDone = active && completeKey !== 0 && completeKey !== dismissedKey;
   // 1 = faded out (rest). A completion sets it to 0 and lets it grow and fade again.
   const halo = useSharedValue(1);
   useEffect(() => {
     if (completeKey === 0) return;
+    if (!active) return;
     AccessibilityInfo.announceForAccessibility(completeLabel);
     if (!reduce) {
       halo.set(0);
@@ -179,7 +187,7 @@ export function CounterDial({
       accessibilityValue={{ text: showDone ? completeLabel : value }}
       onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       className="flex-1 items-center justify-center gap-3 rounded-card"
-      testID="zikr-tap-area"
+      testID={testID}
     >
       {box.w > 0 ? (
         <>
