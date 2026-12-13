@@ -43,3 +43,11 @@ export function haptic(kind: HapticKind): void {
   };
   run().catch(() => undefined);
 }
+
+/** A short run of the same haptic (a milestone pattern). Fire and forget: the taps are timed, never awaited, so a
+ *  count is never held up by the motor. */
+export function hapticPulses(kind: HapticKind, count: number, gapMs = 90): void {
+  if (!hapticsEnabled()) return;
+  haptic(kind);
+  for (let i = 1; i < count; i++) setTimeout(() => haptic(kind), i * gapMs);
+}

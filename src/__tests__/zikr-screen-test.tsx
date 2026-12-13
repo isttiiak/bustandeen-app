@@ -132,8 +132,11 @@ describe('Zikr counter screen', () => {
     for (let i = 0; i < 32; i++) await tap();
     expect(light()).toBeGreaterThanOrEqual(32);
     const mediumBefore = medium();
-    await tap(); // the 33rd: milestone without a target
-    expect(medium()).toBe(mediumBefore + 1);
+    await tap(); // the 33rd: milestone without a target, two pulses as on the web
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 250));
+    });
+    expect(medium()).toBe(mediumBefore + 2);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
     expect(Haptics.selectionAsync).toHaveBeenCalled();

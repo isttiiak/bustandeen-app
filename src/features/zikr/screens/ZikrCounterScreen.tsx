@@ -9,7 +9,7 @@ import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { ArchHero } from '@/ui/Art';
 import { IconButton } from '@/ui/Button';
-import { haptic } from '@/ui/haptics';
+import { haptic, hapticPulses } from '@/ui/haptics';
 import { Icon, type IconName } from '@/ui/Icon';
 import { duration, useEntering } from '@/ui/motion';
 import { Dialog, useToast } from '@/ui/Overlays';
@@ -33,7 +33,8 @@ import {
   zikrName,
 } from '../content';
 import { reachesGoal } from '../logic/goal';
-import { completesSet, isMilestone, setProgress } from '../logic/target';
+import { countHaptic } from '../logic/haptics';
+import { completesSet, setProgress } from '../logic/target';
 import { meaningLangFor, useZikrSettings } from '../settings';
 import { countsOf, useZikr, zikrStore } from '../store';
 
@@ -107,27 +108,28 @@ export function ZikrCounterScreen() {
     }, [settings.keepAwake])
   );
 
-  // Haptics (doc 06 section 7): a light tick per count, medium at every 33 without a target and on
-  // reset, a selection click on undo, success when a set completes and when today's total first reaches
-  // the daily goal set in Settings (the web celebrates the same moment). Nothing for "nothing to undo".
+  // Haptics (doc 06 section 7; the count map is logic/haptics.ts): a light tick per count, 2, 3 or 4 medium
+  // pulses at 33, 66 and 99 without a target, success when a set completes and when today's total first reaches
+  // the daily goal. Medium on reset, a selection click on undo, nothing for "nothing to undo".
   const onCount = () => {
     const before = snap.todayTotal;
     const after = store.increment();
     if (after === null) return;
     const setDone = snap.targetOn && completesSet(after, start, snap.target);
     const goalReached = reachesGoal(before, before + 1, snap.goal.dailyTarget);
+    const feel = countHaptic({ after, targetOn: snap.targetOn, setDone, goalReached });
     if (setDone) {
       // CompletionCheck plays the success haptic itself.
       setSetStart(after);
       setCompleted((k) => k + 1);
-    } else if (goalReached) {
+    } else if (feel.kind === 'success') {
       haptic('success');
-    } else if (!snap.targetOn && isMilestone(after)) {
-      haptic('medium');
+    } else if (feel.kind === 'milestone') {
+      hapticPulses('medium', feel.pulses);
     } else {
       haptic('tick');
     }
-    play(!snap.targetOn && isMilestone(after) ? 'milestone' : 'tap');
+    play(feel.kind === 'milestone' ? 'milestone' : 'tap');
     if (goalReached) toast.show(t('zikr.a11y.goalReached'), 'success');
   };
 
