@@ -5,6 +5,8 @@ import * as Haptics from 'expo-haptics';
 
 import { setLang } from '@/features/settings/langStore';
 import { FULL_PREDEFINED } from '@/features/zikr/content';
+import { zikrSettings } from '@/features/zikr/settings';
+import { uiPrefs } from '@/lib/uiPrefs';
 import { ZikrCounterScreen } from '@/features/zikr/screens/ZikrCounterScreen';
 import { zikrStore } from '@/features/zikr/store';
 import { ToastProvider } from '@/ui/Overlays';
@@ -16,6 +18,16 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
+
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(() => Promise.resolve()),
+  deactivateKeepAwake: jest.fn(() => Promise.resolve()),
+}));
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- the mocked module, for its spies
+const keepAwake = require('expo-keep-awake') as {
+  activateKeepAwakeAsync: jest.Mock;
+  deactivateKeepAwake: jest.Mock;
+};
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -214,6 +226,47 @@ describe('Zikr counter screen', () => {
         });
       });
       expect(screen.getByTestId('zikr-read-full')).toBeOnTheScreen();
+    });
+  });
+
+  describe('customize sheet (P5-04)', () => {
+    afterEach(async () => {
+      await act(async () => {
+        zikrSettings.setMeaningLang('app');
+        zikrSettings.setKeepAwake(true);
+        uiPrefs.setVibration(true);
+      });
+      setLang('en');
+    });
+
+    it('the gear opens the settings; vibration is the same switch as in More', async () => {
+      await renderCounter();
+      await fireEvent.press(screen.getByRole('button', { name: 'Zikr settings' }));
+      expect(screen.getByTestId('zikr-customize')).toBeOnTheScreen();
+      await fireEvent(screen.getByTestId('customize-vibration'), 'valueChange', false);
+      expect(uiPrefs.get().vibration).toBe(false);
+    });
+
+    it('meanings can be in English in a Bangla app', async () => {
+      setLang('bn');
+      await renderCounter();
+      await act(async () => zikrStore().select('SubhanAllah'));
+      expect(screen.getByTestId('zikr-arch-meaning')).toHaveTextContent(/আল্লাহর মহিমা/);
+      await act(async () => zikrSettings.setMeaningLang('en'));
+      expect(screen.getByTestId('zikr-arch-meaning')).toHaveTextContent(
+        'Glory be to Allah: praising His perfection above all imperfections'
+      );
+    });
+
+    it('keeps the screen on while open, unless turned off', async () => {
+      keepAwake.activateKeepAwakeAsync.mockClear();
+      await renderCounter();
+      expect(keepAwake.activateKeepAwakeAsync).toHaveBeenCalledWith('zikr-counter');
+      await act(async () => zikrSettings.setKeepAwake(false));
+      expect(keepAwake.deactivateKeepAwake).toHaveBeenCalledWith('zikr-counter');
+      keepAwake.activateKeepAwakeAsync.mockClear();
+      await renderCounter();
+      expect(keepAwake.activateKeepAwakeAsync).not.toHaveBeenCalled();
     });
   });
 });

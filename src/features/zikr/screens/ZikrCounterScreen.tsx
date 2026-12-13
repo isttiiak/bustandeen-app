@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -17,6 +18,7 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { CounterDial, type DialBeat } from '../components/CounterDial';
+import { CustomizeSheet } from '../components/CustomizeSheet';
 import { FullTextSheet } from '../components/FullTextSheet';
 import { TargetSheet } from '../components/TargetSheet';
 import { ZikrListSheet } from '../components/ZikrListSheet';
@@ -31,11 +33,12 @@ import {
 } from '../content';
 import { reachesGoal } from '../logic/goal';
 import { completesSet, isMilestone, setProgress } from '../logic/target';
+import { meaningLangFor, useZikrSettings } from '../settings';
 import { countsOf, useZikr, zikrStore } from '../store';
 
 /** The zikr counter (task P2-zikr-counter). Opened from the Home Zikr card. Local only, no sync. */
 export function ZikrCounterScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lang = useLang();
   const router = useRouter();
   const store = zikrStore();
@@ -43,7 +46,11 @@ export function ZikrCounterScreen() {
   const num = (n: number) => digits(n, lang);
 
   const type = snap.selected || DEFAULT_ZIKR;
-  const zikr = { type, ...zikrDisplay(type, lang, t) };
+  // Meanings in the language chosen in the customize sheet (P5-04), else the app's.
+  const settings = useZikrSettings();
+  const meaningLang = meaningLangFor(settings.meaningLang, lang);
+  const tMeaning = i18n.getFixedT(meaningLang);
+  const zikr = { type, ...zikrDisplay(type, meaningLang, tMeaning) };
   const name = zikrName(type, lang);
   const [picker, setPicker] = useState(false);
   // A long zikr shows its start in the arch; the whole text opens in a sheet (P5-03). `cut` names the zikr whose
@@ -79,12 +86,23 @@ export function ZikrCounterScreen() {
   const toast = useToast();
 
   const [sheet, setSheet] = useState(false);
+  const [customize, setCustomize] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       store.refreshDay();
     }, [store])
+  );
+
+  // The screen stays on while the counter is open (setting on by default). Android and iOS only hold it while
+  // the app is in front, and leaving the screen lets it sleep again.
+  useFocusEffect(
+    useCallback(() => {
+      if (!settings.keepAwake) return;
+      void activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+      return () => void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
+    }, [settings.keepAwake])
   );
 
   // Haptics (doc 06 section 7): a light tick per count, medium at every 33 without a target and on
@@ -176,6 +194,12 @@ export function ZikrCounterScreen() {
                 : t('app.zikr.noTarget')}
             </Text>
           </PressableScale>
+          <IconButton
+            icon="sliders"
+            label={t('app.zikr.customize.open')}
+            onPress={() => setCustomize(true)}
+            testID="zikr-customize-open"
+          />
         </Enter>
 
         <Enter index={1}>
@@ -312,6 +336,19 @@ export function ZikrCounterScreen() {
         </Enter>
       </View>
 
+      <CustomizeSheet
+        visible={customize}
+        onClose={() => setCustomize(false)}
+        targetLabel={snap.targetOn ? num(snap.target) : t('app.zikr.customize.targetOff')}
+        onOpenTarget={() => {
+          setCustomize(false);
+          setSheet(true);
+        }}
+        onOpenList={() => {
+          setCustomize(false);
+          setPicker(true);
+        }}
+      />
       <ZikrListSheet
         visible={picker}
         onClose={() => setPicker(false)}
@@ -327,7 +364,7 @@ export function ZikrCounterScreen() {
         visible={fullOpen}
         onClose={() => setFullOpen(false)}
         title={name}
-        text={fullOpen ? zikrFullText(type, lang, t) : null}
+        text={fullOpen ? zikrFullText(type, meaningLang, tMeaning) : null}
       />
       <TargetSheet
         visible={sheet}
@@ -429,3 +466,5 @@ function ZikrTextTap({
     </PressableScale>
   );
 }
+
+const KEEP_AWAKE_TAG = 'zikr-counter';
