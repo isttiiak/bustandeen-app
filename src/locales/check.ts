@@ -28,9 +28,9 @@ const BANGLA = /[ঀ-৿]/;
 /** Prototype-only switch labels are English in both files and are not checked for script. */
 const DEV_PREFIX = 'proto.';
 
-/** Quoted hadith translations are the website's verified text, kept verbatim (CLAUDE.md rules 2 and 3): the
- *  em-dash rule is for our own copy, not for a quotation. */
-const VERBATIM_KEY = /Hadith$/;
+/** Quoted hadith and Quran translations are the website's verified text, kept verbatim (CLAUDE.md rules 2 and
+ *  3): the em-dash rule is for our own copy, not for a quotation. Quran ones are named one by one. */
+const VERBATIM_KEY = /Hadith$|^zikr\.meanings\.ayatulKursiFull$/;
 
 /**
  * Every English key needs a Bangla key and the other way round; placeholders must match; no empty
