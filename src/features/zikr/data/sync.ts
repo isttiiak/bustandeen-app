@@ -1,3 +1,4 @@
+import { placeNoonTs } from '@bustandeen/core';
 import { createOutboxRepo } from '@/sync/outbox/repo';
 
 import { addDays } from '../logic/day';
@@ -37,10 +38,11 @@ interface BatchBody {
   today: string;
 }
 
-/** Midday of the day, so the server files the batch under that day (web `placeNoonTs`, no saved place). */
+/** Midday of the day on the saved place's clock (the phone's without one), so the server, which reads the day from
+ *  this time and the place's offset, files the batch under that day (web `buildBatch` uses `placeNoonTs`). Noon on
+ *  the phone's clock was a day off when the phone and the place are more than 12 hours apart (P5-07 parity). */
 export function noonTs(day: string): number {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(y!, m! - 1, d!, 12).getTime();
+  return placeNoonTs(day);
 }
 
 /** One row as entries the server accepts (an amount over its limit is split). */

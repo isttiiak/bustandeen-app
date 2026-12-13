@@ -1,0 +1,13 @@
+# P5-07: counts made offline are sent once the network is back, with no restart (the outbox retry timer).
+# `run.sh offline-reconnect` puts `adb reverse` back (airplane mode drops it) and waits for the batch to reach
+# the server. Signed-in TEST account and a local API only.
+appId: com.bustandeen.app
+---
+- runFlow: _open-dev.yaml
+- setAirplaneMode: enabled
+- tapOn:
+    id: 'zikr-tap-area'
+    repeat: 33
+    delay: 0
+    waitToSettleTimeoutMs: 0
+- setAirplaneMode: disabled

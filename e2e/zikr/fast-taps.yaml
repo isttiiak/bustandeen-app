@@ -1,0 +1,10 @@
+# P5-07: 1,000 fast taps on the dial; `run.sh fast-taps` checks that "Today" grew by exactly 1,000 and that the
+# server agrees. Signed-in TEST account and a local API only.
+appId: com.bustandeen.app
+---
+- runFlow: _open-dev.yaml
+- tapOn:
+    id: 'zikr-tap-area'
+    repeat: 1000
+    delay: 0
+    waitToSettleTimeoutMs: 0

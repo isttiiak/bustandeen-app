@@ -1,0 +1,14 @@
+# P5-07: taps made offline survive the app being killed before they are sent. Counts 50 in airplane mode, kills
+# the app, and turns the network back on; `run.sh kill-unsent` then reopens the app and checks that the 50 reach
+# the server. Signed-in TEST account and a local API only.
+appId: com.bustandeen.app
+---
+- runFlow: _open-dev.yaml
+- setAirplaneMode: enabled
+- tapOn:
+    id: 'zikr-tap-area'
+    repeat: 50
+    delay: 0
+    waitToSettleTimeoutMs: 0
+- stopApp
+- setAirplaneMode: disabled
