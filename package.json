@@ -105,5 +105,8 @@
       "version": ">=11",
       "onFail": "error"
     }
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7"
   }
 }
