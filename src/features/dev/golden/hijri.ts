@@ -35,7 +35,8 @@ export interface HijriFixture {
 }
 
 export interface GoldenPart {
-  part: 'resolve' | 'country' | 'today';
+  part:
+    'resolve' | 'country' | 'today' | 'fasting day' | 'special days' | 'ramadan window' | 'certain';
   checked: number;
   /** Why some cases were not run here (the phone is not in the recorded zone). */
   skipped: string | null;

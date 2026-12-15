@@ -9,7 +9,9 @@ export { dayTimeline } from './dayTimeline.js';
 export { addDays, clampOffset, daysBetween, nextHijriMonth, recordShift, resolveHijriDay, resolveHijriToday, ummAlQura, } from './hijriOffset.js';
 export { PROFILE_COUNTRY_CODES, autoHijriCountry, countryCodeFromName } from './hijriCountry.js';
 export { calcQiblaBearing } from './qibla.js';
+export { fastingDay, haramFast, ramadanWindow } from './fasting.js';
+export { NIGHT_SPECIAL_DAYS, RECURRING_SPECIAL_DAYS, specialDayIds } from './specialDays.js';
 export { addDaysYmd, deviceYmd, deviceZone, dismissZoneMismatch, foreignPlaceZone, loadZoneLookup, placeClockOffsetMin, placeMidnight, placeNoonTs, placeOffsetMin, placeShortName, placeToday, placeYmd, placeZone, readSavedPlace, resetZoneLookupForTests, weekdayOfYmd, ymdNoon, zoneMismatch, zoneOffsetMin, } from './placeClock.js';
 export { getUserTimezoneOffset } from './timezone.js';
 /** Core's own version (package.json), not the website's. */
-export const CORE_VERSION = '0.11.0';
+export const CORE_VERSION = '0.12.0';

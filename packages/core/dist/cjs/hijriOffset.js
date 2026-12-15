@@ -128,9 +128,9 @@ function resolveHijriDay(input) {
     const { day } = input;
     if (input.manual) {
         const offset = (0, exports.clampOffset)(input.userOffset);
-        return { hijri: ummAlQura(addDays(day, offset)), offset, source: 'manual' };
+        return { hijri: ummAlQura(addDays(day, offset)), offset, source: 'manual', certain: true };
     }
-    const none = { hijri: ummAlQura(day), offset: 0, source: 'none' };
+    const none = { hijri: ummAlQura(day), offset: 0, source: 'none', certain: false };
     if (!input.country)
         return none;
     const mine = input.records
@@ -156,6 +156,7 @@ function resolveHijriDay(input) {
                 offset,
                 source: 'country',
                 record: prev,
+                certain: true,
             };
         }
     }
@@ -170,6 +171,7 @@ function resolveHijriDay(input) {
                 offset: step.shift,
                 source: 'country',
                 record: next,
+                certain: true,
             };
         }
         const offset = recordShift(next);
@@ -179,6 +181,7 @@ function resolveHijriDay(input) {
                 offset,
                 source: 'country',
                 record: next,
+                certain: false,
             };
         }
     }
@@ -189,6 +192,7 @@ function resolveHijriDay(input) {
             offset,
             source: 'country',
             record: prev,
+            certain: false,
         };
     }
     return none;
