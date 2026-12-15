@@ -45,15 +45,19 @@ describe('the Rayhanah excuse', () => {
     expect(readExcuse(summary)).toEqual({
       activeStart: '2026-12-08',
       partialDays: [{ date: '2026-12-08', excused: ['asr', 'maghrib', 'isha'] }],
+      // P7-04: her episodes as day spans, for fasts; type and id dropped.
+      intervals: [{ start: '2026-12-08', end: null }],
+      active: true,
     });
   });
 
   it('no episode, or an unexpected answer: nothing is excused', () => {
-    expect(readExcuse({ active: null })).toEqual({ activeStart: null, partialDays: [] });
-    expect(readExcuse(null)).toEqual({ activeStart: null, partialDays: [] });
+    const none = { activeStart: null, partialDays: [], intervals: [], active: false };
+    expect(readExcuse({ active: null })).toEqual(none);
+    expect(readExcuse(null)).toEqual(none);
     expect(readExcuse({ active: { startDate: 'soon' }, partialDays: [{ date: 1 }] })).toEqual({
-      activeStart: null,
-      partialDays: [],
+      ...none,
+      active: true,
     });
   });
 });

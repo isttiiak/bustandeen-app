@@ -1,0 +1,66 @@
+// The fasting records as the server sends them (web `hooks/useFasting.ts`, backend `models/FastingLog.ts` and
+// `services/fasting.service.ts`). Profile and vow writes come after the beta (D40); their reads are typed here
+// because the summary carries them.
+
+export const FASTING_CATEGORIES = ['qada', 'kaffarah', 'nadhr', 'voluntary', 'ramadan'] as const;
+export type FastingCategory = (typeof FASTING_CATEGORIES)[number];
+
+export const VOLUNTARY_KINDS = [
+  'mon_thu',
+  'ayyam_bid',
+  'arafah',
+  'ashura',
+  'shawwal_six',
+  'muharram',
+  'shaban',
+  'dawud',
+  'dhul_hijjah',
+  'general',
+] as const;
+export type VoluntaryKind = (typeof VOLUNTARY_KINDS)[number];
+
+export const FASTING_STATUSES = ['intended', 'completed', 'broken'] as const;
+export type FastingStatus = (typeof FASTING_STATUSES)[number];
+
+/** One day's fast. `date` is a fast date (core `fastDate`), never the counter day. */
+export interface FastingLog {
+  _id?: string;
+  date: string;
+  category: FastingCategory;
+  voluntaryKind?: VoluntaryKind;
+  vowId?: string;
+  status: FastingStatus;
+  /** Display label only (for example "14 Muḥarram 1448"); never read as a date. */
+  hijri?: string;
+  note?: string;
+  /** Older rows: tarawih was kept on the fast's row. Newer marks are in `GET /tarawih`. */
+  tarawih?: boolean;
+}
+
+export interface FastingVow {
+  id: string;
+  title: string;
+  targetDays: number;
+  completed: number;
+}
+
+export interface FastingSummary {
+  profile: {
+    qadaOwed: number;
+    kaffarah: { active: boolean; targetDays: number; startDate?: string };
+    vows: FastingVow[];
+  };
+  qadaCompleted: number;
+  kaffarah: { completed: number; currentRun: number; runStale: boolean };
+  stats: {
+    total: number;
+    thisMonth: number;
+    last30: number;
+    voluntaryTotal: number;
+    monThuStreak: number;
+    bestMonThuStreak: number;
+    /** Fresh-start day these stats count from, or null. */
+    since?: string | null;
+  };
+  recentLogs: FastingLog[];
+}

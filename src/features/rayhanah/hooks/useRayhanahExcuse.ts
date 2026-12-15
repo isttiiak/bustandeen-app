@@ -3,7 +3,10 @@ import { salatToday } from '@/features/salat/logic/salatDay';
 import type { PrayerId } from '@/features/salat/types';
 import { useOwnedQuery } from '@/lib/query';
 
+import { fastDate } from '@bustandeen/core';
+
 import { fetchRayhanahExcuse } from '../api/excused';
+import { isFastExcused } from '../logic/fastExcuse';
 
 // Read only for a sister, as on the website. Domain `cycle` is kept in memory only, never written to the phone
 // by the query cache (`MEMORY_ONLY_DOMAINS`).
@@ -17,7 +20,8 @@ export interface DayExcuse {
 
 const NONE: DayExcuse = { wholeDay: false, prayers: [] };
 
-export function useRayhanahExcuse(date: string): DayExcuse {
+/** Her summary, for a sister only, under the prayer date the website asks with. */
+function useExcuseRead() {
   const female = useAccountGender() === 'female';
   const today = salatToday();
   const { data } = useOwnedQuery({
@@ -27,9 +31,21 @@ export function useRayhanahExcuse(date: string): DayExcuse {
     enabled: female,
     staleTime: 60_000,
   });
+  return { female, data };
+}
+
+export function useRayhanahExcuse(date: string): DayExcuse {
+  const { female, data } = useExcuseRead();
   if (!female || !data) return NONE;
   return {
     wholeDay: data.activeStart !== null && date >= data.activeStart,
     prayers: data.partialDays.find((d) => d.date === date)?.excused ?? [],
   };
+}
+
+/** Whether her days excuse a fast date (P7-04), for the Ramadan and Fasting screens. Always false for a brother. */
+export function useFastExcused(now: Date = new Date()): (day: string) => boolean {
+  const { female, data } = useExcuseRead();
+  const today = fastDate(now);
+  return (day) => female && isFastExcused(data, day, today);
 }
