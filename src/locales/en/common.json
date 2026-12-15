@@ -191,6 +191,11 @@
     "offline": "You're offline. This will sync automatically once you're back online.",
     "dropped": "A prayer update you made earlier could not be saved. Please check that day and mark it again."
   },
+  "fastingWrites": {
+    "offline": "You're offline. Your fast is saved here and will sync when you're back online.",
+    "dropped": "A fast you logged earlier could not be saved. Please check that day and log it again.",
+    "haramRefused": "Fasting is not allowed on this day (Eid or the days of Tashrīq), so it was not saved."
+  },
   "salatTracker": {
     "previousDay": "Previous day",
     "nextDay": "Next day",

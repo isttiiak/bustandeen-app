@@ -12,6 +12,11 @@ export interface RayhanahExcuse {
   activeStart: string | null;
   /** The days an episode started or ended, with the prayers they excuse (the server works them out). */
   partialDays: { date: string; excused: PrayerId[] }[];
+  /** Her episodes as day spans only (P7-04: fasts), the running one with no end. Type, marks and notes are
+   *  dropped. */
+  intervals: { start: string; end: string | null }[];
+  /** An episode is going on now. */
+  active: boolean;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -19,10 +24,22 @@ const isPrayer = (v: unknown): v is PrayerId =>
   typeof v === 'string' && (PRAYER_IDS as readonly string[]).includes(v);
 
 export function readExcuse(res: unknown): RayhanahExcuse {
-  const r = (res ?? {}) as { active?: { startDate?: unknown } | null; partialDays?: unknown };
+  const r = (res ?? {}) as {
+    active?: { startDate?: unknown } | null;
+    partialDays?: unknown;
+    logs?: unknown;
+  };
   const start = r.active?.startDate;
   const partial = Array.isArray(r.partialDays) ? r.partialDays : [];
+  const logs = Array.isArray(r.logs) ? r.logs : [];
   return {
+    active: !!r.active,
+    intervals: logs.flatMap((l: unknown) => {
+      const log = (l ?? {}) as { startDate?: unknown; endDate?: unknown };
+      if (typeof log.startDate !== 'string' || !DAY.test(log.startDate)) return [];
+      const end = typeof log.endDate === 'string' && DAY.test(log.endDate) ? log.endDate : null;
+      return [{ start: log.startDate, end }];
+    }),
     activeStart: typeof start === 'string' && DAY.test(start) ? start : null,
     partialDays: partial.flatMap((d: unknown) => {
       const day = d as { date?: unknown; excused?: unknown };
