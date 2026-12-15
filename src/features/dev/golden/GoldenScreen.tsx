@@ -5,6 +5,7 @@ import { Button } from '@/ui/Button';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
+import { replayCertain, replayFastingDay, replayRamadanWindow, replaySpecialDays } from './fasting';
 import { replayCountry, replayResolve, replayToday, type GoldenPart } from './hijri';
 import { withSavedPlace } from './place';
 
@@ -17,7 +18,15 @@ export function GoldenScreen() {
   const run = async () => {
     try {
       setError(null);
-      setParts([replayResolve(), replayCountry(), await replayToday(withSavedPlace)]);
+      setParts([
+        replayResolve(),
+        replayCountry(),
+        await replayToday(withSavedPlace),
+        replayFastingDay(),
+        replaySpecialDays(),
+        replayRamadanWindow(),
+        replayCertain(),
+      ]);
     } catch (e) {
       setError(String(e));
     }
@@ -28,7 +37,7 @@ export function GoldenScreen() {
     <Screen scroll>
       <Text variant="h1">Golden vectors (dev)</Text>
       <Text variant="small" tone="muted">
-        {`Development only. Core's Hijri fixtures on this engine. Phone zone: ${
+        {`Development only. Core's Hijri and fasting fixtures on this engine. Phone zone: ${
           Intl.DateTimeFormat().resolvedOptions().timeZone
         }. Intl.DisplayNames: ${
           typeof (Intl as { DisplayNames?: unknown }).DisplayNames === 'function'
@@ -36,7 +45,7 @@ export function GoldenScreen() {
             : 'absent'
         }.`}
       </Text>
-      <Button label="Run the Hijri vectors" onPress={run} testID="golden-run" />
+      <Button label="Run the golden vectors" onPress={run} testID="golden-run" />
       {error ? (
         <Text variant="small" tone="danger" testID="golden-error">
           {error}

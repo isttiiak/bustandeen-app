@@ -3,6 +3,30 @@
 Core has its own version. A change in a rule's result is at least a minor version and is listed under
 "Rule changes" with its source.
 
+## 0.12.0
+
+### Rule changes
+
+- None in any existing answer. `HijriDaySource` gains `certain` (new field): true for the person's own offset and
+  for a day the country's announced records fix (inside an announced month, or the days an announced record moves
+  before it); false for Umm al-Qura alone and for a shift carried forward from an older record. Why: with Ramaḍān
+  1448 announced a day late in Bangladesh and no Shawwāl record yet, 10 March 2027 resolves to 1 Shawwāl by forecast
+  (Umm al-Qura's Ramaḍān has 29 days) though it may be the 30th fast. A fast is refused as ḥarām only on a certain
+  day (owner, 2026-12-15).
+
+### Moved, rule unchanged
+
+- `fasting.ts`: `fastingDay(hijri, weekday)` (level, ḥarām id, recommended ids, caution ids: the decision behind the
+  website's `getDayRuling`), `haramFast` and `ramadanWindow(fastDate, hijriOf)` (the website's `getRamadanWindow`
+  without its `?preview=live` dev flag). Ids only; titles, details and references stay with each client. Sources:
+  Bukhari 1991 (the two Eids), Muslim 1141 (Tashrīq), Bukhari 1985 (Friday alone), Tirmidhi 744 (Saturday alone),
+  Tirmidhi 686 (day of doubt).
+- `specialDays.ts`: `specialDayIds`, `SpecialDayId`, `RECURRING_SPECIAL_DAYS`, `NIGHT_SPECIAL_DAYS` (the website's
+  `specialDayRules.ts`), whose "no fast on this day" now reads `haramFast`.
+- Golden vectors in `fixtures/fasting.json`, recorded from the website v5.208.0 before the move: the fasting day and
+  the special days for every Hijri month and day on every weekday (and with no Hijri date), and the Ramadan window
+  every day from 15 Dec 2026 to 15 Apr 2027 for five Hijri settings; plus `certain` for 1 Feb to 15 Mar 2027.
+
 ## 0.11.0
 
 ### Rule changes
