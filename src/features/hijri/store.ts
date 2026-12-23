@@ -11,7 +11,7 @@ import { AppState } from 'react-native';
 import { usePlaceVersion } from '@/features/place/store';
 import { islamicDay } from '@/lib/days';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
-import { appOutbox, syncAccount, useAppOutbox } from '@/sync/appOutbox';
+import { appOutbox, queueAccount, useAppOutbox } from '@/sync/appOutbox';
 
 import { fetchMoonSighting } from './api/moonSighting';
 import {
@@ -63,7 +63,9 @@ export async function syncHijriFromServer(uid: string, user: unknown): Promise<v
  */
 export function chooseHijri(days: number | null): void {
   if (applyHijriChoice(prefStore, days)) bump();
-  const uid = syncAccount();
+  // Kept for the profile even before the sign-in is confirmed (an offline start), or the server's older copy would
+  // undo it.
+  const uid = queueAccount();
   if (!uid) return;
   void appOutbox()
     .then((outbox) => {

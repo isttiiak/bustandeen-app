@@ -6,7 +6,7 @@ import {
   queryClient as appQueryClient,
   subscribeCacheOwner,
 } from '@/lib/query';
-import { appOutbox, subscribeAppOutbox, syncAccount, type OutboxListener } from '@/sync/appOutbox';
+import { appOutbox, queueAccount, subscribeAppOutbox, type OutboxListener } from '@/sync/appOutbox';
 import type { Outbox } from '@/sync/outbox/engine';
 
 import {
@@ -45,7 +45,7 @@ export interface SalatWritesState {
 
 export interface SalatWritesDeps {
   outbox: () => Promise<Outbox>;
-  /** The account writes are queued for (signed in and verified), else null. */
+  /** The account writes are queued for (signed in; sent once the server has confirmed it), else null. */
   account: () => string | null;
   /** The account whose server copy the cache holds. */
   cacheOwner: () => string | null;
@@ -208,7 +208,7 @@ let shared: SalatWrites | null = null;
 export function salatWrites(): SalatWrites {
   shared ??= createSalatWrites({
     outbox: appOutbox,
-    account: syncAccount,
+    account: queueAccount,
     cacheOwner: getCacheOwner,
     subscribeOwner: subscribeCacheOwner,
     subscribeOutbox: subscribeAppOutbox,

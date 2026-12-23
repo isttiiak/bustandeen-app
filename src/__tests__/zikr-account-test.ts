@@ -34,7 +34,8 @@ async function setup(prefs = memoryPrefs()) {
   await store.start();
   const sent: { method?: string; path: string; body: unknown }[] = [];
   let n = 0;
-  const state = { uid: 'u1' as string | null, online: true };
+  const state = { uid: 'u1' as string | null, online: true, verified: true };
+  const confirmed = () => (state.verified ? state.uid : null);
   const outbox = createOutbox({
     repo: createOutboxRepo(db),
     request: (path, opts) => {
@@ -42,7 +43,7 @@ async function setup(prefs = memoryPrefs()) {
       sent.push({ method: opts.method, path, body: opts.body });
       return Promise.resolve({ ok: true });
     },
-    owner: () => state.uid,
+    owner: confirmed,
     newId: () => `op-${String(++n).padStart(8, '0')}`,
     now: () => Date.now(),
   });
@@ -54,7 +55,8 @@ async function setup(prefs = memoryPrefs()) {
   const account = createZikrAccount({
     store,
     outbox: async () => outbox,
-    account: () => state.uid,
+    account: confirmed,
+    queueAccount: () => state.uid,
     clock: () => ({ now: Date.now(), today: '2026-12-13', timezoneOffset: 360 }),
     prefs,
     fetchTypes: async () =>
@@ -94,6 +96,24 @@ describe('reading the server', () => {
 });
 
 describe('zikr store and account', () => {
+  it("started offline: a new goal and list are kept, and the server's older copy does not undo them", async () => {
+    const t = await setup();
+    t.store.setOwner('u1');
+    await t.account.refresh();
+    Object.assign(t.state, { online: false, verified: false });
+    t.store.setGoal({ dailyTarget: 300, graceDays: 2 });
+    t.store.addToList(LIB);
+    await t.settle();
+    expect(t.sent).toEqual([]);
+    // Online again and confirmed: what the server still holds is read before the changes are sent.
+    Object.assign(t.state, { online: true, verified: true });
+    await t.account.refresh();
+    expect(t.store.get().goal).toEqual({ dailyTarget: 300, graceDays: 2 });
+    expect(t.store.get().list).toContain(LIB);
+    await t.outbox.flush();
+    expect(t.sent).toHaveLength(2);
+  });
+
   it("signed in, the account's list, goal and streak are shown; a guest keeps the phone's", async () => {
     const t = await setup(memoryPrefs({ [PREF_KEYS.zikrAdded]: JSON.stringify([LIB2]) }));
     expect(t.store.get().list).toContain(LIB2); // guest: the phone's list

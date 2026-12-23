@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 
 import { authStore } from '@/features/auth/store';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
-import { appOutbox, subscribeAppOutbox, syncAccount } from '@/sync/appOutbox';
+import { appOutbox, queueAccount, subscribeAppOutbox, syncAccount } from '@/sync/appOutbox';
 
 import { createZikrAccount, isAccountZikrDomain } from './account';
 import { fetchGoal, fetchStreak, fetchTypes } from './api/account';
@@ -104,6 +104,7 @@ export function useZikrSync(): void {
         store,
         outbox: () => Promise.resolve(outbox),
         account,
+        queueAccount,
         clock,
         prefs: prefStore,
         fetchTypes,

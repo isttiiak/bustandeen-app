@@ -38,7 +38,7 @@ jest.mock('@/lib/api', () => ({ api: { request: jest.fn() } }));
 jest.mock('@/sync/appOutbox', () => ({
   appOutbox: jest.fn(),
   subscribeAppOutbox: jest.fn(),
-  syncAccount: jest.fn(),
+  queueAccount: jest.fn(),
 }));
 const readLog = api.request as jest.Mock;
 
