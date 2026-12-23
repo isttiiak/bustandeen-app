@@ -1,21 +1,29 @@
-import { fastingDay, type FastCautionId } from '@bustandeen/core';
+import { fastDate, formatTime, type FastCautionId } from '@bustandeen/core';
 import { useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { useAuth } from '@/features/auth/store';
 import { civil } from '@/features/events/logic/text';
 import { formatHijri } from '@/features/hijri/logic/format';
+import {
+  useExcuseKnown,
+  useFastExcused,
+  useRayhanahExcuse,
+} from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { shiftMonth } from '@/features/salat/logic/calendar';
 import { useLang } from '@/features/settings/langStore';
-import { addDays, noonOf } from '@/lib/days';
+import { addDays } from '@/lib/days';
 import { digits } from '@/lib/format';
 import { ArchHero } from '@/ui/Art';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
+import { Skeleton } from '@/ui/Feedback';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
+import { OfflineNote } from '@/ui/Layout';
 import { useEntering } from '@/ui/motion';
 import { useToast } from '@/ui/Overlays';
 import { PressableScale } from '@/ui/PressableScale';
@@ -23,7 +31,6 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { FastingMonth, FastingWeekStrip } from '../components/FastingDays';
-import { haramTitle } from '../components/FastingHomeCard';
 import {
   CautionSheet,
   FastTypeSheet,
@@ -34,33 +41,38 @@ import {
 import {
   ExcusedFast,
   GuestCard,
+  haramTitle,
   HeroLink,
   Medallion,
   ProgressLine,
-  sampleClock,
   SourceLine,
   SourcesNote,
   StatTile,
 } from '../components/parts';
 import { FastingSettingsSheet } from '../components/FastingSettingsSheet';
-import { FastProtoSheet } from '../components/ProtoSheet';
 import { QadaNotice } from '../components/QadaNotice';
 import { HARAM_REFS, RAMADAN_REFS, VOLUNTARY_REFS } from '../content/refs';
 import { cautionsToConfirm } from '../logic/dayRules';
 import {
-  FASTING_SAMPLES,
-  FASTING_SCENES,
-  fastingScene,
-  ramadanSoon,
-  SAMPLE_DEBTS,
-  SAMPLE_TIMES,
-  sampleHijri,
-  setFastProto,
-  useFastProto,
-  type FastingScene as Scene,
-} from '../proto';
-import type { FastingStatus } from '../types';
-import { useFastProtoLink } from './RamadanScreen';
+  useFastClock,
+  useFastDayRule,
+  useFastTimes,
+  useRamadanWindow,
+} from '../hooks/useFastDayRule';
+import { useFastingSummary } from '../hooks/useFastingReads';
+import { useFastDay, useFastHistory, useFastingWrites } from '../hooks/useFastingWrites';
+import {
+  canComplete,
+  debtsOf,
+  intentionKept,
+  logsByDate,
+  openDebts,
+  qadaNoticeDays,
+  qadaRemaining,
+  type Debt,
+} from '../logic/page';
+import { fastingWrites } from '../store';
+import type { FastingLog, FastingStatus } from '../types';
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
   return <Animated.View entering={useEntering(index)}>{children}</Animated.View>;
@@ -81,23 +93,26 @@ const STATUS_MARK = {
   broken: { icon: 'close', tone: 'danger' },
 } as const;
 
-/** The Fasting page (task P7-05): prototype on sample data. */
-export function FastingScreen() {
-  useFastProtoLink((s) => {
-    if ((FASTING_SCENES as readonly string[]).includes(s)) setFastProto(fastingScene(s as Scene));
-  });
-  // One body per scene: an open sheet or a picked type never carries over to another scene.
-  const scene = useFastProto().fasting;
-  return <FastingPage key={scene} />;
-}
+const DEBT_DOT: Record<Debt['category'], string> = {
+  qada: 'bg-gold',
+  kaffarah: 'bg-warm',
+  nadhr: 'bg-info',
+};
 
-function FastingPage() {
+const typeOf = (d: Debt): FastType =>
+  d.category === 'nadhr' ? { category: 'nadhr', vowId: d.vowId } : { category: d.category };
+
+/** The Fasting page (P7-07, web `pages/FastingTracker.tsx`), as approved in the P7-05 prototype. Every day here is a
+ *  fast date: after Maghrib the page stays on today's fast. */
+export function FastingScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
   const lang = useLang();
-  const p = useFastProto();
-  const [sheet, setSheet] = useState(false);
+  const signedIn = useAuth().status === 'signed_in';
+  const { now, selected, setSelected } = useFastClock();
+  const today = fastDate(now);
+  const tomorrow = addDays(today, 1);
   const [settings, setSettings] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
   const [month, setMonth] = useState<string | null>(null);
@@ -105,22 +120,79 @@ function FastingPage() {
   const [ask, setAsk] = useState<{ cautions: FastCautionId[]; status: FastingStatus } | null>(null);
 
   const num = (n: number | string) => digits(n, lang);
-  const sample = FASTING_SAMPLES[p.fasting];
-  const { today } = sample;
-  const shift = p.hijri ?? 0;
-  const soon = ramadanSoon(today, shift);
-  const qada = { done: SAMPLE_DEBTS.qada.done, target: p.qadaOwed };
-  const qadaLeft = qada.target - qada.done;
-  const tomorrow = addDays(today, 1);
-  const { selected } = p;
-  const signedIn = !p.guest;
-  const logs = signedIn ? p.logs : {};
-  const log = logs[selected];
-  const hijri = sampleHijri(selected, shift);
-  const rule = fastingDay(hijri, noonOf(selected).getDay());
-  const excused =
-    signedIn && !!sample.excusedFrom && selected >= sample.excusedFrom && selected <= today;
+  const { hijri, rule } = useFastDayRule(selected);
+  const times = useFastTimes(selected);
+  const { data: summary, isError } = useFastingSummary(now);
+  const { ops, dropped, haramRefused } = useFastingWrites();
+  // The year is read when the calendar opens, or a day older than the summary's 60 is on screen.
+  const history = useFastHistory(365, month !== null || selected < addDays(today, -58), now);
+  const day = useFastDay(selected);
+  const byDate = signedIn ? logsByDate(summary?.recentLogs, history.data, ops, today) : {};
+  const log: FastingLog | undefined = !signedIn
+    ? undefined
+    : day.data === undefined
+      ? byDate[selected]
+      : (day.data ?? undefined);
+  const logs = { ...byDate, [selected]: log };
+  // Once a read has failed (offline) the day can be logged: the retries are not waited for.
+  const reading = signedIn && day.isLoading && day.failureCount === 0 && !log;
+
+  // Her running days cover tomorrow too, as on the website; a past day of hers only when nothing was logged on it,
+  // so a fast kept there can still be seen and removed.
+  const excusedPast = useFastExcused(now);
+  const running = useRayhanahExcuse(selected).wholeDay;
+  const excused = signedIn && (running || (!log && excusedPast(selected)));
+  const excuseKnown = useExcuseKnown();
   const future = selected > today;
+
+  const qadaLeft = signedIn ? qadaRemaining(summary) : 0;
+  const soon = qadaNoticeDays(useRamadanWindow(today, qadaLeft > 0), qadaLeft);
+  const debts = signedIn ? debtsOf(summary) : [];
+  const capsules = openDebts(debts);
+  const kaffarah = signedIn && summary?.profile.kaffarah.active ? summary.kaffarah : null;
+  const vows = debts.filter((d) => d.category === 'nadhr');
+
+  // Today's intention is counted once Maghrib has passed (web `FastingTracker`). Once for a day, and never on a day
+  // that is hers or ḥarām, or before her days are known.
+  const counted = useRef<string | null>(null);
+  const toCount =
+    signedIn &&
+    excuseKnown &&
+    !excused &&
+    rule.level !== 'haram' &&
+    selected === today &&
+    intentionKept(log, today, times?.maghrib ?? null, now)
+      ? log
+      : undefined;
+  useEffect(() => {
+    if (!toCount || counted.current === toCount.date) return;
+    counted.current = toCount.date;
+    void fastingWrites()
+      .logFast({
+        date: toCount.date,
+        category: toCount.category,
+        voluntaryKind: toCount.voluntaryKind,
+        vowId: toCount.vowId,
+        status: 'completed',
+        hijri: toCount.hijri,
+        note: toCount.note,
+      })
+      .catch((e: unknown) =>
+        console.error('Fast not queued', e instanceof Error ? e.name : 'unknown')
+      );
+  }, [toCount]);
+
+  // A change the server refused for good: say so once; a ḥarām day is told as that.
+  useEffect(() => {
+    if (haramRefused.length > 0) {
+      toast.show(t('fasting.toast.haramDay'), 'warning');
+      fastingWrites().dismissHaramRefused();
+    }
+    if (dropped > 0) {
+      toast.show(t('fasting.toast.saveFail'), 'warning');
+      fastingWrites().dismissDropped();
+    }
+  }, [haramRefused, dropped, toast, t]);
 
   const dayName = (d: string) =>
     d === today
@@ -131,47 +203,35 @@ function FastingPage() {
           ? t('common.tomorrow')
           : civil(d, lang, { weekday: 'short', day: 'numeric', month: 'short' });
 
-  const debtsOn = signedIn && p.debts;
-  const capsules = debtsOn
-    ? ([
-        { category: 'qada', label: t('fasting.qada'), ...qada, dot: 'bg-gold' },
-        {
-          category: 'kaffarah',
-          label: t('fasting.kaffarah'),
-          ...SAMPLE_DEBTS.kaffarah,
-          dot: 'bg-warm',
-        },
-        {
-          category: 'nadhr',
-          label: SAMPLE_DEBTS.vow.title[lang],
-          done: SAMPLE_DEBTS.vow.done,
-          target: SAMPLE_DEBTS.vow.target,
-          dot: 'bg-info',
-        },
-      ] as const)
-    : [];
   const left = (c: { done: number; target: number }) =>
-    t('fasting.nLeft', { count: num(c.target - c.done) as never });
+    t('fasting.nLeft', { count: num(Math.max(0, c.target - c.done)) as never });
+  const vowTitle = (id: string | undefined) =>
+    summary?.profile.vows.find((v) => v.id === id)?.title ?? t('fasting.nadhr');
+  const debtName = (d: Debt) => (d.category === 'nadhr' ? d.title : t(`fasting.${d.category}`));
   const debtOptions: DebtOption[] = [
     {
-      category: 'qada',
+      id: 'qada',
+      type: { category: 'qada' },
       label: t('fasting.qadaMakeupDay'),
-      detail: [t('fasting.qadaMakeupDesc'), ...(debtsOn ? [left(qada)] : [])].join(' · '),
+      detail: [
+        t('fasting.qadaMakeupDesc'),
+        ...(qadaLeft > 0 ? [t('fasting.nLeft', { count: num(qadaLeft) as never })] : []),
+      ].join(' · '),
     },
-    ...(debtsOn
-      ? ([
-          {
-            category: 'kaffarah',
-            label: t('fasting.kaffarahExpiationDay'),
-            detail: left(SAMPLE_DEBTS.kaffarah),
-          },
-          {
-            category: 'nadhr',
-            label: t('fasting.vowLabel', { title: SAMPLE_DEBTS.vow.title[lang] }),
-            detail: left(SAMPLE_DEBTS.vow),
-          },
-        ] as const)
-      : []),
+    ...debts
+      .filter((d) => d.category !== 'qada')
+      .map((d) => ({
+        id: d.id,
+        type: typeOf(d),
+        label:
+          d.category === 'nadhr'
+            ? t('fasting.vowLabel', { title: d.title })
+            : t('fasting.kaffarahExpiationDay'),
+        detail:
+          d.category === 'nadhr'
+            ? t('fasting.daysDone', { completed: num(d.done), target: num(d.target) })
+            : t('fasting.consecutiveRun', { run: num(d.done), target: num(d.target) }),
+      })),
   ];
 
   const suggested: FastType = { category: 'voluntary', kind: rule.recommended[0] ?? 'general' };
@@ -180,63 +240,72 @@ function FastingPage() {
     x.category === 'voluntary'
       ? t(`fastingRules.voluntary.${x.kind}`)
       : x.category === 'nadhr'
-        ? SAMPLE_DEBTS.vow.title[lang]
+        ? vowTitle(x.vowId)
         : t(`fasting.${x.category}`);
   const logName = !log
     ? ''
     : log.category === 'voluntary'
-      ? t(`fastingRules.voluntary.${log.kind ?? 'general'}`)
+      ? t(`fastingRules.voluntary.${log.voluntaryKind ?? 'general'}`)
       : log.category === 'nadhr'
-        ? SAMPLE_DEBTS.vow.title[lang]
+        ? vowTitle(log.vowId)
         : t(`fasting.${log.category}`);
+  const hijriLine = formatHijri(hijri, lang);
 
+  const notQueued = (e: unknown) => {
+    console.error('Fast not queued', e instanceof Error ? e.name : 'unknown');
+    toast.show(t('fasting.toast.saveFail'), 'warning');
+  };
   const save = (status: FastingStatus) => {
     setAsk(null);
     if (status === 'completed') haptic('success');
-    setFastProto({
-      logs: {
-        ...p.logs,
-        [selected]: log
-          ? { ...log, status }
-          : {
-              status,
-              category: type.category,
-              ...(type.category === 'voluntary' ? { kind: type.kind } : {}),
-            },
-      },
-    });
+    // A logged fast keeps its own type; only what became of it changes.
+    const what = log
+      ? {
+          category: log.category,
+          voluntaryKind: log.voluntaryKind,
+          vowId: log.vowId,
+          note: log.note,
+        }
+      : {
+          category: type.category,
+          voluntaryKind: type.category === 'voluntary' ? type.kind : undefined,
+          vowId: type.category === 'nadhr' ? type.vowId : undefined,
+        };
+    void fastingWrites()
+      .logFast({ date: selected, status, hijri: hijriLine ?? undefined, ...what })
+      .catch(notQueued);
   };
   const request = (status: FastingStatus) => {
     if (!signedIn) return toast.show(t('fasting.guestTap'));
+    if (rule.level !== 'normal') return;
     const cautions = cautionsToConfirm(
       rule,
       type.category,
       logs[addDays(selected, -1)]?.status,
-      logs[tomorrowOf(selected)]?.status
+      logs[addDays(selected, 1)]?.status
     );
     if (cautions.length) return setAsk({ cautions, status });
     save(status);
   };
   const remove = () => {
-    const rest = { ...p.logs };
-    delete rest[selected];
-    setFastProto({ logs: rest });
+    void fastingWrites().clearFast(selected).catch(notQueued);
   };
-  const pick = (day: string) => {
-    setFastProto({ selected: day });
+  const pick = (d: string) => {
+    setSelected(d);
     setMonth(null);
   };
   const choose = (x: FastType) => {
+    if (!signedIn && x.category !== 'voluntary') return toast.show(t('fasting.guestTap'));
     if (log) return toast.show(t('fasting.alreadyLogged'));
     setPicked({ day: selected, type: x });
     setTypeOpen(false);
   };
 
-  const thisMonth = Object.entries(logs).filter(
-    ([d, l]) => l.status === 'completed' && d.slice(0, 7) === today.slice(0, 7)
-  ).length;
-  const all = Object.values(logs).filter((l) => l.status === 'completed').length;
-  const hijriLine = formatHijri(hijri, lang);
+  const waiting = ops.some((o) => o.kind !== 'tarawih' && o.body.date === selected);
+  const clockText = (d: Date) => num(formatTime(d));
+  const stats = signedIn ? summary?.stats : undefined;
+  // Not read yet is not zero; a guest has none.
+  const stat = (n: number | undefined) => (n === undefined ? (signedIn ? '-' : num(0)) : num(n));
 
   return (
     <Screen scroll>
@@ -261,17 +330,9 @@ function FastingPage() {
           onPress={() => setSettings(true)}
           testID="fasting-settings-open"
         />
-        {__DEV__ ? (
-          <IconButton
-            icon="dots"
-            label={t('proto.fastOpen')}
-            onPress={() => setSheet(true)}
-            testID="fast-proto"
-          />
-        ) : null}
       </View>
 
-      {soon && debtsOn && qadaLeft > 0 ? <QadaNotice days={soon} count={qadaLeft} /> : null}
+      {soon ? <QadaNotice days={soon} count={qadaLeft} /> : null}
 
       {month ? (
         <FastingMonth
@@ -297,9 +358,10 @@ function FastingPage() {
         lang={lang}
       />
 
+      {signedIn && isError && !summary ? <OfflineNote message={t('salatWrites.offline')} /> : null}
       {signedIn ? null : <GuestCard onSignIn={() => router.push('/sign-in')} />}
 
-      {excused && !p.discreet ? (
+      {excused ? (
         <ExcusedFast />
       ) : (
         <Block index={0}>
@@ -329,29 +391,30 @@ function FastingPage() {
                 ) : null}
               </View>
 
-              {capsules.length && rule.level === 'normal' && !excused ? (
+              {capsules.length && rule.level === 'normal' ? (
                 <View className="flex-row flex-wrap justify-center gap-2">
                   {capsules.map((c) => {
-                    const x: FastType = { category: c.category };
+                    const x = typeOf(c);
+                    const label = debtName(c);
                     const on = !log && sameType(type, x);
                     const text = `${num(c.done)}/${num(c.target)} · ${left(c)}`;
                     return (
                       <PressableScale
-                        key={c.category}
+                        key={c.id}
                         haptic="select"
                         onPress={() => {
                           choose(x);
-                          if (!log) toast.show(t('fasting.typeSet', { label: c.label }));
+                          if (!log) toast.show(t('fasting.typeSet', { label }));
                         }}
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
-                        accessibilityLabel={`${c.label}, ${text}`}
+                        accessibilityLabel={`${label}, ${text}`}
                         className={`min-h-tap flex-row items-center gap-2 rounded-full border bg-deep px-3 py-1 ${on ? 'border-2 border-emerald' : 'border-border'}`}
-                        testID={`fast-debt-${c.category}`}
+                        testID={`fast-debt-${c.id}`}
                       >
-                        <View className={`h-2.5 w-2.5 rounded-full ${c.dot}`} />
+                        <View className={`h-2.5 w-2.5 rounded-full ${DEBT_DOT[c.category]}`} />
                         <Text variant="caption" weight="bold" className="shrink">
-                          {c.label}
+                          {label}
                         </Text>
                         <Text variant="caption" tone="muted" tabular tight>
                           {text}
@@ -362,7 +425,7 @@ function FastingPage() {
                 </View>
               ) : null}
 
-              {excused ? null : rule.level === 'haram' && rule.haram ? (
+              {rule.level === 'haram' && rule.haram ? (
                 <View className="gap-2" testID="fast-haram">
                   <Medallion icon="ban" tone="danger" />
                   <Text
@@ -403,16 +466,25 @@ function FastingPage() {
                   >
                     {t('fasting.ramadanMubarak')}
                   </Text>
-                  <Text tone="hero" fullWidth className="self-stretch text-center">
-                    {t('fasting.ramadanHomeDesc')}
-                  </Text>
-                  <Button
-                    label={t('fasting.openRamadanTracker')}
-                    icon="moon"
-                    onPress={() => router.push('/ramadan')}
-                    fill
-                    testID="open-ramadan"
-                  />
+                  {/* The Ramadan page is a prototype until P7-06: development builds only. */}
+                  {__DEV__ ? (
+                    <>
+                      <Text tone="hero" fullWidth className="self-stretch text-center">
+                        {t('fasting.ramadanHomeDesc')}
+                      </Text>
+                      <Button
+                        label={t('fasting.openRamadanTracker')}
+                        icon="moon"
+                        onPress={() => router.push('/ramadan')}
+                        fill
+                        testID="open-ramadan"
+                      />
+                    </>
+                  ) : null}
+                </View>
+              ) : reading ? (
+                <View testID="fast-reading">
+                  <Skeleton height={48} radius={24} />
                 </View>
               ) : log ? (
                 <View className="gap-1" testID="fast-logged">
@@ -440,13 +512,26 @@ function FastingPage() {
                       {t('fasting.mayAllahAccept')}
                     </Text>
                   ) : null}
-                  {log.status === 'intended' && selected < today ? (
+                  {canComplete(log, today, times?.maghrib ?? null, now) ? (
                     <Button
                       label={t('fasting.completedIt')}
                       icon="check"
                       onPress={() => save('completed')}
                       fill
+                      testID="fast-complete"
                     />
+                  ) : null}
+                  {waiting ? (
+                    <View
+                      className="flex-row items-center justify-center gap-1.5"
+                      accessible
+                      testID="fast-waiting"
+                    >
+                      <Icon name="cloud" size={14} color="hero-ink" />
+                      <Text variant="caption" tone="hero">
+                        {t('salatTracker.willSync')}
+                      </Text>
+                    </View>
                   ) : null}
                   <View className="mt-2 flex-row flex-wrap items-center justify-center gap-2">
                     {!future && log.status !== 'broken' ? (
@@ -508,16 +593,10 @@ function FastingPage() {
                 </View>
               )}
 
-              {!p.noPlace && rule.level !== 'haram' ? (
+              {times && rule.level !== 'haram' ? (
                 <View className="flex-row flex-wrap justify-center gap-x-6 gap-y-1 border-t border-hero-ink/15 pt-3">
-                  <TimeText
-                    label={t('fasting.suhoorEnds')}
-                    time={sampleClock(SAMPLE_TIMES.suhoor, lang)}
-                  />
-                  <TimeText
-                    label={t('fasting.iftar')}
-                    time={sampleClock(SAMPLE_TIMES.iftar, lang)}
-                  />
+                  <TimeText label={t('fasting.suhoorEnds')} time={clockText(times.sehri)} />
+                  <TimeText label={t('fasting.iftar')} time={clockText(times.maghrib)} />
                 </View>
               ) : null}
             </View>
@@ -573,47 +652,53 @@ function FastingPage() {
       ) : null}
 
       <View className="flex-row gap-2">
-        <StatTile value={num(thisMonth)} label={t('fasting.thisMonth')} tone="emerald" />
-        {debtsOn ? (
+        <StatTile value={stat(stats?.thisMonth)} label={t('fasting.thisMonth')} tone="emerald" />
+        {signedIn && (summary?.profile.qadaOwed ?? 0) > 0 ? (
           <StatTile value={num(qadaLeft)} label={t('fasting.qadaLeft')} tone="gold" />
         ) : (
-          <StatTile
-            value={num(
-              Object.entries(logs).filter(
-                ([d, l]) => l.status === 'completed' && d > addDays(today, -30)
-              ).length
-            )}
-            label={t('fasting.last30d')}
-            tone="info"
-          />
+          <StatTile value={stat(stats?.last30)} label={t('fasting.last30d')} tone="info" />
         )}
-        {debtsOn ? (
-          <StatTile
-            value={num(SAMPLE_DEBTS.kaffarah.done)}
-            label={t('fasting.kaffarahRun')}
-            tone="warm"
-          />
+        {kaffarah ? (
+          <StatTile value={num(kaffarah.currentRun)} label={t('fasting.kaffarahRun')} tone="warm" />
         ) : (
-          <StatTile value={num(all)} label={t('fasting.allTime')} tone="info" />
+          <StatTile value={stat(stats?.total)} label={t('fasting.allTime')} tone="info" />
         )}
       </View>
 
-      {debtsOn ? (
-        <Card className="gap-2 p-4">
-          <View
-            className="flex-row justify-between gap-3"
-            accessible
-            accessibilityLabel={`${t('fasting.vowLabel', { title: SAMPLE_DEBTS.vow.title[lang] })}, ${num(SAMPLE_DEBTS.vow.done)}/${num(SAMPLE_DEBTS.vow.target)}`}
-          >
-            <Text variant="small" weight="semibold" className="flex-1">
-              {SAMPLE_DEBTS.vow.title[lang]}
-            </Text>
-            <Text variant="small" tone="muted" tabular>
-              {`${num(SAMPLE_DEBTS.vow.done)}/${num(SAMPLE_DEBTS.vow.target)}`}
-            </Text>
-          </View>
-          <ProgressLine value={SAMPLE_DEBTS.vow.done} max={SAMPLE_DEBTS.vow.target} />
+      {vows.length ? (
+        <Card className="gap-4 p-4" testID="fast-vows">
+          {vows.map((v) => {
+            const count = `${num(v.done)}/${num(v.target)}`;
+            return (
+              <View key={v.id} className="gap-2">
+                <View
+                  className="flex-row justify-between gap-3"
+                  accessible
+                  accessibilityLabel={`${t('fasting.vowLabel', { title: debtName(v) })}, ${count}`}
+                >
+                  <Text variant="small" weight="semibold" className="flex-1">
+                    {debtName(v)}
+                  </Text>
+                  <Text variant="small" tone="muted" tabular>
+                    {count}
+                  </Text>
+                </View>
+                <ProgressLine value={v.done} max={v.target} />
+              </View>
+            );
+          })}
         </Card>
+      ) : null}
+
+      {kaffarah?.runStale && kaffarah.completed > 0 ? (
+        <View className="flex-row items-start gap-2 px-1" accessible testID="kaffarah-broken">
+          <Icon name="warning" size={18} color="gold" />
+          <Text variant="small" tone="gold" className="flex-1">
+            {t('fasting.kaffarahChainBroken', {
+              days: num(summary?.profile.kaffarah.targetDays ?? 60),
+            })}
+          </Text>
+        </View>
       ) : null}
 
       <SourcesNote
@@ -628,7 +713,15 @@ function FastingPage() {
         }
       />
 
-      <FastingSettingsSheet visible={settings} onClose={() => setSettings(false)} today={today} />
+      <FastingSettingsSheet
+        visible={settings}
+        onClose={() => setSettings(false)}
+        qada={
+          signedIn && summary
+            ? { owed: summary.profile.qadaOwed, done: summary.qadaCompleted }
+            : null
+        }
+      />
       <FastTypeSheet
         visible={typeOpen}
         onClose={() => setTypeOpen(false)}
@@ -642,12 +735,10 @@ function FastingPage() {
         onClose={() => setAsk(null)}
         onLog={() => ask && save(ask.status)}
       />
-      <FastProtoSheet page="fasting" visible={sheet} onClose={() => setSheet(false)} />
     </Screen>
   );
 }
 
-const tomorrowOf = (d: string) => addDays(d, 1);
 /** "I fasted today", but "I fasted Mon, 14 Dec" keeps its capitals. */
 const lower = (s: string) => (/\d/.test(s) ? s : s.toLowerCase());
 

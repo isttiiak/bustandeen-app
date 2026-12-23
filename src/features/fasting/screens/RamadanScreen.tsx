@@ -27,7 +27,7 @@ import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
-import { FastingSettingsSheet } from '../components/FastingSettingsSheet';
+import { ProtoSettingsSheet } from '../components/ProtoSettingsSheet';
 import { GuestCard, SourcesNote } from '../components/parts';
 import { FastProtoSheet } from '../components/ProtoSheet';
 import { RamadanArch } from '../components/RamadanArch';
@@ -186,12 +186,8 @@ export function RamadanScreen() {
   );
   const sheets = (
     <>
-      <FastingSettingsSheet
-        visible={settings}
-        onClose={() => setSettings(false)}
-        today={civilDay}
-      />
-      <FastProtoSheet page="ramadan" visible={sheet} onClose={() => setSheet(false)} />
+      <ProtoSettingsSheet visible={settings} onClose={() => setSettings(false)} today={civilDay} />
+      <FastProtoSheet visible={sheet} onClose={() => setSheet(false)} />
     </>
   );
 

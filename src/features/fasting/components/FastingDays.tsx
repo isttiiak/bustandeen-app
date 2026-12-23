@@ -11,7 +11,6 @@ import { Card } from '@/ui/Card';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
-import type { SampleLogs } from '../proto';
 import { FASTING_STATUSES, type FastingStatus } from '../types';
 
 const DOT: Record<FastingStatus, string> = {
@@ -21,7 +20,8 @@ const DOT: Record<FastingStatus, string> = {
 };
 
 interface DaysProps {
-  logs: SampleLogs;
+  /** Only the status is drawn. */
+  logs: Readonly<Record<string, { status: FastingStatus } | undefined>>;
   selected: string;
   today: string;
   tomorrow: string;

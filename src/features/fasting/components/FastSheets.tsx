@@ -13,14 +13,18 @@ import { VOLUNTARY_KINDS, type VoluntaryKind } from '../types';
 import { SourceLine } from './parts';
 
 export type FastType =
-  { category: 'voluntary'; kind: VoluntaryKind } | { category: 'qada' | 'kaffarah' | 'nadhr' };
+  | { category: 'voluntary'; kind: VoluntaryKind }
+  | { category: 'qada' | 'kaffarah' }
+  | { category: 'nadhr'; vowId: string };
 
 export const sameType = (a: FastType, b: FastType): boolean =>
   a.category === b.category &&
-  (a.category !== 'voluntary' || b.category !== 'voluntary' || a.kind === b.kind);
+  (a.category !== 'voluntary' || b.category !== 'voluntary' || a.kind === b.kind) &&
+  (a.category !== 'nadhr' || b.category !== 'nadhr' || a.vowId === b.vowId);
 
 export interface DebtOption {
-  category: 'qada' | 'kaffarah' | 'nadhr';
+  id: string;
+  type: FastType;
   label: string;
   detail: string;
 }
@@ -73,11 +77,11 @@ export function FastTypeSheet({
         </Text>
         {debts.map((d) => (
           <Option
-            key={d.category}
+            key={d.id}
             label={d.label}
             description={d.detail}
-            selected={type.category === d.category}
-            onPress={() => onPick({ category: d.category })}
+            selected={sameType(type, d.type)}
+            onPress={() => onPick(d.type)}
           />
         ))}
       </ScrollView>
