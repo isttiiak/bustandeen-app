@@ -21,8 +21,8 @@ exports.resolveHijriDay = resolveHijriDay;
 exports.resolveHijriToday = resolveHijriToday;
 const dayModel_js_1 = require("./dayModel.js");
 const DAY = 86400000;
-/** The user's own offset (Settings): -1, 0 or +1. */
-const clampOffset = (n) => (n === -1 || n === 1 ? n : 0);
+/** The user's own offset (Settings): -2 to +2 whole days (-1 to +1 before core 0.13.0); anything else is 0. */
+const clampOffset = (n) => (Math.abs(n) === 1 || Math.abs(n) === 2 ? n : 0);
 exports.clampOffset = clampOffset;
 function addDays(day, n) {
     return new Date(Date.parse(`${day}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);

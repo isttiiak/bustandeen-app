@@ -43,7 +43,7 @@ export interface HijriInputs {
     country: string | null;
     records: readonly MoonSightingRecord[];
 }
-/** The user's own offset (Settings): -1, 0 or +1. */
+/** The user's own offset (Settings): -2 to +2 whole days (-1 to +1 before core 0.13.0); anything else is 0. */
 export declare const clampOffset: (n: number) => number;
 export declare function addDays(day: string, n: number): string;
 export declare function daysBetween(from: string, to: string): number;

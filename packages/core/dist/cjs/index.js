@@ -114,4 +114,4 @@ Object.defineProperty(exports, "zoneOffsetMin", { enumerable: true, get: functio
 var timezone_js_1 = require("./timezone.js");
 Object.defineProperty(exports, "getUserTimezoneOffset", { enumerable: true, get: function () { return timezone_js_1.getUserTimezoneOffset; } });
 /** Core's own version (package.json), not the website's. */
-exports.CORE_VERSION = '0.12.0';
+exports.CORE_VERSION = '0.13.0';
