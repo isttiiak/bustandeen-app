@@ -49,3 +49,9 @@ export function useFastExcused(now: Date = new Date()): (day: string) => boolean
   const today = fastDate(now);
   return (day) => female && isFastExcused(data, day, today);
 }
+
+/** Whether her days are known. Nothing is written for her on its own (an intention counted at Maghrib) before that. */
+export function useExcuseKnown(): boolean {
+  const { female, data } = useExcuseRead();
+  return !female || data !== undefined;
+}

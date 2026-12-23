@@ -481,7 +481,6 @@
     "fastGuest": "Not signed in",
     "fastNoPlace": "No saved place",
     "fastDiscreet": "Discreet mode",
-    "fastDebts": "Make-ups, kaffarah and vow",
     "fastOpen": "Open the states",
     "fastHomeCard": "Show the card on Home"
   },
@@ -1017,7 +1016,16 @@
     "onHome": "হোমে রোজা দেখান",
     "websiteSetup": "কাফফারা ও মানতের রোজা ওয়েবসাইটে সেট করা যায়।",
     "hijriAutoSample": "আপনার দেশের চাঁদ দেখা অনুসরণ করে",
-    "hijriDays": "{{n}} দিন"
+    "hijriDays": "{{n}} দিন",
+    "save": "সংরক্ষণ করুন",
+    "consecutiveRun": "একটানা: {{run}}/{{target}}",
+    "daysDone": "{{completed}}/{{target}} দিন সম্পন্ন",
+    "toast": {
+      "haramDay": "এই দিনে রোজা রাখা নিষিদ্ধ (ঈদ বা তাশরীকের দিন), তাই এটি সংরক্ষণ করা হয়নি।",
+      "saveFail": "আপনার রোজা সংরক্ষণ করা গেল না। সংযোগ দেখে আবার চেষ্টা করুন।",
+      "profileFail": "সেটিংস হালনাগাদ করা গেল না। আবার চেষ্টা করুন।"
+    },
+    "kaffarahChainBroken": "কাফফারার ধারাবাহিকতা ভেঙে গেছে: {{days}} দিন একটানা হতে হবে। অনুমতিবিহীন বিরতি গণনা পুনরায় শুরু করে।"
   },
   "fastingRules": {
     "voluntary": {

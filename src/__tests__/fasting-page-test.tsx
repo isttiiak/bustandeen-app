@@ -1,0 +1,632 @@
+import { loadZoneLookup, type RamadanWindow } from '@bustandeen/core';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+import { applyServerProfile } from '@/features/auth/profile';
+import { cautionsToConfirm } from '@/features/fasting/logic/dayRules';
+import {
+  canComplete,
+  debtsOf,
+  intentionKept,
+  logsByDate,
+  openDebts,
+  parseOwed,
+  qadaNoticeDays,
+  qadaRemaining,
+} from '@/features/fasting/logic/page';
+import { FastingScreen } from '@/features/fasting/screens/FastingScreen';
+import { fastingWrites, resetFastingWritesForTests } from '@/features/fasting/store';
+import type { FastingLog, FastingSummary } from '@/features/fasting/types';
+import { chooseHijri } from '@/features/hijri/store';
+import { clearPlace, savePlace } from '@/features/place/store';
+import { setLang } from '@/features/settings/langStore';
+import { ApiError, httpError } from '@/lib/api/errors';
+import { PREF_KEYS, prefStore } from '@/lib/prefs';
+import { queryClient, setCacheOwner } from '@/lib/query';
+import { appOutbox, resetAppOutboxForTests } from '@/sync/appOutbox';
+import { ToastProvider } from '@/ui/Overlays';
+
+// P7-07: the Fasting page on real reads and writes, against a small stand-in for the fasting routes. Days are the
+// ones the task names; Umm al-Qura unless a test sets the person's own Hijri choice.
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
+}));
+let mockIds = 0;
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => `00000000-0000-4000-8000-${String(++mockIds).padStart(12, '0')}`,
+}));
+// One database for a whole test, so an app kill (the stores forgotten) keeps what was written.
+let mockRunner: unknown = null;
+jest.mock('@/db/runner', () => ({
+  openSqlRunner: async () => {
+    const helpers = jest.requireActual('../../jest/sqlite');
+    mockRunner ??= helpers.runner(await helpers.openMigrated());
+    return mockRunner;
+  },
+}));
+const mockAuth: { status: string; verified: boolean; user: { uid: string } | null } = {
+  status: 'signed_in',
+  verified: true,
+  user: { uid: 'u1' },
+};
+jest.mock('@/features/auth/store', () => ({
+  useAuth: () => mockAuth,
+  authStore: () => ({ get: () => mockAuth, subscribe: () => () => true }),
+}));
+const mockPush = jest.fn();
+const mockRouter = {
+  push: mockPush,
+  back: jest.fn(),
+  replace: jest.fn(),
+  canGoBack: () => true,
+};
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => ({}),
+}));
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api/errors'),
+  api: { request: jest.fn() },
+}));
+const { api } = jest.requireMock('@/lib/api') as { api: { request: jest.Mock } };
+
+const DHAKA = { latitude: 23.8103, longitude: 90.4125, name: 'Dhaka, Bangladesh' };
+/** An instant on `day` at Dhaka's clock. */
+const dhaka = (day: string, h: number, m = 0) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + ((h - 6) * 60 + m) * 60_000);
+
+const summaryOf = (over: Partial<FastingSummary> = {}): FastingSummary => ({
+  profile: { qadaOwed: 0, kaffarah: { active: false, targetDays: 60 }, vows: [] },
+  qadaCompleted: 0,
+  kaffarah: { completed: 0, currentRun: 0, runStale: false },
+  stats: {
+    total: 41,
+    thisMonth: 3,
+    last30: 7,
+    voluntaryTotal: 0,
+    monThuStreak: 0,
+    bestMonThuStreak: 0,
+  },
+  recentLogs: [],
+  ...over,
+});
+const DEBTS = summaryOf({
+  profile: {
+    qadaOwed: 6,
+    kaffarah: { active: true, targetDays: 60 },
+    vows: [
+      { id: 'v1', title: 'Three for shifa', targetDays: 3, completed: 1 },
+      { id: 'v2', title: 'One for the exam', targetDays: 2, completed: 0 },
+      { id: 'v3', title: 'Kept already', targetDays: 1, completed: 1 },
+    ],
+  },
+  qadaCompleted: 2,
+  kaffarah: { completed: 14, currentRun: 12, runStale: false },
+});
+
+type Sent = { method: string; path: string; body: Record<string, unknown> };
+/** What the server holds, whether it can be reached, and what it was sent. */
+let server: {
+  logs: Map<string, FastingLog>;
+  summary: FastingSummary;
+  cycle: unknown;
+  down: boolean;
+  refuse: number | null;
+  sent: Sent[];
+};
+const log = (date: string, over: Partial<FastingLog> = {}): FastingLog => ({
+  date,
+  category: 'voluntary',
+  voluntaryKind: 'general',
+  status: 'completed',
+  ...over,
+});
+
+function respond(
+  path: string,
+  opts: { method?: string; body?: Record<string, unknown>; query?: Record<string, string> } = {}
+) {
+  if (server.down) throw new ApiError({ kind: 'network' });
+  const method = opts.method ?? 'GET';
+  if (method !== 'GET') {
+    server.sent.push({ method, path, body: opts.body ?? {} });
+    if (server.refuse) throw httpError(server.refuse, {}, null);
+    if (path === '/fasting/profile')
+      server.summary.profile.qadaOwed = opts.body?.qadaOwed as number;
+    else if (method === 'PUT') server.logs.set(opts.body?.date as string, opts.body as never);
+    else server.logs.delete(path.split('date=')[1] ?? '');
+    return { ok: true };
+  }
+  if (path === '/fasting') return { log: server.logs.get(opts.query?.date ?? '') ?? null };
+  if (path === '/fasting/summary')
+    return structuredClone({ ...server.summary, recentLogs: [...server.logs.values()] });
+  if (path === '/fasting/history') return { logs: [...server.logs.values()] };
+  if (path === '/cycle/summary') return server.cycle;
+  return {};
+}
+
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+async function open() {
+  await render(
+    <QueryClientProvider client={queryClient()}>
+      <ToastProvider>
+        <FastingScreen />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+  await settle();
+}
+/** The app killed and opened again: the server copy and the stores are gone, the phone's database stays. */
+async function kill() {
+  await screen.unmount();
+  forget();
+}
+function forget() {
+  queryClient().clear();
+  resetFastingWritesForTests();
+  resetAppOutboxForTests();
+}
+/** What the app does when it starts or is online again (`sync/appOutbox`). */
+const sync = () => act(async () => void (await (await appOutbox()).flush()));
+const at = (day: string, h = 13, m = 0) => jest.setSystemTime(dhaka(day, h, m));
+const press = async (id: string) => {
+  await fireEvent.press(screen.getByTestId(id));
+  await settle();
+};
+const has = (id: string) => screen.queryByTestId(id) !== null;
+const puts = () => server.sent.filter((s) => s.method === 'PUT').map((s) => s.body);
+
+const TUESDAY = '2026-12-15';
+const FRIDAY = '2026-12-18';
+
+beforeAll(() => {
+  jest.useFakeTimers({
+    doNotFake: [
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'setImmediate',
+      'clearImmediate',
+      'nextTick',
+      'queueMicrotask',
+      'performance',
+      'hrtime',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+    ],
+  });
+});
+afterAll(() => {
+  jest.useRealTimers();
+  clearPlace();
+  setCacheOwner(null);
+});
+beforeEach(async () => {
+  Object.assign(mockAuth, { status: 'signed_in', verified: true, user: { uid: 'u1' } });
+  server = {
+    logs: new Map(),
+    summary: summaryOf(),
+    cycle: {},
+    down: false,
+    refuse: null,
+    sent: [],
+  };
+  mockRunner = null;
+  mockPush.mockClear();
+  api.request.mockReset();
+  api.request.mockImplementation(async (path: string, opts) => respond(path, opts));
+  for (const k of [
+    PREF_KEYS.hijriCountry,
+    PREF_KEYS.moonSighting,
+    PREF_KEYS.hijriOffset,
+    PREF_KEYS.hijriManual,
+    PREF_KEYS.profile,
+  ])
+    prefStore.remove(k);
+  setLang('en');
+  savePlace(DHAKA);
+  await loadZoneLookup();
+  setCacheOwner('u1');
+  at(TUESDAY);
+});
+afterEach(forget); // the testing library has taken the screen down already
+
+describe('ḥarām days (Bukhārī 1991, Muslim 1141)', () => {
+  const noLog = () => {
+    expect(has('fast-haram')).toBe(true);
+    for (const id of ['fast-log', 'fast-intend', 'fast-type', 'fast-debt-qada'])
+      expect(has(id)).toBe(false);
+  };
+  it('Eid al-Fitr 2027-03-09 by Umm al-Qura', async () => {
+    server.summary = DEBTS;
+    at('2027-03-09');
+    await open();
+    noLog();
+  });
+  it.each(['2027-05-17', '2027-05-18', '2027-05-19', '2027-05-20'])(
+    '%s with the Hijri date one day behind (Bangladesh)',
+    async (day) => {
+      chooseHijri(-1);
+      at(day);
+      await open();
+      noLog();
+    }
+  );
+  it('2027-05-20 is an ordinary day by Umm al-Qura', async () => {
+    at('2027-05-20');
+    await open();
+    expect(has('fast-haram')).toBe(false);
+    expect(has('fast-log')).toBe(true);
+  });
+  it('a queued fast the server refuses: the ḥarām card and a calm message, once', async () => {
+    // Logged while Umm al-Qura made it an ordinary day; the phone then learns the certain date.
+    server.down = true;
+    chooseHijri(-1);
+    at('2027-05-16');
+    // By this choice 16 May is Arafah: a real fast day, so it can be logged.
+    await open();
+    await press('fast-log');
+    expect(has('fast-logged')).toBe(true);
+    await kill();
+    // The op holds the certain day it was sent with: make it Eid's, as a phone set the other way would send.
+    chooseHijri(0);
+    await act(async () => {
+      await fastingWrites().logFast(log('2027-05-16'));
+    });
+    server.down = false;
+    server.refuse = 400;
+    at('2027-05-16', 15);
+    await open();
+    await sync();
+    await waitFor(() => expect(screen.getByText(/so it was not saved/)).toBeTruthy());
+    noLog();
+    expect(has('fast-logged')).toBe(false);
+  });
+});
+
+describe('the caution before a voluntary fast', () => {
+  it('a Friday alone asks, and logs on yes', async () => {
+    at(FRIDAY);
+    await open();
+    await press('fast-log');
+    expect(has('fast-caution')).toBe(true);
+    expect(puts()).toEqual([]);
+    await fireEvent.press(screen.getByText('Log anyway'));
+    await settle();
+    expect(puts()).toMatchObject([
+      { date: FRIDAY, category: 'voluntary', voluntaryKind: 'general', status: 'completed' },
+    ]);
+    expect(has('fast-logged')).toBe(true);
+  });
+  it('a Friday next to an intended Thursday does not ask', async () => {
+    server.logs.set('2026-12-17', log('2026-12-17', { status: 'intended' }));
+    at(FRIDAY);
+    await open();
+    await press('fast-log');
+    expect(puts()).toHaveLength(1);
+  });
+  it('an owed fast on a Friday does not ask', async () => {
+    server.summary = DEBTS;
+    at(FRIDAY);
+    await open();
+    await press('fast-debt-qada');
+    await press('fast-log');
+    expect(puts()).toMatchObject([{ category: 'qada' }]);
+    expect(puts()[0]).not.toHaveProperty('voluntaryKind');
+  });
+  it('30 Shaʿbān always asks, even beside another fast', async () => {
+    server.logs.set('2027-02-07', log('2027-02-07'));
+    chooseHijri(-1);
+    at('2027-02-08');
+    await open();
+    await press('fast-log');
+    expect(has('fast-caution')).toBe(true);
+    expect(puts()).toEqual([]);
+  });
+  it('rules (web requestLog)', () => {
+    const friday = { cautions: ['friday_alone' as const], recommended: [] };
+    const on = (r: 'arafah' | 'ashura' | 'ayyam_bid' | 'muharram') =>
+      cautionsToConfirm({ ...friday, recommended: [r] }, 'voluntary', undefined, undefined);
+    expect([on('arafah'), on('ashura'), on('ayyam_bid')]).toEqual([[], [], []]);
+    expect(on('muharram')).toEqual(['friday_alone']);
+    expect(cautionsToConfirm(friday, 'voluntary', 'broken', undefined)).toEqual(['friday_alone']);
+    expect(cautionsToConfirm(friday, 'voluntary', undefined, 'intended')).toEqual([]);
+  });
+});
+
+describe('logging, changing and clearing', () => {
+  it('a Monday opens on its sunnah fast and carries its own Hijri day', async () => {
+    at('2026-12-21');
+    await open();
+    await press('fast-log');
+    expect(puts()).toMatchObject([
+      {
+        date: '2026-12-21',
+        voluntaryKind: 'mon_thu',
+        hijriDay: { year: 1448, month: 7, day: 12 },
+      },
+    ]);
+  });
+  it('a broken fast keeps its type and its vow', async () => {
+    server.summary = DEBTS;
+    server.logs.set(
+      TUESDAY,
+      log(TUESDAY, { category: 'nadhr', voluntaryKind: undefined, vowId: 'v2' })
+    );
+    await open();
+    expect(screen.getAllByText('One for the exam').length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByText('I broke the fast'));
+    await settle();
+    expect(puts()).toMatchObject([{ category: 'nadhr', vowId: 'v2', status: 'broken' }]);
+  });
+  it('tomorrow takes an intention only', async () => {
+    await open();
+    await press('fast-day-2026-12-16');
+    expect(has('fast-log')).toBe(false);
+    await press('fast-intend');
+    expect(puts()).toMatchObject([{ date: '2026-12-16', status: 'intended' }]);
+    expect(screen.queryByText('I broke the fast')).toBeNull();
+  });
+  it('offline: a log, a change and a clear each survive an app kill, and only the last is sent', async () => {
+    server.down = true;
+    // Started without a connection, the server has not confirmed the sign-in: the taps are kept all the same.
+    mockAuth.verified = false;
+    await open();
+    await press('fast-log');
+    expect(has('fast-waiting')).toBe(true);
+    await kill();
+    await open();
+    expect(has('fast-logged')).toBe(true);
+    await fireEvent.press(screen.getByText('I broke the fast'));
+    await settle();
+    await kill();
+    await open();
+    expect(screen.getByText('Fast broken')).toBeTruthy();
+    await press('fast-remove');
+    await kill();
+    await open();
+    expect(has('fast-open')).toBe(true);
+    await kill();
+    server.down = false;
+    // What waited an hour ago may be tried again.
+    at(TUESDAY, 15);
+    await open();
+    await sync();
+    expect(server.sent).toEqual([]); // nothing goes out before the sign-in is confirmed
+    mockAuth.verified = true;
+    await sync();
+    expect(server.sent.map((s) => s.method)).toEqual(['DELETE']);
+  });
+  it('a refused change is taken back and said once', async () => {
+    server.refuse = 422;
+    await open();
+    await press('fast-log');
+    await waitFor(() => expect(screen.getByText(/Could not save your fast/)).toBeTruthy());
+    expect(has('fast-open')).toBe(true);
+  });
+  it('a guest is asked to sign in and nothing is sent', async () => {
+    Object.assign(mockAuth, { status: 'signed_out', user: null });
+    setCacheOwner(null);
+    await open();
+    await press('fast-log');
+    expect(screen.getByText('Sign in to save your fasts.')).toBeTruthy();
+    expect(api.request).not.toHaveBeenCalled();
+  });
+});
+
+describe("today's intention is counted at Maghrib (Dhaka 2026-12-15, about 17:15)", () => {
+  const intend = () => server.logs.set(TUESDAY, log(TUESDAY, { status: 'intended' }));
+  it('before Maghrib it waits, with no "I completed it!"', async () => {
+    intend();
+    at(TUESDAY, 17, 0);
+    await open();
+    expect(puts()).toEqual([]);
+    expect(has('fast-complete')).toBe(false);
+  });
+  it('after Maghrib it is counted once, on the same date', async () => {
+    intend();
+    at(TUESDAY, 18, 0);
+    await open();
+    expect(puts()).toMatchObject([{ date: TUESDAY, status: 'completed' }]);
+    expect(puts()).toHaveLength(1);
+  });
+  it('without a place the person says so', async () => {
+    clearPlace();
+    intend();
+    at(TUESDAY, 18, 0);
+    await open();
+    expect(puts()).toEqual([]);
+    expect(has('fast-complete')).toBe(true);
+  });
+  it('never on her days, and not before they are known', async () => {
+    applyServerProfile('u1', { gender: 'female' });
+    server.cycle = {
+      active: { startDate: TUESDAY },
+      logs: [{ startDate: TUESDAY }],
+      partialDays: [],
+    };
+    intend();
+    at(TUESDAY, 18, 0);
+    await open();
+    expect(has('excused-fast')).toBe(true);
+    expect(puts()).toEqual([]);
+    await kill();
+    api.request.mockImplementation(async (path: string, opts) => {
+      if (path === '/cycle/summary') throw new ApiError({ kind: 'network' });
+      return respond(path, opts);
+    });
+    await open();
+    expect(puts()).toEqual([]);
+  });
+});
+
+describe('her Rayhanah days', () => {
+  beforeEach(() => {
+    applyServerProfile('u1', { gender: 'female' });
+    server.cycle = {
+      active: { startDate: '2026-12-14' },
+      logs: [{ startDate: '2026-12-14' }, { startDate: '2026-12-10', endDate: '2026-12-11' }],
+      partialDays: [],
+    };
+  });
+  it('today and tomorrow show the excused card, nothing to log and never "missed"', async () => {
+    await open();
+    for (const day of [TUESDAY, '2026-12-16']) {
+      await press(`fast-day-${day}`);
+      expect(has('excused-fast')).toBe(true);
+      for (const id of ['fast-log', 'fast-intend', 'fasting-arch']) expect(has(id)).toBe(false);
+      expect(screen.queryByText(/missed/i)).toBeNull();
+    }
+    await press('fast-day-2026-12-13');
+    expect(has('excused-fast')).toBe(false);
+  });
+  it('a past day of hers is excused, but a fast kept on it can still be removed', async () => {
+    server.logs.set('2026-12-11', log('2026-12-11'));
+    await open();
+    await press('fast-day-2026-12-10');
+    expect(has('excused-fast')).toBe(true);
+    await press('fast-day-2026-12-11');
+    expect(has('fast-remove')).toBe(true);
+  });
+});
+
+describe('what is owed', () => {
+  it('capsules, tiles and vows match the summary; a kept vow leaves the capsules', async () => {
+    server.summary = DEBTS;
+    await open();
+    const label = (id: string) => screen.getByTestId(id).props.accessibilityLabel;
+    expect(label('fast-debt-qada')).toBe('Qaḍā, 2/6 · 4 left');
+    expect(label('fast-debt-kaffarah')).toBe('Kaffārah, 12/60 · 48 left');
+    expect(label('fast-debt-vow-v1')).toBe('Three for shifa, 1/3 · 2 left');
+    expect(has('fast-debt-vow-v3')).toBe(false);
+    expect(screen.getByLabelText('Qada left: 4')).toBeTruthy();
+    expect(screen.getByLabelText('This month: 3')).toBeTruthy();
+    expect(has('kaffarah-broken')).toBe(false);
+  });
+  it('each vow is logged as itself', async () => {
+    server.summary = DEBTS;
+    await open();
+    await press('fast-debt-vow-v2');
+    await press('fast-log');
+    expect(puts()).toMatchObject([{ category: 'nadhr', vowId: 'v2' }]);
+  });
+  it('a stale kaffarah run is said', async () => {
+    server.summary = { ...DEBTS, kaffarah: { completed: 14, currentRun: 0, runStale: true } };
+    await open();
+    expect(has('kaffarah-broken')).toBe(true);
+  });
+  it('the make-up notice: 30 days before Ramadan yes, 31 no', async () => {
+    server.summary = DEBTS;
+    at('2027-01-09'); // Ramadan 1448 begins 2027-02-08 by Umm al-Qura
+    await open();
+    expect(has('qada-notice')).toBe(true);
+    await kill();
+    at('2027-01-08');
+    await open();
+    expect(has('qada-notice')).toBe(false);
+  });
+  it('the owed count is saved on the server, in Bangla digits too', async () => {
+    server.summary = structuredClone(DEBTS);
+    await open();
+    await press('fasting-settings-open');
+    await fireEvent.changeText(screen.getByTestId('qada-input'), '১২');
+    await press('qada-save');
+    expect(server.sent).toEqual([
+      { method: 'PATCH', path: '/fasting/profile', body: { qadaOwed: 12 } },
+    ]);
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('fast-debt-qada', { includeHiddenElements: true }).props
+          .accessibilityLabel
+      ).toBe('Qaḍā, 2/12 · 10 left')
+    );
+  });
+  it('offline the owed count says so and keeps nothing', async () => {
+    server.summary = structuredClone(DEBTS);
+    await open();
+    server.down = true;
+    await press('fasting-settings-open');
+    await press('qada-more');
+    await press('qada-save');
+    expect(screen.getByText("You're offline. Connect and try again.")).toBeTruthy();
+    server.down = false;
+    await settle();
+    expect(server.sent).toEqual([]);
+  });
+});
+
+describe('page rules', () => {
+  const intended = log(TUESDAY, { status: 'intended' });
+  const maghrib = dhaka(TUESDAY, 17, 15);
+  it('an intention is kept only today, after Maghrib', () => {
+    expect(intentionKept(intended, TUESDAY, maghrib, dhaka(TUESDAY, 17, 15))).toBe(false);
+    expect(intentionKept(intended, TUESDAY, maghrib, dhaka(TUESDAY, 17, 16))).toBe(true);
+    expect(intentionKept(intended, '2026-12-16', maghrib, dhaka(TUESDAY, 23))).toBe(false);
+    expect(intentionKept(log(TUESDAY), TUESDAY, maghrib, dhaka(TUESDAY, 23))).toBe(false);
+  });
+  it('"I completed it!" for a past day, never for tomorrow', () => {
+    expect(canComplete(intended, '2026-12-16', null, maghrib)).toBe(true);
+    expect(canComplete(intended, '2026-12-14', null, maghrib)).toBe(false);
+  });
+  it('the notice needs qada left and Ramadan 1 to 30 days away', () => {
+    const w = (daysUntil: number, active = false) => ({ daysUntil, active }) as RamadanWindow;
+    expect([1, 30, 31, 0].map((n) => qadaNoticeDays(w(n), 2))).toEqual([1, 30, null, null]);
+    expect(qadaNoticeDays(w(10), 0)).toBeNull();
+    expect(qadaNoticeDays(w(10, true), 2)).toBeNull();
+  });
+  it('more made up than owed is none left', () => {
+    expect(qadaRemaining({ ...DEBTS, qadaCompleted: 9 })).toBe(0);
+    expect(openDebts(debtsOf(DEBTS)).map((d) => d.id)).toEqual([
+      'qada',
+      'kaffarah',
+      'vow-v1',
+      'vow-v2',
+    ]);
+    expect(debtsOf(undefined)).toEqual([]);
+  });
+  it('the history wins over the recent logs, and unsent taps over both', () => {
+    const op = { id: 'x', kind: 'clear' as const, body: { date: '2026-12-13' } };
+    const m = logsByDate(
+      [log('2026-12-14'), log('2026-12-13')],
+      [log('2026-12-14', { status: 'broken' })],
+      [op],
+      TUESDAY
+    );
+    expect(m['2026-12-14']?.status).toBe('broken');
+    expect(m['2026-12-13']).toBeUndefined();
+  });
+  it('reads the owed count strictly', () => {
+    expect(['0', ' 7 ', '১০', '10000'].map(parseOwed)).toEqual([0, 7, 10, 10_000]);
+    expect(['', '-1', '1.5', 'x', '10001'].map(parseOwed)).toEqual([null, null, null, null, null]);
+  });
+});
+
+describe.each(['en', 'bn'] as const)('every state has its words (%s)', (lang) => {
+  const KEY =
+    /\b(fasting|fastingRules|excusedCard|home|common|salatTracker|settings|ramadan)\.[a-zA-Z_]/;
+  it.each([
+    ['ordinary', TUESDAY],
+    ['Friday', FRIDAY],
+    ['Arafah', '2026-05-26'],
+    ['Eid', '2027-03-09'],
+    ['Tashrīq', '2026-05-28'],
+    ['Ramadan', '2027-02-20'],
+    ['before Ramadan', '2027-01-19'],
+  ])('%s', async (_name, day) => {
+    setLang(lang);
+    server.summary = DEBTS;
+    at(day);
+    await open();
+    const all = JSON.stringify(screen.toJSON());
+    expect(all).not.toMatch(KEY);
+    expect(all).not.toMatch(/undefined|NaN|\{\{|—/);
+  });
+});

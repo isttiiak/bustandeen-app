@@ -19,6 +19,14 @@ export function syncAccount(): string | null {
   return a.status === 'signed_in' && a.verified ? (a.user?.uid ?? null) : null;
 }
 
+/** The account a tap is queued for: signed in, whether or not the server has confirmed it since the app started.
+ *  Without a connection it cannot confirm, and the tap must still be kept. The write waits: only a confirmed account
+ *  sends (`syncAccount`, the engine's owner), and only its own writes. */
+export function queueAccount(): string | null {
+  const a = authStore().get();
+  return a.status === 'signed_in' ? (a.user?.uid ?? null) : null;
+}
+
 /** What happened to a queued write: on the server, or not going through (refused, too old). */
 export type OutboxEvent =
   { type: 'sent'; op: OutboxOp } | { type: 'given_up'; op: OutboxOp; state: 'failed' | 'dead' };

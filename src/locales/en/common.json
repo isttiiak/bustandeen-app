@@ -481,7 +481,6 @@
     "fastGuest": "Not signed in",
     "fastNoPlace": "No saved place",
     "fastDiscreet": "Discreet mode",
-    "fastDebts": "Make-ups, kaffarah and vow",
     "fastOpen": "Open the states",
     "fastHomeCard": "Show the card on Home"
   },
@@ -1017,7 +1016,16 @@
     "onHome": "Show fasting on Home",
     "websiteSetup": "Kaffārah and vows are set up on the website.",
     "hijriAutoSample": "Follows your country's moon sighting",
-    "hijriDays": "{{n}} days"
+    "hijriDays": "{{n}} days",
+    "save": "Save",
+    "consecutiveRun": "Consecutive run: {{run}}/{{target}}",
+    "daysDone": "{{completed}}/{{target}} days done",
+    "toast": {
+      "haramDay": "Fasting is not allowed on this day (Eid or the days of Tashrīq), so it was not saved.",
+      "saveFail": "Could not save your fast. Check your connection and try again.",
+      "profileFail": "Could not update settings. Please try again."
+    },
+    "kaffarahChainBroken": "Kaffarah chain broken: the {{days}} days must be consecutive. An unexcused gap restarts the count."
   },
   "fastingRules": {
     "voluntary": {

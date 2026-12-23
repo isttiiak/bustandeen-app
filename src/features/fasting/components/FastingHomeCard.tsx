@@ -22,7 +22,7 @@ import {
   setFastProto,
   useFastProto,
 } from '../proto';
-import { sampleClock } from './parts';
+import { haramTitle, sampleClock } from './parts';
 import { QadaNotice } from './QadaNotice';
 
 const ruleOf = (d: string, shift: number) => fastingDay(sampleHijri(d, shift), noonOf(d).getDay());
@@ -177,16 +177,3 @@ function HomeCard() {
     </View>
   );
 }
-
-const HARAM_TITLE = {
-  eid_fitr: 'fastingRules.haram.eidFitrTitle',
-  eid_adha: 'fastingRules.haram.eidAdhaTitle',
-  tashriq: 'fastingRules.haram.tashriqTitle',
-} as const;
-
-export const haramTitle = (
-  t: ReturnType<typeof useTranslation>['t'],
-  id: keyof typeof HARAM_TITLE,
-  day: number,
-  lang: 'en' | 'bn'
-): string => t(HARAM_TITLE[id], { day: digits(day, lang) });

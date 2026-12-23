@@ -52,3 +52,8 @@ export async function fetchTarawihNights(uid: string): Promise<string[]> {
   });
   return res.nights ?? [];
 }
+
+/** Sets the owed Ramadan fasts exactly (`PATCH /api/fasting/profile`). Online only, never queued. */
+export async function setQadaOwed(uid: string, qadaOwed: number): Promise<void> {
+  await api.request('/fasting/profile', { method: 'PATCH', body: { qadaOwed }, asUid: uid });
+}
