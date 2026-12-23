@@ -1,13 +1,10 @@
-import { fastingDay } from '@bustandeen/core';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { QadaNotice } from '@/features/fasting/components/QadaNotice';
 import { GivingCard, monthCell } from '@/features/fasting/components/RamadanCards';
 import { calmText, plainText } from '@/features/fasting/logic/dayRules';
 import { RamadanDayAfter, RamadanDayOffer } from '@/features/fasting/components/RamadanDayCards';
-import { FASTING_SAMPLES, sampleHijri } from '@/features/fasting/proto';
 import { setLang } from '@/features/settings/langStore';
-import { noonOf } from '@/lib/days';
 import bn from '@/locales/bn/common.json';
 
 jest.mock('expo-haptics', () => ({
@@ -37,23 +34,6 @@ const KEY =
   /\b(ramadan|fasting|fastingRules|ramadanDay|ramadanSalat|excusedCard|home|common|proto|salatTracker|prayerTimes)\.[a-zA-Z_]/;
 
 beforeEach(() => setLang('en'));
-
-describe('sample days are the days they claim to be (core rules)', () => {
-  const rule = (s: keyof typeof FASTING_SAMPLES) => {
-    const d = FASTING_SAMPLES[s].today;
-    return fastingDay(sampleHijri(d), noonOf(d).getDay());
-  };
-  it('covers each kind of day', () => {
-    expect(rule('normal')).toMatchObject({ level: 'normal', recommended: [], cautions: [] });
-    expect(rule('monday').recommended).toEqual(['mon_thu']);
-    expect(rule('arafah').recommended[0]).toBe('arafah');
-    expect(rule('friday').cautions).toEqual(['friday_alone']);
-    expect(rule('doubt').cautions).toContain('day_of_doubt');
-    expect(rule('eid').haram).toBe('eid_fitr');
-    expect(rule('tashriq').haram).toBe('tashriq');
-    expect(rule('ramadan').level).toBe('ramadan');
-  });
-});
 
 describe('the month grid and her days', () => {
   it('an excused day never shows as fasted, and discreet mode shows it as any unlogged day', () => {

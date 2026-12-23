@@ -12,11 +12,13 @@ export function useFastingNotices(): void {
   const toast = useToast();
   const { dropped, haramRefused } = useFastingWrites();
   useEffect(() => {
-    if (haramRefused.length > 0) {
+    // Home stays mounted under the Fasting page: the first screen to run says it, the other finds it dismissed.
+    const left = fastingWrites().get();
+    if (haramRefused.length > 0 && left.haramRefused.length > 0) {
       toast.show(t('fasting.toast.haramDay'), 'warning');
       fastingWrites().dismissHaramRefused();
     }
-    if (dropped > 0) {
+    if (dropped > 0 && left.dropped > 0) {
       toast.show(t('fasting.toast.saveFail'), 'warning');
       fastingWrites().dismissDropped();
     }

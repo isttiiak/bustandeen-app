@@ -72,15 +72,6 @@ export function DesignReview() {
           />
         ))}
       </View>
-      <SectionTitle>{t('proto.protoFasting')}</SectionTitle>
-      <Segmented
-        options={[
-          { value: 'on', label: t('proto.protoOn') },
-          { value: 'off', label: t('proto.protoOff') },
-        ]}
-        value={proto.fasting ? 'on' : 'off'}
-        onChange={(v: string) => setProto({ fasting: v === 'on' })}
-      />
       <Text variant="caption" tone="faint" className="text-center">
         {t('proto.prototype')}
       </Text>

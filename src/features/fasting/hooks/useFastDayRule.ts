@@ -15,6 +15,7 @@ import { useSavedPlace } from '@/features/place/store';
 import { noonOf } from '@/lib/days';
 import { prefStore } from '@/lib/prefs';
 
+import { nextSunnahFast } from '../logic/quick';
 import { ramadanBasis, type RamadanBasis } from '../logic/ramadan';
 
 // What kind of fasting day a date is, for the person's own Hijri settings. The date itself is a fast date (core
@@ -31,6 +32,22 @@ export function useFastDayRule(day: string) {
     // `rev` is the Hijri inputs' version: they are read from storage, outside React.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
     [day, rev]
+  );
+}
+
+/** The next sunnah fast within a week, for the person's Hijri settings. */
+export function useNextSunnahFast(today: string) {
+  const rev = useHijriRev();
+  return useMemo(
+    () => {
+      const inputs = readHijriInputs(prefStore);
+      return nextSunnahFast(today, (day) => {
+        const { hijri } = resolveHijriDay({ ...inputs, day });
+        return { hijri, rule: fastingDay(hijri, noonOf(day).getDay()) };
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+    [today, rev]
   );
 }
 

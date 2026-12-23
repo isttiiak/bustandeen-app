@@ -45,7 +45,7 @@ import { salatWrites } from '@/features/salat/store';
 import { haptic } from '@/ui/haptics';
 
 import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
-import { FASTING_SCENES, fastingScene, setFastProto } from '@/features/fasting/proto';
+import { useTodayFast } from '@/features/fasting/hooks/useTodayFast';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
 import { calendarDay, noonOf } from '@/lib/days';
@@ -83,7 +83,7 @@ function HomeBody() {
     string,
     boolean
   >;
-  // Real zikr data (local, task P2-zikr-counter); the other cards are still samples.
+  // Real zikr data (local, task P2-zikr-counter).
   const zikr = useZikr();
   useFocusEffect(
     useCallback(() => {
@@ -96,10 +96,12 @@ function HomeBody() {
   const day = useHomeDay(now);
   const placeLabel = usePlaceLabel();
   const mismatch = useZoneMismatch(now);
+  // Today's fast (P7-08): the hero's suhoor or iftar line, and the fasting card.
+  const fast = useTodayFast(now);
   const clock = (d: Date) => num(formatTime(d));
   const info = useMemo(
-    () => (day ? heroInfo(day, now, t, lang, proto.fasting) : null),
-    [day, now, t, lang, proto.fasting]
+    () => (day ? heroInfo(day, now, t, lang, fast.fasting) : null),
+    [day, now, t, lang, fast.fasting]
   );
   const prayers = day?.prayers ?? [];
   const tracked = prayers.filter((p) => p.tracked);
@@ -355,18 +357,14 @@ function HomeBody() {
         </View>
       </Block>
 
-      {/* Prototype on sample data (P7-05): development builds only until P7-08 wires it,
-          and hidden unless the review switch is on. */}
-      {__DEV__ ? (
-        <Block index={5}>
-          <FastingHomeCard />
-        </Block>
-      ) : null}
+      <Block index={5}>
+        <FastingHomeCard now={now} fast={fast} />
+      </Block>
     </Screen>
   );
 }
 
-/** Dev only: `bustandeen://?theme=night&layout=b&t=780&fast=0&lang=bn` sets the prototype
+/** Dev only: `bustandeen://?theme=night&layout=b&t=780&lang=bn` sets the prototype
  *  state from a link, so a phone or an emulator can open any state directly. */
 function useProtoLink() {
   const p = useLocalSearchParams<{
@@ -374,10 +372,7 @@ function useProtoLink() {
     layout?: string;
     frame?: string;
     t?: string;
-    fast?: string;
     lang?: string;
-    s?: string;
-    fastcard?: string;
   }>();
   useEffect(() => {
     if (!__DEV__) return;
@@ -389,13 +384,8 @@ function useProtoLink() {
       ...(p.layout === 'a' || p.layout === 'b' ? { layout: p.layout } : null),
       ...(p.frame === 'arch' || p.frame === 'plain' ? { frame: p.frame } : null),
       ...(p.t ? { simMinutes: p.t === 'live' ? null : Number(p.t) } : null),
-      ...(p.fast ? { fasting: p.fast === '1' } : null),
     });
-    if (p.fastcard) {
-      const scene = FASTING_SCENES.find((s) => s === p.s);
-      setFastProto({ ...(scene ? fastingScene(scene) : null), homeCard: p.fastcard === '1' });
-    }
-  }, [p.theme, p.layout, p.frame, p.t, p.fast, p.lang, p.s, p.fastcard]);
+  }, [p.theme, p.layout, p.frame, p.t, p.lang]);
 }
 
 export function HomeScreen() {

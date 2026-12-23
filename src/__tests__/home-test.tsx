@@ -66,6 +66,15 @@ jest.mock('@/features/auth/store', () => ({
   useAuth: () => ({ status: mockSignedIn ? 'signed_in' : 'signed_out' }),
 }));
 
+// Today's fast (P7-08) is tested on its own in `home-fasting-test.tsx`; here only what the hero does with it.
+const mockFast = { fasting: true };
+jest.mock('@/features/fasting/hooks/useTodayFast', () => ({
+  useTodayFast: () => ({ ...mockFast }),
+}));
+jest.mock('@/features/fasting/components/FastingHomeCard', () => ({
+  FastingHomeCard: () => null,
+}));
+
 // Home's day comes from core at the saved place (P3-01). The clock is pinned: Dhaka's zone, and a fixed
 // instant on 2026-12-21, a day core recorded (core-prayer-times.recorded.json). In Dhaka that day:
 // Fajr 05:15, sunrise 06:36, Dhuhr 11:57, Asr 15:40, Maghrib 17:19, Isha 18:37.
@@ -247,8 +256,8 @@ describe('Home screen', () => {
       layout: 'a',
       frame: 'arch',
       simMinutes: null,
-      fasting: true,
     });
+    mockFast.fasting = true;
   });
   afterEach(() => {
     jest.useRealTimers();
@@ -280,10 +289,8 @@ describe('Home screen', () => {
     for (const name of ['Prayer times', 'Tracker', 'Zikr']) {
       expect(screen.getByRole('button', { name: `Open ${name}` })).toBeOnTheScreen();
     }
-    // Sample cards are hidden until their features are ported (owner, 2026-12-11).
-    for (const name of ['Quran', 'Fasting']) {
-      expect(screen.queryByRole('button', { name: `Open ${name}` })).toBeNull();
-    }
+    // Quran's card waits for its feature (owner, 2026-12-11).
+    expect(screen.queryByRole('button', { name: 'Open Quran' })).toBeNull();
   });
 
   it('puts forbidden time in the place of the current prayer', async () => {
@@ -298,7 +305,9 @@ describe('Home screen', () => {
     await renderHome();
     expect(screen.getByText('Suhoor ends')).toBeOnTheScreen();
     expect(screen.getByText('05:12 AM')).toBeOnTheScreen(); // core's sehri: Fajr less Bangladesh's 3 minutes
-    await act(async () => setProto({ fasting: false }));
+    await screen.unmount();
+    mockFast.fasting = false;
+    await renderHome();
     expect(screen.queryByText('Suhoor ends')).toBeNull();
   });
 
@@ -478,10 +487,16 @@ describe('Home screen', () => {
     expect(screen.getByText('Next · Fajr')).toBeOnTheScreen();
   });
 
-  it('no suhoor or iftar line unless the fasting switch is on (the web hero has none)', async () => {
-    setProto({ fasting: false });
+  it('no suhoor or iftar line unless it is a fasting day, and none after Maghrib', async () => {
+    mockFast.fasting = false;
     await renderHome();
     expect(screen.queryByText('Iftar')).toBeNull();
+    await screen.unmount();
+    mockFast.fasting = true;
+    await atClock(17, 30); // Maghrib 17:19
+    await renderHome();
+    expect(screen.queryByText('Iftar')).toBeNull();
+    expect(screen.queryByText('Suhoor ends')).toBeNull();
   });
 
   it('switches to Bangla with Bangla digits', async () => {

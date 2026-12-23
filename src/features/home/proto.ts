@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 // Prototype-only switches (task P2-05 redo) so the owner can review every state on a phone: layout
-// A or B, a pretend time of day and fasting on or off. In memory, never
+// A or B and a pretend time of day. In memory, never
 // saved or synced. Deleted when the design is approved and real data lands (P3).
 export type HomeLayout = 'a' | 'b';
 export type HeroFrameKind = 'arch' | 'plain';
@@ -13,7 +13,6 @@ export interface Proto {
   prayerRow: boolean;
   /** Minutes after midnight to pretend it is, or null for the real clock. */
   simMinutes: number | null;
-  fasting: boolean;
   /** Real time (ms) when `simMinutes` was chosen, so the pretend clock keeps ticking from there. */
   simAt: number;
 }
@@ -24,8 +23,6 @@ let state: Proto = {
   prayerRow: false,
   // The real clock: Home shows real times since P3-01. A dev link can still pretend (`t=780`).
   simMinutes: null,
-  // Off: the website's hero has no suhoor/iftar line; it waits for the fasting tracker and the day's ruling.
-  fasting: false,
   simAt: Date.now(),
 };
 const listeners = new Set<() => void>();

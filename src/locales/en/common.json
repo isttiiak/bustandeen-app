@@ -144,6 +144,8 @@
     }
   },
   "home": {
+    "ramadanDay": "Ramadan · Day {{day}}",
+    "ramadanIn": "Ramadan in {{days}}d",
     "quick": {
       "quran": "Quran",
       "zikr": "Zikr",
@@ -472,10 +474,7 @@
     "rowShow": "Show",
     "rowHide": "Hide",
     "protoTime": "Pretend time of day",
-    "protoFasting": "Fasting today",
-    "protoLive": "Live clock",
-    "protoOn": "On",
-    "protoOff": "Off"
+    "protoLive": "Live clock"
   },
   "nav": {
     "home": "Home",
