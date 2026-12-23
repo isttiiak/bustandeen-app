@@ -83,6 +83,25 @@ describe('API client', () => {
     });
   });
 
+  it('keeps every read out of the HTTP cache of the phone, with the address unchanged', async () => {
+    const read = setup([answer(401, '{}'), answer(200, '{}')]);
+    await read.client.request('/fasting', { query: { date: '2026-12-23' } });
+    // The second one is the retry with a fresh token.
+    expect(read.calls.map((c) => c.init.headers['Cache-Control'])).toEqual([
+      'no-store',
+      'no-store',
+    ]);
+    expect(read.calls[1]!.url).toBe('https://api.test/api/fasting?date=2026-12-23');
+
+    const pub = setup([answer(200, '{}')]);
+    await pub.client.request('/calendar/moon-sighting', { auth: 'none' });
+    expect(pub.calls[0]!.init.headers['Cache-Control']).toBe('no-store');
+
+    const write = setup([answer(200, '{}')]);
+    await write.client.request('/fasting/log', { method: 'PUT', body: {} });
+    expect(write.calls[0]!.init.headers).not.toHaveProperty('Cache-Control');
+  });
+
   it('never sends a token on a public call, nor calls without an account', async () => {
     const pub = setup([answer(200, '{}')]);
     await pub.client.request('/health', { auth: 'none' });

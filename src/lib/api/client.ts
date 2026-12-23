@@ -64,6 +64,11 @@ export function createApiClient(deps: ApiDeps) {
         headers: {
           Accept: 'application/json',
           'X-Client': deps.client(),
+          // Reads always go to the server. The phone's HTTP cache measures age with the phone's clock: set back after
+          // an earlier read, it repeats the old answer and a change just saved looks undone. It would also keep
+          // answers unencrypted on disk; the app has its own cache (`lib/query`). A header, not `cache: 'no-store'`:
+          // Expo's fetch ignores that option and React Native's adds a query parameter.
+          ...(method === 'GET' ? { 'Cache-Control': 'no-store' } : {}),
           ...(opts.body === undefined ? {} : { 'Content-Type': 'application/json' }),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...(opts.opId ? { 'X-Client-Op-Id': opts.opId } : {}),
