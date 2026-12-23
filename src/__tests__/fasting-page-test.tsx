@@ -446,6 +446,20 @@ describe("today's intention is counted at Maghrib (Dhaka 2026-12-15, about 17:15
     expect(puts()).toEqual([]);
     expect(has('fast-complete')).toBe(true);
   });
+  it('not on the day her period ends either: she says so herself', async () => {
+    applyServerProfile('u1', { gender: 'female' });
+    server.cycle = {
+      active: null,
+      logs: [{ startDate: '2026-12-10', endDate: TUESDAY }],
+      partialDays: [],
+    };
+    intend();
+    at(TUESDAY, 18, 0);
+    await open();
+    expect(puts()).toEqual([]);
+    await press('fast-complete');
+    expect(puts()).toMatchObject([{ status: 'completed' }]);
+  });
   it('never on her days, and not before they are known', async () => {
     applyServerProfile('u1', { gender: 'female' });
     server.cycle = {

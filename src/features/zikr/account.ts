@@ -28,7 +28,10 @@ export interface ZikrAccountDeps {
     accountData: () => AccountZikr | null;
   };
   outbox: () => Promise<Outbox>;
+  /** The account confirmed by the server: what is read and applied. */
   account: () => string | null;
+  /** The account signed in, confirmed or not: whose changes are kept (they are sent once it is confirmed). */
+  queueAccount: () => string | null;
   clock: () => SyncClock;
   prefs: PrefStore;
   fetchTypes: (uid: string) => Promise<string[] | null>;
@@ -43,7 +46,7 @@ const has = (list: readonly string[], name: string) => list.some((n) => sameZikr
 
 export function createZikrAccount(deps: ZikrAccountDeps) {
   async function queue(uid: string, build: (o: Outbox) => void): Promise<void> {
-    if (deps.account() !== uid) return;
+    if (deps.queueAccount() !== uid) return;
     const o = await deps.outbox();
     build(o);
     void o.flush();

@@ -153,12 +153,13 @@ export function FastingScreen() {
   const vows = debts.filter((d) => d.category === 'nadhr');
 
   // Today's intention is counted once Maghrib has passed (web `FastingTracker`). Once for a day, and never on a day
-  // that is hers or ḥarām, or before her days are known.
+  // that is hers (the day it ends too) or ḥarām, or before her days are known.
   const counted = useRef<string | null>(null);
   const toCount =
     signedIn &&
     excuseKnown &&
-    !excused &&
+    !running &&
+    !excusedPast(selected) &&
     rule.level !== 'haram' &&
     selected === today &&
     intentionKept(log, today, times?.maghrib ?? null, now)
