@@ -16,10 +16,19 @@ import { formatHijri } from '../logic/format';
 import { chooseHijri, useHijriAutomatic, useHijriChoice, useHijriToday } from '../store';
 
 // The Hijri date choice (web `components/settings/HijriDateSetting.tsx`, T4.1): Automatic (the country's
-// moon-sighting records) or the person's own -1 / 0 / +1. One setting with two doors, as on the website: the
+// moon-sighting records) or the person's own -2 to +2 (D42). One setting with two doors, as on the website: the
 // More screen and the calendar's settings sheet render this same part.
 
-const MANUAL = [-1, 0, 1] as const;
+/** The person's own shifts, two days either way; no shift (Umm al-Qura) has its own row above them. */
+const SHIFTS = [-2, -1, 1, 2] as const;
+type Offset = 0 | (typeof SHIFTS)[number];
+const LABELS = {
+  [-2]: 'settings.hijriMinus2',
+  [-1]: 'settings.hijriMinus',
+  0: 'settings.hijriDefault',
+  1: 'settings.hijriPlus',
+  2: 'settings.hijriPlus2',
+} as const satisfies Record<Offset, string>;
 
 /** The country's name in the app language. Hermes has no `Intl.DisplayNames` (core's `countryName` then gives
  *  back the code), so the app's own names stand in: the holiday lists' (Bangla for Bangladesh), then the English
@@ -96,18 +105,35 @@ function AutoDetail({ active }: { active: boolean }) {
   );
 }
 
-/** Automatic or -1 / 0 / +1. Saved on the phone; signed in, also on the profile (through the outbox). */
+function OffsetButton({ offset, selected }: { offset: Offset; selected: boolean }) {
+  const { t } = useTranslation();
+  const label = t(LABELS[offset]);
+  return (
+    <PressableScale
+      haptic="select"
+      onPress={() => chooseHijri(offset)}
+      accessibilityRole="radio"
+      accessibilityState={{ selected, checked: selected }}
+      accessibilityLabel={label}
+      testID={`hijri-offset-${offset}`}
+      containerClassName={offset === 0 ? undefined : 'flex-1'}
+      className={`min-h-tap items-center justify-center rounded-control border px-1 py-2 ${
+        offset === 0 ? '' : 'flex-1'
+      } ${selected ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'}`}
+    >
+      <Text weight="bold" className="text-center" tight>
+        {label}
+      </Text>
+    </PressableScale>
+  );
+}
+
+/** Automatic or -2 to +2. Saved on the phone; signed in, also on the profile (through the outbox). */
 export function HijriDateSetting() {
   const { t } = useTranslation();
   const lang = useLang();
   const choice = useHijriChoice();
   const today = formatHijri(useHijriToday(new Date()).hijri, lang);
-  const label = (d: (typeof MANUAL)[number]) =>
-    d === 0
-      ? t('settings.hijriDefault')
-      : d > 0
-        ? t('settings.hijriPlus')
-        : t('settings.hijriMinus');
 
   return (
     <View className="gap-2">
@@ -115,30 +141,15 @@ export function HijriDateSetting() {
       <Text variant="small" tone="muted" className="mt-1">
         {t('settings.hijriManualLabel')}
       </Text>
-      {/* Equal, centred buttons as on the website: a label that wraps with large text grows all three. */}
-      <View className="flex-row gap-2" accessibilityRole="radiogroup">
-        {MANUAL.map((d) => {
-          const selected = choice === d;
-          return (
-            <PressableScale
-              key={d}
-              haptic="select"
-              onPress={() => chooseHijri(d)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected, checked: selected }}
-              accessibilityLabel={label(d)}
-              testID={`hijri-offset-${d}`}
-              containerClassName="flex-1"
-              className={`min-h-tap flex-1 items-center justify-center rounded-control border px-2 py-2 ${
-                selected ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'
-              }`}
-            >
-              <Text weight="bold" className="text-center" tight>
-                {label(d)}
-              </Text>
-            </PressableScale>
-          );
-        })}
+      {/* As on the website: Umm al-Qura on its own row, then four equal buttons; a label that wraps with large
+          text grows all four. */}
+      <View className="gap-2" accessibilityRole="radiogroup">
+        <OffsetButton offset={0} selected={choice === 0} />
+        <View className="flex-row gap-2">
+          {SHIFTS.map((d) => (
+            <OffsetButton key={d} offset={d} selected={choice === d} />
+          ))}
+        </View>
       </View>
       <Text variant="small" tone="gold" weight="semibold" testID="hijri-today">
         {`${t('settings.hijriToday')} ${today ?? '-'}`}

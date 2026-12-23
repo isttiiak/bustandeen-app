@@ -9,7 +9,7 @@ import { setLang } from '@/features/settings/langStore';
 import { PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 import { appOutbox, resetAppOutboxForTests } from '@/sync/appOutbox';
 
-// The Hijri date choice (EV-07 step 4, web `HijriDateSetting`): Automatic or -1 / 0 / +1, on the phone at once
+// The Hijri date choice (EV-07 step 4, web `HijriDateSetting`): Automatic or -2 to +2, on the phone at once
 // and, signed in, on the profile through the outbox.
 
 jest.mock('expo-haptics', () => ({
@@ -202,11 +202,33 @@ describe('the setting', () => {
     expect(prefStore.getString(PREF_KEYS.hijriManual)).toBe('1');
   });
 
+  it('goes two days either way, and sends it to the profile (D42)', async () => {
+    signIn();
+    withRecord();
+    await render(<HijriDateSetting />);
+    await fireEvent.press(screen.getByRole('radio', { name: '+2 days' }));
+    expect(screen.getByRole('radio', { name: '+2 days' })).toBeSelected();
+    expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 14 Rajab 1448 AH/);
+    await fireEvent.press(screen.getByRole('radio', { name: '−2 days' }));
+    expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 10 Rajab 1448 AH/);
+    await settle();
+    const calls = api.request.mock.calls as [string, { body: unknown }][];
+    expect(calls.at(-1)?.[1].body).toEqual({ hijriOffset: -2 });
+  });
+
+  it('shows a two-day choice made on the website as selected', async () => {
+    await syncHijriFromServer('u1', { hijriOffset: -2, hijriManual: true });
+    await render(<HijriDateSetting />);
+    expect(screen.getByRole('radio', { name: '−2 days' })).toBeSelected();
+    expect(screen.getByRole('radio', { name: /^Automatic/ })).not.toBeSelected();
+  });
+
   it('reads in Bangla', async () => {
     setLang('bn');
     withRecord();
     await render(<HijriDateSetting />);
     expect(screen.getByRole('radio', { name: '+১ দিন' })).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: '−২ দিন' })).toBeOnTheScreen();
     expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^আজ: ১১ রজব ১৪৪৮ হিজরি/);
   });
 });

@@ -16,8 +16,8 @@ import type { FastingCategory, FastingStatus, VoluntaryKind } from './types';
 // phone. No server call, nothing saved or synced. Replaced by the P7-04 reads and writes in P7-06 and P7-07.
 // Dates, Hijri dates (Umm al-Qura) and the day's rules are core's; only the logs and clock times are made up.
 
-/** The Hijri date moved by the person's days. Core and the server take -1 to +1 today; -2 and +2 are shown here for
- *  the owner's decision, so the shift is applied to the day itself. */
+/** The Hijri date moved by the person's days. The sample has no stored choice, so the shift is applied to the day
+ *  itself; the same date as core's own offset of -2 to +2 (core 0.13.0). */
 export const sampleHijri = (day: string, shift = 0): HijriYmd =>
   resolveHijriDay({
     manual: false,
