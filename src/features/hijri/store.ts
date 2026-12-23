@@ -58,7 +58,7 @@ export async function syncHijriFromServer(uid: string, user: unknown): Promise<v
 }
 
 /**
- * The person's choice (web `HijriDateSetting`): their own -1 / 0 / +1, or null for Automatic. Applies on this
+ * The person's choice (web `HijriDateSetting`): their own -2 to +2, or null for Automatic. Applies on this
  * phone at once; signed in, it goes to the profile through the outbox (`hijriOffset`, null = Automatic).
  */
 export function chooseHijri(days: number | null): void {

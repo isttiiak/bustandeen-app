@@ -3,6 +3,19 @@
 Core has its own version. A change in a rule's result is at least a minor version and is listed under
 "Rule changes" with its source.
 
+## 0.13.0
+
+### Rule changes
+
+- `clampOffset`, and so the person's own offset in `resolveHijriDay`, keeps -2 to +2 (was -1 to +1; 2 read as 0). Why:
+  a country can announce a month two days from Umm al-Qura, which its records could already express but the person's
+  own choice could not (owner, 2026-12-23, D42). Every answer for -1, 0, +1 and Automatic is unchanged. A client on an
+  older core shows a stored 2 as plain Umm al-Qura until it updates.
+
+### Golden vectors
+
+- `fixtures/hijri.json`: new cases "user -2" and "user +2"; "user offset out of range" now holds 3 (was 2).
+
 ## 0.12.0
 
 ### Rule changes

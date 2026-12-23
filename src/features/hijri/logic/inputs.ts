@@ -9,7 +9,7 @@ import {
 import { PREF_KEYS, type PrefStore } from '@/lib/prefs';
 
 // The Hijri date's inputs on this phone, under the website's keys and rules (web `utils/islamicCalendar.ts`,
-// T4.1). In this order the first that applies wins: the person's own -1/0/+1, then their country's
+// T4.1). In this order the first that applies wins: the person's own -2 to +2, then their country's
 // moon-sighting records ("Automatic"), then plain Umm al-Qura. Core's `resolveHijriDay` applies the order;
 // this file only stores and reads what it needs. Nothing here leaves the phone.
 
@@ -82,7 +82,7 @@ export function applyServerHijri(store: PrefStore, user: unknown): boolean {
   return changed;
 }
 
-/** The person's own -1 / 0 / +1 (web `setHijriAdjustment`), or Automatic for null (web `setHijriAutomatic`: the
+/** The person's own -2 to +2 (web `setHijriAdjustment`), or Automatic for null (web `setHijriAutomatic`: the
  *  offset back to 0, not chosen). True when anything changed. */
 export function applyHijriChoice(store: PrefStore, days: number | null): boolean {
   const offset = days === null ? '0' : String(clampOffset(days));

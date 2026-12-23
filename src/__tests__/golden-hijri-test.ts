@@ -16,7 +16,7 @@ describe('Hijri golden vectors (core fixtures/hijri.json)', () => {
 
   it('gives every recorded day in every case', () => {
     const r = replayResolve();
-    expect(r.checked).toBe(16 * 181);
+    expect(r.checked).toBe(18 * 181);
     expect(r.diffs).toEqual([]);
   });
 

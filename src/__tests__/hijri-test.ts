@@ -47,7 +47,17 @@ describe('Hijri inputs (web keys and rules, T4.1)', () => {
     expect(isHijriManual(memory())).toBe(false);
   });
 
-  it('clamps the offset to -1, 0, +1 and keeps only well-formed records', () => {
+  it('reads a two-day offset as the choice, either way (core 0.13.0, D42)', () => {
+    for (const n of [-2, 2]) {
+      const store = memory({ [PREF_KEYS.hijriOffset]: String(n), [PREF_KEYS.hijriManual]: '1' });
+      expect(readHijriInputs(store)).toMatchObject({ manual: true, userOffset: n });
+      const fromServer = memory();
+      expect(applyServerHijri(fromServer, { hijriOffset: n, hijriManual: true })).toBe(true);
+      expect(readHijriInputs(fromServer)).toMatchObject({ manual: true, userOffset: n });
+    }
+  });
+
+  it('reads an offset outside -2 to +2 as 0 and keeps only well-formed records', () => {
     const store = memory({
       [PREF_KEYS.hijriOffset]: '5',
       [PREF_KEYS.hijriCountry]: 'BD',

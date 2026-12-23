@@ -61,7 +61,7 @@ export const PREF_KEYS = {
   location: 'bustandeen_location',
   /** Web key (synced on the website): where place names come from, 'device' (default) or 'osm' (D32). */
   placeLookup: 'bustandeen_place_lookup',
-  /** Web keys (T4.1), this phone: the person's own Hijri offset -1/0/+1 and whether they chose it ('1') or
+  /** Web keys (T4.1), this phone: the person's own Hijri offset -2 to +2 and whether they chose it ('1') or
    *  follow Automatic ('0'); copied from the server at sign-in, as on the website. */
   hijriOffset: 'bustandeen_hijri_offset',
   hijriManual: 'bustandeen_hijri_manual',

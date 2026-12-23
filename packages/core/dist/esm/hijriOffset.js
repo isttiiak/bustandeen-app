@@ -11,8 +11,8 @@
 // country's has 30 (Ramadan 1448 in Bangladesh may be exactly that).
 import { getIslamicDay } from './dayModel.js';
 const DAY = 86400000;
-/** The user's own offset (Settings): -1, 0 or +1. */
-export const clampOffset = (n) => (n === -1 || n === 1 ? n : 0);
+/** The user's own offset (Settings): -2 to +2 whole days (-1 to +1 before core 0.13.0); anything else is 0. */
+export const clampOffset = (n) => (Math.abs(n) === 1 || Math.abs(n) === 2 ? n : 0);
 export function addDays(day, n) {
     return new Date(Date.parse(`${day}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 }
