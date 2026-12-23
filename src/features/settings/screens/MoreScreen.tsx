@@ -89,6 +89,23 @@ export function MoreScreen() {
         onPress={() => router.push('/sign-in')}
         testID="settings-sign-in"
       />
+      {/* Prototype on sample data (P7-05): development builds only until P7-06 and P7-07 wire the pages. */}
+      {__DEV__ ? (
+        <>
+          <ListItem
+            title={t('fasting.title')}
+            leading={<Icon name="moon" size={20} color="emerald" />}
+            onPress={() => router.push('/fasting')}
+            testID="more-fasting"
+          />
+          <ListItem
+            title={t('ramadan.title')}
+            leading={<Icon name="mosque" size={20} color="gold" />}
+            onPress={() => router.push('/ramadan')}
+            testID="more-ramadan"
+          />
+        </>
+      ) : null}
       <SectionTitle icon="moon">{t('settings.appearanceSection')}</SectionTitle>
       <Text variant="small" tone="muted">
         {t('app.settings.appearanceNote')}

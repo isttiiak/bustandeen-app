@@ -1,0 +1,573 @@
+import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
+import type { FastingStatus } from '../types';
+
+import { civil } from '@/features/events/logic/text';
+import { PrayerMark } from '@/features/salat/components/PrayerMark';
+import type { PrayerId } from '@/features/salat/types';
+import type { RamadanDay } from '@bustandeen/core';
+import { digits } from '@/lib/format';
+import type { Lang } from '@/lib/i18n';
+import { Card } from '@/ui/Card';
+import { Icon } from '@/ui/Icon';
+import { ListItem } from '@/ui/Layout';
+import { PressableScale } from '@/ui/PressableScale';
+import { Text } from '@/ui/Text';
+
+import { calmText } from '../logic/dayRules';
+import { GIVING, type Giving } from '../proto';
+import { CardTitle, Star } from './parts';
+
+// The Ramadan page's cards (web `components/ramadan/*`), in the website's order.
+
+export interface WorshipTile {
+  id: string;
+  label: string;
+  value: string;
+  hint: string;
+  onPress: () => void;
+}
+
+/** Today's worship as on the website: four numbers. Salat and nafl go to their cards on this page, the others to
+ *  their own; reading the Quran is one tap. */
+export function WorshipStrip({
+  tiles,
+  continueFrom,
+  onRead,
+}: {
+  tiles: readonly WorshipTile[];
+  continueFrom: string;
+  onRead: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Card className="gap-3 p-4" testID="ramadan-worship">
+      <CardTitle mark={<Icon name="clock" size={20} color="gold" />}>
+        {t('ramadan.todaysWorship')}
+      </CardTitle>
+      <View className="-m-1 flex-row flex-wrap">
+        {tiles.map((x) => (
+          <View key={x.id} className="w-1/2 p-1">
+            <PressableScale
+              onPress={x.onPress}
+              accessibilityRole="button"
+              accessibilityLabel={`${x.label}: ${x.value}, ${x.hint}`}
+              className="min-h-[104px] rounded-control border border-border bg-surface/50 p-3"
+              testID={`worship-${x.id}`}
+            >
+              <Text variant="caption" tone="muted" weight="semibold">
+                {x.label}
+              </Text>
+              <Text variant="h2" tabular>
+                {x.value}
+              </Text>
+              <Text variant="caption" tone="muted">
+                {x.hint}
+              </Text>
+            </PressableScale>
+          </View>
+        ))}
+      </View>
+      <ListItem
+        title={t('ramadan.readQuran')}
+        subtitle={t('ramadan.continueFrom', { place: continueFrom })}
+        leading={<Icon name="book" size={20} color="emerald" />}
+        onPress={onRead}
+        testID="ramadan-read-quran"
+      />
+    </Card>
+  );
+}
+
+/** Giving and helping: a yes for the day, never an amount (owner, 2026-12-23). */
+export function GivingCard({
+  chosen,
+  days,
+  counts,
+  onToggle,
+  lang,
+}: {
+  chosen: readonly Giving[];
+  days: number;
+  counts: string;
+  onToggle: (g: Giving) => void;
+  lang: Lang;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Card className="gap-3 p-4" testID="ramadan-giving">
+      <CardTitle mark={<Icon name="heart" size={20} color="gold" />}>
+        {t('ramadan.givingTitle')}
+      </CardTitle>
+      <View className="gap-2">
+        {GIVING.map((g) => {
+          const on = chosen.includes(g);
+          return (
+            <PressableScale
+              key={g}
+              haptic="select"
+              onPress={() => onToggle(g)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={t(`ramadan.${g}`)}
+              className={`min-h-tap flex-row items-center gap-3 rounded-control border px-3 ${on ? 'border-gold/50 bg-gold/15' : 'border-border bg-surface/50'}`}
+              testID={`giving-${g}`}
+            >
+              <Text weight="semibold" className="flex-1 py-2">
+                {t(`ramadan.${g}`)}
+              </Text>
+              <View
+                className={`h-6 w-6 items-center justify-center rounded-full border ${on ? 'border-gold bg-gold/20' : 'border-ink/30'}`}
+              >
+                {on ? <Icon name="check" size={14} color="gold" /> : null}
+              </View>
+            </PressableScale>
+          );
+        })}
+      </View>
+      <View>
+        <Text variant="small" weight="semibold">
+          {t('ramadan.givingDays', { count: digits(days, lang) as never })}
+        </Text>
+        <Text variant="caption" tone="muted">
+          {counts}
+        </Text>
+        <Text variant="caption" tone="muted">
+          {t('ramadan.givingNote')}
+        </Text>
+      </View>
+    </Card>
+  );
+}
+
+export interface SalatRow {
+  id: PrayerId;
+  name: string;
+  kind: 'done' | 'kaza' | 'open' | 'locked';
+}
+
+/** Today's five prayers with tarawih under Isha (web `RamadanSalatCard`). Details stay on the Salat tab. */
+export function RamadanSalat({
+  rows,
+  done,
+  excused,
+  tarawih,
+  tahajjud,
+  night,
+  onMark,
+  onTarawih,
+  onTahajjud,
+  onOpen,
+  lang,
+}: {
+  rows: readonly SalatRow[];
+  done: number;
+  excused: boolean;
+  tarawih: boolean;
+  tahajjud: boolean;
+  /** Null once Ramadan has ended: no tarawih. */
+  night: number | null;
+  onMark: (id: PrayerId, status: 'done' | 'kaza') => void;
+  onTarawih: () => void;
+  onTahajjud: () => void;
+  onOpen: () => void;
+  lang: Lang;
+}) {
+  const { t } = useTranslation();
+  const nightLine =
+    night == null ? null : t('ramadanSalat.tarawihNight', { night: digits(night, lang) });
+  return (
+    <Card className="gap-3 p-4" testID="ramadan-salat">
+      <View className="flex-row items-center">
+        <View className="flex-1">
+          <CardTitle mark={<Icon name="mosque" size={20} color="emerald" />}>
+            {t('ramadanSalat.todaysSalat')}
+          </CardTitle>
+        </View>
+        {excused ? null : (
+          <Text weight="bold" tabular>{`${digits(done, lang)}/${digits(5, lang)}`}</Text>
+        )}
+      </View>
+      {excused ? (
+        <Text tone="pink">{t('ramadanSalat.excusedMessage')}</Text>
+      ) : (
+        <View className="gap-2">
+          {rows.map((r) => (
+            <View
+              key={r.id}
+              className={`flex-row items-center gap-2 rounded-control border ps-3 ${r.kind === 'done' ? 'border-data-good/40 bg-data-good/10' : r.kind === 'kaza' ? 'border-gold/40 bg-gold/10' : 'border-border bg-surface/50'}`}
+            >
+              <PrayerMark kind={r.kind} size={22} onHero={false} />
+              <Text weight="semibold" className="min-w-0 flex-1 py-3">
+                {r.name}
+              </Text>
+              {r.kind === 'locked' ? null : (
+                <>
+                  <Mark
+                    label={t('salatTracker.done')}
+                    name={r.name}
+                    on={r.kind === 'done'}
+                    tone="emerald"
+                    onPress={() => onMark(r.id, 'done')}
+                  />
+                  <Mark
+                    label={t('salatTracker.kaza')}
+                    name={r.name}
+                    on={r.kind === 'kaza'}
+                    tone="gold"
+                    onPress={() => onMark(r.id, 'kaza')}
+                  />
+                </>
+              )}
+            </View>
+          ))}
+          {night == null ? null : (
+            <NightRow
+              name={t('ramadanSalat.tarawih')}
+              line={nightLine}
+              on={tarawih}
+              onPress={onTarawih}
+              testID="ramadan-tarawih"
+            />
+          )}
+          <NightRow
+            name={t('salatNames.tahajjud')}
+            line={nightLine}
+            on={tahajjud}
+            onPress={onTahajjud}
+            testID="ramadan-tahajjud"
+          />
+          <PressableScale
+            onPress={onOpen}
+            accessibilityRole="button"
+            accessibilityLabel={t('home.timelineOpenSalat')}
+            className="min-h-tap flex-row items-center justify-center gap-1"
+          >
+            <Text variant="small" tone="gold" weight="semibold" tight>
+              {t('home.timelineOpenSalat')}
+            </Text>
+            <Icon name="chevron-end" size={14} color="gold" mirrorInRtl />
+          </PressableScale>
+        </View>
+      )}
+    </Card>
+  );
+}
+
+/** A prayer of the night, kept by its night. */
+function NightRow({
+  name,
+  line,
+  on,
+  onPress,
+  testID,
+}: {
+  name: string;
+  line: string | null;
+  on: boolean;
+  onPress: () => void;
+  testID: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View
+      className={`flex-row items-center gap-2 rounded-control border ps-3 ${on ? 'border-info/50 bg-info/10' : 'border-border bg-surface/50'}`}
+    >
+      <Icon name="moon" size={20} color="info" />
+      <View className="min-w-0 flex-1 py-2">
+        <Text weight="semibold">{name}</Text>
+        {line ? (
+          <Text variant="caption" tone="muted">
+            {line}
+          </Text>
+        ) : null}
+      </View>
+      <Mark
+        label={t('salatTracker.done')}
+        name={line ? `${name}, ${line}` : name}
+        on={on}
+        tone="info"
+        onPress={onPress}
+        testID={testID}
+      />
+    </View>
+  );
+}
+
+const MARK_ON = {
+  emerald: 'border-data-good/60 bg-data-good/20',
+  gold: 'border-gold/60 bg-gold/20',
+  info: 'border-info/60 bg-info/20',
+} as const;
+
+function Mark({
+  label,
+  name,
+  on,
+  tone,
+  onPress,
+  testID,
+}: {
+  label: string;
+  name: string;
+  on: boolean;
+  tone: keyof typeof MARK_ON;
+  onPress: () => void;
+  testID?: string;
+}) {
+  return (
+    <PressableScale
+      haptic="select"
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={`${name}, ${label}`}
+      testID={testID}
+      className={`min-h-tap min-w-tap items-center justify-center rounded-control border px-3 ${on ? MARK_ON[tone] : 'border-border bg-deep'}`}
+    >
+      <Text variant="small" weight="bold" tone={on ? tone : 'muted'} tight>
+        {label}
+      </Text>
+    </PressableScale>
+  );
+}
+
+const ODD_NIGHTS = [21, 23, 25, 27, 29] as const;
+
+/** The last ten nights (web `RamadanLastTen`): from the iftar of the 20th fast. */
+export function LastTen({ night, lang }: { night: number; lang: Lang }) {
+  const { t } = useTranslation();
+  return (
+    <Card className="gap-2 border-info/40 p-4" testID="ramadan-last-ten">
+      <CardTitle mark={<Star size={20} color="info" />}>{t('ramadan.lastTenNights')}</CardTitle>
+      <Text variant="small">{calmText(t('ramadan.laylatalQadrNote'))}</Text>
+      <Text variant="small" tone="muted">
+        {t('ramadan.nightBeginsNote')}
+      </Text>
+      {night % 2 === 1 ? (
+        <Text variant="small" tone="info" weight="bold">
+          {t('ramadan.tonightOddNight', { night: digits(night, lang) })}
+        </Text>
+      ) : null}
+      <View
+        className="mt-1 flex-row gap-1.5"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {ODD_NIGHTS.map((n) => (
+          <View
+            key={n}
+            className={`min-w-0 flex-1 items-center rounded-control border py-2.5 ${n === night ? 'border-info bg-info/30' : n < night ? 'border-border bg-surface/50' : 'border-info/40 bg-info/10'}`}
+          >
+            <Text
+              weight="bold"
+              tone={n === night ? 'ink' : n < night ? 'muted' : 'info'}
+              tabular
+              tight
+            >
+              {digits(n, lang)}
+            </Text>
+          </View>
+        ))}
+      </View>
+    </Card>
+  );
+}
+
+type CellKind = FastingStatus | 'excused' | 'none' | 'ahead';
+
+/** What a day of the month shows. An excused day never shows as fasted; in discreet mode it looks like any other
+ *  unlogged day. */
+export function monthCell(
+  n: number,
+  today: number,
+  log: FastingStatus | undefined,
+  excused: boolean,
+  discreet: boolean
+): CellKind {
+  if (excused && n <= today) return discreet ? 'none' : 'excused';
+  if (log) return log;
+  return n < today ? 'none' : 'ahead';
+}
+
+const CELL: Record<CellKind, { fill: string; edge: string }> = {
+  completed: { fill: 'bg-data-good/15', edge: 'border-data-good/50' },
+  intended: { fill: 'bg-info/15', edge: 'border-info/40' },
+  broken: { fill: 'bg-danger/10', edge: 'border-danger/40' },
+  excused: { fill: 'bg-pink/15', edge: 'border-pink/40' },
+  none: { fill: 'bg-shade/20', edge: 'border-border' },
+  ahead: { fill: 'bg-surface/60', edge: 'border-border' },
+};
+
+const ASHRA = [
+  { from: 1, to: 10, name: 'ramadan.ashraRahmah', sub: 'ramadan.ashraMercy' },
+  { from: 11, to: 20, name: 'ramadan.ashraMaghfirah', sub: 'ramadan.ashraForgiveness' },
+  { from: 21, to: 30, name: 'ramadan.ashraItq', sub: 'ramadan.ashraFreedom' },
+] as const;
+
+/** The month in its three tens (web `RamadanMonthGrid`). */
+export function RamadanMonth({
+  days,
+  today,
+  fasts,
+  tarawih,
+  excused,
+  discreet,
+  lang,
+}: {
+  days: readonly RamadanDay[];
+  today: number;
+  fasts: ReadonlyMap<number, FastingStatus>;
+  tarawih: ReadonlySet<number>;
+  excused: readonly number[];
+  discreet: boolean;
+  lang: Lang;
+}) {
+  const { t } = useTranslation();
+  const num = (n: number) => digits(n, lang);
+  const spoken: Record<CellKind, string | null> = {
+    completed: t('ramadan.legendFasted'),
+    intended: t('fasting.intended'),
+    broken: t('ramadan.legendBroken'),
+    excused: t('ramadan.legendExcusedQada'),
+    none: t('salatTracker.notLogged'),
+    ahead: null,
+  };
+  return (
+    <Card className="gap-4 p-4" testID="ramadan-month">
+      <CardTitle mark={<Icon name="moon" size={20} color="gold" />}>
+        {t('ramadan.yourMonth')}
+      </CardTitle>
+      {ASHRA.map((g) => (
+        <View key={g.from} className="gap-2">
+          <View className="flex-row flex-wrap items-center gap-x-2">
+            <Text variant="small" weight="bold" tone="gold">
+              {t(g.name)}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {`${t(g.sub)} · ${t('ramadan.daysRange', { from: num(g.from), to: num(Math.min(g.to, days.length)) })}`}
+            </Text>
+          </View>
+          <View className="-m-1 flex-row flex-wrap">
+            {days
+              .filter((d) => d.dayNumber >= g.from && d.dayNumber <= g.to)
+              .map((d) => {
+                const n = d.dayNumber;
+                const odd = d.isLastTen && d.isOdd;
+                const kind = monthCell(n, today, fasts.get(n), excused.includes(n), discreet);
+                const prayed = tarawih.has(n) && !(excused.includes(n) && n <= today);
+                return (
+                  <View key={d.date} className="w-1/5 p-1">
+                    <View
+                      accessible
+                      accessibilityLabel={[
+                        t('ramadan.dayCellTitle', {
+                          day: num(n),
+                          date: civil(d.date, lang, {
+                            weekday: 'long',
+                            day: 'numeric',
+                            month: 'long',
+                          }),
+                          oddNightNote: odd ? t('ramadan.oddNightSuffix') : '',
+                        }),
+                        n === today ? t('common.today') : null,
+                        spoken[kind],
+                        prayed ? t('ramadan.legendTarawih') : null,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                      className={`min-h-[72px] items-center justify-center gap-0.5 rounded-control py-1.5 ${n === today ? 'border-2 border-gold' : `border ${CELL[kind].edge}`} ${CELL[kind].fill}`}
+                    >
+                      {odd ? (
+                        <View className="absolute start-1 top-1">
+                          <Star size={10} color="info" />
+                        </View>
+                      ) : null}
+                      {prayed ? (
+                        <View className="absolute end-1 top-1">
+                          <Icon name="mosque" size={11} color="info" />
+                        </View>
+                      ) : null}
+                      <View className="h-7 items-center justify-center">
+                        {kind === 'completed' ? (
+                          <Icon name="check" size={20} color="data-good" />
+                        ) : kind === 'broken' ? (
+                          <Icon name="close" size={20} color="danger" />
+                        ) : kind === 'excused' ? (
+                          <PrayerMark kind="excused" size={20} onHero={false} />
+                        ) : (
+                          <Text
+                            weight="bold"
+                            tone={kind === 'none' ? 'muted' : 'ink'}
+                            tight
+                            tabular
+                            maxFontSizeMultiplier={1.3}
+                          >
+                            {num(n)}
+                          </Text>
+                        )}
+                      </View>
+                      <Text
+                        variant="caption"
+                        weight="semibold"
+                        tight
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.1}
+                      >
+                        {civil(d.date, lang, { weekday: 'short' })}
+                      </Text>
+                      <Text
+                        variant="caption"
+                        tone="muted"
+                        tight
+                        numberOfLines={1}
+                        maxFontSizeMultiplier={1.1}
+                      >
+                        {civil(d.date, lang, { day: 'numeric', month: 'short' })}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })}
+          </View>
+        </View>
+      ))}
+
+      <View className="flex-row flex-wrap gap-x-4 gap-y-1.5">
+        <Legend mark={<Icon name="check" size={14} color="data-good" />} text="legendFasted" />
+        <Legend mark={<Icon name="close" size={14} color="danger" />} text="legendBroken" />
+        {discreet ? null : (
+          <Legend
+            mark={<PrayerMark kind="excused" size={14} onHero={false} />}
+            text="legendExcusedQada"
+          />
+        )}
+        <Legend mark={<Icon name="mosque" size={14} color="info" />} text="legendTarawih" />
+        <Legend mark={<Star size={14} color="info" />} text="legendGlowing" />
+      </View>
+      {discreet ? null : (
+        <Text variant="caption" tone="muted">
+          {calmText(t('ramadan.rayhanahAutoQadaNote'))}
+        </Text>
+      )}
+    </Card>
+  );
+}
+
+function Legend({
+  mark,
+  text,
+}: {
+  mark: React.ReactNode;
+  text: 'legendFasted' | 'legendBroken' | 'legendExcusedQada' | 'legendTarawih' | 'legendGlowing';
+}) {
+  const { t } = useTranslation();
+  return (
+    <View className="flex-row items-center gap-1.5">
+      {mark}
+      <Text variant="caption" tone="muted">
+        {t(`ramadan.${text}`)}
+      </Text>
+    </View>
+  );
+}

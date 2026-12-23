@@ -1,0 +1,286 @@
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Linking, View } from 'react-native';
+import Svg, { Rect } from 'react-native-svg';
+
+import { useLang } from '@/features/settings/langStore';
+import { translateReference } from '@/lib/reference';
+import { digits } from '@/lib/format';
+import { useTheme } from '@/theme/ThemeProvider';
+import type { ColorName } from '@/theme/tokens';
+import { Button } from '@/ui/Button';
+import { Card } from '@/ui/Card';
+import { Icon, type IconName } from '@/ui/Icon';
+import { PressableScale } from '@/ui/PressableScale';
+import { Text, type TextTone } from '@/ui/Text';
+
+import type { FastRef } from '../content/refs';
+
+/** "5:12 AM" in the person's digits, from minutes after midnight (sample times). */
+export function sampleClock(minutes: number, lang: 'en' | 'bn'): string {
+  const h = Math.floor(minutes / 60);
+  const m = String(minutes % 60).padStart(2, '0');
+  return digits(`${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`, lang);
+}
+
+/** One plain line naming the source of a ruling the person is asked about (a ḥarām day, a caution). No tag, no link. */
+export function SourceLine({ r, onHero }: { r: FastRef; onHero?: boolean }) {
+  const lang = useLang();
+  return (
+    <Text
+      variant="caption"
+      tone={onHero ? 'hero' : 'muted'}
+      fullWidth={onHero}
+      className={onHero ? 'self-stretch text-center opacity-80' : ''}
+    >
+      {[r.source, r.grade]
+        .filter((x): x is string => !!x)
+        .map((x) => translateReference(x, lang).replace(' — ', ', '))
+        .join(', ')}
+    </Text>
+  );
+}
+
+const REGISTER = 'https://bustandeen.com/references';
+
+/**
+ * The page's one place for sources (owner, 2026-12-23): closed at the bottom, so the cards stay calm. The notes hold
+ * what a reader must know (a weak chain), then the page's sources by name. The tagged list is the website's register;
+ * the app keeps none (rule 3).
+ */
+export function SourcesNote({
+  notes = [],
+  refs,
+}: {
+  notes?: readonly string[];
+  refs: readonly FastRef[];
+}) {
+  const { t } = useTranslation();
+  const lang = useLang();
+  const [open, setOpen] = useState(false);
+  const names = [...new Set(refs.map((r) => translateReference(r.source, lang)))];
+  return (
+    <View className="rounded-card border border-border px-4" testID="sources">
+      <PressableScale
+        onPress={() => setOpen(!open)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={t('ramadan.sourcesTitle')}
+        className="min-h-tap flex-row items-center gap-2"
+        testID="sources-toggle"
+      >
+        <Icon name="info" size={16} color="ink" />
+        <Text variant="small" tone="muted" weight="semibold" className="flex-1" tight>
+          {t('ramadan.sourcesTitle')}
+        </Text>
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={16} color="ink" />
+      </PressableScale>
+      {open ? (
+        <View className="gap-2 pb-2">
+          {notes.map((n) => (
+            <Text key={n} variant="caption" tone="muted">
+              {n}
+            </Text>
+          ))}
+          {names.length ? (
+            <Text variant="caption" tone="muted">
+              {t('ramadan.sourcesOnPage', { list: names.join(' · ') })}
+            </Text>
+          ) : null}
+          <PressableScale
+            haptic={false}
+            onPress={() => void Linking.openURL(REGISTER)}
+            accessibilityRole="link"
+            accessibilityLabel={t('ramadan.sourcesWeb')}
+            className="min-h-tap flex-row items-center gap-1.5"
+          >
+            <Text variant="small" tone="gold" weight="semibold" className="shrink">
+              {t('ramadan.sourcesWeb')}
+            </Text>
+            <Icon name="external" size={14} color="gold" />
+          </PressableScale>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const RING: Record<'gold' | 'good' | 'danger' | 'info', string> = {
+  gold: 'border-hero-gold/50',
+  good: 'border-data-good/60',
+  danger: 'border-hero-danger/60',
+  info: 'border-hero-ink/40',
+};
+
+/** The day's state in the arch: one round mark, decorative (the words beside it say the same). */
+export function Medallion({ icon, tone }: { icon: IconName; tone: keyof typeof RING }) {
+  const color: Record<keyof typeof RING, ColorName> = {
+    gold: 'hero-gold',
+    good: 'data-good',
+    danger: 'hero-danger',
+    info: 'hero-ink',
+  };
+  return (
+    <View
+      className={`h-16 w-16 items-center justify-center self-center rounded-full border bg-deep/30 ${RING[tone]}`}
+    >
+      <Icon name={icon} size={30} color={color[tone]} />
+    </View>
+  );
+}
+
+/** The website's eight-point star, in any size and colour. Decorative. */
+export function Star({ size, color }: { size: number; color: ColorName }) {
+  const stroke = useTheme().color(color);
+  const sq = { x: 5, y: 5, width: 14, height: 14, stroke, strokeWidth: 2.4, fill: 'none' };
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Rect {...sq} />
+      <Rect {...sq} transform="rotate(45 12 12)" />
+    </Svg>
+  );
+}
+
+export function ProgressLine({
+  value,
+  max,
+  onHero,
+}: {
+  value: number;
+  max: number;
+  onHero?: boolean;
+}) {
+  const width = `${Math.min(100, Math.round((value / Math.max(1, max)) * 100))}%` as const;
+  return (
+    <View
+      className={`h-2.5 overflow-hidden rounded-full ${onHero ? 'bg-hero-ink/15' : 'bg-ink/10'}`}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <View
+        className={`h-full rounded-full ${onHero ? 'bg-hero-gold' : 'bg-gold'}`}
+        style={{ width }}
+      />
+    </View>
+  );
+}
+
+/** A number with its name, as on the website's progress tiles. */
+export function StatTile({ value, label, tone }: { value: string; label: string; tone: TextTone }) {
+  return (
+    <View
+      className="min-w-0 flex-1 items-center rounded-card border border-border bg-deep px-1 py-3"
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
+    >
+      <Text variant="h2" tone={tone} tabular tight>
+        {value}
+      </Text>
+      <Text
+        variant="caption"
+        tone="muted"
+        weight="semibold"
+        fullWidth
+        className="self-stretch text-center"
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+/** Not signed in: the page still shows its times and rules; a fast needs an account. */
+export function GuestCard({ onSignIn }: { onSignIn: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Card className="gap-3 p-4">
+      <View className="flex-row items-start gap-3">
+        <Icon name="cloud" size={22} color="gold" />
+        <View className="flex-1 gap-1">
+          <Text weight="bold">{t('fasting.guestTitle')}</Text>
+          <Text variant="small" tone="muted">
+            {t('fasting.guestBody')}
+          </Text>
+        </View>
+      </View>
+      <Button label={t('common.signIn')} onPress={onSignIn} fill />
+    </Card>
+  );
+}
+
+/** A text button on the arch, 48 dp tall. */
+export function HeroLink({
+  label,
+  onPress,
+  tone = 'hero',
+  icon,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  tone?: 'hero' | 'heroGold';
+  icon?: IconName;
+  testID?: string;
+}) {
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID}
+      className="min-h-tap flex-row items-center justify-center gap-2 rounded-control border border-hero-ink/25 px-4"
+    >
+      {icon ? (
+        <Icon name={icon} size={18} color={tone === 'heroGold' ? 'hero-gold' : 'hero-ink'} />
+      ) : null}
+      <Text variant="small" weight="semibold" tone={tone} className="shrink text-center">
+        {label}
+      </Text>
+    </PressableScale>
+  );
+}
+
+export function CardTitle({ children, mark }: { children: string; mark: ReactNode }) {
+  return (
+    <View className="flex-row items-center gap-2" accessibilityRole="header">
+      {mark}
+      <Text variant="lead" display weight="bold" className="flex-1">
+        {children}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * Her Rayhanah days: the Salat tab's excused card with the fasting line. The source is the one the website gives for
+ * making the days up (Sahih Muslim 335).
+ */
+export function ExcusedFast() {
+  const { t } = useTranslation();
+  return (
+    <View
+      className="items-center gap-3 rounded-card border border-pink/40 bg-deep p-5"
+      testID="excused-fast"
+      accessible
+    >
+      <Text variant="title" weight="bold" className="text-center">
+        {t('excusedCard.heading')}
+      </Text>
+      <Text weight="semibold" tone="pink" className="text-center">
+        {t('excusedCard.phrase1')}
+      </Text>
+      <Text variant="small" tone="muted" className="text-center">
+        {t('excusedCard.fastingExplanation')}
+      </Text>
+      <Text variant="caption" tone="muted" className="text-center">
+        {t('excusedCard.source')}
+      </Text>
+    </View>
+  );
+}

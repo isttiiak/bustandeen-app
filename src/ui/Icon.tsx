@@ -64,6 +64,8 @@ const paths = {
   // Hand-made: a dome on a hall with a door, and a crescent finial.
   mosque:
     'M3 21h18M5 21v-8h14v8M6 13a6 6 0 0112 0M12 7V4m0 0a1.5 1.5 0 001.5-1.5M10 21v-3a2 2 0 014 0v3',
+  trash:
+    'M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16',
   moon: 'M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z',
 } as const;
 
