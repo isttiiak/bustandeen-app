@@ -144,6 +144,8 @@
     }
   },
   "home": {
+    "ramadanDay": "রমজান · দিন {{day}}",
+    "ramadanIn": "রমজান {{days}} দিনে",
     "quick": {
       "quran": "কুরআন",
       "zikr": "যিকির",
@@ -472,10 +474,7 @@
     "rowShow": "Show",
     "rowHide": "Hide",
     "protoTime": "Pretend time of day",
-    "protoFasting": "Fasting today",
-    "protoLive": "Live clock",
-    "protoOn": "On",
-    "protoOff": "Off"
+    "protoLive": "Live clock"
   },
   "nav": {
     "home": "হোম",

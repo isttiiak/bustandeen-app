@@ -16,13 +16,6 @@ import { Text, type TextTone } from '@/ui/Text';
 
 import type { FastRef } from '../content/refs';
 
-/** "5:12 AM" in the person's digits, from minutes after midnight (sample times). */
-export function sampleClock(minutes: number, lang: 'en' | 'bn'): string {
-  const h = Math.floor(minutes / 60);
-  const m = String(minutes % 60).padStart(2, '0');
-  return digits(`${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`, lang);
-}
-
 /** One plain line naming the source of a ruling the person is asked about (a ḥarām day, a caution). No tag, no link. */
 export function SourceLine({ r, onHero }: { r: FastRef; onHero?: boolean }) {
   const lang = useLang();

@@ -1,0 +1,386 @@
+import { loadZoneLookup } from '@bustandeen/core';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+
+import { applyServerProfile } from '@/features/auth/profile';
+import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
+import { useTodayFast } from '@/features/fasting/hooks/useTodayFast';
+import { isFastingDay } from '@/features/fasting/logic/quick';
+import { resetFastingWritesForTests } from '@/features/fasting/store';
+import type { FastingLog } from '@/features/fasting/types';
+import { clearPlace, savePlace } from '@/features/place/store';
+import { setLang } from '@/features/settings/langStore';
+import { ApiError } from '@/lib/api/errors';
+import { PREF_KEYS, prefStore } from '@/lib/prefs';
+import { queryClient, setCacheOwner } from '@/lib/query';
+import { appOutbox, resetAppOutboxForTests } from '@/sync/appOutbox';
+import { Text } from '@/ui/Text';
+import { ToastProvider } from '@/ui/Overlays';
+
+// P7-08: Home's fasting card on real reads and writes, against a small stand-in for the fasting routes. Umm al-Qura
+// dates: 2026-12-20 is a Sunday, 2026-12-21 is 12 Rajab, 2027-05-14 is 8 Dhul Ḥijjah.
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
+}));
+let mockIds = 0;
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => `00000000-0000-4000-8000-${String(++mockIds).padStart(12, '0')}`,
+}));
+// One database for a whole test, so an app kill (the stores forgotten) keeps what was written.
+let mockRunner: unknown = null;
+jest.mock('@/db/runner', () => ({
+  openSqlRunner: async () => {
+    const helpers = jest.requireActual('../../jest/sqlite');
+    mockRunner ??= helpers.runner(await helpers.openMigrated());
+    return mockRunner;
+  },
+}));
+const mockAuth: { status: string; verified: boolean; user: { uid: string } | null } = {
+  status: 'signed_in',
+  verified: true,
+  user: { uid: 'u1' },
+};
+jest.mock('@/features/auth/store', () => ({
+  useAuth: () => mockAuth,
+  authStore: () => ({ get: () => mockAuth, subscribe: () => () => true }),
+}));
+const mockPush = jest.fn();
+const mockRouter = {
+  push: mockPush,
+  back: jest.fn(),
+  replace: jest.fn(),
+  canGoBack: () => true,
+};
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (run: () => void) => jest.requireActual('react').useEffect(run, [run]),
+}));
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api/errors'),
+  api: { request: jest.fn() },
+}));
+const { api } = jest.requireMock('@/lib/api') as { api: { request: jest.Mock } };
+
+const DHAKA = { latitude: 23.8103, longitude: 90.4125, name: 'Dhaka, Bangladesh' };
+/** An instant on `day` at Dhaka's clock. */
+const dhaka = (day: string, h: number, m = 0) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + ((h - 6) * 60 + m) * 60_000);
+
+let server: {
+  logs: Map<string, FastingLog>;
+  qadaOwed: number;
+  cycle: unknown;
+  down: boolean;
+  /** Reads that never answer. */
+  hang: boolean;
+  sent: { method: string; path: string; body: Record<string, unknown> }[];
+};
+const fastLog = (date: string, over: Partial<FastingLog> = {}): FastingLog => ({
+  date,
+  category: 'voluntary',
+  voluntaryKind: 'mon_thu',
+  status: 'intended',
+  ...over,
+});
+
+async function respond(
+  path: string,
+  opts: { method?: string; body?: Record<string, unknown>; query?: Record<string, string> } = {}
+) {
+  if (server.down) throw new ApiError({ kind: 'network' });
+  const method = opts.method ?? 'GET';
+  const body = opts.body ?? {};
+  if (method !== 'GET') {
+    server.sent.push({ method, path, body });
+    if (method === 'PUT') server.logs.set(body.date as string, body as never);
+    else server.logs.delete(path.split('date=')[1] ?? '');
+    return { ok: true };
+  }
+  if (server.hang) return new Promise(() => undefined);
+  if (path === '/fasting') return { log: server.logs.get(opts.query?.date ?? '') ?? null };
+  if (path === '/fasting/summary')
+    return {
+      profile: { qadaOwed: server.qadaOwed, kaffarah: { active: false, targetDays: 60 }, vows: [] },
+      qadaCompleted: 1,
+      kaffarah: { completed: 0, currentRun: 0, runStale: false },
+      stats: { thisMonth: 3 },
+      recentLogs: [],
+    };
+  if (path === '/cycle/summary') return server.cycle;
+  return {};
+}
+
+/** What Home does with it: the hook once, for the hero's line and the card. */
+function Host() {
+  const now = new Date();
+  const fast = useTodayFast(now);
+  return (
+    <>
+      {fast.fasting ? <Text testID="hero-line">line</Text> : null}
+      <FastingHomeCard now={now} fast={fast} />
+    </>
+  );
+}
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+async function open() {
+  await render(
+    <QueryClientProvider client={queryClient()}>
+      <ToastProvider>
+        <Host />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+  await settle();
+}
+function forget() {
+  queryClient().clear();
+  resetFastingWritesForTests();
+  resetAppOutboxForTests();
+}
+/** The app killed and opened again: the server copy and the stores are gone, the phone's database stays. */
+async function kill() {
+  await screen.unmount();
+  forget();
+}
+const sync = () => act(async () => void (await (await appOutbox()).flush()));
+const at = (day: string, h = 13, m = 0) => jest.setSystemTime(dhaka(day, h, m));
+const press = async (id: string) => {
+  await fireEvent.press(screen.getByTestId(id));
+  await settle();
+};
+const has = (id: string) => screen.queryByTestId(id) !== null;
+const text = (id: string) => {
+  const flat = (n: unknown): string =>
+    typeof n === 'string'
+      ? n
+      : Array.isArray(n)
+        ? n.map(flat).join('')
+        : flat((n as { children?: unknown[] })?.children ?? '');
+  return flat(screen.getByTestId(id).children.map((c) => (typeof c === 'string' ? c : c.children)));
+};
+const MONDAY = '2026-12-21';
+
+beforeAll(() => {
+  jest.useFakeTimers({
+    doNotFake: [
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'setImmediate',
+      'clearImmediate',
+      'nextTick',
+      'queueMicrotask',
+      'performance',
+      'hrtime',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+    ],
+  });
+});
+afterAll(() => {
+  jest.useRealTimers();
+  clearPlace();
+  setCacheOwner(null);
+});
+beforeEach(async () => {
+  Object.assign(mockAuth, { status: 'signed_in', verified: true, user: { uid: 'u1' } });
+  server = { logs: new Map(), qadaOwed: 0, cycle: {}, down: false, hang: false, sent: [] };
+  mockRunner = null;
+  mockPush.mockClear();
+  api.request.mockReset();
+  api.request.mockImplementation(respond);
+  for (const k of [
+    PREF_KEYS.hijriCountry,
+    PREF_KEYS.moonSighting,
+    PREF_KEYS.hijriOffset,
+    PREF_KEYS.hijriManual,
+    PREF_KEYS.profile,
+  ])
+    prefStore.remove(k);
+  setLang('en');
+  savePlace(DHAKA);
+  await loadZoneLookup();
+  setCacheOwner('u1');
+  at(MONDAY);
+});
+afterEach(forget);
+
+describe('a fasting day (the hero line)', () => {
+  it('is an intended or kept fast, or a Ramadan day; never a broken one or her days', () => {
+    expect(isFastingDay(undefined, false, false)).toBe(false);
+    expect(isFastingDay({ status: 'intended' }, false, false)).toBe(true);
+    expect(isFastingDay({ status: 'completed' }, false, false)).toBe(true);
+    expect(isFastingDay({ status: 'broken' }, false, false)).toBe(false);
+    expect(isFastingDay(undefined, true, false)).toBe(true);
+    expect(isFastingDay({ status: 'broken' }, true, false)).toBe(false);
+    expect(isFastingDay({ status: 'intended' }, true, true)).toBe(false);
+  });
+  it('before dawn it is the fast of the coming day', async () => {
+    server.logs.set('2026-12-22', fastLog('2026-12-22'));
+    at('2026-12-22', 3);
+    await open();
+    expect(has('hero-line')).toBe(true);
+  });
+});
+
+describe('Fasting today?', () => {
+  it('yes logs an intention of the suggested kind, a second tap clears it', async () => {
+    await open();
+    expect(has('hero-line')).toBe(false);
+    await press('home-fasting-yes');
+    expect(has('hero-line')).toBe(true);
+    await sync();
+    expect(server.sent[0]).toMatchObject({
+      method: 'PUT',
+      path: '/fasting/log',
+      body: {
+        date: MONDAY,
+        category: 'voluntary',
+        voluntaryKind: 'mon_thu',
+        status: 'intended',
+      },
+    });
+    await press('home-fasting-yes');
+    await sync();
+    expect(server.logs.size).toBe(0);
+    expect(has('hero-line')).toBe(false);
+  });
+  it('broke sets it broken and keeps its kind, then a tap clears it', async () => {
+    server.logs.set(MONDAY, fastLog(MONDAY, { category: 'qada', voluntaryKind: undefined }));
+    await open();
+    await press('home-fasting-broke');
+    await sync();
+    expect(server.logs.get(MONDAY)).toMatchObject({ category: 'qada', status: 'broken' });
+    expect(screen.getByText('Broken')).toBeTruthy();
+    expect(has('hero-line')).toBe(false);
+    await press('home-fasting-yes');
+    await sync();
+    expect(server.logs.size).toBe(0);
+  });
+  it('a disliked day goes to the Fasting page, where the note is, and logs nothing (D40)', async () => {
+    at('2026-12-18'); // a lone Friday
+    await open();
+    await press('home-fasting-yes');
+    expect(mockPush).toHaveBeenCalledWith('/fasting');
+    expect(server.sent).toEqual([]);
+  });
+  it('waits for the day to be read, so a tap cannot overwrite a fast already logged', async () => {
+    server.hang = true;
+    await open();
+    await press('home-fasting-yes');
+    expect(has('hero-line')).toBe(false);
+  });
+  it('offline it survives an app kill and is sent once', async () => {
+    server.down = true;
+    await open();
+    await press('home-fasting-yes');
+    await kill();
+    await open();
+    expect(has('hero-line')).toBe(true);
+    await kill();
+    server.down = false;
+    at(MONDAY, 15); // what waited may be tried again
+    await open();
+    await sync();
+    await sync();
+    expect(server.sent.map((s) => s.method)).toEqual(['PUT']);
+  });
+  it('a guest is told what an account keeps, and nothing is read or sent', async () => {
+    Object.assign(mockAuth, { status: 'guest', user: null });
+    setCacheOwner(null);
+    await open();
+    await press('home-fasting-yes');
+    expect(api.request).not.toHaveBeenCalled();
+    expect(has('hero-line')).toBe(false);
+  });
+});
+
+describe('the kind of day', () => {
+  it('Eid: the ḥarām line and no button', async () => {
+    at('2027-03-09');
+    await open();
+    expect(has('home-fasting-haram')).toBe(true);
+    expect(has('home-fasting-yes')).toBe(false);
+  });
+  it('Ramadan: opens the Ramadan page, and the pill names the day', async () => {
+    at('2027-02-20');
+    await open();
+    expect(has('home-fasting-yes')).toBe(false);
+    expect(screen.getByText('Ramadan · Day 13')).toBeTruthy();
+    expect(has('hero-line')).toBe(true);
+    await press('home-open-ramadan');
+    await press('home-ramadan');
+    expect(mockPush.mock.calls).toEqual([['/ramadan'], ['/ramadan']]);
+  });
+  it('before Ramadan the pill counts the days', async () => {
+    await open();
+    expect(screen.getByText('Ramadan in 49d')).toBeTruthy();
+  });
+  it('her days: excused, and nothing else', async () => {
+    applyServerProfile('u1', { gender: 'female' } as never);
+    server.cycle = {
+      active: { startDate: '2026-12-19' },
+      logs: [{ startDate: '2026-12-19' }],
+      partialDays: [],
+    };
+    await open();
+    for (const id of ['home-fasting-yes', 'home-ramadan', 'home-next-fast', 'hero-line'])
+      expect(has(id)).toBe(false);
+    expect(screen.queryByText(/fasts this month/)).toBeNull();
+  });
+});
+
+describe('the next sunnah fast, with its own times', () => {
+  it.each([
+    ['2026-12-20', /^Next sunnah fast: Monday · /],
+    ['2026-12-21', /^Next sunnah fast: Tuesday, .*B/],
+    ['2027-05-14', /^Next sunnah fast: Saturday, .*Araf/],
+  ])('from %s', async (day, said) => {
+    at(day);
+    await open();
+    expect(text('home-next-fast')).toMatch(said);
+    expect(text('home-next-fast')).toMatch(/\d\d?:\d\d AM.*\d\d?:\d\d PM$/);
+  });
+  it('without a place it gives no times', async () => {
+    clearPlace();
+    await open();
+    expect(text('home-next-fast')).not.toMatch(/\d:\d\d/);
+  });
+});
+
+describe('the make-up notice', () => {
+  it('shows in the last 30 days before Ramadan when fasts are owed, and opens Fasting', async () => {
+    server.qadaOwed = 4;
+    at('2027-01-19');
+    await open();
+    await press('qada-notice');
+    expect(mockPush).toHaveBeenCalledWith('/fasting');
+  });
+  it.each([
+    ['2027-01-08', 4], // 31 days before
+    ['2027-01-19', 1], // all made up
+    ['2027-02-20', 4], // Ramadan has begun
+  ])('not on %s with %i owed', async (day, owed) => {
+    server.qadaOwed = owed;
+    at(day);
+    await open();
+    expect(has('qada-notice')).toBe(false);
+  });
+  it.each(['en', 'bn'] as const)('has every word (%s)', async (lang) => {
+    setLang(lang);
+    server.qadaOwed = 4;
+    at('2027-01-19');
+    await open();
+    expect(JSON.stringify(screen.toJSON())).not.toMatch(
+      /undefined|\{\{|"(home|ramadan|fasting\w*)\.\w+/
+    );
+  });
+});
