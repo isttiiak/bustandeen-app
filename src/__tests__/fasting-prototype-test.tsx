@@ -1,23 +1,14 @@
 import { fastingDay } from '@bustandeen/core';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { QadaNotice } from '@/features/fasting/components/QadaNotice';
-import { monthCell } from '@/features/fasting/components/RamadanCards';
-import { calmText, plainText, ramadanWorshipDay } from '@/features/fasting/logic/dayRules';
-import {
-  FASTING_SAMPLES,
-  getFastProto,
-  RAMADAN_SCENES,
-  ramadanScene,
-  sampleHijri,
-  sampleWindow,
-  setFastProto,
-} from '@/features/fasting/proto';
-import { RamadanScreen } from '@/features/fasting/screens/RamadanScreen';
+import { GivingCard, monthCell } from '@/features/fasting/components/RamadanCards';
+import { calmText, plainText } from '@/features/fasting/logic/dayRules';
+import { RamadanDayAfter, RamadanDayOffer } from '@/features/fasting/components/RamadanDayCards';
+import { FASTING_SAMPLES, sampleHijri } from '@/features/fasting/proto';
 import { setLang } from '@/features/settings/langStore';
 import { noonOf } from '@/lib/days';
 import bn from '@/locales/bn/common.json';
-import { ToastProvider } from '@/ui/Overlays';
 
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()),
@@ -26,18 +17,6 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
-const mockPush = jest.fn();
-jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn(), canGoBack: () => true }),
-  useLocalSearchParams: () => ({}),
-}));
-
-const open = async () =>
-  render(
-    <ToastProvider>
-      <RamadanScreen />
-    </ToastProvider>
-  );
 
 /** Every string on the page. A missing translation shows its key, e.g. "ramadan.title". */
 const texts = (): string[] => {
@@ -57,16 +36,7 @@ const texts = (): string[] => {
 const KEY =
   /\b(ramadan|fasting|fastingRules|ramadanDay|ramadanSalat|excusedCard|home|common|proto|salatTracker|prayerTimes)\.[a-zA-Z_]/;
 
-beforeEach(() => {
-  setLang('en');
-  setFastProto({
-    guest: false,
-    noPlace: false,
-    discreet: false,
-    hijri: null,
-    qadaOwed: 6,
-  });
-});
+beforeEach(() => setLang('en'));
 
 describe('sample days are the days they claim to be (core rules)', () => {
   const rule = (s: keyof typeof FASTING_SAMPLES) => {
@@ -101,172 +71,50 @@ describe('the month grid and her days', () => {
   });
 });
 
-describe.each(['en', 'bn'] as const)('every state opens with its words (%s)', (lang) => {
-  beforeEach(() => setLang(lang));
-  it.each(RAMADAN_SCENES)('Ramadan: %s', async (s) => {
-    setFastProto(ramadanScene(s));
-    await open();
-    const all = texts();
-    expect(all.length).toBeGreaterThan(15);
-    expect(all.filter((x) => KEY.test(x) || /undefined|NaN|\{\{/.test(x))).toEqual([]);
-    expect(all.filter((x) => x.includes('—'))).toEqual([]);
-  });
-});
-
-describe('Ramadan page', () => {
-  it('logs today and takes it back after a confirmation', async () => {
-    setFastProto(ramadanScene('fasting'));
-    await open();
-    await fireEvent.press(screen.getByTestId('ramadan-log'));
-    expect(screen.queryByTestId('ramadan-log')).toBeNull();
-    await fireEvent.press(screen.getByTestId('ramadan-mistake'));
-    await fireEvent.press(screen.getByText('Yes, remove it'));
-    expect(screen.getByTestId('ramadan-log')).toBeTruthy();
-  });
-  it('an excused day offers no fast; discreet mode says nothing about it', async () => {
-    setFastProto(ramadanScene('excused'));
-    await open();
-    expect(screen.getByTestId('excused-fast')).toBeTruthy();
-    expect(screen.queryByTestId('ramadan-log')).toBeNull();
-    await screen.unmount();
-    setFastProto({ discreet: true });
-    await open();
-    expect(screen.queryByTestId('excused-fast')).toBeNull();
-    expect(screen.queryByTestId('ramadan-log')).toBeNull();
-    expect(texts().join(' ')).not.toMatch(/excused|Rayhanah|period/i);
-  });
-  it('counts tarawih for tonight after Maghrib, and shows the last ten from the 20th iftar', async () => {
-    expect(sampleWindow('2027-02-20', 0).days[0]?.date).toBe('2027-02-08');
-    setFastProto(ramadanScene('evening'));
-    await open();
-    expect(screen.getAllByText('Night 14 of Ramadan').length).toBeGreaterThan(0);
-    expect(screen.queryByTestId('ramadan-last-ten')).toBeNull();
-    await screen.unmount();
-    setFastProto(ramadanScene('lastTen'));
-    await open();
-    expect(screen.getByText(/Tonight is night 23/)).toBeTruthy();
-  });
-  it('a guest is told to sign in, and nothing is marked', async () => {
-    setFastProto({ ...ramadanScene('fasting'), guest: true });
-    await open();
-    await fireEvent.press(screen.getByTestId('ramadan-log'));
-    expect(screen.getByTestId('ramadan-log')).toBeTruthy();
-    expect(screen.getByText('Sign in to save your fasts.')).toBeTruthy();
-  });
-});
-
-describe('worship counts from Maghrib to Maghrib', () => {
-  it('moves at Maghrib, starts on the eve and ends with the last iftar', () => {
-    expect(ramadanWorshipDay(0, false, 29)).toBeNull();
-    expect(ramadanWorshipDay(0, true, 29)).toBe(1);
-    expect(ramadanWorshipDay(13, false, 29)).toBe(13);
-    expect(ramadanWorshipDay(13, true, 29)).toBe(14);
-    expect(ramadanWorshipDay(29, false, 29)).toBe(29);
-    expect(ramadanWorshipDay(29, true, 29)).toBeNull();
-    expect(ramadanWorshipDay(29, true, 30)).toBe(30);
-  });
-  it('nafl after Maghrib is kept on the next Ramadan day, not on the day that ended', async () => {
-    setFastProto(ramadanScene('evening'));
-    await open();
-    expect(screen.getAllByText('Counts for Ramadan 14, from Maghrib to Maghrib')).toHaveLength(2);
+describe('approved cards that wait for the server', () => {
+  it('giving is a yes per kind, with no amounts', async () => {
+    const onToggle = jest.fn();
+    await render(
+      <GivingCard chosen={['helpedSomeone']} days={3} counts="" onToggle={onToggle} lang="en" />
+    );
     await fireEvent.press(screen.getByTestId('giving-gaveCharity'));
-    await fireEvent.press(within(screen.getByTestId('ramadan-nafl')).getByText('Mark Done'));
-    const kept = getFastProto();
-    expect([...kept.nafl.keys()]).toEqual([14]);
-    expect(kept.giving.get(14)).toEqual(['gaveCharity']);
-    expect(kept.giving.has(13)).toBe(false);
+    expect(onToggle).toHaveBeenCalledWith('gaveCharity');
+    expect(screen.getByTestId('giving-helpedSomeone').props.accessibilityState).toMatchObject({
+      checked: true,
+    });
   });
-  it('the first night takes tarawih before any fast; the last evening takes none', async () => {
-    setFastProto(ramadanScene('firstNight'));
-    await open();
-    expect(screen.getAllByText('Night 1 of Ramadan').length).toBeGreaterThan(0);
-    expect(screen.getByTestId('ramadan-tarawih')).toBeTruthy();
-    expect(screen.queryByTestId('ramadan-log')).toBeNull();
-    await screen.unmount();
-    setFastProto(ramadanScene('lastEvening'));
-    await open();
-    expect(screen.queryByTestId('ramadan-tarawih')).toBeNull();
-    expect(screen.queryByTestId('ramadan-last-ten')).toBeNull();
-    expect(screen.getAllByText(/Ramadan ended at Maghrib/)).toHaveLength(2);
-  });
-});
-
-describe('the Hijri day for Ramadan (owner, 2026-12-23: offered, not switched)', () => {
-  it('changes nothing until the person says yes, and remembers the day they had', async () => {
-    setFastProto({ ...ramadanScene('firstNight'), dayMode: 'midnight' });
-    await open();
-    expect(getFastProto().dayMode).toBe('midnight');
-    await fireEvent.press(screen.getByTestId('ramadan-day-yes'));
-    expect(getFastProto()).toMatchObject({ dayMode: 'maghrib', dayBefore: 'midnight' });
-    expect(screen.queryByTestId('ramadan-day-offer')).toBeNull();
-  });
-  it('a no keeps the day and is not asked again', async () => {
-    setFastProto(ramadanScene('firstNight'));
-    await open();
+  it('the Hijri day is offered, never switched (D41)', async () => {
+    const onAnswer = jest.fn();
+    await render(<RamadanDayOffer onAnswer={onAnswer} />);
+    expect(onAnswer).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('ramadan-day-no'));
-    expect(getFastProto()).toMatchObject({ dayMode: 'fajr', dayBefore: null });
-    expect(screen.queryByTestId('ramadan-day-offer')).toBeNull();
+    await fireEvent.press(screen.getByTestId('ramadan-day-yes'));
+    expect(onAnswer.mock.calls).toEqual([[false], [true]]);
   });
-  it('is not offered when already on it, without a place, or to a guest', async () => {
-    for (const patch of [{ dayMode: 'maghrib' as const }, { noPlace: true }, { guest: true }]) {
-      setFastProto({ noPlace: false, guest: false, ...ramadanScene('firstNight'), ...patch });
-      await open();
-      expect(screen.queryByTestId('ramadan-day-offer')).toBeNull();
-      await screen.unmount();
-    }
-  });
-  it('after Ramadan the earlier choice is selected, and only for someone who said yes', async () => {
-    setFastProto(ramadanScene('lastEvening'));
-    await open();
+  it('after Ramadan the earlier choice is already selected', async () => {
+    const onSave = jest.fn();
+    await render(<RamadanDayAfter before="midnight" onSave={onSave} />);
     await fireEvent.press(screen.getByTestId('ramadan-after-save'));
-    expect(getFastProto()).toMatchObject({ dayMode: 'fajr', dayBefore: null });
-    expect(screen.queryByTestId('ramadan-day-after')).toBeNull();
-    await screen.unmount();
-    setFastProto(ramadanScene('lastEvening'));
-    await open();
     await fireEvent.press(screen.getByTestId('ramadan-after-maghrib'));
     await fireEvent.press(screen.getByTestId('ramadan-after-save'));
-    expect(getFastProto().dayMode).toBe('maghrib');
+    expect(onSave.mock.calls).toEqual([['midnight'], ['maghrib']]);
+  });
+  it.each(['en', 'bn'] as const)('have their words (%s)', async (lang) => {
+    setLang(lang);
+    await render(
+      <>
+        <GivingCard chosen={[]} days={0} counts="" onToggle={jest.fn()} lang={lang} />
+        <RamadanDayOffer onAnswer={jest.fn()} />
+        <RamadanDayAfter before="fajr" onSave={jest.fn()} />
+      </>
+    );
+    const all = texts();
+    expect(all.length).toBeGreaterThan(15);
+    expect(all.filter((x) => KEY.test(x) || /undefined|\{\{/.test(x))).toEqual([]);
   });
 });
 
-describe('the approved changes (owner, 2026-12-23)', () => {
-  it('sources wait in the closed section at the bottom, with the website for the rest', async () => {
-    setFastProto(ramadanScene('fasting'));
-    await open();
-    expect(texts().join(' ')).not.toMatch(/ḍaʿīf|Bukhārī|Tirmidhī|Muslim 335/i);
-    await fireEvent.press(screen.getByTestId('sources-toggle'));
-    expect(texts().join(' ')).toMatch(/ḍaʿīf/i);
-    expect(screen.getByText('See all tagged references on the website')).toBeTruthy();
-  });
-  it('opens the Quran from the worship card', async () => {
-    setFastProto(ramadanScene('fasting'));
-    await open();
-    mockPush.mockClear();
-    await fireEvent.press(screen.getByTestId('ramadan-read-quran'));
-    expect(mockPush).toHaveBeenCalledWith('/quran');
-  });
-  it('an excused day offers giving but no nafl; discreet mode never says why', async () => {
-    setFastProto(ramadanScene('excused'));
-    await open();
-    expect(screen.queryByTestId('ramadan-nafl')).toBeNull();
-    expect(screen.getByTestId('ramadan-giving')).toBeTruthy();
-    await screen.unmount();
-    setFastProto({ discreet: true });
-    await open();
-    await fireEvent.press(screen.getByTestId('sources-toggle'));
-    expect(texts().join(' ')).not.toMatch(/excused|Rayhanah|period|Muslim 335/i);
-  });
-  it('a Hijri adjustment moves the day number and keeps what was logged on its date', async () => {
-    setFastProto({ ...ramadanScene('logged'), hijri: -1 });
-    await open();
-    expect(screen.getByText('Day 12')).toBeTruthy();
-    expect(screen.queryByTestId('ramadan-log')).toBeNull();
-    await screen.unmount();
-    setFastProto({ hijri: 1 });
-    await open();
-    expect(screen.getByText('Day 14')).toBeTruthy();
-  });
+describe('the approved wording (owner, 2026-12-23)', () => {
   it('one day before Ramadan reads as one day', async () => {
     await render(<QadaNotice days={1} count={4} />);
     expect(texts().join('')).toMatch(/Ramadan starts in 1 day,/);

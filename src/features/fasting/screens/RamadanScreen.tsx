@@ -1,38 +1,50 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { countryName, fastDate, formatTime, nightDate, placeToday } from '@bustandeen/core';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, type ScrollViewInstance } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { setLang, useLang } from '@/features/settings/langStore';
-import { formatCountdown } from '@/features/home/schedule';
-import { NaflCard } from '@/features/salat/components/NaflCard';
+import { useAccountGender } from '@/features/auth/profile';
+import { useAuth } from '@/features/auth/store';
+import { useSavedPlace } from '@/features/place/store';
+import { useQuranToday } from '@/features/quran/hooks/useQuranToday';
+import { useFastExcused, useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import { useDhikrCredit } from '@/features/salat/hooks/useDhikrCredit';
 import {
-  naflChoices,
-  planNaflToggle,
-  planNaflType,
-  planTypeRakat,
-  totalRakat,
-  typeRakat,
-  type NaflPlan,
-} from '@/features/salat/logic/nafl';
-import type { PrayerId } from '@/features/salat/types';
+  useSalatDayLog,
+  useSalatWrites,
+  useTahajjudNight,
+} from '@/features/salat/hooks/useSalatWrites';
+import { countsAsPrayed, rowKind } from '@/features/salat/logic/display';
+import { MIN_RAKAT } from '@/features/salat/logic/nafl';
+import { salatToday } from '@/features/salat/logic/salatDay';
+import { tahajjudNight } from '@/features/salat/logic/tahajjud';
+import {
+  dayClock,
+  isJumuah,
+  planStatus,
+  prayerTiming,
+  ticksLost,
+} from '@/features/salat/logic/tracker';
+import { salatWrites } from '@/features/salat/store';
+import { PRAYER_IDS, type PrayerId } from '@/features/salat/types';
+import { useLang } from '@/features/settings/langStore';
+import { useZikr, zikrStore } from '@/features/zikr/store';
+import { addDays } from '@/lib/days';
 import { digits } from '@/lib/format';
-import { themeModes, type ThemeMode } from '@/theme/resolve';
-import { setThemeMode } from '@/theme/ThemeProvider';
 import { IconButton } from '@/ui/Button';
 import { haptic } from '@/ui/haptics';
+import { OfflineNote } from '@/ui/Layout';
 import { useEntering, useReduceMotion } from '@/ui/motion';
 import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
-import { ProtoSettingsSheet } from '../components/ProtoSettingsSheet';
+import { FastingSettingsSheet } from '../components/FastingSettingsSheet';
 import { GuestCard, SourcesNote } from '../components/parts';
-import { FastProtoSheet } from '../components/ProtoSheet';
 import { RamadanArch } from '../components/RamadanArch';
 import {
-  GivingCard,
   LastTen,
   RamadanMonth,
   RamadanSalat,
@@ -40,24 +52,20 @@ import {
   type SalatRow,
 } from '../components/RamadanCards';
 import { RamadanCountdown } from '../components/RamadanCountdown';
-import { RamadanDayAfter, RamadanDayOffer } from '../components/RamadanDayCards';
 import { RAMADAN_REFS } from '../content/refs';
-import { plainText, ramadanWorshipDay } from '../logic/dayRules';
+import { useFastTimes, useRamadanBasis, useRamadanWindow } from '../hooks/useFastDayRule';
+import { useFastingNotices } from '../hooks/useFastingNotices';
+import { useFastingSummary } from '../hooks/useFastingReads';
 import {
-  COUNTDOWN_TODAY,
-  NO_NAFL,
-  RAMADAN_SAMPLES,
-  RAMADAN_SCENES,
-  ramadanDate,
-  ramadanScene,
-  SAMPLE_TIMES,
-  sampleWindow,
-  setFastProto,
-  useFastProto,
-  type Giving,
-  type RamadanScene,
-} from '../proto';
-import type { FastingStatus } from '../types';
+  useFastDay,
+  useFastHistory,
+  useFastingWrites,
+  useTarawihShown,
+} from '../hooks/useFastingWrites';
+import { useMinute } from '../hooks/useMinute';
+import { logsByDate } from '../logic/page';
+import { daysWhere, fastClock, ramadanFasts, ramadanMoment } from '../logic/ramadan';
+import { fastingWrites } from '../store';
 
 function Block({
   index,
@@ -65,7 +73,7 @@ function Block({
   children,
 }: {
   index: number;
-  /** Where the block starts in the page, for the tiles that scroll to it. */
+  /** Where the block starts in the page, for the tile that scrolls to it. */
   onY?: (y: number) => void;
   children: ReactNode;
 }) {
@@ -79,84 +87,86 @@ function Block({
   );
 }
 
-const PRAYERS: readonly PrayerId[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-/** Sample starts, minutes after midnight. */
-const STARTS: Record<PrayerId, number> = {
-  fajr: 312,
-  dhuhr: 733,
-  asr: 985,
-  maghrib: 1077,
-  isha: 1152,
-};
+const errorName = (e: unknown) => (e instanceof Error ? e.name : 'unknown');
 
-/** The page links the owner's review uses: `bustandeen://ramadan?s=evening&theme=sand&lang=bn&guest=1`. */
-export function useFastProtoLink(apply: (scene: string) => void): void {
-  const q = useLocalSearchParams<{
-    s?: string;
-    theme?: string;
-    lang?: string;
-    guest?: string;
-    place?: string;
-    discreet?: string;
-    debts?: string;
-    hijri?: string;
-  }>();
-  useEffect(() => {
-    if (!__DEV__ || !q.s) return;
-    if (q.theme && (themeModes as readonly string[]).includes(q.theme)) {
-      setThemeMode(q.theme as ThemeMode);
-    }
-    if (q.lang === 'en' || q.lang === 'bn') setLang(q.lang);
-    apply(q.s);
-    setFastProto({
-      guest: q.guest === '1',
-      noPlace: q.place === '0',
-      discreet: q.discreet === '1',
-      debts: q.debts !== '0',
-      hijri: q.hijri ? Number(q.hijri) : null,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `apply` only picks the page's scene
-  }, [q.s, q.theme, q.lang, q.guest, q.place, q.discreet, q.debts, q.hijri]);
-}
-
-const DAY_SAVED = {
-  maghrib: 'ramadanDay.savedHijri',
-  fajr: 'ramadanDay.savedFajr',
-  midnight: 'ramadanDay.savedMidnight',
-} as const;
-
-/** The Ramadan page (task P7-05): prototype on sample data. */
+/**
+ * The Ramadan page (P7-06, web `pages/RamadanTracker.tsx`), as approved in the P7-05 prototype. Three days are used
+ * and never swapped (CLAUDE.md rule 5): the fast by core `fastDate`, tarawih and tahajjud by `nightDate`, and the five
+ * prayers by the prayer date. Nafl by the Hijri day, giving and the Hijri-day offer (D41) wait for the server.
+ */
 export function RamadanScreen() {
-  useFastProtoLink((s) => {
-    if ((RAMADAN_SCENES as readonly string[]).includes(s))
-      setFastProto(ramadanScene(s as RamadanScene));
-  });
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
   const lang = useLang();
-  const p = useFastProto();
-  const [sheet, setSheet] = useState(false);
-  const [marks, setMarks] = useState<{
-    scene: RamadanScene;
-    by: Partial<Record<PrayerId, 'done' | 'kaza'>>;
-  }>({ scene: p.ramadan, by: {} });
-  const [settings, setSettings] = useState(false);
-  const [naflOpen, setNaflOpen] = useState(true);
-  const scroll = useRef<ScrollViewInstance>(null);
-  const cardY = useRef({ salat: 0, nafl: 0 });
+  const signedIn = useAuth().status === 'signed_in';
+  const female = useAccountGender() === 'female';
+  const place = useSavedPlace();
+  const now = useMinute();
   const reduce = useReduceMotion();
-  const sample = RAMADAN_SAMPLES[p.ramadan];
-  const evening = sample.now >= SAMPLE_TIMES.iftar;
+  const scroll = useRef<ScrollViewInstance>(null);
+  const salatY = useRef(0);
+  const [settings, setSettings] = useState(false);
+  const num = (n: number | string) => digits(n, lang);
 
-  // The month under the person's Hijri adjustment. Everything is kept by its date, so an adjustment renumbers the
-  // days and loses nothing. On the eve the first night has begun, so the month is looked up from tomorrow.
-  const shift = p.hijri ?? 0;
-  const eve = sample.day === 0 && evening;
-  const lookup =
-    sample.day == null ? COUNTDOWN_TODAY : ramadanDate(eve ? sample.day + 1 : sample.day);
-  const month = sampleWindow(lookup, shift);
-  const civilDay = sample.day == null ? COUNTDOWN_TODAY : ramadanDate(sample.day);
+  const today = fastDate(now);
+  const night = nightDate(now);
+  const prayerDay = salatToday(now);
+  const month = useRamadanWindow(today, true)!;
+  const moment = ramadanMoment(month, night);
+  const live = moment.kind === 'in';
+  const basis = useRamadanBasis(month);
+
+  // The fasts and nights, with the person's unsent taps over the server's copy.
+  const { data: summary } = useFastingSummary(now);
+  const { ops } = useFastingWrites();
+  const history = useFastHistory(90, live, now);
+  const day = useFastDay(today);
+  const nights = useTarawihShown(live);
+  useFastingNotices();
+  const byDate = signedIn ? logsByDate(undefined, history.data, ops, today) : {};
+  const logOf = (date: string) =>
+    !signedIn || date !== today || day.data === undefined ? byDate[date] : (day.data ?? undefined);
+  const fasts = ramadanFasts(month, logOf);
+  const prayedNights = new Set(signedIn ? nights.data : []);
+  const tarawih = new Set(daysWhere(month, (d) => prayedNights.has(d)));
+  // Once a read has failed (offline) the day can be logged: the retries are not waited for.
+  const reading = signedIn && day.isLoading && day.failureCount === 0 && !logOf(today);
+
+  // Her days, on screen only (rule 7).
+  const isExcused = useFastExcused(now);
+  const excusedToday = signedIn && isExcused(today);
+  const excused = signedIn ? daysWhere(month, (d) => d <= today && isExcused(d)) : [];
+  const salatExcuse = useRayhanahExcuse(prayerDay);
+  const salatOff = signedIn && salatExcuse.wholeDay;
+
+  const todayTimes = useFastTimes(today);
+  const tomorrowTimes = useFastTimes(addDays(today, 1));
+  const clock = todayTimes ? fastClock(now, todayTimes, tomorrowTimes) : null;
+  const shownTimes = clock?.tomorrow ? tomorrowTimes : todayTimes;
+  const isNight = !!todayTimes && (now >= todayTimes.maghrib || now < todayTimes.fajr);
+
+  // The five prayers, by the Salat tab's own rules.
+  const salat = salatWrites();
+  const { dropped } = useSalatWrites(salat);
+  const { data: salatLog, isError: salatError } = useSalatDayLog(prayerDay, salat);
+  const prayers = useMemo(() => dayClock(prayerDay, now, place), [prayerDay, now, place]);
+  const { data: tahajjud } = useTahajjudNight(night, salat);
+  const credit = useDhikrCredit(salatLog, prayerDay, prayerDay);
+  useEffect(() => {
+    if (dropped > 0) {
+      toast.show(t('salatWrites.dropped'), 'warning');
+      salat.dismissDropped();
+    }
+  }, [dropped, toast, t, salat]);
+
+  const quran = useQuranToday(now).data;
+  const zikr = useZikr();
+  useFocusEffect(
+    useCallback(() => {
+      zikrStore().refreshDay();
+    }, [])
+  );
 
   const header = (
     <View className="flex-row items-center gap-2">
@@ -174,180 +184,178 @@ export function RamadanScreen() {
         onPress={() => setSettings(true)}
         testID="fasting-settings-open"
       />
-      {__DEV__ ? (
-        <IconButton
-          icon="dots"
-          label={t('proto.fastOpen')}
-          onPress={() => setSheet(true)}
-          testID="fast-proto"
-        />
-      ) : null}
     </View>
   );
-  const sheets = (
-    <>
-      <ProtoSettingsSheet visible={settings} onClose={() => setSettings(false)} today={civilDay} />
-      <FastProtoSheet visible={sheet} onClose={() => setSheet(false)} />
-    </>
+  const sheet = (
+    <FastingSettingsSheet
+      visible={settings}
+      onClose={() => setSettings(false)}
+      qada={
+        signedIn && summary ? { owed: summary.profile.qadaOwed, done: summary.qadaCompleted } : null
+      }
+    />
   );
 
-  if (sample.day == null || !month.active) {
+  if (moment.kind === 'before') {
     return (
-      <Screen key={p.ramadan} scroll>
+      <Screen key="before" scroll>
         {header}
-        <RamadanCountdown window={month} onFasting={() => router.push('/fasting')} lang={lang} />
-        {sheets}
+        <RamadanCountdown
+          window={month}
+          basis={
+            basis.kind === 'announced' || basis.kind === 'forecast'
+              ? t(
+                  basis.kind === 'announced'
+                    ? 'ramadan.expectedBasisAnnounced'
+                    : 'ramadan.expectedBasisForecast',
+                  { country: countryName(basis.country, lang) }
+                )
+              : t(
+                  basis.kind === 'manual'
+                    ? 'ramadan.expectedBasisManual'
+                    : 'ramadan.expectedBasisUmmAlQura'
+                )
+          }
+          onFasting={() => router.push('/fasting')}
+          lang={lang}
+        />
+        {sheet}
       </Screen>
     );
   }
 
-  const num = (n: number | string) => digits(n, lang);
-  const signedIn = !p.guest;
+  const { fast, night: nightNo } = moment;
+  const eve = fast === 0;
   const total = month.days.length;
-  // `real` numbers are the samples' own (kept by date); `shown` ones follow the adjustment.
-  const real = sample.day;
-  const today = (month.todayNumber ?? 1) - (eve ? 1 : 0);
-  const move = today - real;
-  const shown = <T,>(m: ReadonlyMap<number, T>) => new Map([...m].map(([k, v]) => [k + move, v]));
-  const inMonth = (n: number) => n >= 1 && n <= total;
-
-  // Worship counts Maghrib to Maghrib: tarawih, tahajjud, nafl and giving share this one day.
-  const worshipKey = evening ? real + 1 : real;
-  const worshipDay = ramadanWorshipDay(today, evening, total);
-  const counts =
-    worshipDay == null
-      ? t('ramadan.countsAfter')
-      : t('ramadan.countsFor', { day: num(worshipDay) });
-
-  const fasts = signedIn ? shown(p.fasts) : new Map<number, FastingStatus>();
-  const tarawih = new Set(signedIn ? [...p.tarawih].map((n) => n + move).filter(inMonth) : []);
-  const excused = signedIn ? sample.excused.map((n) => n + move) : [];
-  const excusedToday = excused.includes(today);
-  const nafl = (signedIn ? p.nafl.get(worshipKey) : undefined) ?? NO_NAFL;
-  const rakat = nafl.entry.completed ? totalRakat(nafl.entry.types ?? [], nafl.overrides) : 0;
-  const giving = (signedIn ? p.giving.get(worshipKey) : undefined) ?? [];
-
-  const next = !evening && sample.now >= SAMPLE_TIMES.suhoor ? 'iftar' : 'suhoor';
-  const until =
-    next === 'iftar'
-      ? SAMPLE_TIMES.iftar - sample.now
-      : (SAMPLE_TIMES.suhoor - sample.now + 1440) % 1440;
-  const left = num(formatCountdown(until * 60_000));
 
   /** Runs a change for a signed-in person; a guest is told what an account keeps. */
   const save = (message: 'fasting.guestTap' | 'salatTracker.guestTap', change: () => void) =>
     signedIn ? change() : toast.show(t(message));
-  const setFast = (on: boolean) =>
+  const fastFailed = (e: unknown) => {
+    console.error('Ramadan change not queued', errorName(e));
+    toast.show(t('fasting.toast.saveFail'), 'warning');
+  };
+  const logFast = () =>
     save('fasting.guestTap', () => {
-      const m = new Map(p.fasts);
-      if (on) m.set(real, 'completed');
-      else m.delete(real);
-      if (on) haptic('success');
-      setFastProto({ fasts: m });
+      haptic('success');
+      void fastingWrites()
+        .logFast({ date: today, category: 'ramadan', status: 'completed' })
+        .catch(fastFailed);
     });
-  const toggleNight = (key: 'tarawih' | 'tahajjud') =>
+  const removeFast = () => void fastingWrites().clearFast(today).catch(fastFailed);
+  const tarawihDone = prayedNights.has(night);
+  const toggleTarawih = () =>
     save('salatTracker.guestTap', () => {
-      const set = new Set(p[key]);
-      if (!set.delete(worshipKey)) set.add(worshipKey);
-      setFastProto({ [key]: set });
+      void fastingWrites().setTarawih({ night, tarawih: !tarawihDone }).catch(fastFailed);
     });
-  const planNafl = (plan: NaflPlan) =>
-    save('salatTracker.guestTap', () => {
-      if (plan.expand !== undefined) setNaflOpen(plan.expand);
-      const m = new Map(p.nafl);
-      m.set(worshipKey, { entry: plan.vars, overrides: plan.overrides });
-      setFastProto({ nafl: m });
-    });
-  const toggleGiving = (g: Giving) =>
-    save('fasting.guestTap', () => {
-      const m = new Map(p.giving);
-      m.set(worshipKey, giving.includes(g) ? giving.filter((x) => x !== g) : [...giving, g]);
-      setFastProto({ giving: m });
-    });
-  const goTo = (card: 'salat' | 'nafl') =>
-    scroll.current?.scrollTo({ y: cardY.current[card], animated: !reduce });
 
-  const mine = marks.scene === p.ramadan ? marks.by : {};
-  const rows: SalatRow[] = PRAYERS.map((id, i) => {
-    const start = STARTS[id];
-    const after = PRAYERS[i + 1];
-    const past = after ? sample.now >= STARTS[after] : false;
+  const salatFailed = (e: unknown) => {
+    console.error('Salat mark not queued', errorName(e));
+    toast.show(t('salatWrites.dropped'), 'warning');
+  };
+  const mark = (id: PrayerId, s: 'done' | 'kaza') => {
+    const plan = planStatus(
+      { signedIn, date: prayerDay, isToday: true, log: salatLog, clock: prayers, now: new Date() },
+      id,
+      s === 'done' ? 'completed' : 'kaza'
+    );
+    if (plan.kind === 'guest') return toast.show(t('salatTracker.guestTap'));
+    if (plan.kind === 'tooEarly') return toast.show(t('salatTracker.tooEarly'), 'warning');
+    for (const type of ticksLost(salatLog?.prayers[id], plan.vars.status)) credit(id, type, false);
+    void salat.markPrayer(plan.vars).catch(salatFailed);
+    if (plan.allDone) haptic('success');
+  };
+  const tahajjudDone = !!tahajjud?.entry;
+  const toggleTahajjud = () =>
+    save('salatTracker.guestTap', () => {
+      const at = new Date();
+      const done = !tahajjudDone;
+      // The moment is kept only when it is marked that night, from Isha to Fajr (the Salat tab's rule).
+      const { tonight } = tahajjudNight(prayerDay, true, at);
+      void salat
+        .setTahajjud({
+          night,
+          done,
+          rakat: tahajjud?.entry?.rakat ?? MIN_RAKAT,
+          ...(done && tonight ? { at: at.toISOString(), date: placeToday(at) } : {}),
+        })
+        .catch((e: unknown) => {
+          console.error('Tahajjud not queued', errorName(e));
+          toast.show(t('tahajjud.fail'), 'warning');
+        });
+    });
+
+  const rows: SalatRow[] = PRAYER_IDS.map((id) => {
+    const entry = salatLog?.prayers[id];
     return {
       id,
-      name: t(`prayerTimes.${id}`),
-      kind:
-        mine[id] ?? (sample.now < start ? 'locked' : past && signedIn ? 'done' : ('open' as const)),
+      name: isJumuah(prayerDay, id, female, entry)
+        ? t('salatNames.jumuah')
+        : t(`prayerTimes.${id}`),
+      // Today's prayer date only, so never a past day's kinds.
+      kind: rowKind(entry, {
+        isToday: true,
+        isPastDay: false,
+        counting: false,
+        timing: prayerTiming(id, prayers, now),
+        excused: salatExcuse.prayers.includes(id),
+        joinedEarly: !!entry?.jam,
+      }),
     };
   });
-  const done = rows.filter((r) => r.kind === 'done' || r.kind === 'kaza').length;
-  const salatOff = excusedToday && !p.discreet;
-  // The Hijri day needs the place for Maghrib, so without one it is not offered.
-  const offerDay =
-    signedIn && !p.noPlace && worshipDay != null && !p.dayAnswered && p.dayMode !== 'maghrib';
-  const askAfter = signedIn && worshipDay == null && evening;
+  const done = rows.filter((r) => countsAsPrayed(r.kind)).length;
+  const nafl = salatLog?.nafl;
+  const rakat = nafl?.completed ? (nafl.rakat ?? 0) : 0;
+  const clockText = (d: Date) => num(formatTime(d));
+  /** Not read yet is not zero; a guest has none. */
+  const amount = (n: number | undefined, goal: number) =>
+    n === undefined && signedIn ? '-' : goal ? `${num(n ?? 0)}/${num(goal)}` : num(n ?? 0);
 
   return (
-    <Screen key={p.ramadan} scroll scrollRef={scroll}>
+    <Screen key="in" scroll scrollRef={scroll}>
       {header}
+      {signedIn && salatError && !salatLog ? (
+        <OfflineNote message={t('salatWrites.offline')} />
+      ) : null}
       <Block index={0}>
         <RamadanArch
           title={
             eve
               ? t('ramadanSalat.tarawihNight', { night: num(1) })
-              : t('ramadan.dayLabel', { day: num(today) })
+              : t('ramadan.dayLabel', { day: num(fast) })
           }
           sub={eve ? null : t('ramadan.ofDays', { total: num(total) })}
           total={total}
           year={month.hijriYear ?? 0}
-          fasted={[...fasts].filter(([n, s]) => inMonth(n) && s === 'completed').length}
+          fasted={[...fasts.values()].filter((s) => s === 'completed').length}
           tarawih={tarawih.size}
-          excusedCount={p.discreet ? 0 : excused.filter((n) => inMonth(n) && n <= today).length}
+          excusedCount={excused.length}
+          // The evening after the last fast has no suhoor to count to.
           times={
-            p.noPlace || worshipDay == null
-              ? null
-              : { ...SAMPLE_TIMES, next, left, tomorrow: evening }
+            clock && shownTimes && nightNo !== null
+              ? { suhoor: clockText(shownTimes.sehri), iftar: clockText(shownTimes.maghrib), clock }
+              : null
           }
-          askPlace={p.noPlace}
+          askPlace={!place}
           state={
             eve
               ? 'hidden'
               : excusedToday
-                ? p.discreet
-                  ? 'hidden'
-                  : 'excused'
-                : fasts.get(today) === 'completed'
+                ? 'excused'
+                : fasts.get(fast) === 'completed'
                   ? 'fasted'
-                  : 'open'
+                  : reading
+                    ? 'reading'
+                    : 'open'
           }
-          doneText={t('ramadan.dayFasted', { day: num(today) })}
+          doneText={t('ramadan.dayFasted', { day: num(fast) })}
           onSetPlace={() => router.push('/place')}
-          onLog={() => setFast(true)}
-          onUnlog={() => setFast(false)}
+          onLog={logFast}
+          onUnlog={removeFast}
           lang={lang}
         />
       </Block>
       {signedIn ? null : <GuestCard onSignIn={() => router.push('/sign-in')} />}
-      {offerDay ? (
-        <RamadanDayOffer
-          onAnswer={(yes) => {
-            setFastProto(
-              yes
-                ? { dayAnswered: true, dayMode: 'maghrib', dayBefore: p.dayMode }
-                : { dayAnswered: true }
-            );
-            toast.show(t(yes ? 'ramadanDay.savedHijri' : 'ramadanDay.savedKept'));
-          }}
-        />
-      ) : null}
-      {askAfter && p.dayBefore ? (
-        <RamadanDayAfter
-          before={p.dayBefore}
-          onSave={(mode) => {
-            setFastProto({ dayMode: mode, dayBefore: null });
-            toast.show(t(DAY_SAVED[mode]));
-          }}
-        />
-      ) : null}
       <Block index={1}>
         <WorshipStrip
           tiles={[
@@ -358,7 +366,7 @@ export function RamadanScreen() {
               hint: salatOff
                 ? t('home.excused')
                 : t(done === 5 ? 'ramadan.allFive' : 'ramadan.tapToLog'),
-              onPress: () => goTo('salat'),
+              onPress: () => scroll.current?.scrollTo({ y: salatY.current, animated: !reduce }),
             },
             {
               id: 'nafl',
@@ -367,110 +375,78 @@ export function RamadanScreen() {
               hint: salatOff
                 ? t('home.excused')
                 : t(rakat ? 'ramadan.rakah' : 'ramadan.noneLoggedYet'),
-              onPress: () => goTo(salatOff ? 'salat' : 'nafl'),
+              onPress: () => router.push('/salat'),
             },
             {
               id: 'quran',
               label: t('ramadan.quranToday'),
-              value: signedIn ? `${num(24)}/${num(40)}` : num(0),
-              hint: t('ramadan.ayat'),
+              value: amount(quran?.ayat, quran?.goal ?? 0),
+              hint: t(
+                !quran?.goal
+                  ? 'ramadan.ayat'
+                  : quran.ayat >= quran.goal
+                    ? 'ramadan.goalMet'
+                    : 'ramadan.keepReading'
+              ),
               onPress: () => router.push('/quran'),
             },
             {
               id: 'zikr',
               label: t('ramadan.dhikrToday'),
-              value: num(33),
-              hint: t('ramadan.tapToCount'),
+              value: amount(zikr.todayTotal, zikr.goal.dailyTarget),
+              hint: t(
+                zikr.goal.dailyTarget && zikr.todayTotal >= zikr.goal.dailyTarget
+                  ? 'ramadan.goalMet'
+                  : 'ramadan.tapToCount'
+              ),
               onPress: () => router.push('/zikr'),
             },
           ]}
-          continueFrom={num('2:183')}
           onRead={() => router.push('/quran')}
         />
       </Block>
-      <Block index={2} onY={(y) => (cardY.current.salat = y)}>
+      <Block index={2} onY={(y) => (salatY.current = y)}>
         <RamadanSalat
           rows={rows}
           done={done}
           excused={salatOff}
-          tarawih={signedIn && p.tarawih.has(worshipKey)}
-          tahajjud={signedIn && p.tahajjud.has(worshipKey)}
-          night={worshipDay}
-          onMark={(id, status) =>
-            save('salatTracker.guestTap', () =>
-              setMarks({ scene: p.ramadan, by: { ...mine, [id]: status } })
-            )
-          }
-          onTarawih={() => toggleNight('tarawih')}
-          onTahajjud={() => toggleNight('tahajjud')}
+          tarawih={tarawihDone}
+          tahajjud={tahajjudDone}
+          night={nightNo}
+          onMark={mark}
+          onTarawih={toggleTarawih}
+          onTahajjud={toggleTahajjud}
           onOpen={() => router.push('/salat')}
           lang={lang}
         />
       </Block>
-      {salatOff ? null : (
-        <Block index={3} onY={(y) => (cardY.current.nafl = y)}>
-          <View className="gap-1.5" testID="ramadan-nafl">
-            <NaflCard
-              entry={nafl.entry}
-              total={rakat}
-              // Tarawih and tahajjud have their own rows above, by night.
-              choices={naflChoices(nafl.entry.types ?? [], false)}
-              rakatOf={(type) => typeRakat(type, nafl.overrides)}
-              expanded={naflOpen}
-              waiting={false}
-              onDone={() => planNafl(planNaflToggle(nafl.entry, nafl.overrides))}
-              onType={(type) => planNafl(planNaflType(nafl.entry, type, nafl.overrides))}
-              onRakat={(type, d) => planNafl(planTypeRakat(nafl.entry, type, d, nafl.overrides))}
-              onExpand={() => setNaflOpen(!naflOpen)}
-              lang={lang}
-            />
-            <Text variant="caption" tone="muted" className="px-1">
-              {counts}
-            </Text>
-          </View>
-        </Block>
-      )}
-      <Block index={4}>
-        <GivingCard
-          chosen={giving}
-          days={
-            signedIn ? [...p.giving].filter(([n, g]) => inMonth(n + move) && g.length).length : 0
-          }
-          counts={counts}
-          onToggle={toggleGiving}
-          lang={lang}
-        />
-      </Block>
-      {worshipDay != null && worshipDay >= 21 ? (
-        <Block index={5}>
-          <LastTen night={worshipDay} lang={lang} />
+      {nightNo !== null && nightNo >= 21 ? (
+        <Block index={3}>
+          <LastTen night={nightNo} isNight={isNight} lang={lang} />
         </Block>
       ) : null}
-      <Block index={6}>
+      <Block index={4}>
         <RamadanMonth
           days={month.days}
-          today={today}
+          today={fast}
           fasts={fasts}
           tarawih={tarawih}
           excused={excused}
-          discreet={p.discreet}
           lang={lang}
         />
       </Block>
       <SourcesNote
-        notes={[t('ramadan.ashraWeakTooltip'), plainText(t('ramadan.naflFardNote'))]}
+        notes={[t('ramadan.ashraWeakTooltip')]}
         refs={[
           RAMADAN_REFS.suhoor,
           RAMADAN_REFS.iftar,
           RAMADAN_REFS.decree,
           RAMADAN_REFS.oddNights,
           RAMADAN_REFS.nightDua,
-          RAMADAN_REFS.naflWeak,
-          RAMADAN_REFS.naflVirtue,
-          ...(p.discreet ? [] : [RAMADAN_REFS.excusedQada]),
+          RAMADAN_REFS.excusedQada,
         ]}
       />
-      {sheets}
+      {sheet}
     </Screen>
   );
 }

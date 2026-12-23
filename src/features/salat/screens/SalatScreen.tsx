@@ -14,8 +14,6 @@ import { useHijriRev, useHijriToday } from '@/features/hijri/store';
 import { useSavedPlace } from '@/features/place/store';
 import { useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useLang } from '@/features/settings/langStore';
-import { zikrToday } from '@/features/zikr/logic/day';
-import { zikrStore } from '@/features/zikr/store';
 import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
@@ -41,6 +39,7 @@ import { SalatHero, type HeroMark } from '../components/SalatHero';
 import { SalatSettingsSheet } from '../components/SalatSettingsSheet';
 import { TahajjudCard } from '../components/TahajjudCard';
 import { WeekStrip } from '../components/WeekStrip';
+import { useDhikrCredit } from '../hooks/useDhikrCredit';
 import {
   useResetSalatDebt,
   useSalatDebtCounting,
@@ -53,11 +52,8 @@ import { planDebtEdit, readNoteSeen, showCountingNote } from '../logic/debt';
 import {
   getAutoCountDhikr,
   getTasbihMode,
-  planDhikrCredit,
   setAutoCountDhikr,
-  setDhikrCredited,
   setTasbihMode,
-  wasDhikrCredited,
   type DhikrTick,
   type TasbihMode,
 } from '../logic/dhikr';
@@ -303,45 +299,7 @@ export function SalatScreen() {
   const guest = () => toast.show(t('salatTracker.guestTap'));
   const ctx = { signedIn, date: selected, isToday, log, clock, now: new Date() };
 
-  // A tick's counts on the zikr counter (web `creditDhikr`): added on the counter day of this moment, only for
-  // today's prayer date, and taken back only where they were added.
-  const dhikr = (id: PrayerId, type: DhikrTick, on: boolean) => {
-    const counterDay = zikrToday();
-    const plan = planDhikrCredit({
-      type,
-      on,
-      was: !!log?.prayers[id]?.[type],
-      date: selected,
-      today,
-      autoCount,
-      credited: wasDhikrCredited(prefStore, today, id, type, counterDay),
-      mode: tasbihMode,
-    });
-    if (plan.kind === 'none') return;
-    if (plan.kind === 'todayOnly') return toast.show(t('salatTracker.dhikrTodayOnly'));
-    if (plan.kind === 'markedOnly') {
-      toast.show(
-        t(
-          type === 'tasbeeh' ? 'salatTracker.dhikrMarkedOnly' : 'salatTracker.ayatulKursiMarkedOnly'
-        ),
-        'success'
-      );
-      return;
-    }
-    const label = t(`salatSettings.tasbihMode.${tasbihMode}.label`);
-    void zikrStore()
-      .addCounts(plan.deltas)
-      .then((day) => {
-        if (day || !on) setDhikrCredited(prefStore, today, id, type, on, day ?? undefined);
-        if (!day && on) return;
-        toast.show(
-          type === 'tasbeeh'
-            ? t(on ? 'salatTracker.dhikrAdded' : 'salatTracker.dhikrRemoved', { label })
-            : t(on ? 'salatTracker.ayatulKursiCounted' : 'salatTracker.ayatulKursiRemoved'),
-          'success'
-        );
-      });
-  };
+  const dhikr = useDhikrCredit(log, selected, today);
 
   const mark = (id: PrayerId, s: 'completed' | 'kaza' | 'missed') => {
     const plan = planStatus(ctx, id, s);

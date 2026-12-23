@@ -162,14 +162,10 @@ function HomeCard() {
                     day: civil(next.d, lang, { weekday: 'long' }),
                     kind: t(`fastingRules.voluntary.${next.r}`),
                   }),
-              ...(p.noPlace
-                ? []
-                : [
-                    t('home.quick.suhoorIftar', {
-                      fajr: sampleClock(SAMPLE_TIMES.suhoor, lang),
-                      maghrib: sampleClock(SAMPLE_TIMES.iftar, lang),
-                    }),
-                  ]),
+              t('home.quick.suhoorIftar', {
+                fajr: sampleClock(SAMPLE_TIMES.suhoor, lang),
+                maghrib: sampleClock(SAMPLE_TIMES.iftar, lang),
+              }),
             ].join(' · ')}
           </Text>
         ) : null}

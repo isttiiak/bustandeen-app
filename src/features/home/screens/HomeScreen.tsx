@@ -355,7 +355,7 @@ function HomeBody() {
         </View>
       </Block>
 
-      {/* Prototype on sample data (P7-05): development builds only until P7-06 wires it,
+      {/* Prototype on sample data (P7-05): development builds only until P7-08 wires it,
           and hidden unless the review switch is on. */}
       {__DEV__ ? (
         <Block index={5}>

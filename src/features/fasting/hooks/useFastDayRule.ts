@@ -15,6 +15,8 @@ import { useSavedPlace } from '@/features/place/store';
 import { noonOf } from '@/lib/days';
 import { prefStore } from '@/lib/prefs';
 
+import { ramadanBasis, type RamadanBasis } from '../logic/ramadan';
+
 // What kind of fasting day a date is, for the person's own Hijri settings. The date itself is a fast date (core
 // `fastDate`): after Maghrib the Hijri date has moved on, but the fast is still that date's (Arafah's is not Eid's).
 
@@ -46,15 +48,30 @@ export function useRamadanWindow(today: string, enabled: boolean): RamadanWindow
   );
 }
 
-/** Suhoor's end and Maghrib of a fast date at the saved place; null without one or where the sun gives no times.
+/** What a Ramadan's first day rests on, for the person's settings. */
+export function useRamadanBasis(w: RamadanWindow | null): RamadanBasis {
+  const rev = useHijriRev();
+  const first = w?.days[0]?.date;
+  const year = w?.hijriYear;
+  return useMemo(
+    () =>
+      first && year
+        ? ramadanBasis(resolveHijriDay({ ...readHijriInputs(prefStore), day: first }), year)
+        : { kind: 'ummAlQura' },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+    [first, year, rev]
+  );
+}
+
+/** Suhoor's end, Fajr and Maghrib of a fast date at the saved place; null without one or where the sun gives no times.
  *  Worked out on the phone (rule 6). */
-export function useFastTimes(day: string): { sehri: Date; maghrib: Date } | null {
+export function useFastTimes(day: string): { sehri: Date; fajr: Date; maghrib: Date } | null {
   const place = useSavedPlace();
   return useMemo(() => {
     if (!place) return null;
     try {
-      const { sehri, maghrib } = calcPrayerTimesForDay(place.latitude, place.longitude, day);
-      return Number.isNaN(+sehri) || Number.isNaN(+maghrib) ? null : { sehri, maghrib };
+      const { sehri, fajr, maghrib } = calcPrayerTimesForDay(place.latitude, place.longitude, day);
+      return Number.isNaN(+sehri) || Number.isNaN(+maghrib) ? null : { sehri, fajr, maghrib };
     } catch {
       return null;
     }

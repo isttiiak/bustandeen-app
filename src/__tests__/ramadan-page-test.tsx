@@ -1,0 +1,515 @@
+import { fastDate, loadZoneLookup, nightDate, ramadanWindow } from '@bustandeen/core';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+
+import { applyServerProfile } from '@/features/auth/profile';
+import {
+  daysWhere,
+  fastClock,
+  ramadanBasis,
+  ramadanFasts,
+  ramadanMoment,
+} from '@/features/fasting/logic/ramadan';
+import { RamadanScreen } from '@/features/fasting/screens/RamadanScreen';
+import { resetFastingWritesForTests } from '@/features/fasting/store';
+import type { FastingLog } from '@/features/fasting/types';
+import { chooseHijri } from '@/features/hijri/store';
+import { clearPlace, savePlace } from '@/features/place/store';
+import { resetSalatWritesForTests } from '@/features/salat/store';
+import { setLang } from '@/features/settings/langStore';
+import { ApiError } from '@/lib/api/errors';
+import { PREF_KEYS, prefStore } from '@/lib/prefs';
+import { queryClient, setCacheOwner } from '@/lib/query';
+import { appOutbox, resetAppOutboxForTests } from '@/sync/appOutbox';
+import { ToastProvider } from '@/ui/Overlays';
+
+// P7-06: the Ramadan page on real reads and writes, against a small stand-in for the server. Ramadan 1448 by Umm
+// al-Qura is 2027-02-08 to 2027-03-08; Bangladesh is a day later. Dhaka's times in February: Fajr about 05:20,
+// Maghrib about 17:50.
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
+}));
+let mockIds = 0;
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => `00000000-0000-4000-8000-${String(++mockIds).padStart(12, '0')}`,
+}));
+// One database for a whole test, so an app kill (the stores forgotten) keeps what was written.
+let mockRunner: unknown = null;
+jest.mock('@/db/runner', () => ({
+  openSqlRunner: async () => {
+    const helpers = jest.requireActual('../../jest/sqlite');
+    mockRunner ??= helpers.runner(await helpers.openMigrated());
+    return mockRunner;
+  },
+}));
+const mockAuth: { status: string; verified: boolean; user: { uid: string } | null } = {
+  status: 'signed_in',
+  verified: true,
+  user: { uid: 'u1' },
+};
+jest.mock('@/features/auth/store', () => ({
+  useAuth: () => mockAuth,
+  authStore: () => ({ get: () => mockAuth, subscribe: () => () => true }),
+}));
+const mockPush = jest.fn();
+const mockRouter = {
+  push: mockPush,
+  back: jest.fn(),
+  replace: jest.fn(),
+  canGoBack: () => true,
+};
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useFocusEffect: (run: () => void) => jest.requireActual('react').useEffect(run, [run]),
+}));
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api/errors'),
+  api: { request: jest.fn() },
+}));
+const { api } = jest.requireMock('@/lib/api') as { api: { request: jest.Mock } };
+
+const DHAKA = { latitude: 23.8103, longitude: 90.4125, name: 'Dhaka, Bangladesh' };
+/** An instant on `day` at Dhaka's clock. */
+const dhaka = (day: string, h: number, m = 0) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + ((h - 6) * 60 + m) * 60_000);
+
+type Sent = { method: string; path: string; body: Record<string, unknown> };
+let server: {
+  logs: Map<string, FastingLog>;
+  nights: Set<string>;
+  prayers: Record<string, { status: string }>;
+  cycle: unknown;
+  down: boolean;
+  sent: Sent[];
+};
+const ramadanLog = (date: string, over: Partial<FastingLog> = {}): FastingLog => ({
+  date,
+  category: 'ramadan',
+  voluntaryKind: 'general',
+  status: 'completed',
+  ...over,
+});
+
+function respond(
+  path: string,
+  opts: { method?: string; body?: Record<string, unknown>; query?: Record<string, string> } = {}
+) {
+  if (server.down) throw new ApiError({ kind: 'network' });
+  const method = opts.method ?? 'GET';
+  const body = opts.body ?? {};
+  if (method !== 'GET') {
+    server.sent.push({ method, path, body });
+    if (path === '/fasting/log') server.logs.set(body.date as string, body as never);
+    else if (path.startsWith('/fasting/log?')) server.logs.delete(path.split('date=')[1] ?? '');
+    else if (path === '/fasting/tarawih')
+      server.nights[body.tarawih ? 'add' : 'delete'](body.night as string);
+    else if (path === '/salat/prayer')
+      server.prayers[body.prayer as string] = { status: body.status as string };
+    return { ok: true };
+  }
+  if (path === '/fasting') return { log: server.logs.get(opts.query?.date ?? '') ?? null };
+  if (path === '/fasting/history') return { logs: [...server.logs.values()] };
+  if (path === '/fasting/tarawih') return { nights: [...server.nights] };
+  if (path === '/fasting/summary')
+    return {
+      profile: { qadaOwed: 0, kaffarah: { active: false, targetDays: 60 }, vows: [] },
+      qadaCompleted: 0,
+      kaffarah: { completed: 0, currentRun: 0, runStale: false },
+      stats: {},
+      recentLogs: [...server.logs.values()],
+    };
+  if (path === '/salat')
+    return { log: { date: opts.query?.date, prayers: server.prayers, nafl: { completed: false } } };
+  if (path === '/quran/summary') return { todayAyat: 12, profile: { dailyGoalAyat: 20 } };
+  if (path === '/cycle/summary') return server.cycle;
+  return {};
+}
+
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+async function open() {
+  await render(
+    <QueryClientProvider client={queryClient()}>
+      <ToastProvider>
+        <RamadanScreen />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+  await settle();
+}
+function forget() {
+  queryClient().clear();
+  resetFastingWritesForTests();
+  resetSalatWritesForTests();
+  resetAppOutboxForTests();
+}
+/** The app killed and opened again: the server copy and the stores are gone, the phone's database stays. */
+async function kill() {
+  await screen.unmount();
+  forget();
+}
+const sync = () => act(async () => void (await (await appOutbox()).flush()));
+const at = (day: string, h = 13, m = 0) => jest.setSystemTime(dhaka(day, h, m));
+const press = async (id: string) => {
+  await fireEvent.press(screen.getByTestId(id));
+  await settle();
+};
+const has = (id: string) => screen.queryByTestId(id) !== null;
+const clock = () => screen.getByTestId('ramadan-clock').props.accessibilityLabel as string;
+/** The spoken label of a day in "Your month", by its number. */
+const cell = (n: number) =>
+  screen.getByLabelText(new RegExp(`^Ramadan ${n},`)).props.accessibilityLabel as string;
+
+beforeAll(() => {
+  jest.useFakeTimers({
+    doNotFake: [
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'setImmediate',
+      'clearImmediate',
+      'nextTick',
+      'queueMicrotask',
+      'performance',
+      'hrtime',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+    ],
+  });
+});
+afterAll(() => {
+  jest.useRealTimers();
+  clearPlace();
+  setCacheOwner(null);
+});
+beforeEach(async () => {
+  Object.assign(mockAuth, { status: 'signed_in', verified: true, user: { uid: 'u1' } });
+  server = {
+    logs: new Map(),
+    nights: new Set(),
+    prayers: {},
+    cycle: {},
+    down: false,
+    sent: [],
+  };
+  mockRunner = null;
+  mockPush.mockClear();
+  api.request.mockReset();
+  api.request.mockImplementation(async (path: string, opts) => respond(path, opts));
+  for (const k of [
+    PREF_KEYS.hijriCountry,
+    PREF_KEYS.moonSighting,
+    PREF_KEYS.hijriOffset,
+    PREF_KEYS.hijriManual,
+    PREF_KEYS.profile,
+  ])
+    prefStore.remove(k);
+  setLang('en');
+  savePlace(DHAKA);
+  await loadZoneLookup();
+  setCacheOwner('u1');
+  at('2027-02-20'); // the 13th fast
+});
+afterEach(forget);
+
+/** A month starting on `first`, as core would give it. */
+const windowFrom = (first: string, today: string) =>
+  ramadanWindow(today, (date) => {
+    const n = Math.round((Date.parse(date) - Date.parse(first)) / 86_400_000);
+    return n < 0
+      ? { year: 1448, month: 8, day: 30 + n }
+      : n < 29
+        ? { year: 1448, month: 9, day: n + 1 }
+        : { year: 1448, month: 10, day: n - 28 };
+  })!;
+
+describe('logic', () => {
+  const today = { sehri: dhaka('2027-02-20', 5, 15), maghrib: dhaka('2027-02-20', 17, 55) };
+  const tomorrow = { sehri: dhaka('2027-02-21', 5, 14), maghrib: dhaka('2027-02-21', 17, 55) };
+
+  it("counts to suhoor, then iftar, then tomorrow's suhoor", () => {
+    expect(fastClock(dhaka('2027-02-20', 4), today, tomorrow)).toEqual({
+      next: 'suhoor',
+      until: today.sehri,
+      tomorrow: false,
+    });
+    expect(fastClock(today.sehri, today, tomorrow).next).toBe('iftar');
+    expect(fastClock(dhaka('2027-02-20', 17, 54), today, tomorrow).until).toBe(today.maghrib);
+    expect(fastClock(today.maghrib, today, tomorrow)).toEqual({
+      next: 'suhoor',
+      until: tomorrow.sehri,
+      tomorrow: true,
+    });
+  });
+  it('the eve holds the first night; the evening after the last fast holds none', () => {
+    const w = windowFrom('2027-02-08', '2027-02-07');
+    expect(ramadanMoment(w, '2027-02-07')).toEqual({ kind: 'before' });
+    expect(ramadanMoment(w, '2027-02-08')).toEqual({ kind: 'in', fast: 0, night: 1 });
+    const last = windowFrom('2027-02-08', '2027-03-08');
+    expect(ramadanMoment(last, '2027-03-08')).toEqual({ kind: 'in', fast: 29, night: 29 });
+    expect(ramadanMoment(last, '2027-03-09')).toEqual({ kind: 'in', fast: 29, night: null });
+  });
+  it('counts Ramadan fasts only, by date', () => {
+    const w = windowFrom('2027-02-08', '2027-02-20');
+    const logs: Record<string, FastingLog> = {
+      '2027-02-08': ramadanLog('2027-02-08'),
+      '2027-02-09': ramadanLog('2027-02-09', { category: 'voluntary' }),
+      '2027-02-10': ramadanLog('2027-02-10', { status: 'broken' }),
+    };
+    expect([...ramadanFasts(w, (d) => logs[d])]).toEqual([
+      [1, 'completed'],
+      [3, 'broken'],
+    ]);
+    expect(daysWhere(w, (d) => d >= '2027-03-07')).toEqual([28, 29]);
+  });
+  it('says what the first day rests on', () => {
+    const record = (hijriMonth: number) => ({
+      country: 'BD',
+      hijriYear: 1448,
+      hijriMonth,
+      startDate: '2027-02-09',
+    });
+    const src = (source: 'manual' | 'country' | 'none', month?: number) =>
+      ramadanBasis(
+        { source, offset: 0, certain: true, record: month ? record(month) : null } as never,
+        1448
+      );
+    expect(src('manual')).toEqual({ kind: 'manual' });
+    expect(src('none')).toEqual({ kind: 'ummAlQura' });
+    expect(src('country', 9)).toEqual({ kind: 'announced', country: 'BD' });
+    expect(src('country', 8)).toEqual({ kind: 'forecast', country: 'BD' });
+  });
+});
+
+describe('which day it is', () => {
+  it('Umm al-Qura starts on 8 February', async () => {
+    at('2027-02-08');
+    await open();
+    expect(screen.getByText('Day 1')).toBeTruthy();
+  });
+  it('a day later for the person who is one day behind', async () => {
+    chooseHijri(-1);
+    at('2027-02-08');
+    await open();
+    expect(has('ramadan-countdown')).toBe(true);
+    await kill();
+    at('2027-02-09');
+    await open();
+    expect(screen.getByText('Day 1')).toBeTruthy();
+  });
+  it('a Shawwāl record makes 10 March the 30th fast (Bangladesh)', async () => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+    const rec = (hijriMonth: number, startDate: string) => ({
+      country: 'BD',
+      hijriYear: 1448,
+      hijriMonth,
+      startDate,
+    });
+    prefStore.setString(PREF_KEYS.moonSighting, JSON.stringify([rec(9, '2027-02-09')]));
+    at('2027-03-10');
+    await open();
+    const forecast = screen.queryByText('Day 30') !== null;
+    await kill();
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([rec(9, '2027-02-09'), rec(10, '2027-03-11')])
+    );
+    await open();
+    expect(forecast).toBe(false);
+    expect(screen.getByText('Day 30')).toBeTruthy();
+  });
+});
+
+describe('the clock', () => {
+  it.each([
+    [4, 0, 'Suhoor'],
+    [13, 0, 'Iftar'],
+    [19, 0, 'Suhoor'],
+  ])('at %i:%i counts to %s', async (h, m, word) => {
+    at('2027-02-20', h, m);
+    await open();
+    expect(clock()).toMatch(new RegExp(`^${word}.*\\d\\d:\\d\\d:\\d\\d$`));
+    expect(screen.queryByText('Tomorrow') !== null).toBe(h === 19);
+  });
+  it('without a place asks for one, and the fast can still be logged', async () => {
+    clearPlace();
+    await open();
+    expect(has('ramadan-clock')).toBe(false);
+    expect(has('ramadan-set-place')).toBe(true);
+    await press('ramadan-log');
+    await sync();
+    expect(server.logs.has('2027-02-20')).toBe(true);
+  });
+});
+
+describe('the fast', () => {
+  it('logs today as a completed Ramadan fast', async () => {
+    await open();
+    await press('ramadan-log');
+    await sync();
+    expect(server.sent.filter((s) => s.path === '/fasting/log').map((s) => s.body)).toEqual([
+      expect.objectContaining({ date: '2027-02-20', category: 'ramadan', status: 'completed' }),
+    ]);
+    expect(has('ramadan-log')).toBe(false);
+    expect(cell(13)).toContain('fasted');
+  });
+  it("after Maghrib it is still that day's fast", async () => {
+    at('2027-02-20', 20);
+    expect(fastDate(new Date())).toBe('2027-02-20');
+    await open();
+    await press('ramadan-log');
+    await sync();
+    expect([...server.logs.keys()]).toEqual(['2027-02-20']);
+  });
+  it('logged by mistake: one DELETE, and it can be logged again', async () => {
+    server.logs.set('2027-02-20', ramadanLog('2027-02-20'));
+    await open();
+    await press('ramadan-mistake');
+    await fireEvent.press(screen.getByText('Yes, remove it'));
+    await settle();
+    await sync();
+    expect(server.sent.map((s) => `${s.method} ${s.path}`)).toEqual([
+      'DELETE /fasting/log?date=2027-02-20',
+    ]);
+    expect(has('ramadan-log')).toBe(true);
+  });
+  it('a past day with nothing logged is never called missed', async () => {
+    await open();
+    expect(cell(5)).toContain('Not logged');
+    expect(cell(5)).not.toMatch(/miss/i);
+  });
+  it('offline, the fast and tarawih outlive an app kill and arrive once', async () => {
+    server.down = true;
+    at('2027-02-20', 20);
+    await open();
+    await press('ramadan-log');
+    await press('ramadan-tarawih');
+    await sync();
+    await kill();
+    server.down = false;
+    // What waited an hour ago may be tried again.
+    at('2027-02-20', 21);
+    await open();
+    expect(has('ramadan-log')).toBe(false);
+    await sync();
+    await sync();
+    expect(server.sent.map((s) => s.path).sort()).toEqual(['/fasting/log', '/fasting/tarawih']);
+    expect([...server.nights]).toEqual(['2027-02-21']);
+  });
+});
+
+describe('the nights', () => {
+  it('tarawih begins on the eve and is not offered on Eid night', async () => {
+    at('2027-02-07', 13);
+    await open();
+    expect(has('ramadan-countdown')).toBe(true);
+    await kill();
+    at('2027-02-07', 19);
+    await open();
+    expect(has('ramadan-log')).toBe(false);
+    await press('ramadan-tarawih');
+    await sync();
+    expect([...server.nights]).toEqual(['2027-02-08']);
+    await kill();
+    at('2027-03-08', 19);
+    await open();
+    expect(has('ramadan-tarawih')).toBe(false);
+    expect(has('ramadan-clock')).toBe(false);
+    expect(has('ramadan-log')).toBe(true); // the 29th fast can still be logged
+  });
+  it('the last ten open at the iftar of the 20th fast, and name an odd night only at night', async () => {
+    at('2027-02-27', 13);
+    await open();
+    expect(has('ramadan-last-ten')).toBe(false);
+    await kill();
+    at('2027-02-27', 19);
+    expect(nightDate(new Date())).toBe('2027-02-28');
+    await open();
+    expect(has('ramadan-last-ten')).toBe(true);
+    expect(screen.getByText(/^Tonight is/)).toBeTruthy();
+    await kill();
+    at('2027-02-28', 13);
+    await open();
+    expect(has('ramadan-last-ten')).toBe(true);
+    expect(screen.queryByText(/^Tonight is/)).toBeNull();
+  });
+  it('marks nights 21, 23, 25, 27 and 29', async () => {
+    await open();
+    const odd = Array.from({ length: 29 }, (_, i) => i + 1).filter((n) =>
+      cell(n).includes('odd night')
+    );
+    expect(odd).toEqual([21, 23, 25, 27, 29]);
+  });
+});
+
+describe('Rayhanah days', () => {
+  beforeEach(() => {
+    applyServerProfile('u1', { gender: 'female' } as never);
+  });
+  it('today excused: the excused card, nothing to log, salat lifted', async () => {
+    server.cycle = {
+      active: { startDate: '2027-02-18' },
+      logs: [{ startDate: '2027-02-18' }],
+      partialDays: [],
+    };
+    await open();
+    expect(has('excused-fast')).toBe(true);
+    for (const id of ['ramadan-log', 'ramadan-tarawih', 'ramadan-tahajjud'])
+      expect(has(id)).toBe(false);
+    for (const n of [11, 12, 13]) expect(cell(n)).toContain('excused');
+  });
+  it('a past excused day is excused, never missed, and today can be logged', async () => {
+    server.cycle = {
+      active: null,
+      logs: [{ startDate: '2027-02-10', endDate: '2027-02-12' }],
+      partialDays: [],
+    };
+    await open();
+    for (const n of [3, 4, 5]) expect(cell(n)).toContain('excused');
+    expect(cell(6)).toContain('Not logged');
+    expect(has('ramadan-log')).toBe(true);
+  });
+});
+
+describe('worship and guests', () => {
+  it('shows real numbers and marks a prayer', async () => {
+    server.prayers = { fajr: { status: 'completed' } };
+    await open();
+    expect(screen.getByTestId('worship-salat').props.accessibilityLabel).toContain('1/5');
+    expect(screen.getByTestId('worship-quran').props.accessibilityLabel).toContain('12/20');
+    await fireEvent.press(screen.getByLabelText('Dhuhr, Done'));
+    await settle();
+    await sync();
+    expect(server.sent[0]).toMatchObject({
+      path: '/salat/prayer',
+      body: { date: '2027-02-20', prayer: 'dhuhr', status: 'completed' },
+    });
+    expect(screen.getByTestId('worship-salat').props.accessibilityLabel).toContain('2/5');
+  });
+  it('a guest sees the month, is asked to sign in, and nothing is sent', async () => {
+    Object.assign(mockAuth, { status: 'guest', user: null });
+    setCacheOwner(null);
+    await open();
+    await press('ramadan-log');
+    await press('ramadan-tarawih');
+    expect(api.request).not.toHaveBeenCalled();
+    expect(has('ramadan-log')).toBe(true);
+    expect(cell(13)).toContain('Today');
+  });
+  it.each(['en', 'bn'] as const)('has every word (%s), and no sample cards', async (lang) => {
+    setLang(lang);
+    at('2027-02-28', 19);
+    await open();
+    const all = JSON.stringify(screen.toJSON());
+    expect(all).not.toMatch(/undefined|\{\{|"(ramadan|fasting|salat\w*)\.\w+"/);
+    for (const id of ['ramadan-giving', 'ramadan-nafl', 'ramadan-day-offer'])
+      expect(has(id)).toBe(false);
+  });
+});
