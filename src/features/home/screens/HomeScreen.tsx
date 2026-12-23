@@ -44,6 +44,8 @@ import { dayClock, planStatus } from '@/features/salat/logic/tracker';
 import { salatWrites } from '@/features/salat/store';
 import { haptic } from '@/ui/haptics';
 
+import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
+import { FASTING_SCENES, fastingScene, setFastProto } from '@/features/fasting/proto';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
 import { calendarDay, noonOf } from '@/lib/days';
@@ -352,6 +354,14 @@ function HomeBody() {
           </View>
         </View>
       </Block>
+
+      {/* Prototype on sample data (P7-05): development builds only until P7-06 wires it,
+          and hidden unless the review switch is on. */}
+      {__DEV__ ? (
+        <Block index={5}>
+          <FastingHomeCard />
+        </Block>
+      ) : null}
     </Screen>
   );
 }
@@ -366,6 +376,8 @@ function useProtoLink() {
     t?: string;
     fast?: string;
     lang?: string;
+    s?: string;
+    fastcard?: string;
   }>();
   useEffect(() => {
     if (!__DEV__) return;
@@ -379,7 +391,11 @@ function useProtoLink() {
       ...(p.t ? { simMinutes: p.t === 'live' ? null : Number(p.t) } : null),
       ...(p.fast ? { fasting: p.fast === '1' } : null),
     });
-  }, [p.theme, p.layout, p.frame, p.t, p.fast, p.lang]);
+    if (p.fastcard) {
+      const scene = FASTING_SCENES.find((s) => s === p.s);
+      setFastProto({ ...(scene ? fastingScene(scene) : null), homeCard: p.fastcard === '1' });
+    }
+  }, [p.theme, p.layout, p.frame, p.t, p.fast, p.lang, p.s, p.fastcard]);
 }
 
 export function HomeScreen() {
