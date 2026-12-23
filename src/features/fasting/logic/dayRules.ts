@@ -34,15 +34,3 @@ export const plainText = (s: string): string => s.replace(/<\/?\w+>/g, '');
 /** Website text without its bracketed citations ("(<1>Muslim 335</1>)"): the cards stay calm and the sources are
  *  listed once, in the page's "Sources and notes" (owner, 2026-12-23). */
 export const calmText = (s: string): string => plainText(s.replace(/\s*\([^()]*<\d>[^()]*\)/g, ''));
-
-/** The Ramadan day that worship counts for at this moment: from Maghrib the next day's (the Hijri day), so the first
- *  night counts and the evening after the last fast does not. `fast` is the civil day's fast, 0 on the eve; null
- *  outside Ramadan. */
-export function ramadanWorshipDay(
-  fast: number,
-  afterMaghrib: boolean,
-  total: number
-): number | null {
-  const n = afterMaghrib ? fast + 1 : fast;
-  return n >= 1 && n <= total ? n : null;
-}

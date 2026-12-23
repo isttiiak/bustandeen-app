@@ -8,7 +8,7 @@ import { Icon } from '@/ui/Icon';
 import { Option } from '@/ui/Inputs';
 import { Text } from '@/ui/Text';
 
-import type { DayMode } from '../proto';
+import type { DayMode } from '../logic/ramadan';
 import { CardTitle } from './parts';
 
 const MODES = [

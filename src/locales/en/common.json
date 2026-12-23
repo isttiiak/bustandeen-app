@@ -475,14 +475,7 @@
     "protoFasting": "Fasting today",
     "protoLive": "Live clock",
     "protoOn": "On",
-    "protoOff": "Off",
-    "fastTitle": "Prototype: sample states",
-    "fastState": "State",
-    "fastGuest": "Not signed in",
-    "fastNoPlace": "No saved place",
-    "fastDiscreet": "Discreet mode",
-    "fastOpen": "Open the states",
-    "fastHomeCard": "Show the card on Home"
+    "protoOff": "Off"
   },
   "nav": {
     "home": "Home",
@@ -884,6 +877,9 @@
     "dhikrToday": "Dhikr today",
     "excusedAutoQada": "{{count}} excused (auto-qaḍā)",
     "expectedAround": "Expected around {{date}}",
+    "expectedBasisAnnounced": "As announced after the moon sighting in {{country}}.",
+    "expectedBasisForecast": "Based on the latest moon sighting in {{country}}. The start may still change by a day.",
+    "expectedBasisManual": "By the Umm al-Qura calendar, with your own day adjustment.",
     "expectedBasisUmmAlQura": "By the Umm al-Qura calendar. The start depends on the moon sighting where you live.",
     "fardSalat": "Fard salat",
     "fastedTarawihSummary": "{{fasted}} fasted · {{tarawih}} tarawih nights",

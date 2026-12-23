@@ -59,6 +59,7 @@ import {
   useFastTimes,
   useRamadanWindow,
 } from '../hooks/useFastDayRule';
+import { useFastingNotices } from '../hooks/useFastingNotices';
 import { useFastingSummary } from '../hooks/useFastingReads';
 import { useFastDay, useFastHistory, useFastingWrites } from '../hooks/useFastingWrites';
 import {
@@ -123,7 +124,7 @@ export function FastingScreen() {
   const { hijri, rule } = useFastDayRule(selected);
   const times = useFastTimes(selected);
   const { data: summary, isError } = useFastingSummary(now);
-  const { ops, dropped, haramRefused } = useFastingWrites();
+  const { ops } = useFastingWrites();
   // The year is read when the calendar opens, or a day older than the summary's 60 is on screen.
   const history = useFastHistory(365, month !== null || selected < addDays(today, -58), now);
   const day = useFastDay(selected);
@@ -183,17 +184,7 @@ export function FastingScreen() {
       );
   }, [toCount]);
 
-  // A change the server refused for good: say so once; a ḥarām day is told as that.
-  useEffect(() => {
-    if (haramRefused.length > 0) {
-      toast.show(t('fasting.toast.haramDay'), 'warning');
-      fastingWrites().dismissHaramRefused();
-    }
-    if (dropped > 0) {
-      toast.show(t('fasting.toast.saveFail'), 'warning');
-      fastingWrites().dismissDropped();
-    }
-  }, [haramRefused, dropped, toast, t]);
+  useFastingNotices();
 
   const dayName = (d: string) =>
     d === today
@@ -467,21 +458,16 @@ export function FastingScreen() {
                   >
                     {t('fasting.ramadanMubarak')}
                   </Text>
-                  {/* The Ramadan page is a prototype until P7-06: development builds only. */}
-                  {__DEV__ ? (
-                    <>
-                      <Text tone="hero" fullWidth className="self-stretch text-center">
-                        {t('fasting.ramadanHomeDesc')}
-                      </Text>
-                      <Button
-                        label={t('fasting.openRamadanTracker')}
-                        icon="moon"
-                        onPress={() => router.push('/ramadan')}
-                        fill
-                        testID="open-ramadan"
-                      />
-                    </>
-                  ) : null}
+                  <Text tone="hero" fullWidth className="self-stretch text-center">
+                    {t('fasting.ramadanHomeDesc')}
+                  </Text>
+                  <Button
+                    label={t('fasting.openRamadanTracker')}
+                    icon="moon"
+                    onPress={() => router.push('/ramadan')}
+                    fill
+                    testID="open-ramadan"
+                  />
                 </View>
               ) : reading ? (
                 <View testID="fast-reading">

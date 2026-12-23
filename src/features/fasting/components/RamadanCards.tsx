@@ -4,6 +4,7 @@ import type { FastingStatus } from '../types';
 
 import { civil } from '@/features/events/logic/text';
 import { PrayerMark } from '@/features/salat/components/PrayerMark';
+import type { RowKind } from '@/features/salat/logic/display';
 import type { PrayerId } from '@/features/salat/types';
 import type { RamadanDay } from '@bustandeen/core';
 import { digits } from '@/lib/format';
@@ -15,7 +16,7 @@ import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
 import { calmText } from '../logic/dayRules';
-import { GIVING, type Giving } from '../proto';
+import { GIVING, type Giving } from '../logic/ramadan';
 import { CardTitle, Star } from './parts';
 
 // The Ramadan page's cards (web `components/ramadan/*`), in the website's order.
@@ -28,15 +29,13 @@ export interface WorshipTile {
   onPress: () => void;
 }
 
-/** Today's worship as on the website: four numbers. Salat and nafl go to their cards on this page, the others to
- *  their own; reading the Quran is one tap. */
+/** Today's worship as on the website: four numbers. Salat goes to its card on this page, the others to their own
+ *  pages; reading the Quran is one tap. */
 export function WorshipStrip({
   tiles,
-  continueFrom,
   onRead,
 }: {
   tiles: readonly WorshipTile[];
-  continueFrom: string;
   onRead: () => void;
 }) {
   const { t } = useTranslation();
@@ -70,7 +69,6 @@ export function WorshipStrip({
       </View>
       <ListItem
         title={t('ramadan.readQuran')}
-        subtitle={t('ramadan.continueFrom', { place: continueFrom })}
         leading={<Icon name="book" size={20} color="emerald" />}
         onPress={onRead}
         testID="ramadan-read-quran"
@@ -79,7 +77,8 @@ export function WorshipStrip({
   );
 }
 
-/** Giving and helping: a yes for the day, never an amount (owner, 2026-12-23). */
+/** Giving and helping: a yes for the day, never an amount (owner, 2026-12-23). Not on the page yet: the server has
+ *  nowhere to keep it. */
 export function GivingCard({
   chosen,
   days,
@@ -143,7 +142,7 @@ export function GivingCard({
 export interface SalatRow {
   id: PrayerId;
   name: string;
-  kind: 'done' | 'kaza' | 'open' | 'locked';
+  kind: RowKind;
 }
 
 /** Today's five prayers with tarawih under Isha (web `RamadanSalatCard`). Details stay on the Salat tab. */
@@ -201,7 +200,11 @@ export function RamadanSalat({
               <Text weight="semibold" className="min-w-0 flex-1 py-3">
                 {r.name}
               </Text>
-              {r.kind === 'locked' ? null : (
+              {r.kind === 'excused' ? (
+                <Text variant="small" tone="pink" weight="semibold" className="py-3 pe-3">
+                  {t('salatTracker.excusedPrayer')}
+                </Text>
+              ) : r.kind === 'locked' ? null : (
                 <>
                   <Mark
                     label={t('salatTracker.done')}
@@ -335,7 +338,16 @@ function Mark({
 const ODD_NIGHTS = [21, 23, 25, 27, 29] as const;
 
 /** The last ten nights (web `RamadanLastTen`): from the iftar of the 20th fast. */
-export function LastTen({ night, lang }: { night: number; lang: Lang }) {
+export function LastTen({
+  night,
+  isNight,
+  lang,
+}: {
+  night: number;
+  /** Between Maghrib and Fajr. By day `night` is the one that has passed. */
+  isNight: boolean;
+  lang: Lang;
+}) {
   const { t } = useTranslation();
   return (
     <Card className="gap-2 border-info/40 p-4" testID="ramadan-last-ten">
@@ -344,7 +356,7 @@ export function LastTen({ night, lang }: { night: number; lang: Lang }) {
       <Text variant="small" tone="muted">
         {t('ramadan.nightBeginsNote')}
       </Text>
-      {night % 2 === 1 ? (
+      {isNight && night % 2 === 1 ? (
         <Text variant="small" tone="info" weight="bold">
           {t('ramadan.tonightOddNight', { night: digits(night, lang) })}
         </Text>
@@ -412,7 +424,7 @@ export function RamadanMonth({
   fasts,
   tarawih,
   excused,
-  discreet,
+  discreet = false,
   lang,
 }: {
   days: readonly RamadanDay[];
@@ -420,7 +432,8 @@ export function RamadanMonth({
   fasts: ReadonlyMap<number, FastingStatus>;
   tarawih: ReadonlySet<number>;
   excused: readonly number[];
-  discreet: boolean;
+  /** The app has no discreet mode yet (web `useDiscreet`). */
+  discreet?: boolean;
   lang: Lang;
 }) {
   const { t } = useTranslation();

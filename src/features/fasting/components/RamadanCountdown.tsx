@@ -18,10 +18,13 @@ import { CardTitle, Medallion, SourcesNote, Star } from './parts';
 /** Before Ramadan (web `RamadanCountdown`): how long, what the date rests on, how to prepare, and its virtues. */
 export function RamadanCountdown({
   window,
+  basis,
   onFasting,
   lang,
 }: {
   window: RamadanWindow;
+  /** What the date rests on, in words. */
+  basis: string;
   onFasting: () => void;
   lang: Lang;
 }) {
@@ -54,7 +57,7 @@ export function RamadanCountdown({
             fullWidth
             className="self-stretch text-center opacity-90"
           >
-            {t('ramadan.expectedBasisUmmAlQura')}
+            {basis}
           </Text>
           <Text tone="hero" weight="semibold" fullWidth className="mt-3 self-stretch text-center">
             {t('ramadan.gatesHadith')}
@@ -72,13 +75,11 @@ export function RamadanCountdown({
           onPress={onFasting}
           testID="prepare-qada"
         />
-        <View>
-          <ListItem
-            title={t('ramadan.warmUpShaban')}
-            leading={<Icon name="moon" size={20} color="emerald" />}
-            onPress={onFasting}
-          />
-        </View>
+        <ListItem
+          title={t('ramadan.warmUpShaban')}
+          leading={<Icon name="moon" size={20} color="emerald" />}
+          onPress={onFasting}
+        />
       </Card>
 
       <Card className="gap-2 p-4">

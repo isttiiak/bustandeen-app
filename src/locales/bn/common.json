@@ -475,14 +475,7 @@
     "protoFasting": "Fasting today",
     "protoLive": "Live clock",
     "protoOn": "On",
-    "protoOff": "Off",
-    "fastTitle": "Prototype: sample states",
-    "fastState": "State",
-    "fastGuest": "Not signed in",
-    "fastNoPlace": "No saved place",
-    "fastDiscreet": "Discreet mode",
-    "fastOpen": "Open the states",
-    "fastHomeCard": "Show the card on Home"
+    "protoOff": "Off"
   },
   "nav": {
     "home": "হোম",
@@ -884,6 +877,9 @@
     "dhikrToday": "আজকের যিকির",
     "excusedAutoQada": "{{count}}টি অব্যাহতি (স্বয়ংক্রিয়-কাযা)",
     "expectedAround": "আনুমানিক {{date}} এর কাছাকাছি",
+    "expectedBasisAnnounced": "চাঁদ দেখার ঘোষণা অনুযায়ী ({{country}})।",
+    "expectedBasisForecast": "সর্বশেষ চাঁদ দেখা অনুযায়ী ({{country}})। শুরুর তারিখ এখনও এক দিন বদলাতে পারে।",
+    "expectedBasisManual": "উম্মুল কুরা ক্যালেন্ডার অনুযায়ী, আপনার নিজের দিন সমন্বয়সহ।",
     "expectedBasisUmmAlQura": "উম্মুল কুরা ক্যালেন্ডার অনুযায়ী। শুরুর তারিখ আপনার এলাকার চাঁদ দেখার ওপর নির্ভর করে।",
     "fardSalat": "ফরয সালাত",
     "fastedTarawihSummary": "{{fasted}}টি রোজা · {{tarawih}}টি তারাবীহ রাত",
