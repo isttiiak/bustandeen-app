@@ -1,4 +1,4 @@
-import { type HijriYmd } from './hijriOffset.js';
+import { type HijriInputs, type HijriYmd } from './hijriOffset.js';
 export type HaramFastId = 'eid_fitr' | 'eid_adha' | 'tashriq';
 export type RecommendedFastId = 'arafah' | 'ashura' | 'ayyam_bid' | 'dhul_hijjah' | 'shawwal_six' | 'muharram' | 'shaban' | 'mon_thu';
 export type FastCautionId = 'day_of_doubt' | 'friday_alone' | 'saturday_alone';
@@ -16,6 +16,12 @@ export declare function haramFast(hijri: {
     month: number;
     day: number;
 }): HaramFastId | null;
+/**
+ * The ḥarām days (YYYY-MM-DD) that the country's own announcements fix, oldest first: 1 Shawwāl of an announced
+ * Shawwāl, 10 to 13 Dhul Ḥijjah of an announced Dhul Ḥijjah. A fast logged on one before the announcement does not
+ * count. Empty for the person's own offset: it is set for now and says nothing about a past year's Eid.
+ */
+export declare function announcedHaramDays(inputs: HijriInputs): string[];
 /**
  * Which fasting day it is. `hijri`: the day's Hijri date as the person's own settings give it (null when unknown:
  * the weekday rules only); `weekday`: 0 = Sunday ... 5 = Friday, 6 = Saturday.
