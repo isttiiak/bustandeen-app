@@ -110,5 +110,34 @@ jest.mock('./src/lib/kv', () => {
   };
 });
 
+// Local reminders need native code. The stand-in keeps what is waiting and lets a test choose what the phone allows
+// (`__phone`); the real library is measured on a device (task P7-09).
+jest.mock('expo-notifications', () => {
+  const phone = { waiting: new Map(), shown: true, canAskAgain: true, exact: true, asked: 0 };
+  return {
+    __phone: phone,
+    AndroidImportance: { HIGH: 6 },
+    SchedulableTriggerInputTypes: { DATE: 'date' },
+    setNotificationHandler: () => {},
+    setNotificationChannelAsync: async () => null,
+    getPermissionsAsync: async () => ({ granted: phone.shown, canAskAgain: phone.canAskAgain }),
+    requestPermissionsAsync: async () => {
+      phone.asked += 1;
+      return { granted: phone.shown, canAskAgain: phone.canAskAgain };
+    },
+    getExactAlarmPermissionsAsync: async () => ({ granted: phone.exact }),
+    requestExactAlarmPermissionsAsync: async () => {
+      phone.exact = true;
+      return { granted: true };
+    },
+    getAllScheduledNotificationsAsync: async () => [...phone.waiting.values()],
+    cancelScheduledNotificationAsync: async (id) => void phone.waiting.delete(id),
+    scheduleNotificationAsync: async (r) => {
+      phone.waiting.set(r.identifier, r);
+      return r.identifier;
+    },
+  };
+});
+
 // @bustandeen/core bound as in the app (src/platform/coreEnv.ts), over the in-memory kv above.
 require('./src/platform/coreEnv');

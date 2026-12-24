@@ -4,6 +4,7 @@ import { TextInput, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
+import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
 import { useLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
@@ -16,7 +17,7 @@ import { MAX_QADA, parseOwed } from '../logic/page';
 
 /**
  * Fasting settings (owner, 2026-12-23): the Hijri date first, because every day on the page rests on it. It is the
- * same setting as on the More screen and the calendar, with one more door. Then the qada fasts owed (web
+ * same setting as on the More screen and the calendar, with one more door. Then the reminders (P7-10) and the qada fasts owed (web
  * `FastingSettingsSheet`); kaffarah and vows are set up on the website until after the beta (D40).
  */
 export function FastingSettingsSheet({
@@ -48,6 +49,7 @@ export function FastingSettingsSheet({
           </Text>
           <HijriDateSetting />
         </View>
+        <FastingReminderSettings onLeave={onClose} />
         {/* A new key when the server's count changes, so the draft starts from it. */}
         {qada ? <QadaOwed key={qada.owed} {...qada} /> : null}
       </ScrollView>

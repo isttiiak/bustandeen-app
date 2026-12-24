@@ -8,6 +8,7 @@ import { ServerDataProvider } from '@/features/auth/ServerDataProvider';
 import { useAuthStart } from '@/features/auth/store';
 import { ErrorScreen } from '@/features/errors/ErrorScreen';
 import { installErrorHooks, useTrackRoute } from '@/features/errors/reporting';
+import { FastingReminders } from '@/features/notifications/hooks/useFastingReminderSync';
 import { startPrayerPlace } from '@/features/place/store';
 import { I18nProvider } from '@/features/settings/I18nProvider';
 import { useHijriSync } from '@/features/hijri/store';
@@ -43,6 +44,7 @@ export default function RootLayout() {
           <ThemeProvider>
             <ToastProvider>
               <MotionPreference />
+              <FastingReminders />
               <Stack
                 screenOptions={{
                   headerShown: false,
