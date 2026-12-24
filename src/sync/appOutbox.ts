@@ -52,6 +52,14 @@ function emit(event: OutboxEvent): void {
   });
 }
 
+type BeforeSending = (outbox: Outbox, owner: string) => void;
+const beforeListeners = new Set<BeforeSending>();
+
+/** Runs before each round of sending, for a feature whose waiting write must carry the current day. */
+export function beforeSending(listener: BeforeSending): void {
+  beforeListeners.add(listener);
+}
+
 let ready: Promise<Outbox> | null = null;
 
 /** Opens the database and the engine once; ops cut off by an app kill go back in the queue first. */
@@ -63,6 +71,7 @@ export function appOutbox(): Promise<Outbox> {
       owner: syncAccount,
       newId: () => Crypto.randomUUID(),
       now: () => Date.now(),
+      beforeRun: (owner) => beforeListeners.forEach((l) => l(outbox, owner)),
       onSent: (op) => emit({ type: 'sent', op }),
       onGivenUp: (op, state) => emit({ type: 'given_up', op, state }),
       // Every flush (a feature's write, the start, the return to the app) sets the retry timer.

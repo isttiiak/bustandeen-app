@@ -13,6 +13,8 @@ export interface OutboxDeps {
   owner: () => string | null;
   newId: () => string;
   now: () => number;
+  /** Before a run sends anything: a write whose body must be current can be rewritten here. */
+  beforeRun?: (owner: string) => void;
   onSent?: (op: OutboxOp) => void;
   /** The write will not go through: undo its optimistic effect and tell the person. */
   onGivenUp?: (op: OutboxOp, state: 'failed' | 'dead') => void;
@@ -86,6 +88,7 @@ export function createOutbox(deps: OutboxDeps) {
   async function run(): Promise<void> {
     const owner = deps.owner();
     if (!owner) return;
+    tell(() => deps.beforeRun?.(owner));
     for (const domain of repo.domains(owner)) {
       for (;;) {
         if (deps.owner() !== owner) return;
@@ -134,6 +137,9 @@ export function createOutbox(deps: OutboxDeps) {
 
     /** Those writes themselves, oldest first. */
     unsentOps: (owner: string, domain: string) => repo.unsentOps(owner, domain),
+
+    /** A new body for a waiting write, which keeps its age and place (see `beforeRun`). */
+    rewrite: (id: string, body: unknown) => repo.rewrite(id, body),
 
     /** The account's writes of every domain not yet on the server. */
     allUnsent: (owner: string) => repo.allUnsent(owner),

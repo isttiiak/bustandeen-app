@@ -23,6 +23,7 @@ import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
+import { DayStartSetting } from '../components/DayStartSetting';
 import { DesignReview } from '../components/DesignReview';
 import { setLang, useLang } from '../langStore';
 
@@ -137,6 +138,12 @@ export function MoreScreen() {
           );
         })}
       </View>
+      {/* Above the prayer place: its note says "Add one below". */}
+      <SectionTitle icon="clock">{t('settings.dayStartSection')}</SectionTitle>
+      <Text variant="small" tone="muted">
+        {t('settings.dayStartSubtitle')}
+      </Text>
+      <DayStartSetting />
       <SectionTitle icon="location">{t('nav.prayerTimes')}</SectionTitle>
       {/* The website's SavedLocationRow; the place screen has the Clear button. */}
       <ListItem

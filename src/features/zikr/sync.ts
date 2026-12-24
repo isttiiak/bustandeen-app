@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { authStore } from '@/features/auth/store';
+import { subscribeDayStart } from '@/features/settings/dayStart';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { appOutbox, queueAccount, subscribeAppOutbox, syncAccount } from '@/sync/appOutbox';
 
@@ -157,13 +158,24 @@ export function useZikrSync(): void {
           tapTimer = setTimeout(() => void sync(), TAP_DELAY_MS);
         })
       );
+      // The day may be another one now: show its counts, and ask for the streak as of it. Counts already made keep the
+      // day they were made on.
+      stops.push(
+        subscribeDayStart(() => {
+          store.refreshDay();
+          void sync();
+        })
+      );
       const app = AppState.addEventListener('change', (next) => {
         void sync();
         // Back in front: what changed on the website (list, goal) shows, as the web reads again on focus.
         if (next === 'active') void zikrAccount.refresh();
       });
       const retry = setInterval(() => {
-        if (state.queued > 0 && AppState.currentState === 'active') void sync();
+        if (AppState.currentState !== 'active') return;
+        // A screen left open follows the day (at Maghrib in the Hijri day), as the Quran numbers do.
+        const newDay = store.refreshDay();
+        if (newDay || state.queued > 0) void sync();
       }, RETRY_MS);
       stops.push(() => app.remove());
       stops.push(() => clearInterval(retry));
