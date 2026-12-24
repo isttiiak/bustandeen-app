@@ -12,6 +12,8 @@ export interface AuthBackend {
   signIn: (email: string, password: string) => Promise<void>;
   /** Proves it is still the person: the signed-in account's password once more. */
   reauthenticate: (password: string) => Promise<void>;
+  /** Asks Firebase for the account again, with a new token if its email is confirmed by now. */
+  refresh: () => Promise<AuthUser | null>;
   signOut: () => Promise<void>;
   session: (force: boolean) => Promise<Session | null>;
 }

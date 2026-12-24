@@ -20,6 +20,7 @@ function setup(verify: (uid: string) => Promise<unknown>) {
       signIn,
       signOut,
       reauthenticate: async () => undefined,
+      refresh: async () => null,
       session: async () => null,
     },
     verify: spy,

@@ -48,6 +48,11 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
       if (stillMe()) emit({ ...snap, verified: true });
     } catch (e) {
       // Only a real refusal ends the session: not a rate limit, a server error or no network.
+      // Confirmed a moment ago, with a token from before: not a refusal (recheckEmail gets a new token).
+      if (e instanceof ApiError && e.serverError === 'email_not_verified') {
+        if (stillMe()) emit({ ...snap, status: 'unverified' });
+        return;
+      }
       const refused =
         e instanceof ApiError && e.kind === 'http' && (e.status === 401 || e.status === 403);
       if (refused && stillMe()) {
@@ -76,6 +81,19 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
     void verifyNow();
   }
 
+  let rechecking: Promise<boolean> | null = null;
+
+  /** Has the email been confirmed since? True once it has. Rejects with Firebase's error (no network). */
+  async function lookAgain(): Promise<boolean> {
+    const uid = snap.user?.uid;
+    if (snap.status !== 'unverified' || !uid) return snap.status === 'signed_in';
+    const user = await backend.refresh();
+    // Signed out, or another account, while Firebase was answering.
+    if (user?.uid !== uid || snap.user?.uid !== uid) return false;
+    if (user.emailVerified) onUser(user);
+    return user.emailVerified;
+  }
+
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -84,6 +102,12 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
     get: () => snap,
     start: () => backend.onUser(onUser),
     retryVerify: verifyNow,
+    recheckEmail(): Promise<boolean> {
+      rechecking ??= lookAgain().finally(() => {
+        rechecking = null;
+      });
+      return rechecking;
+    },
     /** Rejects with Firebase's error; the screen turns it into a message. */
     signIn: (email: string, password: string) => backend.signIn(email.trim(), password),
     signOut: () => backend.signOut(),
@@ -128,7 +152,10 @@ export function useAuthStart(store: AuthStore = authStore()): void {
   useEffect(() => {
     const stop = store.start();
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') void store.retryVerify();
+      if (s !== 'active') return;
+      void store.retryVerify();
+      // Back from the confirmation link in the browser.
+      void store.recheckEmail().catch(() => undefined);
     });
     // Back online without leaving the app: nothing else asks again, and sync waits for the answer.
     const timer = setInterval(() => {

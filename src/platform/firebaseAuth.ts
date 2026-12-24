@@ -1,22 +1,33 @@
 import {
+  connectAuthEmulator,
   EmailAuthProvider,
   getAuth,
   getIdToken,
   onAuthStateChanged,
   reauthenticateWithCredential,
+  reload,
   signInWithEmailAndPassword,
   signOut,
+  type User,
 } from '@react-native-firebase/auth';
 
-import type { AuthBackend } from '@/features/auth/logic/backend';
+import type { AuthBackend, AuthUser } from '@/features/auth/logic/backend';
+
+// Accounts on the developer's own computer (`e2e/local-auth.mjs`). Never in a release build.
+if (__DEV__ && process.env.EXPO_PUBLIC_AUTH_EMULATOR) {
+  connectAuthEmulator(getAuth(), process.env.EXPO_PUBLIC_AUTH_EMULATOR);
+}
+
+const toUser = (u: User): AuthUser => ({
+  uid: u.uid,
+  email: u.email,
+  emailVerified: u.emailVerified,
+});
 
 // The native Firebase SDK keeps the sign-in in its own storage and refreshes tokens. The app stores neither
 // tokens nor passwords.
 export const firebaseBackend: AuthBackend = {
-  onUser: (cb) =>
-    onAuthStateChanged(getAuth(), (u) =>
-      cb(u ? { uid: u.uid, email: u.email, emailVerified: u.emailVerified } : null)
-    ),
+  onUser: (cb) => onAuthStateChanged(getAuth(), (u) => cb(u ? toUser(u) : null)),
   signIn: async (email, password) => {
     await signInWithEmailAndPassword(getAuth(), email, password);
   },
@@ -26,6 +37,15 @@ export const firebaseBackend: AuthBackend = {
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
     // The server reads the moment of this check from the token (`auth_time`), so the old one will not do.
     await getIdToken(user, true);
+  },
+  refresh: async () => {
+    const before = getAuth().currentUser;
+    if (!before) return null;
+    await reload(before);
+    const user = getAuth().currentUser;
+    // The server reads "confirmed" from the token, and the old one still says no.
+    if (user?.emailVerified) await getIdToken(user, true);
+    return user ? toUser(user) : null;
   },
   signOut: () => signOut(getAuth()),
   session: async (force) => {
