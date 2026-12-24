@@ -1,0 +1,14 @@
+# P7-13: log yesterday's fast without a connection, kill the app, open it again still offline: it is there and waiting.
+# run.sh clears the day first, cuts the API (airplane mode alone does not: the emulator still reaches this computer
+# through `adb reverse`), then connects again and checks that the fast is sent once.
+appId: com.bustandeen.app
+---
+- runFlow: { file: _open-dev.yaml, env: { LINK: fasting } }
+- tapOn: 'Select .*\(Yesterday\)'
+- extendedWaitUntil: { visible: { id: 'fast-log' }, timeout: 20000 }
+- tapOn: { id: 'fast-log' }
+- extendedWaitUntil: { visible: { id: 'fast-waiting' }, timeout: 10000 }
+- stopApp
+- runFlow: { file: _open-dev.yaml, env: { LINK: fasting } }
+- tapOn: 'Select .*\(Yesterday\)'
+- extendedWaitUntil: { visible: { id: 'fast-waiting' }, timeout: 20000 }

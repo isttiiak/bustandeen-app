@@ -1,0 +1,20 @@
+# P7-13 (D40): a Friday on its own is asked about, never blocked. Clock 2026-12-24; Friday 18 December.
+appId: com.bustandeen.app
+---
+- runFlow: { file: _open-dev.yaml, env: { LINK: fasting } }
+- tapOn: { id: 'fast-day-2026-12-18' }
+# Left from an earlier run.
+- runFlow:
+    when: { visible: { id: 'fast-remove' } }
+    commands:
+      - tapOn: { id: 'fast-remove' }
+      - extendedWaitUntil: { visible: { id: 'fast-log' }, timeout: 10000 }
+- tapOn: { id: 'fast-log' }
+- extendedWaitUntil: { visible: { id: 'fast-caution' }, timeout: 10000 }
+- tapOn: "I'll reconsider"
+- extendedWaitUntil: { visible: { id: 'fast-log' }, timeout: 10000 }
+- tapOn: { id: 'fast-log' }
+- tapOn: 'Log anyway'
+- extendedWaitUntil: { visible: { id: 'fast-logged' }, timeout: 10000 }
+- tapOn: { id: 'fast-remove' }
+- extendedWaitUntil: { visible: { id: 'fast-log' }, timeout: 10000 }

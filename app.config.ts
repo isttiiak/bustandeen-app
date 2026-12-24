@@ -79,7 +79,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // ... and its two background location services are removed from the Android manifest (D31).
     './plugins/withoutLocationServices',
     // Local reminders only (D40): no remote push, so Firebase Messaging is taken out again.
-    ['expo-notifications', { icon: './assets/images/android-icon-monochrome.png' }],
+    [
+      'expo-notifications',
+      {
+        icon: './assets/images/android-icon-monochrome.png',
+        // iOS: no push entitlement.
+        enableRemoteNotifications: false,
+      },
+    ],
     './plugins/withoutPushMessaging',
     '@react-native-firebase/app',
     // English and Bangla: lets Android 13+ list the app in the per-app language settings (task P2-06).

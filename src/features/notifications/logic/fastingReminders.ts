@@ -1,3 +1,5 @@
+import type { FastingDay } from '@bustandeen/core';
+
 import type { FastingLog } from '@/features/fasting/types';
 import { isFastingDay } from '@/features/fasting/logic/quick';
 import { addDays } from '@/lib/days';
@@ -22,8 +24,8 @@ export interface ReminderSettings {
 }
 
 export interface FastDayFacts {
-  /** The person's own Hijri settings make it a Ramadan day. */
-  ramadan: boolean;
+  /** What kind of day it is for the person's own Hijri settings. */
+  level: FastingDay['level'];
   /** Null where the sun gives no times. */
   times: { sehri: Date; maghrib: Date } | null;
 }
@@ -40,6 +42,22 @@ export interface PlannedReminder {
 /** Minutes before suhoor's end that the reminder is set for. */
 export const suhoorLead = (chosen: number, exact: boolean): number =>
   exact ? chosen : Math.max(chosen, INEXACT_LEAD);
+
+/** Whether a waiting reminder is known to be wrong although the server's fasts could not be read: its kind is off, its
+ *  day is ḥarām, or the fast of its day was removed or broken on this phone. */
+export function isReminderOff(
+  id: string,
+  settings: ReminderSettings,
+  levelOf: (day: string) => FastingDay['level'],
+  changed: ReadonlyMap<string, 'removed' | 'broken'>
+): boolean {
+  const day = id.slice(0, 10);
+  if (id.endsWith('-suhoor') ? !settings.suhoor : !settings.iftar) return true;
+  const level = levelOf(day);
+  if (level === 'haram' || changed.get(day) === 'broken') return true;
+  // A Ramadan day whose log was removed is still a day to fast.
+  return level !== 'ramadan' && changed.has(day);
+}
 
 /** The reminders still to come, from today's fast date on: Ramadan days, and days with a logged fast that was not
  *  broken. */
@@ -68,8 +86,8 @@ export function planFastingReminders({
   };
   for (let i = 0; i < HORIZON_DAYS; i += 1) {
     const day = addDays(today, i);
-    const { ramadan, times } = factsOf(day);
-    if (!times || !isFastingDay(byDate.get(day), ramadan, false)) continue;
+    const { level, times } = factsOf(day);
+    if (!times || !isFastingDay(byDate.get(day), level, false)) continue;
     if (settings.suhoor) add(day, 'suhoor', times.sehri, suhoorLead(settings.suhoor, exact));
     if (settings.iftar) add(day, 'iftar', times.maghrib, 0);
   }

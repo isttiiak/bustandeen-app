@@ -10,7 +10,11 @@ import type { FastingLog } from '@/features/fasting/types';
 import { chooseHijri } from '@/features/hijri/store';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
 import { FastingReminders } from '@/features/notifications/hooks/useFastingReminderSync';
-import { planFastingReminders, suhoorLead } from '@/features/notifications/logic/fastingReminders';
+import {
+  isReminderOff,
+  planFastingReminders,
+  suhoorLead,
+} from '@/features/notifications/logic/fastingReminders';
 import {
   chooseIftarReminder,
   chooseSuhoorReminder,
@@ -156,13 +160,16 @@ describe('the plan', () => {
       settings: { suhoor: 30, iftar: true },
       exact: true,
       logs: [],
-      factsOf: (day) => ({ ramadan: false, times: timesOf(day) }),
+      factsOf: (day) => ({ level: 'normal', times: timesOf(day) }),
       ...over,
     });
 
   it('sets suhoor 30 minutes before its end and iftar at Maghrib of a Ramadan day in Dhaka', () => {
     const [suhoor, iftar] = plan({
-      factsOf: (day) => ({ ramadan: day === '2027-02-10', times: timesOf(day) }),
+      factsOf: (day) => ({
+        level: day === '2027-02-10' ? ('ramadan' as const) : ('normal' as const),
+        times: timesOf(day),
+      }),
     });
     const { sehri, maghrib } = timesOf('2027-02-10');
     expect(+suhoor!.fireAt).toBe(+sehri - 30 * 60_000);
@@ -179,12 +186,38 @@ describe('the plan', () => {
   });
 
   it('leaves out a broken fast, a time already gone and a place with no times', () => {
-    const ramadan = (day: string) => ({ ramadan: day === '2027-02-10', times: timesOf(day) });
+    const ramadan = (day: string) => ({
+      level: day === '2027-02-10' ? ('ramadan' as const) : ('normal' as const),
+      times: timesOf(day),
+    });
     expect(plan({ factsOf: ramadan, logs: [log('2027-02-10', 'broken')] })).toEqual([]);
     expect(plan({ factsOf: ramadan, now: dhaka('2027-02-10', 12) }).map((r) => r.kind)).toEqual([
       'iftar',
     ]);
-    expect(plan({ factsOf: () => ({ ramadan: true, times: null }) })).toEqual([]);
+    expect(plan({ factsOf: () => ({ level: 'ramadan', times: null }) })).toEqual([]);
+  });
+
+  it('plans nothing for a fast on a day that turned out to be ḥarām', () => {
+    const haram = (day: string) => ({ level: 'haram' as const, times: timesOf(day) });
+    expect(plan({ factsOf: haram, logs: [log('2027-02-11', 'intended')] })).toEqual([]);
+  });
+
+  it('knows a waiting reminder that is wrong without the server: turned off, ḥarām, removed or broken here', () => {
+    const both = { suhoor: 30 as const, iftar: true };
+    const none = new Map<string, 'removed' | 'broken'>();
+    const gone = new Map([['2027-02-11', 'removed' as const]]);
+    const broken = new Map([['2027-02-11', 'broken' as const]]);
+    const id = '2027-02-11-iftar';
+    expect(isReminderOff(id, both, () => 'normal', none)).toBe(false);
+    expect(isReminderOff(id, { ...both, iftar: false }, () => 'normal', none)).toBe(true);
+    expect(isReminderOff('2027-02-11-suhoor', { ...both, suhoor: 0 }, () => 'normal', none)).toBe(
+      true
+    );
+    expect(isReminderOff(id, both, () => 'haram', none)).toBe(true);
+    expect(isReminderOff(id, both, () => 'normal', gone)).toBe(true);
+    // A Ramadan day whose log was removed is still a day to fast.
+    expect(isReminderOff(id, both, () => 'ramadan', gone)).toBe(false);
+    expect(isReminderOff(id, both, () => 'ramadan', broken)).toBe(true);
   });
 
   it('without exact alarms sets suhoor at least 90 minutes before (D43)', () => {
@@ -280,6 +313,23 @@ describe('on the phone', () => {
     await render(app());
     await act(async () => void (await new Promise((r) => setTimeout(r, 1500))));
     expect(ids()).toEqual(['2026-12-21-iftar']);
+  });
+
+  it('takes away the reminder of a fast removed offline', async () => {
+    at(dhaka('2026-12-20', 12));
+    chooseIftarReminder(true);
+    logs = [log('2026-12-21', 'intended'), log('2026-12-24', 'intended')];
+    const { unmount } = await render(app());
+    await settle();
+    expect(ids()).toEqual(['2026-12-21-iftar', '2026-12-24-iftar']);
+    await unmount();
+    queryClient().clear();
+    down = true;
+    await render(app());
+    await act(async () => void (await new Promise((r) => setTimeout(r, 1500))));
+    await act(async () => void (await fastingWrites().clearFast('2026-12-21')));
+    await settle();
+    expect(ids()).toEqual(['2026-12-24-iftar']);
   });
 
   it('sets one for a fast logged offline, before the fasts were ever read', async () => {

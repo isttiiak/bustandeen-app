@@ -287,7 +287,12 @@ describe("the server's fast_day_haram refusal (P7-02)", () => {
     t.ctl.always = http(400, { ok: false, error: 'Unknown vow' });
     await t.writes.logFast(fast({ category: 'nadhr', vowId: 'gone' }));
     await t.settle();
-    expect(t.writes.get()).toMatchObject({ ops: [], dropped: 1, haramRefused: [] });
+    expect(t.writes.get()).toMatchObject({
+      ops: [],
+      dropped: 1,
+      droppedKind: 'log',
+      haramRefused: [],
+    });
   });
 
   it('only a certain ḥarām day is read as that refusal', () => {

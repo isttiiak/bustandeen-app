@@ -20,12 +20,14 @@ export function RamadanCountdown({
   window,
   basis,
   onFasting,
+  onQuran,
   lang,
 }: {
   window: RamadanWindow;
   /** What the date rests on, in words. */
   basis: string;
   onFasting: () => void;
+  onQuran: () => void;
   lang: Lang;
 }) {
   const { t } = useTranslation();
@@ -80,11 +82,18 @@ export function RamadanCountdown({
           leading={<Icon name="moon" size={20} color="emerald" />}
           onPress={onFasting}
         />
+        <ListItem
+          title={t('ramadan.buildQuranHabit')}
+          leading={<Icon name="book" size={20} color="emerald" />}
+          onPress={onQuran}
+          testID="prepare-quran"
+        />
       </Card>
 
       <Card className="gap-2 p-4">
         <CardTitle mark={<Star size={20} color="gold" />}>{t('ramadan.whyThisMonth')}</CardTitle>
         <Text>{t('ramadan.fastingHadith')}</Text>
+        <Text>{t('ramadan.nightOfDecree')}</Text>
         <Text>{t('ramadan.laylatAlQadrHadith')}</Text>
       </Card>
       <SourcesNote

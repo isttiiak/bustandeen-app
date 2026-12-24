@@ -12,7 +12,7 @@ import { Text } from '@/ui/Text';
 
 import type { FastClock } from '../logic/ramadan';
 import { CountdownPill } from './CountdownPill';
-import { ExcusedFast, HeroLink, Medallion, ProgressLine } from './parts';
+import { ExcusedFast, HeroLink, Medallion, ProgressLine, WillSync } from './parts';
 
 export interface RamadanTimes {
   /** The two times, written out: today's, or tomorrow's after Maghrib. */
@@ -34,6 +34,7 @@ export function RamadanArch({
   times,
   askPlace,
   state,
+  waiting,
   doneText,
   onSetPlace,
   onLog,
@@ -53,6 +54,8 @@ export function RamadanArch({
   askPlace: boolean;
   /** `hidden`: no action (the eve). `reading`: today's fast is not known yet. */
   state: 'open' | 'fasted' | 'excused' | 'reading' | 'hidden';
+  /** A change to today's fast is not on the server yet. */
+  waiting: boolean;
   doneText: string;
   onSetPlace: () => void;
   onLog: () => void;
@@ -188,6 +191,7 @@ export function RamadanArch({
             )}
           </View>
         ) : null}
+        {waiting ? <WillSync onHero /> : null}
       </View>
     </ArchHero>
   );

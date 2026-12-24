@@ -1,0 +1,15 @@
+# P7-13: no fast can be logged on Eid. run.sh sets the clock to 9 March 2027 (1 Shawwal 1448, Umm al-Qura). Offline:
+# on that clock the sign-in service's certificate counts as expired.
+appId: com.bustandeen.app
+---
+- setAirplaneMode: enabled
+- runFlow: { file: _open-dev.yaml, env: { LINK: fasting } }
+- extendedWaitUntil: { visible: { id: 'fast-haram' }, timeout: 20000 }
+- assertNotVisible: { id: 'fast-log' }
+- assertNotVisible: { id: 'fast-intend' }
+- assertNotVisible: { id: 'fast-type' }
+- back
+- scrollUntilVisible:
+    { element: { id: 'home-fasting-haram' }, direction: DOWN, speed: 75, timeout: 60000 }
+- assertNotVisible: { id: 'home-fasting-yes' }
+- setAirplaneMode: disabled

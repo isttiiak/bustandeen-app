@@ -1,0 +1,23 @@
+# P7-13: log yesterday's sunnah fast; it reads back after a restart; then remove it. run.sh sets the clock to
+# 2026-12-24 (yesterday is a White Day) and checks that the server took it.
+appId: com.bustandeen.app
+---
+- runFlow: { file: _open-dev.yaml, env: { LINK: fasting } }
+- tapOn: 'Select .*\(Yesterday\)'
+# Left from an earlier run.
+- runFlow:
+    when: { visible: { id: 'fast-remove' } }
+    commands:
+      - tapOn: { id: 'fast-remove' }
+      - extendedWaitUntil: { visible: { id: 'fast-log' }, timeout: 10000 }
+- assertVisible: 'What kind of fast\? Ayyām al-Bīḍ.*'
+- tapOn: { id: 'fast-log' }
+- extendedWaitUntil: { visible: { id: 'fast-logged' }, timeout: 10000 }
+- extendedWaitUntil: { notVisible: { id: 'fast-waiting' }, timeout: 30000 }
+- stopApp
+- runFlow: { file: _open-dev.yaml, env: { LINK: fasting } }
+- tapOn: 'Select .*\(Yesterday\)'
+- extendedWaitUntil: { visible: { id: 'fast-logged' }, timeout: 20000 }
+- assertVisible: 'Ayyām al-Bīḍ.*'
+- tapOn: { id: 'fast-remove' }
+- extendedWaitUntil: { visible: { id: 'fast-log' }, timeout: 10000 }

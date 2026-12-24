@@ -1,0 +1,11 @@
+# Takes off a fast an earlier run left on yesterday.
+appId: com.bustandeen.app
+---
+- runFlow: { file: _open-dev.yaml, env: { LINK: fasting } }
+- tapOn: 'Select .*\(Yesterday\)'
+- runFlow:
+    when: { visible: { id: 'fast-remove' } }
+    commands:
+      - tapOn: { id: 'fast-remove' }
+- extendedWaitUntil: { visible: { id: 'fast-log' }, timeout: 10000 }
+- extendedWaitUntil: { notVisible: { id: 'fast-waiting' }, timeout: 30000 }

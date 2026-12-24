@@ -254,6 +254,23 @@ export function CardTitle({ children, mark }: { children: string; mark: ReactNod
  * Her Rayhanah days: the Salat tab's excused card with the fasting line. The source is the one the website gives for
  * making the days up (Sahih Muslim 335).
  */
+/** A change that is not on the server yet. */
+export function WillSync({ onHero = false, testID }: { onHero?: boolean; testID?: string }) {
+  const { t } = useTranslation();
+  return (
+    <View
+      className={`flex-row items-center gap-1.5 ${onHero ? 'justify-center' : ''}`}
+      accessible
+      testID={testID}
+    >
+      <Icon name="cloud" size={onHero ? 14 : 12} color={onHero ? 'hero-ink' : 'ink'} />
+      <Text variant="caption" tone={onHero ? 'hero' : 'muted'}>
+        {t('salatTracker.willSync')}
+      </Text>
+    </View>
+  );
+}
+
 export function ExcusedFast() {
   const { t } = useTranslation();
   return (

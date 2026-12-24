@@ -9,7 +9,11 @@ import { useAccountGender } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
 import { useSavedPlace } from '@/features/place/store';
 import { useQuranToday } from '@/features/quran/hooks/useQuranToday';
-import { useFastExcused, useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import {
+  useDiscreet,
+  useFastExcused,
+  useRayhanahExcuse,
+} from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useDhikrCredit } from '@/features/salat/hooks/useDhikrCredit';
 import {
   useSalatDayLog,
@@ -138,7 +142,8 @@ export function RamadanScreen() {
   const excusedToday = signedIn && isExcused(today);
   const excused = signedIn ? daysWhere(month, (d) => d <= today && isExcused(d)) : [];
   const salatExcuse = useRayhanahExcuse(prayerDay);
-  const salatOff = signedIn && salatExcuse.wholeDay;
+  const discreet = useDiscreet();
+  const salatOff = signedIn && salatExcuse.wholeDay && !discreet;
 
   const todayTimes = useFastTimes(today);
   const tomorrowTimes = useFastTimes(addDays(today, 1));
@@ -217,6 +222,7 @@ export function RamadanScreen() {
                 )
           }
           onFasting={() => router.push('/fasting')}
+          onQuran={() => router.push('/quran')}
           lang={lang}
         />
         {sheet}
@@ -231,22 +237,24 @@ export function RamadanScreen() {
   /** Runs a change for a signed-in person; a guest is told what an account keeps. */
   const save = (message: 'fasting.guestTap' | 'salatTracker.guestTap', change: () => void) =>
     signedIn ? change() : toast.show(t(message));
-  const fastFailed = (e: unknown) => {
+  const failed = (message: 'saveFail' | 'clearFail' | 'tarawihFail') => (e: unknown) => {
     console.error('Ramadan change not queued', errorName(e));
-    toast.show(t('fasting.toast.saveFail'), 'warning');
+    toast.show(t(`fasting.toast.${message}`), 'warning');
   };
   const logFast = () =>
     save('fasting.guestTap', () => {
       haptic('success');
       void fastingWrites()
         .logFast({ date: today, category: 'ramadan', status: 'completed' })
-        .catch(fastFailed);
+        .catch(failed('saveFail'));
     });
-  const removeFast = () => void fastingWrites().clearFast(today).catch(fastFailed);
+  const removeFast = () => void fastingWrites().clearFast(today).catch(failed('clearFail'));
   const tarawihDone = prayedNights.has(night);
   const toggleTarawih = () =>
     save('salatTracker.guestTap', () => {
-      void fastingWrites().setTarawih({ night, tarawih: !tarawihDone }).catch(fastFailed);
+      void fastingWrites()
+        .setTarawih({ night, tarawih: !tarawihDone })
+        .catch(failed('tarawihFail'));
     });
 
   const salatFailed = (e: unknown) => {
@@ -287,20 +295,24 @@ export function RamadanScreen() {
 
   const rows: SalatRow[] = PRAYER_IDS.map((id) => {
     const entry = salatLog?.prayers[id];
+    const hers = salatExcuse.wholeDay || salatExcuse.prayers.includes(id);
+    const kind = rowKind(entry, {
+      // Today's prayer date only, so never a past day's kinds.
+      isToday: true,
+      isPastDay: false,
+      counting: false,
+      timing: prayerTiming(id, prayers, now),
+      excused: hers && !discreet,
+      joinedEarly: !!entry?.jam,
+    });
     return {
       id,
       name: isJumuah(prayerDay, id, female, entry)
         ? t('salatNames.jumuah')
         : t(`prayerTimes.${id}`),
-      // Today's prayer date only, so never a past day's kinds.
-      kind: rowKind(entry, {
-        isToday: true,
-        isPastDay: false,
-        counting: false,
-        timing: prayerTiming(id, prayers, now),
-        excused: salatExcuse.prayers.includes(id),
-        joinedEarly: !!entry?.jam,
-      }),
+      // Discreet mode draws an excused prayer as done from its time on, as the website does. Nothing is saved.
+      kind: hers && discreet && kind !== 'locked' ? 'done' : kind,
+      fixed: hers && discreet,
     };
   });
   const done = rows.filter((r) => countsAsPrayed(r.kind)).length;
@@ -329,7 +341,7 @@ export function RamadanScreen() {
           year={month.hijriYear ?? 0}
           fasted={[...fasts.values()].filter((s) => s === 'completed').length}
           tarawih={tarawih.size}
-          excusedCount={excused.length}
+          excusedCount={discreet ? 0 : excused.length}
           // The evening after the last fast has no suhoor to count to.
           times={
             clock && shownTimes && nightNo !== null
@@ -338,7 +350,7 @@ export function RamadanScreen() {
           }
           askPlace={!place}
           state={
-            eve
+            eve || (excusedToday && discreet)
               ? 'hidden'
               : excusedToday
                 ? 'excused'
@@ -348,6 +360,7 @@ export function RamadanScreen() {
                     ? 'reading'
                     : 'open'
           }
+          waiting={ops.some((o) => o.kind !== 'tarawih' && o.body.date === today)}
           doneText={t('ramadan.dayFasted', { day: num(fast) })}
           onSetPlace={() => router.push('/place')}
           onLog={logFast}
@@ -411,6 +424,7 @@ export function RamadanScreen() {
           done={done}
           excused={salatOff}
           tarawih={tarawihDone}
+          tarawihWaiting={ops.some((o) => o.kind === 'tarawih' && o.body.night === night)}
           tahajjud={tahajjudDone}
           night={nightNo}
           onMark={mark}
@@ -432,6 +446,7 @@ export function RamadanScreen() {
           fasts={fasts}
           tarawih={tarawih}
           excused={excused}
+          discreet={discreet}
           lang={lang}
         />
       </Block>

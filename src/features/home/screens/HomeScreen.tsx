@@ -46,6 +46,7 @@ import { haptic } from '@/ui/haptics';
 
 import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
 import { useTodayFast } from '@/features/fasting/hooks/useTodayFast';
+import { useFastingOnHome } from '@/features/home/sections';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
 import { calendarDay, noonOf } from '@/lib/days';
@@ -98,6 +99,7 @@ function HomeBody() {
   const mismatch = useZoneMismatch(now);
   // Today's fast (P7-08): the hero's suhoor or iftar line, and the fasting card.
   const fast = useTodayFast(now);
+  const fastingOnHome = useFastingOnHome();
   const clock = (d: Date) => num(formatTime(d));
   const info = useMemo(
     () => (day ? heroInfo(day, now, t, lang, fast.fasting) : null),
@@ -135,8 +137,9 @@ function HomeBody() {
     const statuses = Object.fromEntries(
       TIMELINE_PRAYERS.map((id) => [id, log?.prayers[id]?.status])
     ) as Record<TimelinePrayer, string | undefined>;
-    const excused = excuse.wholeDay;
     return buildTimeline(times, now, statuses).map((row) => {
+      // On the day her period starts or ends, only some of the five.
+      const excused = excuse.wholeDay || excuse.prayers.includes(row.id);
       const rules = { status: row.status, times, now, excused, travelling: false };
       return {
         id: row.id,
@@ -144,6 +147,7 @@ function HomeBody() {
         time: clock(row.time),
         status: row.status,
         current: row.current,
+        excused,
         canMark: row.current && canMarkFromHome(rules),
         canKaza: canKazaFromHome({ ...rules, prayer: row.id }),
         waiting: ops.some(
@@ -152,7 +156,7 @@ function HomeBody() {
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- names and clock follow lang, which `num` covers
-  }, [times, now, log, excuse.wholeDay, ops, salatDate, lang]);
+  }, [times, now, log, excuse, ops, salatDate, lang]);
 
   /** Mark Done or Kaza from Home: the same plan and write as the Salat tab, on the prayer date. */
   const markFromHome = (id: TimelinePrayer, status: 'completed' | 'kaza') => {
@@ -279,7 +283,6 @@ function HomeBody() {
         <Block index={2}>
           <TodayTimeline
             items={timeline}
-            excused={excuse.wholeDay}
             onDone={(id) => markFromHome(id, 'completed')}
             onKaza={(id) => markFromHome(id, 'kaza')}
             onOpenSalat={openSalat}
@@ -357,9 +360,11 @@ function HomeBody() {
         </View>
       </Block>
 
-      <Block index={5}>
-        <FastingHomeCard now={now} fast={fast} />
-      </Block>
+      {fastingOnHome ? (
+        <Block index={5}>
+          <FastingHomeCard now={now} fast={fast} />
+        </Block>
+      ) : null}
     </Screen>
   );
 }

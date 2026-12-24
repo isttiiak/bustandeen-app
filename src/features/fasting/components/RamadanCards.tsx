@@ -17,7 +17,7 @@ import { Text } from '@/ui/Text';
 
 import { calmText } from '../logic/dayRules';
 import { GIVING, type Giving } from '../logic/ramadan';
-import { CardTitle, Star } from './parts';
+import { CardTitle, Star, WillSync } from './parts';
 
 // The Ramadan page's cards (web `components/ramadan/*`), in the website's order.
 
@@ -143,6 +143,8 @@ export interface SalatRow {
   id: PrayerId;
   name: string;
   kind: RowKind;
+  /** Shown only: a tap changes nothing. */
+  fixed?: boolean;
 }
 
 /** Today's five prayers with tarawih under Isha (web `RamadanSalatCard`). Details stay on the Salat tab. */
@@ -151,6 +153,7 @@ export function RamadanSalat({
   done,
   excused,
   tarawih,
+  tarawihWaiting,
   tahajjud,
   night,
   onMark,
@@ -163,6 +166,7 @@ export function RamadanSalat({
   done: number;
   excused: boolean;
   tarawih: boolean;
+  tarawihWaiting: boolean;
   tahajjud: boolean;
   /** Null once Ramadan has ended: no tarawih. */
   night: number | null;
@@ -204,7 +208,11 @@ export function RamadanSalat({
                 <Text variant="small" tone="pink" weight="semibold" className="py-3 pe-3">
                   {t('salatTracker.excusedPrayer')}
                 </Text>
-              ) : r.kind === 'locked' ? null : (
+              ) : r.kind === 'locked' ? null : r.fixed ? (
+                <Text variant="small" tone="muted" weight="semibold" className="py-3 pe-3">
+                  {t('salatTracker.done')}
+                </Text>
+              ) : (
                 <>
                   <Mark
                     label={t('salatTracker.done')}
@@ -230,6 +238,7 @@ export function RamadanSalat({
               line={nightLine}
               on={tarawih}
               onPress={onTarawih}
+              waiting={tarawihWaiting}
               testID="ramadan-tarawih"
             />
           )}
@@ -263,12 +272,15 @@ function NightRow({
   line,
   on,
   onPress,
+  waiting = false,
   testID,
 }: {
   name: string;
   line: string | null;
   on: boolean;
   onPress: () => void;
+  /** Not on the server yet. */
+  waiting?: boolean;
   testID: string;
 }) {
   const { t } = useTranslation();
@@ -284,6 +296,7 @@ function NightRow({
             {line}
           </Text>
         ) : null}
+        {waiting ? <WillSync /> : null}
       </View>
       <Mark
         label={t('salatTracker.done')}
@@ -424,7 +437,7 @@ export function RamadanMonth({
   fasts,
   tarawih,
   excused,
-  discreet = false,
+  discreet,
   lang,
 }: {
   days: readonly RamadanDay[];
@@ -432,8 +445,8 @@ export function RamadanMonth({
   fasts: ReadonlyMap<number, FastingStatus>;
   tarawih: ReadonlySet<number>;
   excused: readonly number[];
-  /** The app has no discreet mode yet (web `useDiscreet`). */
-  discreet?: boolean;
+  /** Hide her days (web `useDiscreet`). */
+  discreet: boolean;
   lang: Lang;
 }) {
   const { t } = useTranslation();
@@ -468,7 +481,8 @@ export function RamadanMonth({
                 const n = d.dayNumber;
                 const odd = d.isLastTen && d.isOdd;
                 const kind = monthCell(n, today, fasts.get(n), excused.includes(n), discreet);
-                const prayed = tarawih.has(n) && !(excused.includes(n) && n <= today);
+                // Its night came before the day, so it is shown on a day that became hers too, as it is counted above.
+                const prayed = tarawih.has(n);
                 return (
                   <View key={d.date} className="w-1/5 p-1">
                     <View

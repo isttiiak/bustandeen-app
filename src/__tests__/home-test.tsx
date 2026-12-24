@@ -59,8 +59,9 @@ jest.mock('@/features/salat/hooks/useSalatWrites', () => ({
 jest.mock('@/features/salat/store', () => ({
   salatWrites: () => ({ markPrayer: mockMark }),
 }));
+const mockExcuse = { wholeDay: false, running: false, prayers: [] as string[] };
 jest.mock('@/features/rayhanah/hooks/useRayhanahExcuse', () => ({
-  useRayhanahExcuse: () => ({ wholeDay: false, prayers: [] }),
+  useRayhanahExcuse: () => mockExcuse,
 }));
 jest.mock('@/features/auth/store', () => ({
   useAuth: () => ({ status: mockSignedIn ? 'signed_in' : 'signed_out' }),
@@ -382,6 +383,15 @@ describe('Home screen', () => {
     );
   });
 
+  it('timeline on the day her period starts: only the excused prayers read Excused', async () => {
+    mockExcuse.prayers = ['asr', 'maghrib', 'isha'];
+    try {
+      await renderHome();
+      expect(screen.getAllByText('Excused')).toHaveLength(3);
+    } finally {
+      mockExcuse.prayers = [];
+    }
+  });
   it('timeline: a Done prayer offers nothing more; its tag says Done', async () => {
     mockLog.prayers = { fajr: { status: 'completed' }, dhuhr: { status: 'completed' } };
     await renderHome();

@@ -9,6 +9,7 @@ import { useAuth } from '@/features/auth/store';
 import { civil } from '@/features/events/logic/text';
 import { formatHijri } from '@/features/hijri/logic/format';
 import {
+  useDiscreet,
   useExcuseKnown,
   useFastExcused,
   useRayhanahExcuse,
@@ -48,6 +49,7 @@ import {
   SourceLine,
   SourcesNote,
   StatTile,
+  WillSync,
 } from '../components/parts';
 import { FastingSettingsSheet } from '../components/FastingSettingsSheet';
 import { QadaNotice } from '../components/QadaNotice';
@@ -141,7 +143,8 @@ export function FastingScreen() {
   // Her running days cover tomorrow too, as on the website; a past day of hers only when nothing was logged on it,
   // so a fast kept there can still be seen and removed.
   const excusedPast = useFastExcused(now);
-  const running = useRayhanahExcuse(selected).wholeDay;
+  const discreet = useDiscreet();
+  const running = useRayhanahExcuse(selected).running;
   const excused = signedIn && (running || (!log && excusedPast(selected)));
   const excuseKnown = useExcuseKnown();
   const future = selected > today;
@@ -154,17 +157,21 @@ export function FastingScreen() {
   const vows = debts.filter((d) => d.category === 'nadhr');
 
   // Today's intention is counted once Maghrib has passed (web `FastingTracker`). Once for a day, and never on a day
-  // that is hers (the day it ends too) or ḥarām, or before her days are known.
+  // that is hers (the day it ends too) or ḥarām, or before her days are known. The log must have been read after Maghrib:
+  // an older copy may miss that it was broken or removed on another device. Offline it waits,
+  // and "I completed it!" is offered.
   const counted = useRef<string | null>(null);
+  const kept =
+    selected === today && intentionKept(log, today, times?.maghrib ?? null, now) ? log : undefined;
+  const fresh = !day.isError && !!times && day.dataUpdatedAt > times.maghrib.getTime();
+  const { refetch } = day;
+  const readAgain = !!kept && !fresh;
+  useEffect(() => {
+    if (readAgain) void refetch();
+  }, [readAgain, refetch]);
   const toCount =
-    signedIn &&
-    excuseKnown &&
-    !running &&
-    !excusedPast(selected) &&
-    rule.level !== 'haram' &&
-    selected === today &&
-    intentionKept(log, today, times?.maghrib ?? null, now)
-      ? log
+    fresh && signedIn && excuseKnown && !running && !excusedPast(selected) && rule.level !== 'haram'
+      ? kept
       : undefined;
   useEffect(() => {
     if (!toCount || counted.current === toCount.date) return;
@@ -227,7 +234,11 @@ export function FastingScreen() {
   ];
 
   const suggested: FastType = { category: 'voluntary', kind: rule.recommended[0] ?? 'general' };
-  const type = picked?.day === selected ? picked.type : suggested;
+  // A make-up, kaffarah or vow stays chosen from day to day, for logging several; a sunnah kind belongs to its day.
+  const type =
+    picked && (picked.day === selected || picked.type.category !== 'voluntary')
+      ? picked.type
+      : suggested;
   const typeName = (x: FastType) =>
     x.category === 'voluntary'
       ? t(`fastingRules.voluntary.${x.kind}`)
@@ -280,7 +291,12 @@ export function FastingScreen() {
     save(status);
   };
   const remove = () => {
-    void fastingWrites().clearFast(selected).catch(notQueued);
+    void fastingWrites()
+      .clearFast(selected)
+      .catch((e: unknown) => {
+        console.error('Fast not removed', e instanceof Error ? e.name : 'unknown');
+        toast.show(t('fasting.toast.clearFail'), 'warning');
+      });
   };
   const pick = (d: string) => {
     setSelected(d);
@@ -353,7 +369,22 @@ export function FastingScreen() {
       {signedIn && isError && !summary ? <OfflineNote message={t('salatWrites.offline')} /> : null}
       {signedIn ? null : <GuestCard onSignIn={() => router.push('/sign-in')} />}
 
-      {excused ? (
+      {excused && discreet ? (
+        // A shared phone: the day only, with nothing to log and no reason.
+        <ArchHero testID="fasting-plain">
+          <Text variant="h2" tone="hero" fullWidth className="self-stretch text-center">
+            {dayName(selected)}
+          </Text>
+          <Text
+            variant="small"
+            tone="hero"
+            fullWidth
+            className="self-stretch text-center opacity-90"
+          >
+            {civil(selected, lang, { weekday: 'long', day: 'numeric', month: 'long' })}
+          </Text>
+        </ArchHero>
+      ) : excused ? (
         <ExcusedFast />
       ) : (
         <Block index={0}>
@@ -445,6 +476,15 @@ export function FastingScreen() {
                       {t('fasting.enjoyBlessing')}
                     </Text>
                   ) : null}
+                  {/* Logged before the moon was announced: it can still be taken off. */}
+                  {log ? (
+                    <HeroLink
+                      label={t('fasting.removeLogAriaLabel')}
+                      icon="trash"
+                      onPress={remove}
+                      testID="fast-remove"
+                    />
+                  ) : null}
                 </View>
               ) : rule.level === 'ramadan' ? (
                 <View className="gap-2" testID="fast-ramadan">
@@ -508,18 +548,7 @@ export function FastingScreen() {
                       testID="fast-complete"
                     />
                   ) : null}
-                  {waiting ? (
-                    <View
-                      className="flex-row items-center justify-center gap-1.5"
-                      accessible
-                      testID="fast-waiting"
-                    >
-                      <Icon name="cloud" size={14} color="hero-ink" />
-                      <Text variant="caption" tone="hero">
-                        {t('salatTracker.willSync')}
-                      </Text>
-                    </View>
-                  ) : null}
+                  {waiting ? <WillSync onHero testID="fast-waiting" /> : null}
                   <View className="mt-2 flex-row flex-wrap items-center justify-center gap-2">
                     {!future && log.status !== 'broken' ? (
                       <HeroLink label={t('fasting.brokeFast')} onPress={() => save('broken')} />

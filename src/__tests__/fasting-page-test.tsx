@@ -322,6 +322,15 @@ describe('the caution before a voluntary fast', () => {
     expect(puts()).toMatchObject([{ category: 'qada' }]);
     expect(puts()[0]).not.toHaveProperty('voluntaryKind');
   });
+  it('an owed fast stays chosen on the next day, for logging several; a sunnah kind does not', async () => {
+    server.summary = DEBTS;
+    at(FRIDAY);
+    await open();
+    await press('fast-debt-qada');
+    await press('fast-day-2026-12-17');
+    await press('fast-log');
+    expect(puts()).toMatchObject([{ date: '2026-12-17', category: 'qada' }]);
+  });
   it('30 Shaʿbān always asks, even beside another fast', async () => {
     server.logs.set('2027-02-07', log('2027-02-07'));
     chooseHijri(-1);
@@ -438,6 +447,32 @@ describe("today's intention is counted at Maghrib (Dhaka 2026-12-15, about 17:15
     expect(puts()).toMatchObject([{ date: TUESDAY, status: 'completed' }]);
     expect(puts()).toHaveLength(1);
   });
+  it('a copy read before Maghrib is not trusted: a fast broken or removed elsewhere stays so', async () => {
+    for (const elsewhere of ['broken', null] as const) {
+      intend();
+      at(TUESDAY, 17, 0);
+      await open();
+      await screen.unmount();
+      if (elsewhere) server.logs.set(TUESDAY, log(TUESDAY, { status: elsewhere }));
+      else server.logs.delete(TUESDAY);
+      at(TUESDAY, 18, 0);
+      await open();
+      expect(puts()).toEqual([]);
+      expect(server.logs.get(TUESDAY)?.status ?? null).toBe(elsewhere);
+      await kill();
+    }
+  });
+  it('offline it waits, and "I completed it!" is offered', async () => {
+    intend();
+    at(TUESDAY, 17, 0);
+    await open();
+    await screen.unmount();
+    server.down = true;
+    at(TUESDAY, 18, 0);
+    await open();
+    expect(has('fast-waiting')).toBe(false);
+    expect(has('fast-complete')).toBe(true);
+  });
   it('without a place the person says so', async () => {
     clearPlace();
     intend();
@@ -479,6 +514,19 @@ describe("today's intention is counted at Maghrib (Dhaka 2026-12-15, about 17:15
     });
     await open();
     expect(puts()).toEqual([]);
+  });
+});
+
+describe('a fast logged before the moon was announced', () => {
+  it('can be taken off a day that became Eid', async () => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'SA');
+    server.logs.set('2027-03-09', log('2027-03-09', { status: 'intended' }));
+    at('2027-03-09', 9);
+    await open();
+    expect(has('fast-log')).toBe(false);
+    await press('fast-remove');
+    expect(server.logs.has('2027-03-09')).toBe(false);
+    expect(has('fast-remove')).toBe(false);
   });
 });
 

@@ -1,7 +1,8 @@
 // expo-notifications brings Firebase Cloud Messaging and a badge library with it. The app sends local reminders only,
 // never remote push (CLAUDE.md rule 8, D40). Removing FCM's services and its Firebase component from the merged
 // manifest makes that a property of the build: FirebaseMessaging cannot be created, so no push token is ever asked for.
-// The badge library's launcher permissions are dropped too: the app shows no badge count.
+// The badge library's launcher permissions are dropped too: the app shows no badge count. So is the install referrer's
+// (it comes with expo-application): the app never asks where an install came from.
 const { AndroidConfig, withAndroidManifest } = require('expo/config-plugins');
 
 const SERVICES = [
@@ -24,6 +25,7 @@ const REGISTRARS = [
   'com.google.firebase.components:com.google.firebase.datatransport.TransportRegistrar',
 ];
 const PERMISSIONS = [
+  'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
   'com.google.android.c2dm.permission.RECEIVE',
   'android.permission.READ_APP_BADGE',
   'com.anddoes.launcher.permission.UPDATE_COUNT',

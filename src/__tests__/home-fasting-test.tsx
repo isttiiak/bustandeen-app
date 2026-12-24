@@ -6,12 +6,14 @@ import { applyServerProfile } from '@/features/auth/profile';
 import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
 import { useTodayFast } from '@/features/fasting/hooks/useTodayFast';
 import { isFastingDay } from '@/features/fasting/logic/quick';
+import { bumpPrayerSettings } from '@/features/prayer-times/settingsStore';
+import { isFastingOnHome, setFastingOnHome } from '@/features/home/sections';
 import { resetFastingWritesForTests } from '@/features/fasting/store';
 import type { FastingLog } from '@/features/fasting/types';
 import { clearPlace, savePlace } from '@/features/place/store';
 import { setLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api/errors';
-import { PREF_KEYS, prefStore } from '@/lib/prefs';
+import { PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 import { queryClient, setCacheOwner } from '@/lib/query';
 import { appOutbox, resetAppOutboxForTests } from '@/sync/appOutbox';
 import { Text } from '@/ui/Text';
@@ -215,13 +217,16 @@ afterEach(forget);
 
 describe('a fasting day (the hero line)', () => {
   it('is an intended or kept fast, or a Ramadan day; never a broken one or her days', () => {
-    expect(isFastingDay(undefined, false, false)).toBe(false);
-    expect(isFastingDay({ status: 'intended' }, false, false)).toBe(true);
-    expect(isFastingDay({ status: 'completed' }, false, false)).toBe(true);
-    expect(isFastingDay({ status: 'broken' }, false, false)).toBe(false);
-    expect(isFastingDay(undefined, true, false)).toBe(true);
-    expect(isFastingDay({ status: 'broken' }, true, false)).toBe(false);
-    expect(isFastingDay({ status: 'intended' }, true, true)).toBe(false);
+    expect(isFastingDay(undefined, 'normal', false)).toBe(false);
+    expect(isFastingDay({ status: 'intended' }, 'normal', false)).toBe(true);
+    expect(isFastingDay({ status: 'completed' }, 'normal', false)).toBe(true);
+    expect(isFastingDay({ status: 'broken' }, 'normal', false)).toBe(false);
+    expect(isFastingDay(undefined, 'ramadan', false)).toBe(true);
+    expect(isFastingDay({ status: 'broken' }, 'ramadan', false)).toBe(false);
+    expect(isFastingDay({ status: 'intended' }, 'ramadan', true)).toBe(false);
+  });
+  it('is never a ḥarām day, even with a fast logged before the moon was announced', () => {
+    expect(isFastingDay({ status: 'intended' }, 'haram', false)).toBe(false);
   });
   it('before dawn it is the fast of the coming day', async () => {
     server.logs.set('2026-12-22', fastLog('2026-12-22'));
@@ -338,6 +343,72 @@ describe('the kind of day', () => {
   });
 });
 
+describe('discreet mode (a shared phone)', () => {
+  const hers = () => {
+    applyServerProfile('u1', { gender: 'female' } as never);
+    server.cycle = { active: { startDate: '2026-12-19' }, logs: [{ startDate: '2026-12-19' }] };
+  };
+  const prefs = (answer: () => unknown) =>
+    api.request.mockImplementation(async (path: string, opts) =>
+      path === '/user/prefs' ? answer() : respond(path, opts)
+    );
+  it.each([
+    ['on', () => ({ prefs: { bustandeen_discreet_mode: { v: '1', t: 1 } } })],
+    [
+      'not readable',
+      () => {
+        throw new ApiError({ kind: 'network' });
+      },
+    ],
+  ])('%s: the card says nothing of her days', async (_name, answer) => {
+    hers();
+    prefs(answer);
+    await open();
+    expect(screen.queryByText(/excused/i)).toBeNull();
+    expect(screen.getByText(/fasts this month/)).toBeTruthy();
+    expect(has('home-fasting-yes')).toBe(false);
+    expect(has('home-next-fast')).toBe(true);
+  });
+  it('off: it says she is excused', async () => {
+    hers();
+    prefs(() => ({ prefs: { bustandeen_discreet_mode: { v: '0', t: 1 } } }));
+    await open();
+    expect(screen.getByText(/excused/i)).toBeTruthy();
+  });
+});
+
+describe('a fast changed offline', () => {
+  it('says it will sync', async () => {
+    await open();
+    server.down = true;
+    await press('home-fasting-yes');
+    expect(screen.getByText('Will sync')).toBeTruthy();
+  });
+});
+
+describe('the fasting card on Home', () => {
+  const memory = () => {
+    const m = new Map<string, string>();
+    return {
+      getString: (k: string) => m.get(k),
+      setString: (k: string, v: string) => void m.set(k, v),
+      remove: (k: string) => void m.delete(k),
+    } as PrefStore;
+  };
+  it('is shown until switched off, and leaves the other sections as they were', () => {
+    const store = memory();
+    expect(isFastingOnHome(store)).toBe(true);
+    setFastingOnHome(false, store);
+    expect(isFastingOnHome(store)).toBe(false);
+    expect(store.getString(PREF_KEYS.homeSectionsOff)).toBe('["quran","fasting"]');
+    setFastingOnHome(true, store);
+    expect(store.getString(PREF_KEYS.homeSectionsOff)).toBe('["quran"]');
+    store.setString(PREF_KEYS.homeSectionsOff, '["zikr"]');
+    setFastingOnHome(false, store);
+    expect(store.getString(PREF_KEYS.homeSectionsOff)).toBe('["zikr","fasting"]');
+  });
+});
+
 describe('the next sunnah fast, with its own times', () => {
   it.each([
     ['2026-12-20', /^Next sunnah fast: Monday · /],
@@ -348,6 +419,17 @@ describe('the next sunnah fast, with its own times', () => {
     await open();
     expect(text('home-next-fast')).toMatch(said);
     expect(text('home-next-fast')).toMatch(/\d\d?:\d\d AM.*\d\d?:\d\d PM$/);
+  });
+  it('follows a change of the prayer time settings while Home is open', async () => {
+    await open();
+    const before = text('home-next-fast');
+    await act(async () => {
+      prefStore.setString('bustandeen_calc_method', 'MuslimWorldLeague');
+      bumpPrayerSettings();
+    });
+    await settle();
+    expect(text('home-next-fast')).not.toBe(before);
+    prefStore.remove('bustandeen_calc_method');
   });
   it('without a place it gives no times', async () => {
     clearPlace();

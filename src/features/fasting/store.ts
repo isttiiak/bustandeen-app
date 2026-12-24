@@ -43,6 +43,8 @@ export interface FastingWritesState {
   ops: readonly FastingOp[];
   /** Changes that will not reach the server since the person last saw the message (ḥarām refusals not counted). */
   dropped: number;
+  /** What the last of them was, for the message. */
+  droppedKind: FastingOp['kind'] | null;
   /** Fast dates the server refused because the person's own certain Hijri date makes them ḥarām, not yet seen. */
   haramRefused: readonly string[];
 }
@@ -72,7 +74,13 @@ export function hijriDayOfFast(date: string): HijriDay {
 export function createFastingWrites(deps: FastingWritesDeps) {
   let outbox: Outbox | null = null;
   let starting: Promise<Outbox> | null = null;
-  let state: FastingWritesState = { owner: null, ops: [], dropped: 0, haramRefused: [] };
+  let state: FastingWritesState = {
+    owner: null,
+    ops: [],
+    dropped: 0,
+    droppedKind: null,
+    haramRefused: [],
+  };
   const listeners = new Set<() => void>();
   const stops: (() => void)[] = [];
 
@@ -95,6 +103,7 @@ export function createFastingWrites(deps: FastingWritesDeps) {
       owner,
       ops,
       dropped: same ? state.dropped : 0,
+      droppedKind: same ? state.droppedKind : null,
       haramRefused: same ? state.haramRefused : [],
     });
   }
@@ -139,7 +148,7 @@ export function createFastingWrites(deps: FastingWritesDeps) {
           haramRefused: [...state.haramRefused.filter((d) => d !== date), date],
         });
       } else {
-        publish({ ...state, dropped: state.dropped + 1 });
+        publish({ ...state, dropped: state.dropped + 1, droppedKind: op?.kind ?? null });
       }
     }
     if (op) refresh(uid, op);
@@ -202,7 +211,7 @@ export function createFastingWrites(deps: FastingWritesDeps) {
 
     /** The person has seen the "could not be saved" message. */
     dismissDropped(): void {
-      if (state.dropped > 0) publish({ ...state, dropped: 0 });
+      if (state.dropped > 0) publish({ ...state, dropped: 0, droppedKind: null });
     },
 
     /** The person has seen the "not allowed on this day" message. */

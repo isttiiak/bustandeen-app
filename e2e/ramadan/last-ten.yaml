@@ -1,0 +1,9 @@
+# P7-13: after iftar of the 20th fast (27 February 2027, 20:00) the page shows night 21. Offline: on that clock the
+# sign-in service's certificate counts as expired.
+appId: com.bustandeen.app
+---
+- setAirplaneMode: enabled
+- runFlow: { file: ../fasting/_open-dev.yaml, env: { LINK: ramadan } }
+- scrollUntilVisible: { element: { id: 'ramadan-last-ten' }, direction: DOWN, centerElement: true }
+- assertVisible: 'Tonight is night 21.*'
+- setAirplaneMode: disabled

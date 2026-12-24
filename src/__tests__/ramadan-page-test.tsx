@@ -17,6 +17,7 @@ import { chooseHijri } from '@/features/hijri/store';
 import { clearPlace, savePlace } from '@/features/place/store';
 import { resetSalatWritesForTests } from '@/features/salat/store';
 import { setLang } from '@/features/settings/langStore';
+import { i18n } from '@/lib/i18n';
 import { ApiError } from '@/lib/api/errors';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { queryClient, setCacheOwner } from '@/lib/query';
@@ -299,6 +300,8 @@ describe('which day it is', () => {
     at('2027-02-08');
     await open();
     expect(has('ramadan-countdown')).toBe(true);
+    expect(has('prepare-quran')).toBe(true);
+    expect(screen.getByText(i18n.t('ramadan.nightOfDecree'))).toBeTruthy();
     await kill();
     at('2027-02-09');
     await open();
@@ -464,6 +467,36 @@ describe('Rayhanah days', () => {
     for (const id of ['ramadan-log', 'ramadan-tarawih', 'ramadan-tahajjud'])
       expect(has(id)).toBe(false);
     for (const n of [11, 12, 13]) expect(cell(n)).toContain('excused');
+  });
+  it('the day it starts, the prayers before it stay hers to mark', async () => {
+    server.cycle = {
+      active: { startDate: '2027-02-20' },
+      logs: [{ startDate: '2027-02-20' }],
+      partialDays: [{ date: '2027-02-20', excused: ['asr', 'maghrib', 'isha'] }],
+    };
+    at('2027-02-20', 17);
+    await open();
+    expect(has('excused-fast')).toBe(true);
+    expect(screen.getByLabelText(/Fajr.*Done|Done.*Fajr/)).toBeTruthy();
+    expect(screen.queryByLabelText(/Asr.*Done|Done.*Asr/)).toBeNull();
+  });
+  it('discreet mode: no word, colour or count of her days', async () => {
+    api.request.mockImplementation(async (path: string, opts) =>
+      path === '/user/prefs'
+        ? { prefs: { bustandeen_discreet_mode: { v: '1', t: 1 } } }
+        : respond(path, opts)
+    );
+    server.cycle = {
+      active: { startDate: '2027-02-18' },
+      logs: [{ startDate: '2027-02-18' }],
+      partialDays: [],
+    };
+    at('2027-02-20', 13);
+    await open();
+    expect(screen.queryByText(/excused|rayhanah|qada/i)).toBeNull();
+    expect(screen.queryByLabelText(/excused/i)).toBeNull();
+    expect(has('excused-fast')).toBe(false);
+    expect(has('ramadan-log')).toBe(false);
   });
   it('a past excused day is excused, never missed, and today can be logged', async () => {
     server.cycle = {
