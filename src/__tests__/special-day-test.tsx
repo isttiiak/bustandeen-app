@@ -1,7 +1,8 @@
+import { calendarDays } from '@bustandeen/core';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { SPECIAL_DAY_NAMES, type SpecialDayId } from '@/features/events/content/data';
-import { dayOf, nextDayOf } from '@/features/events/data/source';
+import { isSpecialOn, nextDayOf } from '@/features/events/data/source';
 import { SpecialDayScreen } from '@/features/events/screens/SpecialDayScreen';
 import { calendarStore } from '@/features/events/store';
 import { setLang } from '@/features/settings/langStore';
@@ -26,6 +27,7 @@ const show = async (params: Record<string, string>) => {
   mockParams = { now: '2026-12-01', country: 'BD', ...params };
   await render(<SpecialDayScreen />);
 };
+const dayOf = calendarDays({ manual: false, userOffset: 0, country: null, records: [] });
 const IDS = Object.keys(SPECIAL_DAY_NAMES) as SpecialDayId[];
 
 beforeEach(async () => {
@@ -41,7 +43,7 @@ describe('special-day page', () => {
     expect(screen.getByText(name.en)).toBeTruthy();
     expect(screen.getByText(arabic)).toBeTruthy();
     expect(screen.getByLabelText(`${name.en}, ${badge.en}`)).toBeTruthy();
-    expect(nextDayOf(id, '2026-12-01')!.islamic.map((e) => e.id)).toContain(id);
+    expect(isSpecialOn(nextDayOf(dayOf, id, '2026-12-01')!, id)).toBe(true);
     expect(
       screen.queryByText(/expiat|forgiv|Bukh|Muslim \d|Ṣaḥīḥ|Significance|What to do/)
     ).toBeNull();
@@ -62,7 +64,7 @@ describe('special-day page', () => {
   });
 
   it("says when a night begins: mid-Sha'ban on the 15th only", async () => {
-    expect(dayOf('2027-01-22')!.islamic.map((e) => e.id)).not.toContain('shab_e_barat');
+    expect(isSpecialOn(dayOf('2027-01-22'), 'shab_e_barat')).toBe(false);
     await show({ id: 'shab_e_barat' });
     expect(screen.getByText(/23 January 2027$/)).toBeTruthy();
     expect(screen.getByText(/The night begins at Maghrib on Friday.* 22 Jan/)).toBeTruthy();

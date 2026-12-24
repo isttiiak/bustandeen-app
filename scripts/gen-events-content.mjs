@@ -1,31 +1,25 @@
-// Regenerates src/features/events/content/{data,sampleDays}.ts from the website's own calendar modules, so the
-// app holds no hand-typed special days and re-implements no Hijri, Bengali or special-day rule (CLAUDE.md
-// rules 1, 3 and 4). Reads the web repo (read-only) at a git ref through `git show` and runs its code with
-// Node's type stripping.
+// Regenerates src/features/events/content/data.ts from the website's own calendar modules: names, holiday lists,
+// national days and week starts, so the app holds no hand-typed special days (CLAUDE.md rule 3). The rules come from
+// @bustandeen/core. Reads the web repo (read-only) at a git ref through `git show` and runs its code with Node's type
+// stripping.
 // Usage: npm run events:content [-- <web-ref>]   (default ref: main; web repo at ../bustandeen)
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const ref = process.argv[2] ?? 'main';
 const web = process.env.BUSTANDEEN_WEB ?? '../bustandeen';
 const SRC = 'frontend/src';
 const git = (...args) => execFileSync('git', ['-C', web, ...args], { encoding: 'utf8' });
 const show = (path) => git('show', `${ref}:${SRC}/${path}`);
+// The website's modules read core by name: here that is the app's synced copy.
+const core = pathToFileURL(join(process.cwd(), 'packages/core/dist/esm/index.js')).href;
 const commit = git('rev-parse', '--short', ref).trim();
 
-// The sample window. TODO(core): the sample days go when @bustandeen/core is synced (EV-07).
-// A month wider than the years shown, so a Hijri month at either end is whole.
-const FROM = '2024-12-01';
-const TO = '2029-01-31';
-
 const MODULES = [
-  'utils/hijriOffset',
   'utils/bengaliCalendar',
-  'utils/specialDayRules',
-  'utils/calendarMonth',
-  'utils/calendarEvents',
   'utils/calendarPrefs',
   'data/calendar/bd',
   'data/calendar/nationalDays',
@@ -35,18 +29,13 @@ const dir = mkdtempSync(join(tmpdir(), 'events-content-'));
 try {
   // All modules side by side, so their relative imports are pointed at the flat folder.
   for (const m of MODULES) {
-    const flat = show(`${m}.ts`).replace(
-      /from '\.{1,2}\/(?:[\w/]+\/)?(\w+)\.js'/g,
-      "from './$1.ts'"
-    );
+    const flat = show(`${m}.ts`)
+      .replace(/from '\.{1,2}\/(?:[\w/]+\/)?(\w+)\.js'/g, "from './$1.ts'")
+      .replaceAll("from '@bustandeen/core'", `from '${core}'`);
     writeFileSync(join(dir, `${m.split('/').pop()}.ts`), flat);
   }
   const load = (name) => import(join(dir, `${name}.ts`));
-  const { calendarDays, calendarWindow, monthDays, monthInWindow, stepMonth } =
-    await load('calendarMonth');
   const { defaultWeek } = await load('calendarPrefs');
-  const { dayEvents, upcomingEvents } = await load('calendarEvents');
-  const { addDays } = await load('hijriOffset');
   const { BENGALI_MONTHS } = await load('bengaliCalendar');
   const { BD_HOLIDAY_YEARS, BD_NATIONAL_DAYS } = await load('bd');
   const { NATIONAL_DAYS } = await load('nationalDays');
@@ -110,27 +99,6 @@ try {
     ...Object.fromEntries(Object.entries(NATIONAL_DAYS).map(([c, v]) => [c, v.days.map(strip)])),
   };
 
-  // Plain Umm al-Qura: no country record, no own adjustment.
-  const day = calendarDays({ manual: false, userOffset: 0, country: null, records: [] });
-  const filters = {
-    country: null,
-    islamic: true,
-    holidays: false,
-    national: false,
-    fridays: true,
-    monThu: true,
-  };
-  const rows = [];
-  for (let d = FROM; d <= TO; d = addDays(d, 1)) {
-    const c = day(d);
-    const listed = new Set(upcomingEvents([c], filters).map((u) => u.event.id));
-    const ids = dayEvents(c, filters).map(
-      (e) => `${e.id}${e.night ? '~' : ''}${listed.has(e.id) ? '*' : ''}`
-    );
-    const ymd = (x) => `${x.year}-${x.month}-${x.day}`;
-    rows.push(`${ymd(c.hijri)}|${ymd(c.bengali)}|${ids.join(',')}`);
-  }
-
   // Week start and weekend by country: the website's `defaultWeek`, run here because it reads locale data that
   // the phone's engine may not have. Only countries that differ from the default are listed.
   const weekOf = (c) => {
@@ -146,34 +114,6 @@ try {
       .filter((c) => regions.of(c))
       .map((c) => [c, weekOf(c)])
       .filter(([, w]) => JSON.stringify(w) !== JSON.stringify(base))
-  );
-
-  // What the website's own code answers for a few months, for the tests.
-  const anchors = [
-    '2025-01-15',
-    '2026-02-28',
-    '2026-06-26',
-    '2026-11-29',
-    '2027-02-08',
-    '2027-12-31',
-  ];
-  const window = calendarWindow('2026-11-29');
-  const expected = anchors.flatMap((anchor) =>
-    ['greg', 'hijri'].map((kind) => {
-      const days = monthDays(anchor, kind, day);
-      const prev = stepMonth(anchor, kind, -1, day);
-      const next = stepMonth(anchor, kind, 1, day);
-      return {
-        anchor,
-        kind,
-        first: days[0].ymd,
-        last: days.at(-1).ymd,
-        prev,
-        next,
-        prevInWindow: monthInWindow(monthDays(prev, kind, day), window),
-        nextInWindow: monthInWindow(monthDays(next, kind, day), window),
-      };
-    })
   );
 
   const q = (v) => JSON.stringify(v);
@@ -228,25 +168,10 @@ export interface Week {
 export const DEFAULT_WEEK: Week = ${q(base)};
 export const WEEKS: Readonly<Record<string, Week>> = ${q(weeks)};
 `;
-  const sample = `${head}
-// SAMPLE DAYS, made by running the website's own rules on plain Umm al-Qura (no moon-sighting records, no
-// adjustment). TODO(core): delete when @bustandeen/core is synced.
-// One row per civil day from SAMPLE_FROM: Hijri y-m-d | Bengali y-m-d | special days in the web's order
-// (\`~\` a night that begins the evening before, \`*\` listed among the coming days).
-
-export const SAMPLE_FROM = '${FROM}';
-export const SAMPLE_ROWS: readonly string[] = ${q(rows)};
-`;
   const out = 'src/features/events/content';
   writeFileSync(`${out}/data.ts`, data);
-  writeFileSync(`${out}/sampleDays.ts`, sample);
-  const fixture = 'src/__tests__/fixtures/calendar-months.json';
-  mkdirSync('src/__tests__/fixtures', { recursive: true });
-  writeFileSync(fixture, q(expected));
-  execFileSync('npx', ['prettier', '--write', `${out}/data.ts`, `${out}/sampleDays.ts`, fixture], {
-    stdio: 'ignore',
-  });
-  process.stdout.write(`Wrote ${out}/data.ts and sampleDays.ts from web ${ref} (${commit}).\n`);
+  execFileSync('npx', ['prettier', '--write', `${out}/data.ts`], { stdio: 'ignore' });
+  process.stdout.write(`Wrote ${out}/data.ts from web ${ref} (${commit}).\n`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

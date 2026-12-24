@@ -5,6 +5,7 @@ import { Button } from '@/ui/Button';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
+import { replayBengali, replayDays, replayEvents, replayMonths } from './calendar';
 import { replayCertain, replayFastingDay, replayRamadanWindow, replaySpecialDays } from './fasting';
 import { replayCountry, replayResolve, replayToday, type GoldenPart } from './hijri';
 import { withSavedPlace } from './place';
@@ -26,6 +27,10 @@ export function GoldenScreen() {
         replaySpecialDays(),
         replayRamadanWindow(),
         replayCertain(),
+        replayBengali(),
+        replayDays(),
+        replayMonths(),
+        replayEvents(),
       ]);
     } catch (e) {
       setError(String(e));
@@ -37,7 +42,7 @@ export function GoldenScreen() {
     <Screen scroll>
       <Text variant="h1">Golden vectors (dev)</Text>
       <Text variant="small" tone="muted">
-        {`Development only. Core's Hijri and fasting fixtures on this engine. Phone zone: ${
+        {`Development only. Core's Hijri, fasting and calendar fixtures on this engine. Phone zone: ${
           Intl.DateTimeFormat().resolvedOptions().timeZone
         }. Intl.DisplayNames: ${
           typeof (Intl as { DisplayNames?: unknown }).DisplayNames === 'function'

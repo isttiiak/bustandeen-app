@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { calendarDays } from '@bustandeen/core';
 import { render, screen } from '@testing-library/react-native';
 
 import { todayEvents, upcoming } from '@/features/events/data/source';
@@ -28,6 +29,7 @@ jest.mock('@/lib/days', () => ({
 }));
 
 const actual = jest.requireActual<typeof days>('@/lib/days');
+const dayOf = calendarDays({ manual: false, userOffset: 0, country: null, records: [] });
 
 it.each([
   [new Date(2026, 10, 29, 0, 0), '2026-11-29'],
@@ -56,7 +58,7 @@ it('after Maghrib only the Hijri date moves on: the English and Bengali dates st
 describe('after Maghrib (rule 5: Islamic events follow the Islamic day)', () => {
   const bd = { country: 'BD', show: { islamic: true, holiday: true, national: true } };
   const ids = (civil: string, islamic: string) =>
-    todayEvents({ civil, islamic }, bd).map((e) => (e.type === 'islamic' ? e.id : e.type));
+    todayEvents(dayOf, { civil, islamic }, bd).map((e) => (e.type === 'islamic' ? e.id : e.type));
 
   it('Thursday evening is Friday, and Friday evening is not', () => {
     expect(ids('2026-12-03', '2026-12-04')).toContain('friday');
@@ -75,7 +77,7 @@ describe('after Maghrib (rule 5: Islamic events follow the Islamic day)', () => 
     expect(ids('2027-01-23', '2027-01-24')).not.toContain('shab_e_barat');
   });
   it('an event is never both Today and coming, and each kind counts from its own day', () => {
-    const soon = (civil: string, islamic: string) => upcoming({ civil, islamic }, bd);
+    const soon = (civil: string, islamic: string) => upcoming(dayOf, { civil, islamic }, bd);
     const barat = (rows: ReturnType<typeof soon>) =>
       rows.find((r) => r.event.type === 'islamic' && r.event.id === 'shab_e_barat')?.daysAway;
     expect(barat(soon('2027-01-21', '2027-01-21'))).toBe(2);

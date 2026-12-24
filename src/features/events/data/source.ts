@@ -1,9 +1,23 @@
-// The one place the Today's tab gets dates and events from. Screens know nothing about Hijri, Bengali,
-// moon-sighting or day-boundary rules.
-//
-// TODO(core): back this with `@bustandeen/core` (EV-07): the country's moon-sighting records and the user's own
-// adjustment. Until then the answers are SAMPLE DAYS that the website's own code produced on plain Umm al-Qura.
-// Which day it is comes from `@/lib/days`.
+// The one place the Today's tab gets dates and events from. The rules are core's (EV-07, P7-12): the three dates of a
+// day under the person's Hijri inputs, a month's days, and which events fall on a day and in which order. The names,
+// the holiday lists and the national days are the website's content (`../content/data`), passed to core.
+// `DayResolver` (core `calendarDays`) is a day's dates for one set of Hijri inputs: `../hooks/useCalendar`.
+
+import {
+  calendarWindow,
+  dayEvents,
+  daysBetween,
+  monthDays as coreMonthDays,
+  monthInWindow,
+  specialDayIds,
+  stepMonth as coreStepMonth,
+  upcomingEvents,
+  type CalendarDay,
+  type CalendarEvent,
+  type CountryDays,
+  type DayResolver,
+  type HijriYmd,
+} from '@bustandeen/core';
 
 import { addDays } from '@/lib/days';
 
@@ -17,28 +31,13 @@ import {
   type SpecialDayId,
   type Week,
 } from '../content/data';
-import { SAMPLE_FROM, SAMPLE_ROWS } from '../content/sampleDays';
 
-export { addDays };
+export { addDays, daysBetween };
+export type { DayResolver };
 
-export interface Ymd {
-  year: number;
-  month: number;
-  day: number;
-}
-
-export type DayEvent =
-  | { type: 'islamic'; id: SpecialDayId; night: boolean; listed: boolean }
-  | { type: 'holiday'; holiday: Holiday }
-  | { type: 'national'; day: NationalDay };
-
-export interface EventDay {
-  /** YYYY-MM-DD */
-  ymd: string;
-  hijri: Ymd;
-  bengali: Ymd;
-  islamic: readonly Extract<DayEvent, { type: 'islamic' }>[];
-}
+export type Ymd = HijriYmd;
+export type EventDay = CalendarDay;
+export type DayEvent = CalendarEvent<Holiday, NationalDay>;
 
 export interface UpcomingEvent {
   ymd: string;
@@ -53,8 +52,8 @@ export interface EventFilters {
   show: Readonly<Record<DayEvent['type'], boolean>>;
 }
 
-/** TODO(core): the user's country (profile, saved place, phone zone). Home's sample place is in Dhaka. */
-export const SAMPLE_COUNTRY = 'BD';
+/** Whose holidays and week to show when neither the place nor the phone says (D36: Bangladesh first). */
+export const DEFAULT_COUNTRY = 'BD';
 
 /** The two todays of this tab. Each kind of event counts from its own. */
 export interface Today {
@@ -64,178 +63,141 @@ export interface Today {
 export const todayFor = (type: DayEvent['type'], today: Today): string =>
   type === 'islamic' ? today.islamic : today.civil;
 
-const utc = (ymd: string): number => Date.parse(`${ymd}T12:00:00Z`);
-export const daysBetween = (from: string, to: string): number =>
-  Math.round((utc(to) - utc(from)) / 86_400_000);
+/** The website's lists in the shape core takes: holidays by year. */
+const LOCAL: ReadonlyMap<string, CountryDays<Holiday, NationalDay>> = new Map(
+  [...new Set([...Object.keys(HOLIDAYS), ...Object.keys(NATIONAL_DAYS)])].map((country) => {
+    const years = new Map<number, Holiday[]>();
+    for (const h of HOLIDAYS[country] ?? []) {
+      const year = Number(h.date.slice(0, 4));
+      years.set(year, [...(years.get(year) ?? []), h]);
+    }
+    return [
+      country,
+      {
+        holidays: [...years].map(([year, holidays]) => ({ year, holidays })),
+        national: NATIONAL_DAYS[country] ?? [],
+      },
+    ];
+  })
+);
+const localOf = (country: string | null) => (country && LOCAL.get(country)) || null;
 
-function parseYmd(s: string): Ymd {
-  const [year = 0, month = 0, day = 0] = s.split('-').map(Number);
-  return { year, month, day };
-}
-
-/** The dates and special days of a civil day; null outside the sample window. */
-export function dayOf(ymd: string): EventDay | null {
-  const row = SAMPLE_ROWS[daysBetween(SAMPLE_FROM, ymd)];
-  if (row === undefined) return null;
-  const [hijri = '', bengali = '', ids = ''] = row.split('|');
-  return {
-    ymd,
-    hijri: parseYmd(hijri),
-    bengali: parseYmd(bengali),
-    islamic: ids
-      ? ids.split(',').map((token) => ({
-          type: 'islamic' as const,
-          id: token.replace(/[~*]/g, '') as SpecialDayId,
-          night: token.includes('~'),
-          listed: token.includes('*'),
-        }))
-      : [],
-  };
-}
+const coreFilters = ({ show }: EventFilters, weekly: boolean) => ({
+  islamic: show.islamic,
+  holidays: show.holiday,
+  national: show.national,
+  fridays: weekly,
+  monThu: weekly,
+});
 
 /** A day's events in the website's order: Islamic days, government holidays, national days. */
-export function eventsOf(day: EventDay, { country, show }: EventFilters): DayEvent[] {
-  const holidays = country && show.holiday ? (HOLIDAYS[country] ?? []) : [];
-  const national = country && show.national ? (NATIONAL_DAYS[country] ?? []) : [];
-  return [
-    ...(show.islamic ? day.islamic : []),
-    ...holidays
-      .filter((h) => h.date === day.ymd)
-      .map((holiday): DayEvent => ({ type: 'holiday', holiday })),
-    ...national
-      .filter((n) => n.monthDay === day.ymd.slice(5))
-      .map((n): DayEvent => ({ type: 'national', day: n })),
-  ];
-}
+export const eventsOf = (day: EventDay, filters: EventFilters): DayEvent[] =>
+  dayEvents(day, coreFilters(filters, true), localOf(filters.country));
+
+/** The days the month grid and the lists mark: the website leaves the weekly ones out there. */
+export const calendarEventsOf = (day: EventDay, filters: EventFilters): DayEvent[] =>
+  dayEvents(day, coreFilters(filters, false), localOf(filters.country));
+
+/** The days a list of coming months names: no weekly or monthly days, the ten days once. */
+export const listedEventsOf = (day: EventDay, filters: EventFilters): DayEvent[] =>
+  upcomingEvents([day], coreFilters(filters, false), localOf(filters.country)).map((x) => x.event);
 
 /** What is today: the Islamic day's events, and the calendar date's holidays and national days. */
-export function todayEvents(today: Today, filters: EventFilters): DayEvent[] {
-  const islamic = dayOf(today.islamic);
-  const civil = dayOf(today.civil);
+export function todayEvents(day: DayResolver, today: Today, filters: EventFilters): DayEvent[] {
   return [
-    ...(islamic ? eventsOf(islamic, filters).filter((e) => e.type === 'islamic') : []),
-    ...(civil ? eventsOf(civil, filters).filter((e) => e.type !== 'islamic') : []),
+    ...eventsOf(day(today.islamic), filters).filter((e) => e.type === 'islamic'),
+    ...eventsOf(day(today.civil), filters).filter((e) => e.type !== 'islamic'),
   ];
 }
 
 const WINDOW = 30;
+/** More than a Hijri year (355 days at most) with any adjustment: every special day falls within it. */
+const HIJRI_YEAR = 360;
 
 /**
  * What is coming in the next 30 days, without weekly and monthly days (the website's list). Islamic days
  * come first, then the rest, each by date; when no Islamic day falls in the window the next one is added
  * however far it is (owner, 2026-11-29). Islamic days count from the Islamic day (CLAUDE.md rule 5).
  */
-export function upcoming(today: Today, filters: EventFilters): UpcomingEvent[] {
+export function upcoming(day: DayResolver, today: Today, filters: EventFilters): UpcomingEvent[] {
+  const rows = (from: string, n: number, islamic: boolean): UpcomingEvent[] => {
+    const d = day(addDays(from, n));
+    return listedEventsOf(d, filters)
+      .filter((event) => (event.type === 'islamic') === islamic)
+      .map((event) => ({ ymd: d.ymd, hijri: d.hijri, daysAway: n, event }));
+  };
   const islamic: UpcomingEvent[] = [];
+  if (filters.show.islamic) {
+    for (let n = 1; n <= WINDOW || (islamic.length === 0 && n <= HIJRI_YEAR); n++) {
+      islamic.push(...rows(today.islamic, n, true));
+    }
+  }
   const others: UpcomingEvent[] = [];
-  for (let n = 1; n <= WINDOW || (filters.show.islamic && islamic.length === 0); n++) {
-    const day = dayOf(addDays(today.islamic, n));
-    if (!day) break;
-    for (const event of eventsOf(day, filters)) {
-      if (event.type === 'islamic' && event.listed && (n <= WINDOW || islamic.length === 0)) {
-        islamic.push({ ymd: day.ymd, hijri: day.hijri, daysAway: n, event });
-      }
-    }
-  }
-  for (let n = 1; n <= WINDOW; n++) {
-    const day = dayOf(addDays(today.civil, n));
-    if (!day) break;
-    for (const event of eventsOf(day, filters)) {
-      if (event.type !== 'islamic') {
-        others.push({ ymd: day.ymd, hijri: day.hijri, daysAway: n, event });
-      }
-    }
-  }
+  for (let n = 1; n <= WINDOW; n++) others.push(...rows(today.civil, n, false));
   return [...islamic, ...others];
 }
 
 export interface HijriMonthView {
-  /** Days in this month in the sample (29 or 30). */
+  /** Days in this month: 29 or 30. */
   length: number;
   /** Days of the month that carry a monthly or yearly Islamic day. */
   marked: ReadonlySet<number>;
 }
 
-const WEEKLY: ReadonlySet<SpecialDayId> = new Set<SpecialDayId>(['friday', 'fast_mon_thu']);
+const ISLAMIC_ONLY: EventFilters = {
+  country: null,
+  show: { islamic: true, holiday: false, national: false },
+};
 
-/** The Hijri month `day` is in. */
-export function hijriMonthOf(day: EventDay, showIslamic = true): HijriMonthView {
-  const first = addDays(day.ymd, 1 - day.hijri.day);
-  const marked = new Set<number>();
-  let length = 0;
-  for (let i = 0; i < 30; i++) {
-    const d = dayOf(addDays(first, i));
-    if (!d || d.hijri.month !== day.hijri.month || d.hijri.year !== day.hijri.year) break;
-    length = d.hijri.day;
-    if (showIslamic && d.islamic.some((e) => !WEEKLY.has(e.id))) marked.add(d.hijri.day);
+/** The Hijri month `ymd` is in. */
+export function hijriMonthOf(day: DayResolver, ymd: string, showIslamic = true): HijriMonthView {
+  const days = coreMonthDays(ymd, 'hijri', day);
+  return {
+    length: days.length,
+    marked: new Set(
+      showIslamic
+        ? days.filter((d) => calendarEventsOf(d, ISLAMIC_ONLY).length > 0).map((d) => d.hijri.day)
+        : []
+    ),
+  };
+}
+
+export const isSpecialOn = (day: EventDay, id: SpecialDayId): boolean =>
+  specialDayIds(day.hijri, day.weekday).includes(id);
+
+/** The first day from `from` on (that day included) that is this special day; null when none is within a year. */
+export function nextDayOf(day: DayResolver, id: SpecialDayId, from: string): EventDay | null {
+  for (let n = 0; n <= HIJRI_YEAR; n++) {
+    const d = day(addDays(from, n));
+    if (isSpecialOn(d, id)) return d;
   }
-  return { length, marked };
-}
-
-/** The days the month grid and the lists mark: the website leaves the weekly ones out there. */
-export function calendarEventsOf(day: EventDay, filters: EventFilters): DayEvent[] {
-  return eventsOf(day, filters).filter((e) => e.type !== 'islamic' || !WEEKLY.has(e.id));
-}
-
-/** The days a list of coming months names: no weekly or monthly days, the ten days once. */
-export function listedEventsOf(day: EventDay, filters: EventFilters): DayEvent[] {
-  return eventsOf(day, filters).filter((e) => e.type !== 'islamic' || e.listed);
-}
-
-/** The first day from `from` on (that day included) that is this special day; null outside the sample. */
-export function nextDayOf(id: SpecialDayId, from: string): EventDay | null {
-  for (let n = 0; ; n++) {
-    const day = dayOf(addDays(from, n));
-    if (!day || day.islamic.some((e) => e.id === id)) return day;
-  }
+  return null;
 }
 
 /** The calendars a month grid can follow. */
 export type GridKind = 'greg' | 'hijri';
 
-const monthKey = (d: EventDay, kind: GridKind) =>
-  kind === 'greg' ? d.ymd.slice(0, 7) : `${d.hijri.year}-${d.hijri.month}`;
+/** Every day of the month `anchor` falls in. */
+export const monthDays = (day: DayResolver, anchor: string, kind: GridKind): EventDay[] =>
+  coreMonthDays(anchor, kind, day);
 
-/** Every day of the month `anchor` falls in; empty outside the sample. */
-export function monthDays(anchor: string, kind: GridKind): EventDay[] {
-  const at = dayOf(anchor);
-  if (!at) return [];
-  const key = monthKey(at, kind);
-  const out = [at];
-  for (let d = dayOf(addDays(at.ymd, -1)); d && monthKey(d, kind) === key;) {
-    out.unshift(d);
-    d = dayOf(addDays(d.ymd, -1));
-  }
-  for (let d = dayOf(addDays(at.ymd, 1)); d && monthKey(d, kind) === key;) {
-    out.push(d);
-    d = dayOf(addDays(d.ymd, 1));
-  }
-  return out;
+/** Whether a day is in the years the website shows: last year to next year of `today`. */
+export function inYearsShown(ymd: string, today: string): boolean {
+  const w = calendarWindow(today);
+  return w.from <= ymd && ymd <= w.to;
 }
 
-/**
- * The first day of the month before or after; null past the years the website shows (last year to next
- * year of `today`; a month that overlaps them still counts).
- */
+/** The first day of the month before or after; null past the years shown (a month that overlaps them counts). */
 export function stepMonth(
+  day: DayResolver,
   anchor: string,
   kind: GridKind,
   step: -1 | 1,
   today: string
 ): string | null {
-  const days = monthDays(anchor, kind);
-  const edge = step === 1 ? days.at(-1) : days[0];
-  if (!edge) return null;
-  const month = monthDays(addDays(edge.ymd, step), kind);
-  const first = month[0];
-  const last = month.at(-1);
-  if (!first || !last) return null;
-  const year = Number(today.slice(0, 4));
-  return first.ymd <= `${year + 1}-12-31` && last.ymd >= `${year - 1}-01-01` ? first.ymd : null;
+  const first = coreStepMonth(anchor, kind, step, day);
+  return monthInWindow(coreMonthDays(first, kind, day), calendarWindow(today)) ? first : null;
 }
-
-/** 0 = Sunday ... 6 = Saturday */
-export const weekdayOf = (ymd: string): number => new Date(utc(ymd)).getUTCDay();
 
 export const weekOf = (country: string | null): Week =>
   (country ? WEEKS[country] : undefined) ?? DEFAULT_WEEK;

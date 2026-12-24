@@ -107,9 +107,7 @@
       "none": "আজ কোনো বিশেষ দিন নেই",
       "year": "এই বছর",
       "month": "মাস {{n}} / ১২",
-      "sample": "নমুনা",
       "choosePlace": "অবস্থান বাছুন",
-      "outside": "এই দিনের নমুনা তারিখ নেই।",
       "when": "কবে",
       "refsLater": "প্রতিটি দলিল মূল উৎসে যাচাইয়ের পর এখানে দেখানো হবে।"
     },
@@ -607,7 +605,15 @@
     "sHolidaySources": "সূত্র",
     "done": "সম্পন্ন",
     "noneHolidays": "এই মাসে কোনো ছুটি নেই।",
-    "noneLaterHolidays": "এই মাসগুলোতে কোনো ছুটি নেই।"
+    "noneLaterHolidays": "এই মাসগুলোতে কোনো ছুটি নেই।",
+    "heroAnnounced": "{{country}}-এ ঘোষিত",
+    "heroExpected": "{{country}}-এ সম্ভাব্য",
+    "heroManual": "আপনার সমন্বয়",
+    "changesAt": "মাগরিব {{time}} থেকে",
+    "changedAt": "মাগরিব {{time}}-এ",
+    "srcRecord": "{{country}}-এ {{month}} শুরু হয়েছে {{date}}, ঘোষণা অনুযায়ী।",
+    "srcForecast": "{{month}} সম্ভাব্য: উম্মুল কুরা, {{country}}-এর সর্বশেষ ঘোষণার মতো সরানো। ঘোষণা এলে বদলাতে পারে।",
+    "srcManual": "উম্মুল কুরা, আপনার নিজের সমন্বয়সহ।"
   },
   "authSignIn": {
     "showPassword": "পাসওয়ার্ড দেখান",
