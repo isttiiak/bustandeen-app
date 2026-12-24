@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 
+import { countryNameIn } from '@/features/hijri/logic/format';
 import type { Lang } from '@/features/settings/langStore';
 import { addDays, noonOf } from '@/lib/days';
 import { digits } from '@/lib/format';
@@ -39,6 +40,32 @@ export const hijriMonthYear = (h: Ymd, lang: Lang) =>
   `${hijriMonth(h.month, lang)} ${digits(h.year, lang)} ${HIJRI_ERA[lang]}`;
 export const hijriDay = (h: Ymd, lang: Lang) =>
   `${digits(h.day, lang)} ${hijriMonth(h.month, lang)}`;
+
+/** Whether the country announced this very month; a later month only follows its last announcement. */
+const isAnnounced = ({ record, hijri }: EventDay): boolean =>
+  record?.hijriYear === hijri.year && record.hijriMonth === hijri.month;
+
+/** Where today's Hijri date comes from, in short (web calendar hero). */
+export function sourceShort(d: EventDay, country: string | null, t: TFunction, lang: Lang): string {
+  if (d.hijriSource === 'manual') return t('calendar.heroManual');
+  if (d.hijriSource === 'none' || !country) return t('calendar.heroUq');
+  return t(isAnnounced(d) ? 'calendar.heroAnnounced' : 'calendar.heroExpected', {
+    country: countryNameIn(country, lang),
+  });
+}
+
+/** The sentence under a day: announced for its month, expected from an earlier announcement, the person's own
+ *  adjustment, or Umm al-Qura alone (web `DayDetails`). */
+export function sourceLong(d: EventDay, t: TFunction, lang: Lang): string {
+  if (d.hijriSource === 'manual') return t('calendar.srcManual');
+  const r = d.record;
+  if (d.hijriSource === 'none' || !r) return t('calendar.srcNone');
+  const month = `${hijriMonth(d.hijri.month, lang)} ${digits(d.hijri.year, lang)}`;
+  const country = countryNameIn(r.country, lang);
+  return isAnnounced(d)
+    ? t('calendar.srcRecord', { month, date: civilShort(r.startDate, lang), country })
+    : t('calendar.srcForecast', { month, country });
+}
 
 /** Always in Bangla, as on the website, so it never reads like the other two dates. */
 export const bengaliMonthYear = (b: Ymd) =>

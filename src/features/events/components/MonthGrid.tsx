@@ -1,3 +1,4 @@
+import { leadingBlanks, weekdayOrder } from '@bustandeen/core';
 import { memo } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +10,6 @@ import { Text } from '@/ui/Text';
 
 import {
   calendarEventsOf,
-  weekdayOf,
   type DayEvent,
   type EventDay,
   type EventFilters,
@@ -47,9 +47,9 @@ export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const lang = useLang();
-  const order = Array.from({ length: 7 }, (_, i) => (i + p.weekStart) % 7);
+  const order = weekdayOrder(p.weekStart);
   const first = p.days[0];
-  const lead = first ? (weekdayOf(first.ymd) - p.weekStart + 7) % 7 : 0;
+  const lead = first ? leadingBlanks(first.weekday, p.weekStart) : 0;
   const cells: (EventDay | null)[] = [...Array<null>(lead).fill(null), ...p.days];
   while (cells.length % 7 !== 0) cells.push(null);
   const rows = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
@@ -94,7 +94,7 @@ export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
             if (!d) return <View key={i} className="flex-1" />;
             const events = calendarEventsOf(d, p.filters);
             const kinds = [...new Set(events.map((e) => e.type))];
-            const weekend = p.weekend.includes(weekdayOf(d.ymd));
+            const weekend = p.weekend.includes(d.weekday);
             const on = d.ymd === p.selected;
             const isToday = d.ymd === p.today;
             return (

@@ -5,7 +5,7 @@ import { View } from 'react-native';
 
 import { useAuth } from '@/features/auth/store';
 import { CalendarSettingsSheet } from '@/features/events/components/CalendarSettingsSheet';
-import { SAMPLE_COUNTRY } from '@/features/events/data/source';
+import { useCalendarCountry } from '@/features/events/hooks/useCalendar';
 import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
 import { useCalendarPrefs } from '@/features/events/store';
 import { useSavedPlace } from '@/features/place/store';
@@ -64,7 +64,8 @@ export function MoreScreen() {
   const zikr = useZikr();
   const [goalOpen, setGoalOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const calendars = useCalendarPrefs(SAMPLE_COUNTRY);
+  const calendarCountry = useCalendarCountry();
+  const calendars = useCalendarPrefs(calendarCountry);
   const router = useRouter();
   const place = useSavedPlace();
   const auth = useAuth();
@@ -234,7 +235,7 @@ export function MoreScreen() {
       <CalendarSettingsSheet
         visible={calendarOpen}
         onClose={() => setCalendarOpen(false)}
-        country={SAMPLE_COUNTRY}
+        country={calendarCountry}
       />
     </Screen>
   );

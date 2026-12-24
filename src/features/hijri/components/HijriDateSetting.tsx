@@ -1,18 +1,14 @@
-import { countryName } from '@bustandeen/core';
 import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 
-import { HOLIDAY_LISTS } from '@/features/events/content/data';
 import { civil } from '@/features/events/logic/text';
-import { countryLabel } from '@/features/place/logic/places';
 import { useLang } from '@/features/settings/langStore';
-import type { Lang } from '@/lib/i18n';
 import { Icon } from '@/ui/Icon';
 import { Option } from '@/ui/Inputs';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
-import { formatHijri } from '../logic/format';
+import { countryNameIn, formatHijri } from '../logic/format';
 import { chooseHijri, useHijriAutomatic, useHijriChoice, useHijriToday } from '../store';
 
 // The Hijri date choice (web `components/settings/HijriDateSetting.tsx`, T4.1): Automatic (the country's
@@ -29,15 +25,6 @@ const LABELS = {
   1: 'settings.hijriPlus',
   2: 'settings.hijriPlus2',
 } as const satisfies Record<Offset, string>;
-
-/** The country's name in the app language. Hermes has no `Intl.DisplayNames` (core's `countryName` then gives
- *  back the code), so the app's own names stand in: the holiday lists' (Bangla for Bangladesh), then the English
- *  table of the place search. Other countries read in English in Bangla (a listed difference, EV-07). */
-function nameOf(code: string, lang: Lang): string {
-  const name = countryName(code, lang);
-  if (name !== code) return name;
-  return HOLIDAY_LISTS[code]?.country[lang] ?? countryLabel(code);
-}
 
 /** The announcement's site, for the link text (React Native's `URL` has no `hostname`). Only http(s). */
 const hostOf = (url: string): string | null => /^https?:\/\/([^/?#]+)/i.exec(url)?.[1] ?? null;
@@ -58,7 +45,7 @@ function AutoDetail({ active }: { active: boolean }) {
           : auto.offset > 0
             ? t('settings.hijriShiftAhead')
             : t('settings.hijriShiftSame');
-  const country = code ? nameOf(code, lang) : null;
+  const country = code ? countryNameIn(code, lang) : null;
   const detail = !country
     ? t('settings.hijriAutoNoCountry')
     : auto.record

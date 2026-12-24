@@ -22,10 +22,10 @@ import { MonthGrid } from '../components/MonthGrid';
 import { SelectedDay } from '../components/SelectedDay';
 import {
   calendarEventsOf,
-  dayOf,
   daysBetween,
   hasHolidays,
   hasNationalDays,
+  inYearsShown,
   listedEventsOf,
   missingHolidayYears,
   monthDays,
@@ -37,13 +37,14 @@ import {
   type UpcomingEvent,
 } from '../data/source';
 import type { SpecialDayId } from '../content/data';
+import { useCalendarDays } from '../hooks/useCalendar';
 import { useReviewLink } from '../hooks/useReviewLink';
 import { useToday } from '../hooks/useToday';
 import { monthSpan, monthTitle } from '../logic/text';
 import { calendarStore, useCalendarPrefs } from '../store';
 
 // The Bustandeen calendar's month (task EV-02): one month in the English or Hijri calendar, the chosen day
-// and what falls in this month and the next three. Sample days until core is synced.
+// and what falls in this month and the next three.
 
 const LATER_MONTHS = 3;
 
@@ -60,16 +61,13 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
   const reduce = useReduceMotion();
   const scroll = useRef<ScrollViewInstance>(null);
   const { country } = link;
+  const dayOf = useCalendarDays();
   // The grid marks the calendar date; each event counts down from its own day (CLAUDE.md rule 5).
   const todays = useToday(link);
   const today = todays.civil;
 
   // A link may ask for any day; one outside the years shown opens today.
-  const [start] = useState(() => {
-    const year = Number(today.slice(0, 4));
-    const asked = link.day && Math.abs(Number(link.day.slice(0, 4)) - year) <= 1 ? link.day : null;
-    return asked && dayOf(asked) ? asked : today;
-  });
+  const [start] = useState(() => (link.day && inYearsShown(link.day, today) ? link.day : today));
   const [anchor, setAnchor] = useState(start);
   const [selected, setSelected] = useState(start);
   const prefs = useCalendarPrefs(country);
@@ -81,9 +79,9 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
 
   // The other calendars, in the user's order.
   const others = useMemo(() => layers.filter((k) => k !== grid), [layers, grid]);
-  const days = useMemo(() => monthDays(anchor, grid), [anchor, grid]);
-  const prev = stepMonth(anchor, grid, -1, today);
-  const next = stepMonth(anchor, grid, 1, today);
+  const days = useMemo(() => monthDays(dayOf, anchor, grid), [dayOf, anchor, grid]);
+  const prev = stepMonth(dayOf, anchor, grid, -1, today);
+  const next = stepMonth(dayOf, anchor, grid, 1, today);
 
   const go = (step: -1 | 1) => {
     const to = step === 1 ? next : prev;
@@ -129,16 +127,8 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
     </View>
   );
 
-  const first = days[0];
+  const first = days[0]!;
   const day = dayOf(selected);
-  if (!first || !day) {
-    return (
-      <Screen scroll>
-        {header}
-        <Text tone="muted">{t('app.events.outside')}</Text>
-      </Screen>
-    );
-  }
 
   const row = (d: EventDay, event: DayEvent): UpcomingEvent => ({
     ymd: d.ymd,
@@ -149,7 +139,7 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
   const thisMonth = days.flatMap((d) => calendarEventsOf(d, filters).map((e) => row(d, e)));
   const later: { key: string; title: string; rows: UpcomingEvent[] }[] = [];
   for (let m: string | null = next, i = 0; m && i < LATER_MONTHS; i++) {
-    const md = monthDays(m, grid);
+    const md = monthDays(dayOf, m, grid);
     const head = md[0]!;
     later.push({
       key: head.ymd,
@@ -161,7 +151,7 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
         }))
       ),
     });
-    m = stepMonth(m, grid, 1, today);
+    m = stepMonth(dayOf, m, grid, 1, today);
   }
   const laterShown = later.filter((g) => g.rows.length > 0);
   const missing = show.holiday ? missingHolidayYears(days, country) : [];

@@ -1,27 +1,45 @@
+import { calendarDays, type HijriInputs, type MoonSightingRecord } from '@bustandeen/core';
+
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { NATIONAL_DAYS, SPECIAL_DAY_NAMES } from '@/features/events/content/data';
-import { SAMPLE_FROM, SAMPLE_ROWS } from '@/features/events/content/sampleDays';
+import {
+  NATIONAL_DAYS,
+  SPECIAL_DAY_NAMES,
+  type SpecialDayId,
+} from '@/features/events/content/data';
 import {
   calendarEventsOf,
-  dayOf,
-  daysBetween,
   eventsOf,
   hijriMonthOf,
+  isSpecialOn,
   listedEventsOf,
   missingHolidayYears,
   monthDays,
+  nextDayOf,
   stepMonth,
   upcoming,
   weekOf,
-  type GridKind,
 } from '@/features/events/data/source';
+import { i18n } from '@/lib/i18n';
 import { beadKind, beadPoint } from '@/features/events/logic/beads';
 import { defaultLayers } from '@/features/events/logic/calendarPrefs';
-import { eventName, monthSpan } from '@/features/events/logic/text';
+import { eventName, monthSpan, sourceLong, sourceShort } from '@/features/events/logic/text';
 
-import expected from './fixtures/calendar-months.json';
+const UQ: HijriInputs = { manual: false, userOffset: 0, country: null, records: [] };
+const record = (hijriYear: number, hijriMonth: number, startDate: string): MoonSightingRecord => ({
+  id: `BD-${hijriYear}-${hijriMonth}`,
+  country: 'BD',
+  hijriYear,
+  hijriMonth,
+  startDate,
+  effectiveFrom: startDate,
+  offset: 0,
+  note: 'fixture',
+});
+const bd = (...records: MoonSightingRecord[]) => calendarDays({ ...UQ, country: 'BD', records });
+/** Plain Umm al-Qura. */
+const dayOf = calendarDays(UQ);
 
 const all = (country: string | null) => ({
   country,
@@ -29,34 +47,58 @@ const all = (country: string | null) => ({
 });
 const at = (ymd: string) => ({ civil: ymd, islamic: ymd });
 const names = (ymd: string, country: string | null) =>
-  eventsOf(dayOf(ymd)!, all(country)).map((e) =>
-    e.type === 'islamic' ? e.id : eventName(e, 'en')
-  );
+  eventsOf(dayOf(ymd), all(country)).map((e) => (e.type === 'islamic' ? e.id : eventName(e, 'en')));
 
-describe('sample days (made by the website code)', () => {
-  it('cover whole years without a gap', () => {
-    expect(SAMPLE_ROWS).toHaveLength(daysBetween(SAMPLE_FROM, '2029-01-31') + 1);
-    expect(dayOf('2024-11-30')).toBeNull();
-    expect(dayOf('2029-02-01')).toBeNull();
-    expect(dayOf(SAMPLE_FROM)).not.toBeNull();
-  });
-
+describe('real dates', () => {
   it('give the three dates of a day', () => {
     expect(dayOf('2026-11-29')).toMatchObject({
       hijri: { year: 1448, month: 6, day: 19 },
       bengali: { year: 1433, month: 8, day: 14 },
-      islamic: [],
+      weekday: 0,
     });
   });
 
-  it('name every special day they use', () => {
-    const ids = new Set(
-      SAMPLE_ROWS.flatMap((r) => (r.split('|')[2] ?? '').split(','))
-        .filter(Boolean)
-        .map((id) => id.replace(/[~*]/g, ''))
-    );
-    expect(ids.size).toBe(11);
-    for (const id of ids) expect(Object.keys(SPECIAL_DAY_NAMES)).toContain(id);
+  it("follow the country's announcement: Jumādā al-Ūlā 1448 in Bangladesh is 13 Oct to 11 Nov 2026", () => {
+    const day = bd(record(1448, 5, '2026-10-13'));
+    const m = monthDays(day, '2026-10-20', 'hijri');
+    expect([m[0]!.ymd, m.at(-1)!.ymd, m.length]).toEqual(['2026-10-13', '2026-11-11', 30]);
+    // Umm al-Qura began it a day earlier.
+    expect(monthDays(dayOf, '2026-10-20', 'hijri')[0]!.ymd).toBe('2026-10-12');
+  });
+
+  it("follow the person's own adjustment, and so do the special days", () => {
+    const own = (userOffset: number) => calendarDays({ ...UQ, manual: true, userOffset });
+    const eid = (day: typeof dayOf) => nextDayOf(day, 'eid_fitr', '2027-02-01')!.ymd;
+    expect(eid(dayOf)).toBe('2027-03-09');
+    expect([-2, -1, 1, 2].map((n) => eid(own(n)))).toEqual([
+      '2027-03-11',
+      '2027-03-10',
+      '2027-03-08',
+      '2027-03-07',
+    ]);
+  });
+
+  it('Kārtik 1433 is 17 Oct to 15 Nov 2026, whatever the Hijri setting', () => {
+    expect(dayOf('2026-10-16').bengali).toEqual({ year: 1433, month: 6, day: 31 });
+    expect(dayOf('2026-10-17').bengali).toEqual({ year: 1433, month: 7, day: 1 });
+    expect(dayOf('2026-11-15').bengali).toEqual({ year: 1433, month: 7, day: 30 });
+    expect(dayOf('2026-11-16').bengali).toEqual({ year: 1433, month: 8, day: 1 });
+  });
+
+  it('every special day the app names falls within a year', () => {
+    const ids = Object.keys(SPECIAL_DAY_NAMES) as SpecialDayId[];
+    expect(ids).toHaveLength(11);
+    for (const id of ids) expect([id, nextDayOf(dayOf, id, '2026-12-01')]).not.toEqual([id, null]);
+  });
+
+  it('the odd nights from the 21st, and no fast named on a ḥarām day', () => {
+    const nights = monthDays(dayOf, '2027-02-20', 'hijri')
+      .filter((d) => isSpecialOn(d, 'laylat_qadr'))
+      .map((d) => d.hijri.day);
+    expect(nights).toEqual([21, 23, 25, 27, 29]);
+    // 10 to 13 Dhul Ḥijjah 1447: 27 to 30 May 2026, the 28th a Thursday.
+    const ids = ['2026-05-27', '2026-05-28', '2026-05-29', '2026-05-30'].map((d) => names(d, null));
+    expect(ids).toEqual([['eid_adha'], [], ['friday'], []]);
   });
 });
 
@@ -83,7 +125,7 @@ describe('events of a day', () => {
 
 describe('coming up', () => {
   it('puts Islamic days first and reaches past 30 days for the next one', () => {
-    const rows = upcoming(at('2026-11-29'), all('BD'));
+    const rows = upcoming(dayOf, at('2026-11-29'), all('BD'));
     expect(rows[0]!.event.type).toBe('islamic');
     expect(rows[0]!.daysAway).toBeGreaterThan(30);
     expect(rows.slice(1).every((r) => r.event.type !== 'islamic' && r.daysAway <= 30)).toBe(true);
@@ -91,13 +133,15 @@ describe('coming up', () => {
   });
 
   it('does not reach further when an Islamic day is within 30 days', () => {
-    const rows = upcoming(at('2027-02-16'), all(null));
+    const rows = upcoming(dayOf, at('2027-02-16'), all(null));
     expect(rows.every((r) => r.daysAway <= 30)).toBe(true);
     expect(rows.at(-1)!.event).toMatchObject({ id: 'eid_fitr' });
   });
 
   it('leaves out weekly and monthly days and lists the ten days once', () => {
-    const ids = upcoming(at('2026-05-10'), all(null)).map((r) => (r.event as { id: string }).id);
+    const ids = upcoming(dayOf, at('2026-05-10'), all(null)).map(
+      (r) => (r.event as { id: string }).id
+    );
     expect(ids.filter((i) => ['friday', 'fast_mon_thu', 'ayyam_al_bid'].includes(i))).toEqual([]);
     expect(ids.filter((i) => i === 'dhul_hijjah_first10')).toHaveLength(1);
   });
@@ -110,31 +154,33 @@ describe('what is shown', () => {
   });
   it('keeps one kind of day', () => {
     const kindsOn = (f: ReturnType<typeof only>) =>
-      eventsOf(dayOf('2026-03-20')!, f).map((e) => e.type);
+      eventsOf(dayOf('2026-03-20'), f).map((e) => e.type);
     expect(kindsOn(only('islamic'))).toEqual(['islamic', 'islamic']);
     expect(kindsOn(only('holiday'))).toEqual(['holiday', 'holiday']);
     expect(kindsOn(only('national'))).toEqual([]);
   });
   it('does not look past 30 days for Islamic days when they are off', () => {
-    const rows = upcoming(at('2026-11-29'), only('national'));
+    const rows = upcoming(dayOf, at('2026-11-29'), only('national'));
     expect(rows.map((r) => r.daysAway)).toEqual([15]);
-    expect(hijriMonthOf(dayOf('2026-11-29')!, false).marked.size).toBe(0);
+    expect(hijriMonthOf(dayOf, '2026-11-29', false).marked.size).toBe(0);
   });
 });
 
 describe('calendar months', () => {
-  it.each(expected.map((e) => [e.anchor, e.kind as GridKind, e] as const))(
-    '%s (%s) matches the website code',
-    (anchor, kind, e) => {
-      const days = monthDays(anchor, kind);
-      expect([days[0]!.ymd, days.at(-1)!.ymd]).toEqual([e.first, e.last]);
-      expect(stepMonth(anchor, kind, -1, '2026-11-29')).toBe(e.prevInWindow ? e.prev : null);
-      expect(stepMonth(anchor, kind, 1, '2026-11-29')).toBe(e.nextInWindow ? e.next : null);
-    }
-  );
+  it('stop at the years the website shows: last year to next year', () => {
+    const step = (anchor: string, kind: 'greg' | 'hijri', by: -1 | 1) =>
+      stepMonth(dayOf, anchor, kind, by, '2026-11-29');
+    expect(step('2026-11-29', 'greg', 1)).toBe('2026-12-01');
+    expect(step('2027-12-31', 'greg', 1)).toBeNull();
+    expect(step('2025-01-15', 'greg', -1)).toBeNull();
+    // A Hijri month that overlaps the edge still counts, and the one after it does not.
+    const edge = step('2027-12-01', 'hijri', 1)!;
+    expect(edge <= '2027-12-31').toBe(true);
+    expect(step(edge, 'hijri', 1)).toBeNull();
+  });
 
   it('marks no weekly days, and lists no monthly ones', () => {
-    const d = dayOf('2026-11-23')!; // a Monday, and a White Day
+    const d = dayOf('2026-11-23'); // a Monday, and a White Day
     const ids = (list: ReturnType<typeof eventsOf>) =>
       list.map((e) => (e.type === 'islamic' ? e.id : e.type));
     expect(ids(eventsOf(d, all(null)))).toEqual(['ayyam_al_bid', 'fast_mon_thu']);
@@ -150,22 +196,48 @@ describe('calendar months', () => {
   });
 
   it('says which years have no holiday list, only where lists exist', () => {
-    const jan = monthDays('2027-01-10', 'greg');
+    const jan = monthDays(dayOf, '2027-01-10', 'greg');
     expect(missingHolidayYears(jan, 'BD')).toEqual([2027]);
     expect(missingHolidayYears(jan, 'GB')).toEqual([]);
-    expect(missingHolidayYears(monthDays('2026-06-01', 'greg'), 'BD')).toEqual([]);
+    expect(missingHolidayYears(monthDays(dayOf, '2026-06-01', 'greg'), 'BD')).toEqual([]);
   });
 
   it('writes the months another calendar spans', () => {
-    const june = monthDays('2026-06-26', 'greg');
+    const june = monthDays(dayOf, '2026-06-26', 'greg');
     expect(monthSpan(june, 'hijri', 'en')).toBe('Dhul Ḥijjah 1447 - Muharram 1448 AH');
     expect(monthSpan(june, 'bn', 'en')).toBe('জ্যৈষ্ঠ - আষাঢ় ১৪৩৩ বঙ্গাব্দ');
   });
 });
 
+describe('where a Hijri date comes from', () => {
+  const t = i18n.t.bind(i18n);
+  const day = bd(record(1448, 5, '2026-10-13'));
+  const own = calendarDays({ ...UQ, manual: true, userOffset: 1 });
+  beforeAll(async () => void (await i18n.changeLanguage('en')));
+
+  it('announced for its month, expected after it, own adjustment, or Umm al-Qura', () => {
+    expect(sourceLong(day('2026-10-20'), t, 'en')).toBe(
+      'Jumādā al-Ūlā 1448 began on 13 Oct in Bangladesh, as announced.'
+    );
+    expect(sourceLong(day('2026-12-20'), t, 'en')).toMatch(
+      /^Rajab 1448 is expected: Umm al-Qura, shifted like Bangladesh's last announcement/
+    );
+    expect(sourceLong(own('2026-12-20'), t, 'en')).toBe('Umm al-Qura with your own adjustment.');
+    expect(sourceLong(dayOf('2026-12-20'), t, 'en')).toMatch(/^Umm al-Qura calendar\. No announce/);
+  });
+  it('in short, for the arch', () => {
+    expect(sourceShort(day('2026-10-20'), 'BD', t, 'en')).toBe('Announced in Bangladesh');
+    // Rajab: only Jumādā al-Ūlā was announced (owner, 2026-12-24).
+    expect(sourceShort(day('2026-12-20'), 'BD', t, 'en')).toBe('Expected in Bangladesh');
+    expect(sourceShort(day('2026-10-12'), 'BD', t, 'en')).not.toMatch(/^Announced/);
+    expect(sourceShort(own('2026-10-20'), 'BD', t, 'en')).toBe('Your adjustment');
+    expect(sourceShort(dayOf('2026-10-20'), 'BD', t, 'en')).toBe('Umm al-Qura calendar');
+  });
+});
+
 describe('month beads', () => {
   it('mark monthly and yearly days only', () => {
-    const m = hijriMonthOf(dayOf('2026-11-29')!);
+    const m = hijriMonthOf(dayOf, '2026-11-29');
     expect(m.length).toBe(29);
     expect([...m.marked]).toEqual([13, 14, 15]);
   });

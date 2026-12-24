@@ -107,9 +107,7 @@
       "none": "No special day today",
       "year": "This year",
       "month": "Month {{n}} of 12",
-      "sample": "Sample",
       "choosePlace": "Choose location",
-      "outside": "No sample dates for this day.",
       "when": "When",
       "refsLater": "References appear here after each one is checked at its source."
     },
@@ -607,7 +605,15 @@
     "sHolidaySources": "Source",
     "done": "Done",
     "noneHolidays": "No holidays this month.",
-    "noneLaterHolidays": "No holidays in these months."
+    "noneLaterHolidays": "No holidays in these months.",
+    "heroAnnounced": "Announced in {{country}}",
+    "heroExpected": "Expected in {{country}}",
+    "heroManual": "Your adjustment",
+    "changesAt": "from Maghrib {{time}}",
+    "changedAt": "at Maghrib {{time}}",
+    "srcRecord": "{{month}} began on {{date}} in {{country}}, as announced.",
+    "srcForecast": "{{month}} is expected: Umm al-Qura, shifted like {{country}}'s last announcement. It can change when the announcement comes.",
+    "srcManual": "Umm al-Qura with your own adjustment."
   },
   "authSignIn": {
     "showPassword": "Show password",

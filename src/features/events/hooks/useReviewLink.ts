@@ -5,7 +5,8 @@ import { setLang } from '@/features/settings/langStore';
 import { setThemeMode } from '@/theme/ThemeProvider';
 import { themeModes, type ThemeMode } from '@/theme/resolve';
 
-import { addDays, SAMPLE_COUNTRY } from '../data/source';
+import { addDays } from '../data/source';
+import { useCalendarCountry } from './useCalendar';
 
 export interface ReviewLink {
   /** The day the link asks to show. */
@@ -25,6 +26,7 @@ export interface ReviewLink {
  * `evening=1` pretends it is after Maghrib on that day.
  */
 export function useReviewLink(): ReviewLink {
+  const own = useCalendarCountry();
   const p = useLocalSearchParams<{
     d?: string;
     now?: string;
@@ -40,16 +42,18 @@ export function useReviewLink(): ReviewLink {
     }
     if (p.lang === 'en' || p.lang === 'bn') setLang(p.lang);
   }, [p.theme, p.lang]);
-  const valid = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const valid = (v?: string) =>
+    // The arithmetic gives a real date back unchanged, and moves 31 February on.
+    v && /^\d{4}-\d{2}-\d{2}$/.test(v) && addDays(v, 0) === v ? v : null;
   const day = valid(p.d);
-  if (!__DEV__) return { day, now: null, islamicNow: null, country: SAMPLE_COUNTRY, carry: {} };
+  if (!__DEV__) return { day, now: null, islamicNow: null, country: own, carry: {} };
   const now = valid(p.now);
   const evening = now !== null && p.evening === '1';
   return {
     day,
     now,
     islamicNow: evening ? addDays(now, 1) : null,
-    country: p.country === 'none' ? null : (p.country ?? SAMPLE_COUNTRY),
+    country: p.country === 'none' ? null : (p.country ?? own),
     carry: {
       ...(now ? { now } : null),
       ...(evening ? { evening: '1' } : null),

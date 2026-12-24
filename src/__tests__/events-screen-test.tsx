@@ -2,7 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { EventsScreen } from '@/features/events/screens/EventsScreen';
 import { calendarStore } from '@/features/events/store';
+import { chooseHijri, refreshMoonSighting, resetHijriSyncForTests } from '@/features/hijri/store';
 import { setLang } from '@/features/settings/langStore';
+import { bumpPrayerSettings } from '@/features/prayer-times/settingsStore';
+import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { ToastProvider } from '@/ui/Overlays';
 
 jest.mock('expo-haptics', () => ({
@@ -12,6 +15,12 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
+// A guest: choices stay on this phone.
+jest.mock('@/features/auth/store', () => ({
+  authStore: () => ({ get: () => ({ status: 'guest', user: null }), subscribe: () => () => true }),
+}));
+jest.mock('@/lib/api', () => ({ api: { request: jest.fn() } }));
+const { api } = jest.requireMock('@/lib/api') as { api: { request: jest.Mock } };
 let mockParams: Record<string, string> = {};
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -32,11 +41,11 @@ const show = async (params: Record<string, string>) => {
 beforeEach(() => act(async () => setLang('en')));
 
 describe("Today's tab", () => {
-  it('reads the arch as one element with every date and the sample mark', async () => {
+  it('reads the arch as one element with every date and where the Hijri one comes from', async () => {
     await show({ now: '2026-11-29', country: 'BD' });
     expect(
       screen.getByLabelText(
-        /^19 Jumādā al-Ākhirah 1448 AH, .*2026, ১৪ অগ্রহায়ণ ১৪৩৩ বঙ্গাব্দ, Umm al-Qura calendar, Sample$/
+        /^19 Jumādā al-Ākhirah 1448 AH, .*2026, ১৪ অগ্রহায়ণ ১৪৩৩ বঙ্গাব্দ, Umm al-Qura calendar$/
       )
     ).toBeTruthy();
     expect(screen.getByText('No special day today')).toBeTruthy();
@@ -63,21 +72,16 @@ describe("Today's tab", () => {
     expect(screen.getByLabelText(/^১৯ জুমাদাল আখিরাহ ১৪৪৮ হিজরি/)).toBeTruthy();
   });
 
-  it('says so for a day outside the sample, instead of guessing', async () => {
-    await show({ now: '2031-01-01' });
-    expect(screen.getByText('No sample dates for this day.')).toBeTruthy();
-  });
-
   it('shows no religious prose and no citation', async () => {
     await show({ now: '2026-05-26', country: 'GB' });
     expect(screen.getByText('Day of Arafah')).toBeTruthy();
     expect(screen.queryByText(/expiates|Ṣaḥīḥ|Muslim \d/)).toBeNull();
   });
 
-  it('later pages say they are coming', async () => {
+  it('without a place, says the date changes at midnight and opens the place page', async () => {
     await show({ now: '2026-11-29', country: 'BD' });
     await fireEvent.press(screen.getByLabelText('Choose location'));
-    expect(screen.getByText('Coming in a later phase')).toBeTruthy();
+    expect(mockPush).toHaveBeenLastCalledWith('/place');
   });
 
   it('opens the calendar, on the day of a coming row', async () => {
@@ -94,8 +98,106 @@ describe("Today's tab", () => {
   it('without Hijri, the arch says the English date and nothing about the moon', async () => {
     await act(async () => calendarStore.update({ layers: ['greg'] }));
     await show({ now: '2026-11-29', country: 'BD' });
-    expect(screen.getByLabelText('29 November 2026, Sunday, Sample')).toBeTruthy();
+    expect(screen.getByLabelText('29 November 2026, Sunday')).toBeTruthy();
     expect(screen.queryByText(/Date changes/)).toBeNull();
     await act(async () => calendarStore.update({ layers: ['greg', 'hijri', 'bn'] }));
+  });
+});
+
+describe('real dates', () => {
+  const DHAKA = JSON.stringify({ latitude: 23.8103, longitude: 90.4125, name: 'Dhaka' });
+  const RECORD = JSON.stringify([
+    {
+      id: 'BD-1448-5',
+      country: 'BD',
+      hijriYear: 1448,
+      hijriMonth: 5,
+      startDate: '2026-10-13',
+      effectiveFrom: '2026-10-13',
+      offset: -1,
+      note: 'fixture',
+    },
+  ]);
+  const KEYS = [PREF_KEYS.location, PREF_KEYS.hijriCountry, PREF_KEYS.moonSighting] as const;
+  beforeEach(async () => {
+    await act(async () => calendarStore.update({ layers: ['greg', 'hijri', 'bn'] }));
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+  });
+  afterEach(async () => {
+    KEYS.forEach((k) => prefStore.remove(k));
+    await act(async () => chooseHijri(null));
+    jest.useRealTimers();
+  });
+
+  it("follows the country's announcement, and says so", async () => {
+    prefStore.setString(PREF_KEYS.moonSighting, RECORD);
+    await show({ now: '2026-10-20' });
+    expect(
+      screen.getByLabelText(/^8 Jumādā al-Ūlā 1448 AH, .*Announced in Bangladesh$/)
+    ).toBeTruthy();
+  });
+
+  it('moves at once when the person changes their own adjustment', async () => {
+    await show({ now: '2026-11-29' });
+    expect(screen.getByLabelText(/^19 Jumādā al-Ākhirah .*Umm al-Qura calendar$/)).toBeTruthy();
+    await act(async () => chooseHijri(-2));
+    expect(screen.getByLabelText(/^17 Jumādā al-Ākhirah .*Your adjustment$/)).toBeTruthy();
+  });
+
+  it('with a place: before Maghrib it says when the date changes, after it the date has changed', async () => {
+    prefStore.setString(PREF_KEYS.location, DHAKA);
+    prefStore.setString(PREF_KEYS.moonSighting, RECORD);
+    // Maghrib in Dhaka on 13 December 2026 is about 17:12.
+    jest.useFakeTimers({ now: new Date('2026-12-13T16:00:00+06:00') });
+    await show({});
+    expect(screen.getByLabelText(/^3 Rajab 1448 AH, Sunday/)).toBeTruthy();
+    expect(screen.getByText('Date changes: 4 Rajab')).toBeTruthy();
+    expect(screen.getByText(/^from Maghrib 05:1\d PM$/)).toBeTruthy();
+    expect(screen.queryByLabelText('Choose location')).toBeNull();
+    await act(async () => {
+      jest.setSystemTime(new Date('2026-12-13T18:00:00+06:00'));
+      jest.advanceTimersByTime(60_000);
+    });
+    // The Salat tab still says 3 Rajab until Fajr: that is the prayer date (rule 5).
+    expect(screen.getByLabelText(/^4 Rajab 1448 AH, Sunday.*13 December 2026/)).toBeTruthy();
+    expect(screen.getByText('Date changed: 4 Rajab')).toBeTruthy();
+    expect(screen.getByText(/^at Maghrib 05:1\d PM$/)).toBeTruthy();
+  });
+
+  it('moves at once when a new announcement arrives while the tab is open', async () => {
+    await show({ now: '2026-10-20' });
+    expect(screen.getByLabelText(/^9 Jumādā al-Ūlā 1448 AH, .*Umm al-Qura calendar$/)).toBeTruthy();
+    api.request.mockResolvedValueOnce({ records: JSON.parse(RECORD) });
+    await act(async () => {
+      resetHijriSyncForTests();
+      await refreshMoonSighting();
+    });
+    expect(
+      screen.getByLabelText(/^8 Jumādā al-Ūlā 1448 AH, .*Announced in Bangladesh$/)
+    ).toBeTruthy();
+  });
+
+  it('the Maghrib time follows the prayer time settings while the tab is open', async () => {
+    prefStore.setString(PREF_KEYS.location, DHAKA);
+    jest.useFakeTimers({ now: new Date('2026-12-13T16:00:00+06:00') });
+    await show({});
+    const before = screen.getByText(/^from Maghrib/).props.children;
+    // Tehran's Maghrib is later than sunset; the usual methods' is sunset.
+    prefStore.setString('bustandeen_calc_method', 'Tehran');
+    await act(async () => bumpPrayerSettings());
+    expect(screen.getByText(/^from Maghrib/).props.children).not.toEqual(before);
+    prefStore.remove('bustandeen_calc_method');
+    await act(async () => bumpPrayerSettings());
+  });
+
+  it("shows the place's country: no Bangladesh holidays elsewhere", async () => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'GB');
+    await show({ now: '2026-12-16' });
+    expect(screen.queryByText('Victory Day')).toBeNull();
+  });
+
+  it('an impossible date in a link is ignored', async () => {
+    await show({ now: '2026-02-31' });
+    expect(screen.getByTestId('month-arch')).toBeTruthy();
   });
 });

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { CalendarScreen } from '@/features/events/screens/CalendarScreen';
 import { calendarStore } from '@/features/events/store';
+import { chooseHijri } from '@/features/hijri/store';
 import { setLang } from '@/features/settings/langStore';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { ToastProvider } from '@/ui/Overlays';
@@ -13,6 +14,11 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
+// A guest: choices stay on this phone.
+jest.mock('@/features/auth/store', () => ({
+  authStore: () => ({ get: () => ({ status: 'guest', user: null }), subscribe: () => () => true }),
+}));
+jest.mock('@/lib/api', () => ({ api: { request: jest.fn() } }));
 let mockParams: Record<string, string> = {};
 const CALENDAR_KEYS = [
   'calendarLayers',
@@ -169,5 +175,20 @@ describe('calendar month page', () => {
     await act(async () => calendarStore.update({ weekend: [] }));
     expect(screen.queryByText('Weekend')).toBeNull();
     expect(prefStore.getString('bustandeen_calendar_weekend')).toBe('');
+  });
+
+  it('the grid, the day and the special days move at once with the Hijri setting', async () => {
+    await show({ d: '2026-11-23' });
+    expect(
+      screen.getByLabelText(/23 November 2026, 13 Jumādā al-Ākhirah.*Ayyām al-Bīḍ/)
+    ).toBeTruthy();
+    expect(screen.getByText(/began at Maghrib.*No announcement entered/)).toBeTruthy();
+    await act(async () => chooseHijri(-1));
+    const moved = screen.getByLabelText(/23 November 2026, 12 Jumādā al-Ākhirah/);
+    expect(moved.props.accessibilityLabel).not.toMatch(/Ayyām al-Bīḍ/);
+    expect(
+      screen.getByText(/began at Maghrib.*Umm al-Qura with your own adjustment\.$/)
+    ).toBeTruthy();
+    await act(async () => chooseHijri(null));
   });
 });

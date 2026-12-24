@@ -1,3 +1,4 @@
+import { NIGHT_SPECIAL_DAYS } from '@bustandeen/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -13,10 +14,19 @@ import { Text } from '@/ui/Text';
 
 import { Star8 } from '../components/Star8';
 import { SPECIAL_DAY_NAMES, type SpecialDayId } from '../content/data';
-import { addDays, dayOf, daysBetween, nextDayOf } from '../data/source';
+import { addDays, daysBetween, inYearsShown, isSpecialOn, nextDayOf } from '../data/source';
+import { useCalendarDays } from '../hooks/useCalendar';
 import { useReviewLink } from '../hooks/useReviewLink';
 import { useToday } from '../hooks/useToday';
-import { bengaliDate, civil, civilLong, hijriDay, hijriMonthYear, inDays } from '../logic/text';
+import {
+  bengaliDate,
+  civil,
+  civilLong,
+  hijriDay,
+  hijriMonthYear,
+  inDays,
+  sourceLong,
+} from '../logic/text';
 import { useCalendarPrefs } from '../store';
 
 // A special day's page (task EV-04): its name and when it falls. What it means, what to do and the
@@ -34,6 +44,7 @@ export function SpecialDayScreen() {
   // A special day is an Islamic day: it begins and ends at Maghrib (CLAUDE.md rule 5).
   const today = useToday(link).islamic;
   const { layers } = useCalendarPrefs(link.country);
+  const dayOf = useCalendarDays();
 
   const header = (
     <View className="flex-row items-center gap-2">
@@ -59,9 +70,9 @@ export function SpecialDayScreen() {
 
   const special = SPECIAL_DAY_NAMES[id];
   // The day the page was opened for; a link with no day, or a wrong one, shows the next time it falls.
-  const asked = link.day ? dayOf(link.day) : null;
-  const day = asked?.islamic.some((e) => e.id === id) ? asked : nextDayOf(id, today);
-  const night = day?.islamic.some((e) => e.id === id && e.night);
+  const asked = link.day && inYearsShown(link.day, today) ? dayOf(link.day) : null;
+  const day = asked && isSpecialOn(asked, id) ? asked : nextDayOf(dayOf, id, today);
+  const night = NIGHT_SPECIAL_DAYS.has(id);
   const away = day ? daysBetween(today, day.ymd) : 0;
   const eve = day
     ? civil(addDays(day.ymd, -1), lang, { weekday: 'long', day: 'numeric', month: 'short' })
@@ -144,15 +155,13 @@ export function SpecialDayScreen() {
               </Text>
             ) : null}
             <Text variant="small" tone="muted">
-              {`${t('calendar.heroUq')} · ${t('app.events.sample')}`}
+              {sourceLong(day, t, lang)}
             </Text>
             <Text variant="small" tone="muted">
               {t('calendar.moonNote')}
             </Text>
           </>
-        ) : (
-          <Text tone="muted">{t('app.events.outside')}</Text>
-        )}
+        ) : null}
       </Card>
 
       <Card className="gap-1 p-4">

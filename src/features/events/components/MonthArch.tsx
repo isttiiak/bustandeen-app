@@ -140,8 +140,8 @@ export interface MonthArchProps {
   civilDate: string;
   /** Null when the Bengali calendar is off. */
   bengali: string | null;
+  /** Where the Hijri date comes from; null when that calendar is off. */
   source: string | null;
-  sample: string;
 }
 
 /** The tab's hero: today in every calendar, and where today sits in the Hijri month. */
@@ -154,7 +154,6 @@ export function MonthArch(p: MonthArchProps) {
         p.civilDate,
         ...(p.bengali ? [p.bengali] : []),
         ...(p.source ? [p.source] : []),
-        p.sample,
       ].join(', ')}
     >
       <ArchHero testID="month-arch">
@@ -204,11 +203,19 @@ export function MonthArch(p: MonthArchProps) {
                   {p.bengali}
                 </Text>
               ) : null}
-              <View className="mt-2 rounded-full border border-hero-ink/25 px-3 py-1">
-                <Text variant="caption" tone="hero" weight="semibold" tight className="text-center">
-                  {p.source ? `${p.source} · ${p.sample}` : p.sample}
-                </Text>
-              </View>
+              {p.source ? (
+                <View className="mt-2 rounded-full border border-hero-ink/25 px-3 py-1">
+                  <Text
+                    variant="caption"
+                    tone="hero"
+                    weight="semibold"
+                    tight
+                    className="text-center"
+                  >
+                    {p.source}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           </View>
         )}

@@ -13,6 +13,7 @@ import {
   civilLong,
   hijriDay,
   hijriMonthYear,
+  sourceLong,
   type CalendarKind,
 } from '../logic/text';
 import { digits } from '@/lib/format';
@@ -63,7 +64,7 @@ export function SelectedDay({
         ))}
         {layers.includes('hijri') ? (
           <Text variant="small" tone="muted" className="pt-2">
-            {`${t('calendar.maghribNote', { date: hijriDay(day.hijri, lang), eve })} ${t('calendar.srcNone')} (${t('app.events.sample')})`}
+            {`${t('calendar.maghribNote', { date: hijriDay(day.hijri, lang), eve })} ${sourceLong(day, t, lang)}`}
           </Text>
         ) : null}
         {events.some((e) => e.type === 'holiday') ? (

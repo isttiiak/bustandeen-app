@@ -48,7 +48,7 @@ const same = (a: unknown, b: unknown): boolean =>
     : a === b;
 const MAX_LISTED = 20;
 
-function collector(part: GoldenPart['part']) {
+export function collector(part: GoldenPart['part']) {
   const diffs: string[] = [];
   let n = 0;
   let checked = 0;
