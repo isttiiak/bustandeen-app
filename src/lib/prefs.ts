@@ -1,7 +1,7 @@
 import { kv } from './kv';
 
 // Where the user's preferences live on the device (encrypted MMKV). Keys keep their web names so
-// preference sync (P2-14) can use the same ones. `night` and `sand` are app-only theme modes that the
+// preference sync (P2-14, src/sync/prefsSync.ts) can use the same ones. `night` and `sand` are app-only theme modes that the
 // website does not know, so they go under their own key and never into the web's `bustandeen_theme_mode`
 // (decision O22).
 export const PREF_KEYS = {
@@ -17,7 +17,7 @@ export const PREF_KEYS = {
   tasbihTarget: 'bustandeen_tasbih_target',
   /** App-only: the zikr the counter last showed (the web keeps it in its zikr store, not synced). */
   zikrSelected: 'bustandeen_app_zikr_selected',
-  /** Web key (device only on the web too): built-in zikr the user removed, a JSON array of names. */
+  /** Web key: built-in zikr the user removed, a JSON array of names. */
   zikrHidden: 'bustandeen_zikr_hidden',
   /** App-only until zikr sync: library zikr the user added (server zikr types on the web). */
   zikrAdded: 'bustandeen_app_zikr_added',
@@ -44,7 +44,7 @@ export const PREF_KEYS = {
   /** App-only, this phone: the accounts that closed the one-time "counting can be turned off" note on the
    *  Salat tab, JSON list of uids (P4-08). */
   kazaNoteSeen: 'bustandeen_app_kaza_note_seen',
-  /** Web keys (synced on the website, this phone until prefs sync): which after-salat tasbih the person prays,
+  /** Web keys: which after-salat tasbih the person prays,
    *  'takbir34' (default) or 'tahlil', and whether a tick adds the counts to the zikr counter ('1'/'0'). Not
    *  `tasbihMode`, the counter's own countdown toggle. */
   tasbihBreakdown: 'bustandeen_tasbih_breakdown',
@@ -61,7 +61,8 @@ export const PREF_KEYS = {
   /** Web key, this phone only (not synced on the website either): the saved prayer place, JSON
    *  `{ latitude, longitude, name }`, read by core's readSavedPlace. Never logged or sent (rule 6). */
   location: 'bustandeen_location',
-  /** Web key (synced on the website): where place names come from, 'device' (default) or 'osm' (D32). */
+  /** Web key: where place names come from, 'device' (default) or 'osm' (D32). Synced on the website, never here:
+   *  agreeing there does not switch it on in the app (D45). */
   placeLookup: 'bustandeen_place_lookup',
   /** Web keys (T4.1), this phone: the person's own Hijri offset -2 to +2 and whether they chose it ('1') or
    *  follow Automatic ('0'); copied from the server at sign-in, as on the website. */
@@ -71,6 +72,15 @@ export const PREF_KEYS = {
   hijriCountry: 'bustandeen_hijri_country',
   /** Web key: the active moon-sighting records, JSON, from the public `/calendar/moon-sighting`. */
   moonSighting: 'bustandeen_moon_sighting',
+  /** Web keys, read by core. */
+  asrMadhab: 'bustandeen_asr_madhab',
+  calcMethod: 'bustandeen_calc_method',
+  /** Web key, set on the website only: '1' hides her days on a shared phone. Leaves with the account. */
+  discreetMode: 'bustandeen_discreet_mode',
+  /** Settings sync, this phone (web names): when each synced setting was last changed, JSON `{ key: ms }`, and the
+   *  account they belong to. */
+  prefsTs: 'bustandeen_prefs_ts',
+  prefsUid: 'bustandeen_prefs_uid',
   /** App-only, this phone, never synced (doc 07 1.1): the suhoor reminder's minutes before the end ('0' or absent:
    *  off), and '1' for the iftar reminder. */
   notifSuhoor: 'device_notif_suhoor',
@@ -84,6 +94,33 @@ export interface PrefStore {
   remove: (key: string) => void;
 }
 
+/** Who changed a preference: the person, or the app itself (a value from the server, a default). */
+export type PrefSource = 'person' | 'app';
+type PrefListener = (key: string, by: PrefSource) => void;
+const listeners = new Set<PrefListener>();
+let source: PrefSource = 'person';
+
+/** Called after a saved preference really changed. Returns the unsubscribe. */
+export function subscribePrefs(listener: PrefListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** What `fn` saves is not the person's choice, so settings sync does not send it as one. */
+export function asApp<T>(fn: () => T): T {
+  const before = source;
+  source = 'app';
+  try {
+    return fn();
+  } finally {
+    source = before;
+  }
+}
+
+const tell = (key: string) => listeners.forEach((l) => l(key, source));
+
 /** The real store. Reads never throw: a storage problem must not stop the app from starting. */
 export const prefStore: PrefStore = {
   getString: (key) => {
@@ -94,18 +131,22 @@ export const prefStore: PrefStore = {
     }
   },
   setString: (key, value) => {
+    if (prefStore.getString(key) === value) return;
     try {
       kv.setString(key, value);
     } catch {
       // Saving a preference is best effort: the choice still applies for this run.
+      return;
     }
+    tell(key);
   },
   remove: (key) => {
     try {
       kv.remove(key);
     } catch {
-      // see above
+      return; // see above
     }
+    tell(key);
   },
 };
 
@@ -120,6 +161,8 @@ export function forgetAccountPrefs(uid: string, store: PrefStore = prefStore): v
       store.remove(key);
     }
   }
+  // Whether she hides her days says something about her; the next sign-in brings it back.
+  asApp(() => store.remove(PREF_KEYS.discreetMode));
   const profile = store.getString(PREF_KEYS.profile);
   try {
     if (profile && (JSON.parse(profile) as { uid?: unknown }).uid === uid)

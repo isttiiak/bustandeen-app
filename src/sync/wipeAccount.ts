@@ -2,6 +2,7 @@ import { openSqlRunner } from '@/db/runner';
 import { forgetAccountPrefs, PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 
 import type { SqlRunner } from './outbox/repo';
+import { DELETED_ACCOUNT } from './prefsSync';
 
 // After an account is deleted nothing of it stays on this phone (doc 04 section 12), also what a sign-out keeps:
 // writes not sent yet and its zikr counts. A guest's rows, other accounts' rows and this phone's settings stay.
@@ -24,6 +25,11 @@ export function wipeAccountPrefs(uid: string, store: PrefStore = prefStore): voi
   }
   // Which of today's prayers added zikr: only a signed-in person's ticks write it.
   store.remove(PREF_KEYS.salatDhikrCredited);
+  // The settings stay on the phone, but no longer as this account's, and never as the next one's.
+  if (store.getString(PREF_KEYS.prefsUid) === uid) {
+    store.remove(PREF_KEYS.prefsTs);
+    store.setString(PREF_KEYS.prefsUid, DELETED_ACCOUNT);
+  }
 }
 
 export async function wipeAccount(uid: string): Promise<void> {

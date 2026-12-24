@@ -1,3 +1,4 @@
+import { queueSettingsNow } from '@/features/settings/prefsSync';
 import { batchCounts } from '@/features/zikr/data/sync';
 import { syncZikrNow, zikrOnPhone } from '@/features/zikr/sync';
 import { appOutbox, subscribeAppOutbox } from '@/sync/appOutbox';
@@ -8,6 +9,7 @@ import { authStore } from './store';
 // The sign-out dialog on the app's own outbox and zikr counts.
 
 async function summarise(uid: string): Promise<Unsynced> {
+  await queueSettingsNow();
   const outbox = await appOutbox();
   const { unstaged, refused } = await zikrOnPhone(uid);
   let zikrCounts = unstaged;

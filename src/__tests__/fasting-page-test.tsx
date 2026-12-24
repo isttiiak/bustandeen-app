@@ -147,6 +147,7 @@ function respond(
     return structuredClone({ ...server.summary, recentLogs: [...server.logs.values()] });
   if (path === '/fasting/history') return { logs: [...server.logs.values()] };
   if (path === '/cycle/summary') return server.cycle;
+  if (path === '/user/prefs') return { ok: true, prefs: {} };
   return {};
 }
 

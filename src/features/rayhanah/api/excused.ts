@@ -1,4 +1,6 @@
+import { fetchPrefs } from '@/features/settings/api/prefs';
 import { api } from '@/lib/api';
+import { PREF_KEYS } from '@/lib/prefs';
 
 import type { PrayerId } from '@/features/salat/types';
 import { PRAYER_IDS } from '@/features/salat/types';
@@ -63,17 +65,11 @@ export function readExcuse(res: unknown): Omit<RayhanahExcuse, 'discreet'> {
   };
 }
 
-const DISCREET_KEY = 'bustandeen_discreet_mode';
-
-/** The one choice read from the synced preferences until the app syncs them all (P2-14). When it cannot be read, she
- *  may have chosen it, so it counts as on. */
+/** From the synced settings, read again with her days. When it cannot be read, she may have chosen it, so it counts
+ *  as on. */
 async function fetchDiscreet(uid: string): Promise<boolean> {
   try {
-    const res = await api.request<{ prefs?: Record<string, { v?: unknown } | undefined> }>(
-      '/user/prefs',
-      { asUid: uid }
-    );
-    return res.prefs?.[DISCREET_KEY]?.v === '1';
+    return (await fetchPrefs(uid))[PREF_KEYS.discreetMode]?.v === '1';
   } catch {
     return true;
   }

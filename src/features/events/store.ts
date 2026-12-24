@@ -47,7 +47,7 @@ export function createCalendarStore(store: PrefStore) {
       }
       set({ ...raw, ...written });
     },
-    /** Reads the phone again (tests; later, preference sync). */
+    /** Reads the phone again (settings sync, tests). */
     reload: () => set(load()),
   };
 }

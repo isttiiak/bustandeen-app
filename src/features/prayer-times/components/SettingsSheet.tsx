@@ -14,7 +14,7 @@ import {
   type AsrMadhab,
   type CalculationMethodId,
 } from '@bustandeen/core';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWindowDimensions, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
@@ -22,6 +22,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { PlacePicker } from '@/features/place/components/PlacePicker';
 import { useSavedPlace } from '@/features/place/store';
 import { useLang } from '@/features/settings/langStore';
+import { subscribePrefs } from '@/lib/prefs';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Option } from '@/ui/Inputs';
@@ -42,19 +43,15 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
   const toast = useToast();
   const { height } = useWindowDimensions();
   const place = useSavedPlace();
-  const [method, setMethod] = useState<CalculationMethodId>(() => getCalcMethod());
-  const [madhab, setMadhab] = useState<AsrMadhab>(() => getAsrMadhab());
+  // Read from the phone, so the "usual times" card and settings sync show here too.
+  const method = useSyncExternalStore(subscribePrefs, getCalcMethod);
+  const madhab = useSyncExternalStore(subscribePrefs, getAsrMadhab);
   const [changingPlace, setChangingPlace] = useState(false);
 
-  // Read the saved choices again each time the sheet opens: the "usual times" card may have changed them.
   const [wasVisible, setWasVisible] = useState(visible);
   if (visible !== wasVisible) {
     setWasVisible(visible);
-    if (visible) {
-      setMethod(getCalcMethod());
-      setMadhab(getAsrMadhab());
-      setChangingPlace(false);
-    }
+    if (visible) setChangingPlace(false);
   }
 
   // What most mosques in the place's country use, marked in both lists (the same country the defaults come from).
@@ -81,13 +78,11 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
   };
   const chooseMethod = (m: CalculationMethodId) => {
     if (m === method) return;
-    setMethod(m);
     setCalcMethod(m);
     updated();
   };
   const chooseMadhab = (m: AsrMadhab) => {
     if (m === madhab) return;
-    setMadhab(m);
     setAsrMadhab(m);
     updated();
   };

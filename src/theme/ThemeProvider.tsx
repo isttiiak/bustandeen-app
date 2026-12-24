@@ -9,8 +9,8 @@ import { loadThemeMode, resolveTheme, saveThemeMode, type ThemeMode } from './re
 import { color, isLightTheme, tokenVars, type ColorName, type ThemeName } from './tokens';
 
 // The chosen mode lives in a tiny store, read from the encrypted preferences on start (synchronously, so
-// there is no flash of the wrong theme) and saved on every change. New users get Night (O24). P2-14
-// syncs it with the web under `bustandeen_theme_mode`; the app-only modes stay on the device.
+// there is no flash of the wrong theme) and saved on every change. New users get Night (O24). It is
+// synced with the web under `bustandeen_theme_mode`; the app-only modes stay on the device.
 const KEYS = { web: PREF_KEYS.themeMode, app: PREF_KEYS.appThemeMode };
 let mode: ThemeMode = loadThemeMode(prefStore, KEYS);
 const listeners = new Set<() => void>();
@@ -19,6 +19,14 @@ export function setThemeMode(next: ThemeMode): void {
   if (next === mode) return;
   mode = next;
   saveThemeMode(prefStore, KEYS, next);
+  listeners.forEach((l) => l());
+}
+
+/** The saved mode, after settings sync changed it. Night and Sand are this phone's and stay (D45). */
+export function showSavedTheme(): void {
+  const next = loadThemeMode(prefStore, KEYS);
+  if (next === mode) return;
+  mode = next;
   listeners.forEach((l) => l());
 }
 
