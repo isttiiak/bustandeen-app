@@ -37,7 +37,7 @@ import { useTranslation } from 'react-i18next';
 import { formatTime } from '@bustandeen/core';
 import { useAuth } from '@/features/auth/store';
 import { useSavedPlace } from '@/features/place/store';
-import { useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import { useDiscreet, useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useSalatDayLog, useSalatWrites } from '@/features/salat/hooks/useSalatWrites';
 import { prayerDateTimes, salatToday } from '@/features/salat/logic/salatDay';
 import { dayClock, planStatus } from '@/features/salat/logic/tracker';
@@ -76,8 +76,15 @@ function HomeBody() {
   const salatDate = salatToday(now);
   const { data: log } = useSalatDayLog(salatDate, writes);
   const excuse = useRayhanahExcuse(salatDate);
-  const isDone = (id: string) => {
-    const st = log?.prayers[id as TimelinePrayer]?.status;
+  const discreet = useDiscreet();
+  // The prayer date's times from core, so Isha after midnight is still open.
+  const times = useMemo(() => prayerDateTimes(now), [now]);
+  /** Discreet mode draws her excused prayers as done from their time on. Nothing is saved. */
+  const drawnDone = (id: TimelinePrayer) =>
+    discreet && excuse.prayers.includes(id) && !!times && times[id] <= now;
+  const isDone = (id: TimelinePrayer) => {
+    if (drawnDone(id)) return true;
+    const st = log?.prayers[id]?.status;
     return st === 'completed' || st === 'kaza';
   };
   const done = Object.fromEntries(TIMELINE_PRAYERS.map((id) => [id, isDone(id)])) as Record<
@@ -130,16 +137,15 @@ function HomeBody() {
   // The arch shows the day's marks; logging is in the timeline and on the Salat tab.
   const openSalat = () => router.navigate('/salat');
 
-  // The timeline (web `TodayTimeline`): the prayer date's times from core, so Isha after midnight is still open.
-  const times = useMemo(() => prayerDateTimes(now), [now]);
+  // The timeline (web `TodayTimeline`).
   const timeline: TimelineItem[] = useMemo(() => {
     if (!times) return [];
     const statuses = Object.fromEntries(
-      TIMELINE_PRAYERS.map((id) => [id, log?.prayers[id]?.status])
+      TIMELINE_PRAYERS.map((id) => [id, drawnDone(id) ? 'completed' : log?.prayers[id]?.status])
     ) as Record<TimelinePrayer, string | undefined>;
     return buildTimeline(times, now, statuses).map((row) => {
       // On the day her period starts or ends, only some of the five.
-      const excused = excuse.wholeDay || excuse.prayers.includes(row.id);
+      const excused = excuse.prayers.includes(row.id);
       const rules = { status: row.status, times, now, excused, travelling: false };
       return {
         id: row.id,
@@ -147,7 +153,7 @@ function HomeBody() {
         time: clock(row.time),
         status: row.status,
         current: row.current,
-        excused,
+        excused: excused && !discreet,
         canMark: row.current && canMarkFromHome(rules),
         canKaza: canKazaFromHome({ ...rules, prayer: row.id }),
         waiting: ops.some(
@@ -156,7 +162,7 @@ function HomeBody() {
       };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- names and clock follow lang, which `num` covers
-  }, [times, now, log, excuse, ops, salatDate, lang]);
+  }, [times, now, log, excuse, discreet, ops, salatDate, lang]);
 
   /** Mark Done or Kaza from Home: the same plan and write as the Salat tab, on the prayer date. */
   const markFromHome = (id: TimelinePrayer, status: 'completed' | 'kaza') => {

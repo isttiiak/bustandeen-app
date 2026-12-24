@@ -626,6 +626,7 @@
   },
   "specialDays": {
     "notFound": "Special day not found.",
+    "trackFast": "Track this fast",
     "referencesLabel": "References"
   },
   "place": {

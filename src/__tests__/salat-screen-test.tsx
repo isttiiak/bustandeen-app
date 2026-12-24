@@ -1,0 +1,250 @@
+import { loadZoneLookup } from '@bustandeen/core';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, render, screen } from '@testing-library/react-native';
+
+import { applyServerProfile } from '@/features/auth/profile';
+import { clearPlace, savePlace } from '@/features/place/store';
+import { shownCount } from '@/features/rayhanah/logic/discreet';
+import { SalatScreen } from '@/features/salat/screens/SalatScreen';
+import { resetSalatWritesForTests } from '@/features/salat/store';
+import { setLang } from '@/features/settings/langStore';
+import { queryClient, setCacheOwner } from '@/lib/query';
+import { resetAppOutboxForTests } from '@/sync/appOutbox';
+import { ToastProvider } from '@/ui/Overlays';
+
+// Her days on the Salat tab, drawn as they are or, on a shared phone (discreet mode), as ordinary ones. Rendered whole,
+// against a small stand-in for the server.
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
+}));
+let mockIds = 0;
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => `00000000-0000-4000-8000-${String(++mockIds).padStart(12, '0')}`,
+}));
+// One database for a whole test, so an app kill (the stores forgotten) keeps what was written.
+let mockRunner: unknown = null;
+jest.mock('@/db/runner', () => ({
+  openSqlRunner: async () => {
+    const helpers = jest.requireActual('../../jest/sqlite');
+    mockRunner ??= helpers.runner(await helpers.openMigrated());
+    return mockRunner;
+  },
+}));
+const mockAuth: { status: string; verified: boolean; user: { uid: string } | null } = {
+  status: 'signed_in',
+  verified: true,
+  user: { uid: 'u1' },
+};
+jest.mock('@/features/auth/store', () => ({
+  useAuth: () => mockAuth,
+  authStore: () => ({ get: () => mockAuth, subscribe: () => () => true }),
+}));
+let mockParams: { date?: string } = {};
+const mockPush = jest.fn();
+const mockRouter = {
+  push: mockPush,
+  back: jest.fn(),
+  replace: jest.fn(),
+  canGoBack: () => true,
+};
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => mockParams,
+  useFocusEffect: (run: () => void) => jest.requireActual('react').useEffect(run, [run]),
+}));
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api/errors'),
+  api: { request: jest.fn() },
+}));
+const { api } = jest.requireMock('@/lib/api') as { api: { request: jest.Mock } };
+
+const DHAKA = { latitude: 23.8103, longitude: 90.4125, name: 'Dhaka, Bangladesh' };
+/** An instant on `day` at Dhaka's clock. */
+const dhaka = (day: string, h: number, m = 0) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + ((h - 6) * 60 + m) * 60_000);
+
+type Sent = { method: string; path: string; body: Record<string, unknown> };
+let server: {
+  prayers: Record<string, { status: string }>;
+  week: { date: string; completed: number; total: number }[];
+  cycle: unknown;
+  discreet: boolean;
+  sent: Sent[];
+};
+function respond(
+  path: string,
+  opts: { method?: string; body?: Record<string, unknown>; query?: Record<string, string> } = {}
+) {
+  if ((opts.method ?? 'GET') !== 'GET') {
+    server.sent.push({ method: opts.method!, path, body: opts.body ?? {} });
+    return { ok: true };
+  }
+  if (path === '/salat')
+    return { log: { date: opts.query?.date, prayers: server.prayers, nafl: { completed: false } } };
+  if (path.startsWith('/salat/analytics'))
+    return { last7Days: server.week, calendarData: server.week, perPrayer: {} };
+  if (path === '/cycle/summary') return server.cycle;
+  if (path === '/user/prefs')
+    return { prefs: { bustandeen_discreet_mode: { v: server.discreet ? '1' : '0', t: 1 } } };
+  return {};
+}
+
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+async function open() {
+  await render(
+    <QueryClientProvider client={queryClient()}>
+      <ToastProvider>
+        <SalatScreen />
+      </ToastProvider>
+    </QueryClientProvider>
+  );
+  await settle();
+}
+function forget() {
+  queryClient().clear();
+  resetSalatWritesForTests();
+  resetAppOutboxForTests();
+}
+const at = (day: string, h = 13, m = 0) => jest.setSystemTime(dhaka(day, h, m));
+const has = (id: string) => screen.queryByTestId(id) !== null;
+
+beforeAll(() => {
+  jest.useFakeTimers({
+    doNotFake: [
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'setImmediate',
+      'clearImmediate',
+      'nextTick',
+      'queueMicrotask',
+      'performance',
+      'hrtime',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+    ],
+  });
+});
+afterAll(() => {
+  jest.useRealTimers();
+  clearPlace();
+  setCacheOwner(null);
+});
+beforeEach(async () => {
+  Object.assign(mockAuth, { status: 'signed_in', verified: true, user: { uid: 'u1' } });
+  server = { prayers: {}, week: [], cycle: {}, discreet: false, sent: [] };
+  applyServerProfile('u1', { gender: 'female' } as never);
+  mockRunner = null;
+  mockPush.mockClear();
+  api.request.mockReset();
+  api.request.mockImplementation(async (path: string, opts) => respond(path, opts));
+  setLang('en');
+  savePlace(DHAKA);
+  await loadZoneLookup();
+  setCacheOwner('u1');
+  mockParams = {};
+  at('2026-12-24'); // a Thursday, Dhuhr is on
+});
+afterEach(forget);
+
+const FIVE = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+const all = (...dates: string[]) => dates.map((date) => ({ date, excused: FIVE }));
+const day = (date: string, completed: number) => ({ date, completed, total: 5 });
+const said = (id: string) => screen.getByTestId(id).props.accessibilityLabel as string | undefined;
+const hint = (id: string) => screen.getByTestId(id).props.accessibilityHint as string;
+
+/** A running episode from the 22nd, and one that ended on the 19th. */
+const herDays = () => {
+  server.cycle = {
+    active: { startDate: '2026-12-22' },
+    logs: [{ startDate: '2026-12-22' }, { startDate: '2026-12-18', endDate: '2026-12-19' }],
+    partialDays: [],
+    excusedDays: all('2026-12-18', '2026-12-19', '2026-12-22', '2026-12-23', '2026-12-24'),
+  };
+  server.week = [
+    day('2026-12-18', 0),
+    day('2026-12-19', 0),
+    day('2026-12-20', 5),
+    day('2026-12-21', 4),
+    day('2026-12-22', 0),
+    day('2026-12-23', 0),
+    day('2026-12-24', 0),
+  ];
+};
+
+describe('her days', () => {
+  it('today: the calm card, and the days in the strip read Excused', async () => {
+    herDays();
+    await open();
+    expect(has('excused-day')).toBe(true);
+    for (const d of ['18', '19', '23']) expect(hint(`week-day-2026-12-${d}`)).toBe('Excused');
+    expect(hint('week-day-2026-12-21')).toBe('4 of 5 prayed');
+  });
+  it('a day of a finished episode is excused, never missed', async () => {
+    herDays();
+    mockParams = { date: '2026-12-19' };
+    await open();
+    expect(has('excused-day')).toBe(false);
+    expect(screen.getAllByLabelText(/Nothing to log/)).toHaveLength(5);
+    expect(screen.queryByRole('button', { name: /Fajr.*Miss/ })).toBeNull();
+  });
+});
+
+describe('discreet mode (a shared phone)', () => {
+  beforeEach(() => {
+    herDays();
+    server.discreet = true;
+  });
+  const silent = () => {
+    expect(screen.queryByText(/excused|rayhanah/i)).toBeNull();
+    expect(screen.queryByLabelText(/excused|nothing to log/i)).toBeNull();
+    expect(has('excused-day')).toBe(false);
+  };
+  it('today: the prayers that have begun look done, the others not yet, and nothing is written', async () => {
+    await open();
+    silent();
+    expect(said('prayer-fajr')).toBe('Fajr, Done');
+    expect(said('prayer-dhuhr')).toBe('Dhuhr, Done');
+    expect(screen.getAllByText('Not yet')).toHaveLength(3);
+    expect(server.sent).toEqual([]);
+  });
+  it('the strip counts them: two begun today, five on a past day', async () => {
+    await open();
+    expect(hint('week-day-2026-12-24')).toBe('2 of 5 prayed');
+    for (const d of ['18', '19', '22', '23'])
+      expect(hint(`week-day-2026-12-${d}`)).toBe('5 of 5 prayed');
+    expect(hint('week-day-2026-12-21')).toBe('4 of 5 prayed');
+  });
+  it('a past day: five done', async () => {
+    mockParams = { date: '2026-12-23' };
+    await open();
+    silent();
+    for (const id of FIVE) expect(said(`prayer-${id}`)).toMatch(/, Done$/);
+  });
+  it('a day with only some excused leaves the others hers to mark', async () => {
+    server.cycle = {
+      active: { startDate: '2026-12-24' },
+      logs: [{ startDate: '2026-12-24' }],
+      partialDays: [{ date: '2026-12-24', excused: ['dhuhr', 'asr', 'maghrib', 'isha'] }],
+      excusedDays: [{ date: '2026-12-24', excused: ['dhuhr', 'asr', 'maghrib', 'isha'] }],
+    };
+    await open();
+    silent();
+    expect(said('prayer-dhuhr')).toBe('Dhuhr, Done');
+    expect(said('prayer-fajr')).toBeUndefined();
+  });
+});
+
+it('a partly excused today leaves out the excused prayers whose time has not come', () => {
+  const her = { whole: new Set<string>(), today: '2026-12-24', begun: 2, waiting: 3 };
+  expect(shownCount('2026-12-24', 5, her)).toBe(2);
+  expect(shownCount('2026-12-23', 5, her)).toBe(5);
+});

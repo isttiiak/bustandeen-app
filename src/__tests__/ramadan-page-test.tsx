@@ -511,6 +511,30 @@ describe('Rayhanah days', () => {
   });
 });
 
+describe("tahajjud keeps the Salat tab's night", () => {
+  const nightSent = () => server.sent.filter((s) => 'night' in s.body).map((s) => s.body);
+  it.each([
+    ['by day: last night', 13, '2027-02-20', false],
+    ['between Maghrib and Isha: still last night, and it says so', 18.25, '2027-02-20', false],
+    ['after Isha: tonight, with its moment', 21, '2027-02-21', true],
+  ])('%s', async (_name, h, night, tonight) => {
+    at('2027-02-20', Math.floor(h), (h % 1) * 60);
+    await open();
+    expect(screen.queryByText(/^Night of Saturday/) !== null).toBe(h === 18.25);
+    await press('ramadan-tahajjud');
+    await sync();
+    expect(nightSent()).toEqual([expect.objectContaining({ night, done: true })]);
+    expect('at' in nightSent()[0]!).toBe(tonight);
+  });
+  it('tarawih between Maghrib and Isha is still for the night that has begun', async () => {
+    at('2027-02-20', 18, 15);
+    await open();
+    await press('ramadan-tarawih');
+    await sync();
+    expect(nightSent()).toEqual([{ night: '2027-02-21', tarawih: true }]);
+  });
+});
+
 describe('worship and guests', () => {
   it('shows real numbers and marks a prayer', async () => {
     server.prayers = { fajr: { status: 'completed' } };

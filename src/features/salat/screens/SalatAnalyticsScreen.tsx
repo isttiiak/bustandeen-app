@@ -6,6 +6,7 @@ import { AppState, View } from 'react-native';
 import { useAccountGender } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
 import { civil } from '@/features/events/logic/text';
+import { useExcusedDates, useShownDone } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useLang } from '@/features/settings/langStore';
 import { IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -80,6 +81,8 @@ export function SalatAnalyticsScreen() {
   const { data: insights } = useDebtInsights();
   const { data: bounce } = useBounceBack(now);
   const journey = useJourney(now);
+  const excusedDates = useExcusedDates();
+  const shownDone = useShownDone(now);
   const resets = useStatsResets();
   const since = resets.data?.salat?.date ?? null;
   const dayLabels = DAY_KEYS.map((k) => t(`salatAnalytics.${k}`));
@@ -195,7 +198,12 @@ export function SalatAnalyticsScreen() {
                     <MosqueTrendChart rows={data.weeklyMosqueTrend} lang={lang} onInfo={setInfo} />
                   ) : null}
                   <PrayerHeatmap
-                    days={data.calendarData}
+                    // An excused day is drawn as a full one, as on the website: a blank week would say it (rule 7).
+                    days={data.calendarData.map((d) => ({
+                      ...d,
+                      completed: shownDone(d.date, d.completed),
+                      logged: d.logged || excusedDates.whole.has(d.date),
+                    }))}
                     today={today}
                     dayLabels={dayLabels}
                     lang={lang}

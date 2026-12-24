@@ -55,10 +55,16 @@ export function isRealDate(ymd: string): boolean {
 export const canOpenDay = (date: string, today: string, start: string | null): boolean =>
   date <= today && (start ? date >= start : true);
 
-/** Days before the earliest open one with a prayer not prayed, newest first (web `MissedDayChips`). */
-export function missedDays(counts: Map<string, number>, openDay: string): string[] {
+/** Days before the earliest open one with a prayer not prayed, newest first (web `MissedDayChips`). Excused days are
+ *  not owed; while they are not known yet no day is offered. */
+export function missedDays(
+  counts: Map<string, number>,
+  openDay: string,
+  excused: { whole: ReadonlySet<string>; known: boolean }
+): string[] {
+  if (!excused.known) return [];
   return [...counts.entries()]
-    .filter(([d, c]) => d < openDay && c < 5)
+    .filter(([d, c]) => d < openDay && c < 5 && !excused.whole.has(d))
     .map(([d]) => d)
     .sort((a, b) => b.localeCompare(a));
 }

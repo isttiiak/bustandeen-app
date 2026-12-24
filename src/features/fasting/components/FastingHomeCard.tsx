@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { civil } from '@/features/events/logic/text';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useLang } from '@/features/settings/langStore';
+import { addDays } from '@/lib/days';
 import { digits } from '@/lib/format';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -19,12 +20,17 @@ import { useFastingNotices } from '../hooks/useFastingNotices';
 import { useFastingSummary } from '../hooks/useFastingReads';
 import { useFastingWrites } from '../hooks/useFastingWrites';
 import type { TodayFast } from '../hooks/useTodayFast';
+import { cautionsToConfirm } from '../logic/dayRules';
 import { qadaNoticeDays, qadaRemaining } from '../logic/page';
 import { quickFastPlan } from '../logic/quick';
 import { fastingWrites } from '../store';
 import type { FastingLog } from '../types';
 import { haramTitle, WillSync } from './parts';
 import { QadaNotice } from './QadaNotice';
+
+/** Today's fast, when today is the day before `day`. */
+const dayBefore = (day: string, today: string, log: FastingLog | undefined) =>
+  addDays(today, 1) === day ? log?.status : undefined;
 
 /** Home's fasting card (web `FastingQuickCard` with the Ramadan pill of `HomeGoals`), and the make-up notice above it
  *  in the last 30 days before Ramadan (approved for Home in the app; the website shows it on the Fasting page). */
@@ -43,6 +49,12 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   const soon = qadaNoticeDays(month, qadaLeft);
   const next = useNextSunnahFast(today);
   const nextTimes = useFastTimes(next?.day ?? today);
+  // The Fasting page's own rule: the day needs the note unless it is joined to today's fast or has its own virtue.
+  const fridayAlone =
+    !!next &&
+    cautionsToConfirm(next.rule, 'voluntary', dayBefore(next.day, today, log), undefined).includes(
+      'friday_alone'
+    );
   useFastingNotices();
   const { ops } = useFastingWrites();
   const waiting = signedIn && ops.some((o) => o.kind !== 'tarawih' && o.body.date === today);
@@ -214,6 +226,11 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
                   ]
                 : []),
             ].join(' · ')}
+          </Text>
+        ) : null}
+        {fridayAlone && (!excused || discreet) ? (
+          <Text variant="caption" tone="muted" testID="home-friday-note">
+            {t('fastingRules.dislikedDetail.friday_alone')}
           </Text>
         ) : null}
       </Card>

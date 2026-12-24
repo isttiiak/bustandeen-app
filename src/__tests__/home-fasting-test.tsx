@@ -420,6 +420,25 @@ describe('the next sunnah fast, with its own times', () => {
     expect(text('home-next-fast')).toMatch(said);
     expect(text('home-next-fast')).toMatch(/\d\d?:\d\d AM.*\d\d?:\d\d PM$/);
   });
+  // 2027-05-07 is a Friday and 1 Dhul Ḥijjah; 2027-05-14 is a Friday before ʿArafah.
+  it('a Friday that would be fasted alone comes with the note', async () => {
+    at('2027-05-06');
+    await open();
+    expect(text('home-next-fast')).toMatch(/^Next sunnah fast: Friday/);
+    expect(text('home-friday-note')).toMatch(/^Do not fast Friday by itself/);
+    await press('home-fasting-yes'); // Thursday fasted too: joined
+    expect(has('home-friday-note')).toBe(false);
+  });
+  it('no note for a Friday with its own virtue, nor for another day', async () => {
+    at('2027-06-17'); // Friday the 18th is a white day
+    await open();
+    expect(text('home-next-fast')).toMatch(/^Next sunnah fast: Friday/);
+    expect(has('home-friday-note')).toBe(false);
+    await kill();
+    at('2026-12-20');
+    await open();
+    expect(has('home-friday-note')).toBe(false);
+  });
   it('follows a change of the prayer time settings while Home is open', async () => {
     await open();
     const before = text('home-next-fast');

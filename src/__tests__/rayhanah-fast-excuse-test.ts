@@ -28,7 +28,7 @@ describe('readExcuse keeps her episodes as day spans only', () => {
     const r = readExcuse(summary());
     expect(r.intervals).toEqual([{ start: '2027-02-10', end: '2027-02-15' }]);
     expect(r.active).toBe(false);
-    expect(JSON.stringify(r)).not.toMatch(/hayd|startMark|"_id"|excusedDays/);
+    expect(JSON.stringify(r)).not.toMatch(/hayd|startMark|"_id"|note|flow/);
   });
 
   it('a running episode has no end; malformed rows are dropped', () => {

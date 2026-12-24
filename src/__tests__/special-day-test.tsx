@@ -18,9 +18,15 @@ let mockParams: Record<string, string> = {};
 let mockCanGoBack = true;
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ back: mockBack, replace: mockReplace, canGoBack: () => mockCanGoBack }),
+  useRouter: () => ({
+    back: mockBack,
+    replace: mockReplace,
+    push: mockPush,
+    canGoBack: () => mockCanGoBack,
+  }),
 }));
 
 const show = async (params: Record<string, string>) => {
@@ -48,6 +54,21 @@ describe('special-day page', () => {
       screen.queryByText(/expiat|forgiv|Bukh|Muslim \d|Ṣaḥīḥ|Significance|What to do/)
     ).toBeNull();
     expect(screen.getByText(/References appear here after/)).toBeTruthy();
+  });
+
+  it('a day of fasting opens the Fasting page, and no other day does', async () => {
+    const offered: string[] = [];
+    for (const id of IDS) {
+      await show({ id });
+      if (screen.queryByTestId('track-fast')) offered.push(id);
+      await screen.unmount();
+    }
+    expect(offered.sort()).toEqual(
+      ['arafah', 'ashura', 'ayyam_al_bid', 'dhul_hijjah_first10', 'fast_mon_thu'].sort()
+    );
+    await show({ id: 'arafah' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Track this fast' }));
+    expect(mockPush).toHaveBeenCalledWith('/fasting');
   });
 
   it('shows the day it was opened for', async () => {
