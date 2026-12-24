@@ -3,6 +3,22 @@
 Core has its own version. A change in a rule's result is at least a minor version and is listed under
 "Rule changes" with its source.
 
+## 0.16.0
+
+### Added
+
+- `announcedHaramDays(inputs)`: the dates of Eid and Tashrīq that the country's announcements fix, from its own
+  records, for leaving a fast logged there before the announcement out of the counts (owner, 2026-12-24). Same rule
+  as `haramFast` on a `certain` day. No existing answer changes.
+
+## 0.15.0
+
+### Added
+
+- `CalendarDay.certain`, the value `resolveHijriDay` already gives (since 0.12.0): false for a forecast day. An
+  announced month's own record also covers its 30th before the next month is announced, so `record` alone could not
+  tell that the month may still end on the 29th. No date changes, and the golden vectors are the same.
+
 ## 0.14.0
 
 ### Moved, rule unchanged

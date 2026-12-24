@@ -31,6 +31,7 @@ function calendarDays(inputs) {
             hijri: src.hijri,
             hijriSource: src.source,
             record: src.record,
+            certain: src.certain,
             bengali: (0, bengaliCalendar_js_1.bengaliDate)(ymd),
         };
         cache.set(ymd, day);

@@ -49,22 +49,23 @@ const isAnnounced = ({ record, hijri }: EventDay): boolean =>
 export function sourceShort(d: EventDay, country: string | null, t: TFunction, lang: Lang): string {
   if (d.hijriSource === 'manual') return t('calendar.heroManual');
   if (d.hijriSource === 'none' || !country) return t('calendar.heroUq');
-  return t(isAnnounced(d) ? 'calendar.heroAnnounced' : 'calendar.heroExpected', {
+  return t(d.certain && isAnnounced(d) ? 'calendar.heroAnnounced' : 'calendar.heroExpected', {
     country: countryNameIn(country, lang),
   });
 }
 
-/** The sentence under a day: announced for its month, expected from an earlier announcement, the person's own
- *  adjustment, or Umm al-Qura alone (web `DayDetails`). */
+/** The sentence under a day: announced for its month (its 30th only once the next month is announced too), expected
+ *  from an earlier announcement, the person's own adjustment, or Umm al-Qura alone (web `DayDetails`). */
 export function sourceLong(d: EventDay, t: TFunction, lang: Lang): string {
   if (d.hijriSource === 'manual') return t('calendar.srcManual');
   const r = d.record;
   if (d.hijriSource === 'none' || !r) return t('calendar.srcNone');
   const month = `${hijriMonth(d.hijri.month, lang)} ${digits(d.hijri.year, lang)}`;
   const country = countryNameIn(r.country, lang);
-  return isAnnounced(d)
+  if (!isAnnounced(d)) return t('calendar.srcForecast', { month, country });
+  return d.certain
     ? t('calendar.srcRecord', { month, date: civilShort(r.startDate, lang), country })
-    : t('calendar.srcForecast', { month, country });
+    : t('calendar.srcThirtieth', { month });
 }
 
 /** Always in Bangla, as on the website, so it never reads like the other two dates. */

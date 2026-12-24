@@ -1,6 +1,10 @@
-import { fastDate } from '@bustandeen/core';
+import { announcedHaramDays, fastDate } from '@bustandeen/core';
+import { useMemo } from 'react';
 
+import { readHijriInputs } from '@/features/hijri/logic/inputs';
+import { useHijriRev } from '@/features/hijri/store';
 import { addDays } from '@/lib/days';
+import { prefStore } from '@/lib/prefs';
 import { useOwnedQuery } from '@/lib/query';
 
 import {
@@ -26,13 +30,27 @@ export function useFastingLog(date: string) {
   });
 }
 
-/** Profile, progress and recent logs, counted to today's fast date. */
+/** The Eid and Tashrīq days the person's country has announced, for the summary: the latest 100 (20 years), as the
+ *  website sends them. */
+function useAnnouncedHaram(): string {
+  const rev = useHijriRev();
+  return useMemo(
+    () => announcedHaramDays(readHijriInputs(prefStore)).slice(-100).join(','),
+    // `rev` is the Hijri inputs' version: they are read from storage, outside React.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+    [rev]
+  );
+}
+
+/** Profile, progress and recent logs, counted to today's fast date. A fast logged on a day that was then announced as
+ *  Eid is left out of the counts (owner, 2026-12-24); the log stays until the person removes it. */
 export function useFastingSummary(now: Date = new Date()) {
   const today = fastDate(now);
+  const haram = useAnnouncedHaram();
   return useOwnedQuery<FastingSummary>({
     domain: FASTING_DOMAIN,
-    key: ['summary', today],
-    fetch: (uid) => fetchFastingSummary(uid, today),
+    key: ['summary', today, ...(haram ? [haram] : [])],
+    fetch: (uid) => fetchFastingSummary(uid, today, haram),
     staleTime: 2 * 60_000,
   });
 }

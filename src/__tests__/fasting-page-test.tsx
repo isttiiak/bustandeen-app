@@ -528,6 +528,40 @@ describe('a fast logged before the moon was announced', () => {
     expect(server.logs.has('2027-03-09')).toBe(false);
     expect(has('fast-remove')).toBe(false);
   });
+  it('the summary leaves out the announced Eid days, never a forecast or the own adjustment', async () => {
+    const start = (hijriMonth: number, startDate: string) => ({
+      country: 'BD',
+      hijriYear: 1448,
+      hijriMonth,
+      startDate,
+    });
+    const asked = () =>
+      (api.request.mock.calls as [string, { query?: Record<string, string> }][])
+        .filter(([path]) => path === '/fasting/summary')
+        .map(([, opts]) => (opts.query ? (opts.query.haram ?? 'none') : 'no query'));
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+    // Ramaḍān alone is announced: its Eid is a forecast.
+    prefStore.setString(PREF_KEYS.moonSighting, JSON.stringify([start(9, '2027-02-09')]));
+    at('2027-05-25');
+    await open();
+    expect(new Set(asked())).toEqual(new Set(['none']));
+    await kill();
+
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([start(9, '2027-02-09'), start(10, '2027-03-11'), start(12, '2027-05-08')])
+    );
+    api.request.mockClear();
+    await open();
+    const days = '2027-03-11,2027-05-17,2027-05-18,2027-05-19,2027-05-20';
+    expect(new Set(asked())).toEqual(new Set([days]));
+
+    // The person picks their own date while the page is open: read again, now without them.
+    api.request.mockClear();
+    await act(async () => chooseHijri(1));
+    await settle();
+    expect(asked()).toEqual(['none']);
+  });
 });
 
 describe('her Rayhanah days', () => {
