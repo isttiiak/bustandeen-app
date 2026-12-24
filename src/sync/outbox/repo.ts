@@ -166,6 +166,14 @@ export function createOutboxRepo(db: SqlRunner) {
       )[0];
     },
 
+    /** A new body for a waiting op; its id, age, tries and place stay. */
+    rewrite(id: string, body: unknown): void {
+      db.run(`UPDATE outbox SET body = ? WHERE id = ? AND state = 'pending'`, [
+        JSON.stringify(body),
+        id,
+      ]);
+    },
+
     sending(id: string): void {
       db.run(`UPDATE outbox SET state = 'sending' WHERE id = ?`, [id]);
     },
