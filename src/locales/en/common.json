@@ -24,7 +24,18 @@
     "average": "Average",
     "allDone": "All five prayers done",
     "quickQibla": "Qibla",
-    "soon": "Coming in a later phase",
+    "quranSite": {
+      "title": "Read and listen",
+      "lead": "For now, the Quran opens on our website, bustandeen.com.",
+      "more": "Also on the website",
+      "goal": "Daily goal",
+      "goalSub": "Your reading, day by day",
+      "khatamSub": "Surah 1 to 114, at your own pace",
+      "hifzSub": "Memorise and review",
+      "account": "To save your progress, sign in on the website with the same account. Signing in to the app does not sign you in there.",
+      "failed": "The website could not be opened. Please try again.",
+      "opens": "{{name}}, opens bustandeen.com"
+    },
     "location": "Dhaka (sample)",
     "themeSystem": "System",
     "themeNight": "Night",
@@ -1155,6 +1166,12 @@
       "eid_adha": "Eid al-Aḍḥā (10 Dhul Ḥijjah)",
       "tashriq": "Days of Tashrīq (11–13 Dhul Ḥijjah)"
     }
+  },
+  "quranTabs": {
+    "read": "Read",
+    "listen": "Listen",
+    "khatam": "Khatam",
+    "hifz": "Hifz"
   },
   "ramadanSalat": {
     "todaysSalat": "Today's Salat",

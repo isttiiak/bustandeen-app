@@ -27,10 +27,15 @@ export interface ButtonProps {
   onPress: () => void;
   variant?: ButtonVariant;
   icon?: IconName;
+  /** After the label, e.g. the mark of a link that leaves the app. */
+  iconEnd?: IconName;
   loading?: boolean;
   disabled?: boolean;
   /** Stretch to the parent's width. */
   fill?: boolean;
+  /** Must start with the visible label (doc 06 section 9). Default: the label. */
+  accessibilityLabel?: string;
+  accessibilityRole?: 'button' | 'link';
   accessibilityHint?: string;
   testID?: string;
 }
@@ -41,9 +46,12 @@ export function Button({
   onPress,
   variant = 'primary',
   icon,
+  iconEnd,
   loading,
   disabled,
   fill,
+  accessibilityLabel = label,
+  accessibilityRole = 'button',
   accessibilityHint,
   testID,
 }: ButtonProps) {
@@ -54,8 +62,8 @@ export function Button({
       <PressableScale
         onPress={onPress}
         disabled={inactive}
-        accessibilityRole="button"
-        accessibilityLabel={label}
+        accessibilityRole={accessibilityRole}
+        accessibilityLabel={accessibilityLabel}
         accessibilityHint={accessibilityHint}
         accessibilityState={{ busy: !!loading }}
         testID={testID}
@@ -69,6 +77,9 @@ export function Button({
         <Text tight weight="bold" tone={tone[variant]} className="text-center">
           {label}
         </Text>
+        {iconEnd && !loading ? (
+          <Icon name={iconEnd} size={18} color={variant === 'primary' ? 'on-color' : 'ink'} />
+        ) : null}
       </PressableScale>
     </View>
   );
