@@ -24,22 +24,22 @@ import { digits } from '@/lib/format';
 import { prefStore } from '@/lib/prefs';
 import { setReminders } from '@/platform/reminders';
 
-import { planFastingReminders, type FastDayFacts } from '../logic/fastingReminders';
+import { isReminderOff, planFastingReminders, type FastDayFacts } from '../logic/fastingReminders';
 import { useReminderPermissions, useReminderSettings } from '../store';
 
-/** Whether a fast date is a Ramadan day for the person's Hijri settings, and its times at the saved place, worked out
+/** What kind of day a fast date is for the person's Hijri settings, and its times at the saved place, worked out
  *  on the phone (rule 6). */
 function factsAt(place: StoredPlace): (day: string) => FastDayFacts {
   const inputs = readHijriInputs(prefStore);
   return (day) => {
     const { hijri } = resolveHijriDay({ ...inputs, day });
-    const ramadan = fastingDay(hijri, noonOf(day).getDay()).level === 'ramadan';
+    const { level } = fastingDay(hijri, noonOf(day).getDay());
     try {
       const { sehri, maghrib } = calcPrayerTimesForDay(place.latitude, place.longitude, day);
       const known = !Number.isNaN(+sehri) && !Number.isNaN(+maghrib);
-      return { ramadan, times: known ? { sehri, maghrib } : null };
+      return { level, times: known ? { sehri, maghrib } : null };
     } catch {
-      return { ramadan, times: null };
+      return { level, times: null };
     }
   };
 }
@@ -82,21 +82,32 @@ export function useFastingReminderSync(): void {
     const { from, to } = historySpan(1, fastDate(now));
     return historyAsShown([], ops, from, to);
   }, [signedIn, failed, fasts.data, ops, now]);
+  /** Days whose fast was removed or broken here, not yet on the server. */
+  const changed = useMemo(() => {
+    const m = new Map<string, 'removed' | 'broken'>();
+    for (const o of ops) {
+      if (o.kind === 'clear') m.set(o.body.date, 'removed');
+      else if (o.kind === 'log' && o.body.status === 'broken') m.set(o.body.date, 'broken');
+    }
+    return m;
+  }, [ops]);
   // Before the fasts are read, planning would take away the reminders of the logged ones.
   const ready = status !== 'loading' && (!signedIn || logs !== undefined);
 
   useEffect(() => {
     if (on && (!ready || exact === undefined)) return;
     const at = new Date();
+    const settings = { suhoor, iftar };
+    const factsOf = place ? factsAt(place) : null;
     const planned =
-      on && place && exact !== undefined
+      on && factsOf && exact !== undefined
         ? planFastingReminders({
             now: at,
             today: fastDate(at),
-            settings: { suhoor, iftar },
+            settings,
             exact,
             logs: logs ?? [],
-            factsOf: factsAt(place),
+            factsOf,
           })
         : [];
     setReminders(
@@ -107,7 +118,14 @@ export function useFastingReminderSync(): void {
           time: digits(formatTime(r.at), lang),
         }),
       })),
-      { channelName: t('fasting.remindersTitle'), keepOthers: on && !!place && failed }
+      {
+        channelName: t('fasting.remindersTitle'),
+        // The fasts could not be read: a reminder not in the plan stays, unless it is known to be wrong.
+        keep:
+          on && factsOf && failed
+            ? (id) => !isReminderOff(id, settings, (d) => factsOf(d).level, changed)
+            : undefined,
+      }
     ).catch((e: unknown) =>
       console.error('Reminders not set', e instanceof Error ? e.name : 'unknown')
     );
@@ -120,6 +138,7 @@ export function useFastingReminderSync(): void {
     place,
     logs,
     failed,
+    changed,
     t,
     lang,
     // Signals only: what they stand for is read from storage, outside React.

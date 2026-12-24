@@ -17,13 +17,15 @@ export interface RayhanahExcuse {
   intervals: { start: string; end: string | null }[];
   /** An episode is going on now. */
   active: boolean;
+  /** Discreet mode, for a shared phone (set on the website): the app must not say or hint at her days. */
+  discreet: boolean;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const isPrayer = (v: unknown): v is PrayerId =>
   typeof v === 'string' && (PRAYER_IDS as readonly string[]).includes(v);
 
-export function readExcuse(res: unknown): RayhanahExcuse {
+export function readExcuse(res: unknown): Omit<RayhanahExcuse, 'discreet'> {
   const r = (res ?? {}) as {
     active?: { startDate?: unknown } | null;
     partialDays?: unknown;
@@ -50,8 +52,27 @@ export function readExcuse(res: unknown): RayhanahExcuse {
   };
 }
 
+const DISCREET_KEY = 'bustandeen_discreet_mode';
+
+/** The one choice read from the synced preferences until the app syncs them all (P2-14). When it cannot be read, she
+ *  may have chosen it, so it counts as on. */
+async function fetchDiscreet(uid: string): Promise<boolean> {
+  try {
+    const res = await api.request<{ prefs?: Record<string, { v?: unknown } | undefined> }>(
+      '/user/prefs',
+      { asUid: uid }
+    );
+    return res.prefs?.[DISCREET_KEY]?.v === '1';
+  } catch {
+    return true;
+  }
+}
+
 /** `GET /api/cycle/summary?today=` with the prayer date, as the website asks. */
 export async function fetchRayhanahExcuse(uid: string, today: string): Promise<RayhanahExcuse> {
-  const res = await api.request<unknown>('/cycle/summary', { query: { today }, asUid: uid });
-  return readExcuse(res);
+  const [res, discreet] = await Promise.all([
+    api.request<unknown>('/cycle/summary', { query: { today }, asUid: uid }),
+    fetchDiscreet(uid),
+  ]);
+  return { ...readExcuse(res), discreet };
 }

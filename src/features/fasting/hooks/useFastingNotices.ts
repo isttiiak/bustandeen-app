@@ -6,6 +6,12 @@ import { useToast } from '@/ui/Overlays';
 import { fastingWrites } from '../store';
 import { useFastingWrites } from './useFastingWrites';
 
+const FAILED = {
+  log: 'fasting.toast.saveFail',
+  clear: 'fasting.toast.clearFail',
+  tarawih: 'fasting.toast.tarawihFail',
+} as const;
+
 /** A fasting change the server refused for good: say so once; a ḥarām day is told as that. */
 export function useFastingNotices(): void {
   const { t } = useTranslation();
@@ -19,7 +25,7 @@ export function useFastingNotices(): void {
       fastingWrites().dismissHaramRefused();
     }
     if (dropped > 0 && left.dropped > 0) {
-      toast.show(t('fasting.toast.saveFail'), 'warning');
+      toast.show(t(FAILED[left.droppedKind ?? 'log']), 'warning');
       fastingWrites().dismissDropped();
     }
   }, [haramRefused, dropped, toast, t]);

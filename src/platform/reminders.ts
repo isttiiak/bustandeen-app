@@ -72,21 +72,19 @@ let last: Promise<void> = Promise.resolve();
 
 /**
  * Makes the waiting reminders exactly these. One change at a time, so two quick ones cannot mix. All are set again even
- * when unchanged: one set before the exact-alarm permission stays inexact until then. `keepOthers`: the person's fasts
- * could not be read, so a reminder that is not in the list is left alone.
+ * when unchanged: one set before the exact-alarm permission stays inexact until then. `keep`: the person's fasts could
+ * not be read, so a reminder that is not in the list is left alone where this says so.
  */
 export function setReminders(
   reminders: readonly Reminder[],
-  { channelName, keepOthers }: { channelName: string; keepOthers: boolean }
+  { channelName, keep }: { channelName: string; keep?: (id: string) => boolean }
 ): Promise<void> {
   const run = last.then(async () => {
     const wanted = new Set(reminders.map((r) => PREFIX + r.id));
-    if (!keepOthers) {
-      for (const { identifier } of await getAllScheduledNotificationsAsync()) {
-        if (identifier.startsWith(PREFIX) && !wanted.has(identifier)) {
-          await cancelScheduledNotificationAsync(identifier);
-        }
-      }
+    for (const { identifier } of await getAllScheduledNotificationsAsync()) {
+      if (!identifier.startsWith(PREFIX) || wanted.has(identifier)) continue;
+      if (keep?.(identifier.slice(PREFIX.length))) continue;
+      await cancelScheduledNotificationAsync(identifier);
     }
     if (reminders.length === 0) return;
     await ensureChannel(channelName);

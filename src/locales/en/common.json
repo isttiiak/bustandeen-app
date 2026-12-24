@@ -204,11 +204,6 @@
     "offline": "You're offline. This will sync automatically once you're back online.",
     "dropped": "A prayer update you made earlier could not be saved. Please check that day and mark it again."
   },
-  "fastingWrites": {
-    "offline": "You're offline. Your fast is saved here and will sync when you're back online.",
-    "dropped": "A fast you logged earlier could not be saved. Please check that day and log it again.",
-    "haramRefused": "Fasting is not allowed on this day (Eid or the days of Tashrīq), so it was not saved."
-  },
   "salatTracker": {
     "previousDay": "Previous day",
     "nextDay": "Next day",
@@ -943,7 +938,9 @@
     "helpedSomeone": "I helped someone",
     "sharedIftar": "I shared iftar",
     "givingNote": "Just a yes for the day, no amounts. Only you see it.",
-    "givingDays": "Days this Ramadan: {{count}}"
+    "givingDays": "Days this Ramadan: {{count}}",
+    "buildQuranHabit": "Build your Quran habit",
+    "nightOfDecree": "The Night of Decree"
   },
   "fasting": {
     "alreadyLogged": "This day is already logged. Remove it with the bin button to change its type.",
@@ -1032,7 +1029,9 @@
     "toast": {
       "haramDay": "Fasting is not allowed on this day (Eid or the days of Tashrīq), so it was not saved.",
       "saveFail": "Could not save your fast. Check your connection and try again.",
-      "profileFail": "Could not update settings. Please try again."
+      "profileFail": "Could not update settings. Please try again.",
+      "tarawihFail": "Could not save tarawih. Please try again.",
+      "clearFail": "Could not remove the log. Please try again."
     },
     "kaffarahChainBroken": "Kaffarah chain broken: the {{days}} days must be consecutive. An unexcused gap restarts the count."
   },

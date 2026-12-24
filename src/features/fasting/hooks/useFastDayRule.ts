@@ -11,7 +11,8 @@ import { AppState } from 'react-native';
 
 import { readHijriInputs } from '@/features/hijri/logic/inputs';
 import { useHijriRev } from '@/features/hijri/store';
-import { useSavedPlace } from '@/features/place/store';
+import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
+import { usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
 import { noonOf } from '@/lib/days';
 import { prefStore } from '@/lib/prefs';
 
@@ -84,6 +85,8 @@ export function useRamadanBasis(w: RamadanWindow | null): RamadanBasis {
  *  Worked out on the phone (rule 6). */
 export function useFastTimes(day: string): { sehri: Date; fajr: Date; maghrib: Date } | null {
   const place = useSavedPlace();
+  const version = usePlaceVersion();
+  const rev = usePrayerSettingsRev();
   return useMemo(() => {
     if (!place) return null;
     try {
@@ -92,7 +95,9 @@ export function useFastTimes(day: string): { sehri: Date; fajr: Date; maghrib: D
     } catch {
       return null;
     }
-  }, [place, day]);
+    // Signals: the place's zone has loaded, the prayer time settings changed (Home stays open behind them).
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+  }, [place, day, version, rev]);
 }
 
 /** The time each minute and the day on screen. On return to the app the page follows the fast date if it was showing

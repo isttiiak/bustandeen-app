@@ -1,7 +1,11 @@
 import { fastDate } from '@bustandeen/core';
 
 import { useAuth } from '@/features/auth/store';
-import { useFastExcused, useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import {
+  useDiscreet,
+  useFastExcused,
+  useRayhanahExcuse,
+} from '@/features/rayhanah/hooks/useRayhanahExcuse';
 
 import { isFastingDay } from '../logic/quick';
 import type { FastingLog } from '../types';
@@ -16,8 +20,9 @@ export function useTodayFast(now: Date) {
   const { hijri, rule } = useFastDayRule(today);
   const day = useFastDay(today);
   const log: FastingLog | undefined = signedIn ? (day.data ?? undefined) : undefined;
-  const running = useRayhanahExcuse(today).wholeDay;
+  const running = useRayhanahExcuse(today).running;
   const past = useFastExcused(now);
+  const discreet = useDiscreet();
   const excused = signedIn && (running || (!log && past(today)));
   return {
     signedIn,
@@ -26,9 +31,10 @@ export function useTodayFast(now: Date) {
     rule,
     log,
     excused,
+    discreet,
     // Until the day is read a tap could overwrite its log. A failed read (offline) is not waited for.
     reading: signedIn && day.isLoading && day.failureCount === 0 && !log,
-    fasting: isFastingDay(log, rule.level === 'ramadan', excused),
+    fasting: isFastingDay(log, rule.level, excused),
   };
 }
 

@@ -39,13 +39,14 @@ export function nextSunnahFast(
   return null;
 }
 
-/** Whether Home shows the suhoor or iftar line: today's fast is intended or kept, or it is a Ramadan day that was not
- *  broken. Never on a day that is hers. */
+/** Whether Home shows the suhoor or iftar line, and the reminders come: the day's fast is intended or kept, or it is a
+ *  Ramadan day that was not broken. Never on a day that is hers, nor on a ḥarām day: a fast logged before the moon was
+ *  announced may turn out to be on one. */
 export function isFastingDay(
   log: Pick<FastingLog, 'status'> | undefined,
-  ramadan: boolean,
+  level: FastingDay['level'],
   excused: boolean
 ): boolean {
-  if (excused || log?.status === 'broken') return false;
-  return ramadan || !!log;
+  if (excused || level === 'haram' || log?.status === 'broken') return false;
+  return level === 'ramadan' || !!log;
 }

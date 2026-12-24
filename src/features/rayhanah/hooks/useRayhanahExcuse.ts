@@ -12,13 +12,15 @@ import { isFastExcused } from '../logic/fastExcuse';
 // by the query cache (`MEMORY_ONLY_DOMAINS`).
 
 export interface DayExcuse {
-  /** The whole day is within her days: nothing to log. */
+  /** All five prayers are excused: nothing to log. */
   wholeDay: boolean;
+  /** The day is in the running episode, from its first day on (its fast is excused, also when some prayers are not). */
+  running: boolean;
   /** The prayers excused on a day her days started or ended. */
   prayers: PrayerId[];
 }
 
-const NONE: DayExcuse = { wholeDay: false, prayers: [] };
+const NONE: DayExcuse = { wholeDay: false, running: false, prayers: [] };
 
 /** Her summary, for a sister only, under the prayer date the website asks with. */
 function useExcuseRead() {
@@ -37,9 +39,13 @@ function useExcuseRead() {
 export function useRayhanahExcuse(date: string): DayExcuse {
   const { female, data } = useExcuseRead();
   if (!female || !data) return NONE;
+  const running = data.activeStart !== null && date >= data.activeStart;
+  // On the day it started the server may excuse only the prayers from then on; the ones before stay hers to log.
+  const partial = data.partialDays.find((d) => d.date === date);
   return {
-    wholeDay: data.activeStart !== null && date >= data.activeStart,
-    prayers: data.partialDays.find((d) => d.date === date)?.excused ?? [],
+    running,
+    wholeDay: running && (!partial || partial.excused.length === 5),
+    prayers: partial?.excused ?? [],
   };
 }
 
@@ -54,4 +60,10 @@ export function useFastExcused(now: Date = new Date()): (day: string) => boolean
 export function useExcuseKnown(): boolean {
   const { female, data } = useExcuseRead();
   return !female || data !== undefined;
+}
+
+/** Discreet mode (web `useDiscreet`): nothing on the screen may say or hint at her days. On until it is known. */
+export function useDiscreet(): boolean {
+  const { female, data } = useExcuseRead();
+  return female && (data?.discreet ?? true);
 }

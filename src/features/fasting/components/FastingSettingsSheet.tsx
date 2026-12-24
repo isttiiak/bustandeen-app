@@ -4,11 +4,13 @@ import { TextInput, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
+import { setFastingOnHome, useFastingOnHome } from '@/features/home/sections';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
 import { useLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
 import { Button, IconButton } from '@/ui/Button';
+import { Switch } from '@/ui/Inputs';
 import { Sheet } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
 
@@ -31,6 +33,7 @@ export function FastingSettingsSheet({
   qada: { owed: number; done: number } | null;
 }) {
   const { t } = useTranslation();
+  const onHome = useFastingOnHome();
   return (
     <Sheet
       visible={visible}
@@ -52,6 +55,17 @@ export function FastingSettingsSheet({
         <FastingReminderSettings onLeave={onClose} />
         {/* A new key when the server's count changes, so the draft starts from it. */}
         {qada ? <QadaOwed key={qada.owed} {...qada} /> : null}
+        <View className="flex-row items-center gap-3">
+          <Text weight="semibold" className="min-w-0 flex-1">
+            {t('fasting.onHome')}
+          </Text>
+          <Switch
+            value={onHome}
+            onValueChange={(on) => setFastingOnHome(on)}
+            label={t('fasting.onHome')}
+            testID="fasting-on-home"
+          />
+        </View>
       </ScrollView>
     </Sheet>
   );

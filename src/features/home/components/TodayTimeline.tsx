@@ -14,6 +14,8 @@ export interface TimelineItem {
   time: string;
   status: TimelineStatus;
   current: boolean;
+  /** Rayhanah: while pending it reads "Excused". */
+  excused: boolean;
   /** "Mark Done" on the current prayer (web `canMarkFromHome`). */
   canMark: boolean;
   /** One-tap "Kaza" once the prayer's own time is over (web `canKazaFromHome`). */
@@ -30,14 +32,11 @@ export interface TimelineItem {
  */
 export function TodayTimeline({
   items,
-  excused,
   onDone,
   onKaza,
   onOpenSalat,
 }: {
   items: readonly TimelineItem[];
-  /** Rayhanah days: a pending prayer reads "Excused". */
-  excused: boolean;
   onDone: (id: TimelinePrayer) => void;
   onKaza: (id: TimelinePrayer) => void;
   onOpenSalat: () => void;
@@ -47,7 +46,8 @@ export function TodayTimeline({
   const tagOf = (
     item: TimelineItem
   ): { label: string; tone: 'emerald' | 'gold' | 'danger' | 'muted' } | null => {
-    if (excused && item.status === 'pending') return { label: t('home.excused'), tone: 'muted' };
+    if (item.excused && item.status === 'pending')
+      return { label: t('home.excused'), tone: 'muted' };
     if (item.status === 'completed') return { label: t('home.timelineDone'), tone: 'emerald' };
     if (item.status === 'kaza') return { label: t('home.timelineKaza'), tone: 'gold' };
     if (item.status === 'missed') return { label: t('home.timelineMiss'), tone: 'danger' };

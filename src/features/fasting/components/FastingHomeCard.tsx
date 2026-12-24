@@ -17,12 +17,13 @@ import { Text } from '@/ui/Text';
 import { useFastTimes, useNextSunnahFast, useRamadanWindow } from '../hooks/useFastDayRule';
 import { useFastingNotices } from '../hooks/useFastingNotices';
 import { useFastingSummary } from '../hooks/useFastingReads';
+import { useFastingWrites } from '../hooks/useFastingWrites';
 import type { TodayFast } from '../hooks/useTodayFast';
 import { qadaNoticeDays, qadaRemaining } from '../logic/page';
 import { quickFastPlan } from '../logic/quick';
 import { fastingWrites } from '../store';
 import type { FastingLog } from '../types';
-import { haramTitle } from './parts';
+import { haramTitle, WillSync } from './parts';
 import { QadaNotice } from './QadaNotice';
 
 /** Home's fasting card (web `FastingQuickCard` with the Ramadan pill of `HomeGoals`), and the make-up notice above it
@@ -33,7 +34,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   const toast = useToast();
   const lang = useLang();
   const num = (n: number | string) => digits(n, lang);
-  const { signedIn, today, hijri, rule, log, excused, reading } = fast;
+  const { signedIn, today, hijri, rule, log, excused, discreet, reading } = fast;
 
   const { data } = useFastingSummary(now);
   const summary = signedIn ? data : undefined;
@@ -43,6 +44,8 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   const next = useNextSunnahFast(today);
   const nextTimes = useFastTimes(next?.day ?? today);
   useFastingNotices();
+  const { ops } = useFastingWrites();
+  const waiting = signedIn && ops.some((o) => o.kind !== 'tarawih' && o.body.date === today);
 
   const plan = quickFastPlan(rule);
   const on = log?.status === 'intended' || log?.status === 'completed';
@@ -56,18 +59,18 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
       ? t(`fastingRules.voluntary.${plan.voluntaryKind}`)
       : null;
 
-  const failed = (e: unknown) => {
+  const failed = (message: 'saveFail' | 'clearFail') => (e: unknown) => {
     console.error('Fast not queued', e instanceof Error ? e.name : 'unknown');
-    toast.show(t('fasting.toast.saveFail'), 'warning');
+    toast.show(t(`fasting.toast.${message}`), 'warning');
   };
   const save = (what: Omit<FastingLog, 'date' | '_id' | 'tarawih'>) =>
     void fastingWrites()
       .logFast({ hijri: formatHijri(hijri, lang) ?? undefined, ...what, date: today })
-      .catch(failed);
+      .catch(failed('saveFail'));
   /** A second tap takes it back, as on the website. */
   const yes = () => {
     if (!signedIn) return toast.show(t('fasting.guestTap'));
-    if (log) return void fastingWrites().clearFast(today).catch(failed);
+    if (log) return void fastingWrites().clearFast(today).catch(failed('clearFail'));
     if (plan.kind !== 'log') return router.push('/fasting');
     save({ category: 'voluntary', voluntaryKind: plan.voluntaryKind, status: 'intended' });
   };
@@ -77,11 +80,12 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
     save({ category, voluntaryKind, vowId, note, status: 'broken' });
   };
 
-  const sub = excused
-    ? t('home.excused')
-    : !signedIn || summary
-      ? t('home.quick.fastsThisMonth', { n: num(summary?.stats.thisMonth ?? 0) })
-      : null;
+  const sub =
+    excused && !discreet
+      ? t('home.excused')
+      : !signedIn || summary
+        ? t('home.quick.fastsThisMonth', { n: num(summary?.stats.thisMonth ?? 0) })
+        : null;
 
   return (
     <View className="gap-4">
@@ -113,7 +117,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
             </View>
             <Icon name="chevron-end" size={14} color="gold-dim" mirrorInRtl />
           </PressableScale>
-          {month && !excused ? (
+          {month && (!excused || discreet) ? (
             <PressableScale
               onPress={() => router.push('/ramadan')}
               accessibilityRole="button"
@@ -191,7 +195,8 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
             ) : null}
           </View>
         )}
-        {next && !excused ? (
+        {waiting && !excused ? <WillSync /> : null}
+        {next && (!excused || discreet) ? (
           <Text variant="caption" tone="muted" testID="home-next-fast">
             {[
               next.kind === 'mon_thu'

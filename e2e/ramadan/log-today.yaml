@@ -1,0 +1,24 @@
+# P7-13: on 18 February 2027 (11 Ramaḍān 1448, Umm al-Qura) log today's fast and last night's tarawih; both read back
+# after a restart. The row is left low on the screen: the dev client's floating gear covers the middle of the right edge.
+appId: com.bustandeen.app
+---
+- runFlow: { file: ../fasting/_open-dev.yaml, env: { LINK: ramadan } }
+# Left from an earlier run.
+- runFlow:
+    when: { visible: { id: 'ramadan-mistake' } }
+    commands:
+      - tapOn: { id: 'ramadan-mistake' }
+      - tapOn: 'Yes, remove it'
+- extendedWaitUntil: { visible: { id: 'ramadan-log' }, timeout: 20000 }
+- tapOn: { id: 'ramadan-log' }
+- extendedWaitUntil: { visible: { id: 'ramadan-mistake' }, timeout: 10000 }
+- scrollUntilVisible:
+    { element: { id: 'ramadan-tarawih' }, direction: DOWN, speed: 20, timeout: 60000 }
+- tapOn: { id: 'ramadan-tarawih' }
+- assertVisible: { id: 'ramadan-tarawih', selected: true }
+- stopApp
+- runFlow: { file: ../fasting/_open-dev.yaml, env: { LINK: ramadan } }
+- extendedWaitUntil: { visible: { id: 'ramadan-mistake' }, timeout: 20000 }
+- scrollUntilVisible:
+    { element: { id: 'ramadan-tarawih' }, direction: DOWN, speed: 20, timeout: 60000 }
+- assertVisible: { id: 'ramadan-tarawih', selected: true }
