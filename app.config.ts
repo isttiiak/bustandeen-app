@@ -37,6 +37,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // The encrypted DB, MMKV files and the SecureStore key must not leave the phone through Auto Backup
     // or device transfer (doc 04 section 13, D16). The server is the backup.
     allowBackup: false,
+    // Suhoor and iftar reminders on time (D43): the person grants it in Android's settings, or not.
+    permissions: ['android.permission.SCHEDULE_EXACT_ALARM'],
     // Prebuild adds these to the main manifest, so release builds would request them (D11).
     // Storage is on doc 05's "never requested" list; the overlay permission is only for the dev menu.
     blockedPermissions: [
@@ -76,6 +78,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     // ... and its two background location services are removed from the Android manifest (D31).
     './plugins/withoutLocationServices',
+    // Local reminders only (D40): no remote push, so Firebase Messaging is taken out again.
+    ['expo-notifications', { icon: './assets/images/android-icon-monochrome.png' }],
+    './plugins/withoutPushMessaging',
     '@react-native-firebase/app',
     // English and Bangla: lets Android 13+ list the app in the per-app language settings (task P2-06).
     ['expo-localization', { supportedLocales: { ios: ['en', 'bn'], android: ['en', 'bn'] } }],

@@ -1,0 +1,365 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { calcPrayerTimesForDay, loadZoneLookup } from '@bustandeen/core';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+
+import { fastingWrites, resetFastingWritesForTests } from '@/features/fasting/store';
+import type { FastingLog } from '@/features/fasting/types';
+import { chooseHijri } from '@/features/hijri/store';
+import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
+import { FastingReminders } from '@/features/notifications/hooks/useFastingReminderSync';
+import { planFastingReminders, suhoorLead } from '@/features/notifications/logic/fastingReminders';
+import {
+  chooseIftarReminder,
+  chooseSuhoorReminder,
+  resetRemindersForTests,
+} from '@/features/notifications/store';
+import { clearPlace, savePlace } from '@/features/place/store';
+import { setLang } from '@/features/settings/langStore';
+import { ApiError } from '@/lib/api/errors';
+import { PREF_KEYS, prefStore } from '@/lib/prefs';
+import { queryClient, setCacheOwner } from '@/lib/query';
+import { resetAppOutboxForTests } from '@/sync/appOutbox';
+
+// P7-10: suhoor and iftar reminders. Ramadan 1448 by Umm al-Qura is 2027-02-08 to 2027-03-08; with Bangladesh's
+// records below, 2027-02-09 to 2027-03-10.
+
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
+}));
+let mockIds = 0;
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => `00000000-0000-4000-8000-${String(++mockIds).padStart(12, '0')}`,
+}));
+jest.mock('@/db/runner', () => ({
+  openSqlRunner: async () => {
+    const helpers = jest.requireActual('../../jest/sqlite');
+    return helpers.runner(await helpers.openMigrated());
+  },
+}));
+const mockAuth: { status: string; verified: boolean; user: { uid: string } | null } = {
+  status: 'signed_in',
+  verified: true,
+  user: { uid: 'u1' },
+};
+jest.mock('@/features/auth/store', () => ({
+  useAuth: () => mockAuth,
+  authStore: () => ({ get: () => mockAuth, subscribe: () => () => true }),
+}));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api/errors'),
+  api: { request: jest.fn() },
+}));
+const { api } = jest.requireMock('@/lib/api') as { api: { request: jest.Mock } };
+
+interface Waiting {
+  identifier: string;
+  content: { title: string };
+  trigger: { date: Date };
+}
+const { __phone: phone } = jest.requireMock('expo-notifications') as {
+  __phone: {
+    waiting: Map<string, Waiting>;
+    shown: boolean;
+    canAskAgain: boolean;
+    exact: boolean;
+    asked: number;
+  };
+};
+
+const DHAKA = { latitude: 23.8103, longitude: 90.4125, name: 'Dhaka, Bangladesh' };
+const LONDON = { latitude: 51.5074, longitude: -0.1278, name: 'London, United Kingdom' };
+const dhaka = (day: string, h: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + (h - 6) * 3_600_000);
+const timesOf = (day: string, p = DHAKA) => calcPrayerTimesForDay(p.latitude, p.longitude, day);
+const log = (date: string, status: FastingLog['status']): FastingLog => ({
+  date,
+  category: 'voluntary',
+  voluntaryKind: 'mon_thu',
+  status,
+});
+const record = (month: number, startDate: string) => ({
+  id: `bd-${month}`,
+  country: 'BD',
+  hijriYear: 1448,
+  hijriMonth: month,
+  startDate,
+  effectiveFrom: '2027-01-01',
+});
+
+let logs: FastingLog[] = [];
+let down = false;
+const ids = () => [...phone.waiting.keys()].map((k) => k.replace('fasting:', '')).sort();
+const waiting = (id: string) => phone.waiting.get(`fasting:${id}`);
+const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 30))));
+const at = (d: Date) => jest.setSystemTime(d);
+const app = (ui = <FastingReminders />) => (
+  <QueryClientProvider client={queryClient()}>{ui}</QueryClientProvider>
+);
+
+beforeAll(async () => {
+  await loadZoneLookup();
+});
+beforeEach(() => {
+  jest.useFakeTimers({
+    doNotFake: [
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'setImmediate',
+      'clearImmediate',
+      'queueMicrotask',
+      'nextTick',
+      'performance',
+    ],
+  });
+  Object.assign(phone, { shown: true, canAskAgain: true, exact: true, asked: 0 });
+  phone.waiting.clear();
+  logs = [];
+  down = false;
+  Object.assign(mockAuth, { status: 'signed_in', user: { uid: 'u1' } });
+  setCacheOwner('u1');
+  api.request.mockImplementation(async (path: string) => {
+    if (down) throw new ApiError({ kind: 'network' });
+    return path === '/fasting/history' ? { logs } : {};
+  });
+  setLang('en');
+  mockPush.mockClear();
+  prefStore.remove(PREF_KEYS.moonSighting);
+  prefStore.remove(PREF_KEYS.hijriCountry);
+  chooseHijri(null);
+  resetRemindersForTests();
+  savePlace(DHAKA);
+});
+afterEach(() => {
+  queryClient().clear();
+  resetFastingWritesForTests();
+  resetAppOutboxForTests();
+  clearPlace();
+  jest.useRealTimers();
+});
+
+describe('the plan', () => {
+  const plan = (over: Partial<Parameters<typeof planFastingReminders>[0]> = {}) =>
+    planFastingReminders({
+      now: dhaka('2027-02-10', 0),
+      today: '2027-02-10',
+      settings: { suhoor: 30, iftar: true },
+      exact: true,
+      logs: [],
+      factsOf: (day) => ({ ramadan: false, times: timesOf(day) }),
+      ...over,
+    });
+
+  it('sets suhoor 30 minutes before its end and iftar at Maghrib of a Ramadan day in Dhaka', () => {
+    const [suhoor, iftar] = plan({
+      factsOf: (day) => ({ ramadan: day === '2027-02-10', times: timesOf(day) }),
+    });
+    const { sehri, maghrib } = timesOf('2027-02-10');
+    expect(+suhoor!.fireAt).toBe(+sehri - 30 * 60_000);
+    expect(+suhoor!.at).toBe(+sehri);
+    expect(+iftar!.fireAt).toBe(+maghrib);
+  });
+
+  it('plans nothing outside Ramadan without a logged fast, and both for an intended one', () => {
+    expect(plan()).toEqual([]);
+    expect(plan({ logs: [log('2027-02-11', 'intended')] }).map((r) => r.id)).toEqual([
+      '2027-02-11-suhoor',
+      '2027-02-11-iftar',
+    ]);
+  });
+
+  it('leaves out a broken fast, a time already gone and a place with no times', () => {
+    const ramadan = (day: string) => ({ ramadan: day === '2027-02-10', times: timesOf(day) });
+    expect(plan({ factsOf: ramadan, logs: [log('2027-02-10', 'broken')] })).toEqual([]);
+    expect(plan({ factsOf: ramadan, now: dhaka('2027-02-10', 12) }).map((r) => r.kind)).toEqual([
+      'iftar',
+    ]);
+    expect(plan({ factsOf: () => ({ ramadan: true, times: null }) })).toEqual([]);
+  });
+
+  it('without exact alarms sets suhoor at least 90 minutes before (D43)', () => {
+    expect(suhoorLead(30, true)).toBe(30);
+    expect(suhoorLead(30, false)).toBe(90);
+    const [suhoor] = plan({ exact: false, logs: [log('2027-02-11', 'intended')] });
+    expect(+suhoor!.fireAt).toBe(+timesOf('2027-02-11').sehri - 90 * 60_000);
+  });
+});
+
+describe('on the phone', () => {
+  it('sets nothing until one is turned on, and takes all away when turned off', async () => {
+    at(dhaka('2027-02-20', 12));
+    await render(app());
+    await settle();
+    expect(ids()).toEqual([]);
+    await act(async () => chooseIftarReminder(true));
+    await settle();
+    expect(ids()).toHaveLength(14);
+    expect(waiting('2027-02-20-iftar')?.content.title).toMatch(/^Iftar: Maghrib at 05:59 PM$/);
+    await act(async () => chooseIftarReminder(false));
+    await settle();
+    expect(ids()).toEqual([]);
+  });
+
+  it('follows the logged fasts, and never Eid (1 Shawwal)', async () => {
+    at(dhaka('2027-03-08', 20));
+    chooseSuhoorReminder(30);
+    chooseIftarReminder(true);
+    logs = [log('2027-03-10', 'intended')];
+    prefStore.setString(PREF_KEYS.hijriCountry, 'SA');
+    chooseHijri(0);
+    const { unmount } = await render(app());
+    await settle();
+    expect(ids()).toEqual(['2027-03-10-iftar', '2027-03-10-suhoor']);
+    await unmount();
+    logs = [];
+    queryClient().clear();
+    await render(app());
+    await settle();
+    expect(ids()).toEqual([]);
+  });
+
+  it('day 30: none by the forecast, both once Bangladesh announces Shawwal for 11 March', async () => {
+    at(dhaka('2027-03-09', 20));
+    chooseSuhoorReminder(30);
+    chooseIftarReminder(true);
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+    prefStore.setString(PREF_KEYS.moonSighting, JSON.stringify([record(9, '2027-02-09')]));
+    const { unmount } = await render(app());
+    await settle();
+    expect(ids()).toEqual([]);
+    await unmount();
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([record(9, '2027-02-09'), record(10, '2027-03-11')])
+    );
+    await render(app());
+    await settle();
+    expect(ids()).toEqual(['2027-03-10-iftar', '2027-03-10-suhoor']);
+  });
+
+  it('moves every waiting reminder when the place changes', async () => {
+    at(dhaka('2027-02-20', 1));
+    chooseIftarReminder(true);
+    await render(app());
+    await settle();
+    expect(+waiting('2027-02-22-iftar')!.trigger.date).toBe(+timesOf('2027-02-22').maghrib);
+    await act(async () => savePlace(LONDON));
+    await settle();
+    expect(+waiting('2027-02-22-iftar')!.trigger.date).toBe(+timesOf('2027-02-22', LONDON).maghrib);
+  });
+
+  it('writes in Bangla when the app is in Bangla', async () => {
+    at(dhaka('2027-02-20', 12));
+    setLang('bn');
+    chooseSuhoorReminder(45);
+    await render(app());
+    await settle();
+    expect(waiting('2027-02-21-suhoor')?.content.title).toMatch(/^সাহরির শেষ সময় [০-৯]/);
+  });
+
+  it('keeps the reminder of a logged fast when the fasts cannot be read', async () => {
+    at(dhaka('2026-12-20', 12));
+    chooseIftarReminder(true);
+    logs = [log('2026-12-21', 'intended')];
+    const { unmount } = await render(app());
+    await settle();
+    expect(ids()).toEqual(['2026-12-21-iftar']);
+    await unmount();
+    queryClient().clear();
+    down = true;
+    await render(app());
+    await act(async () => void (await new Promise((r) => setTimeout(r, 1500))));
+    expect(ids()).toEqual(['2026-12-21-iftar']);
+  });
+
+  it('sets one for a fast logged offline, before the fasts were ever read', async () => {
+    at(dhaka('2026-12-20', 12));
+    chooseIftarReminder(true);
+    down = true;
+    await render(app());
+    await act(async () => void (await new Promise((r) => setTimeout(r, 1500))));
+    expect(ids()).toEqual([]);
+    await act(
+      async () =>
+        void (await fastingWrites().logFast({
+          date: '2026-12-21',
+          category: 'voluntary',
+          voluntaryKind: 'mon_thu',
+          status: 'intended',
+        }))
+    );
+    await settle();
+    expect(ids()).toEqual(['2026-12-21-iftar']);
+  });
+
+  it('gives a guest the Ramadan days, and asks the server nothing', async () => {
+    at(dhaka('2027-02-20', 12));
+    Object.assign(mockAuth, { status: 'guest', user: null });
+    setCacheOwner(null);
+    api.request.mockClear();
+    chooseIftarReminder(true);
+    await render(app());
+    await settle();
+    expect(ids()).toHaveLength(14);
+    expect(api.request).not.toHaveBeenCalledWith('/fasting/history', expect.anything());
+  });
+});
+
+describe('the settings', () => {
+  const open = async () => {
+    await render(app(<FastingReminderSettings onLeave={() => {}} />));
+    await settle();
+  };
+
+  it('asks for the permission only when one is turned on, and says when it is refused', async () => {
+    Object.assign(phone, { shown: false, canAskAgain: false });
+    await open();
+    expect(phone.asked).toBe(0);
+    expect(screen.queryByTestId('remind-blocked')).toBeNull();
+    await fireEvent.press(screen.getByTestId('remind-suhoor-30'));
+    await settle();
+    expect(phone.asked).toBe(1);
+    expect(screen.getByTestId('remind-blocked')).toBeTruthy();
+  });
+
+  it('explains late reminders and offers the exact-alarm setting', async () => {
+    phone.exact = false;
+    chooseSuhoorReminder(30);
+    await open();
+    expect(screen.getByText(/up to an hour late/)).toBeTruthy();
+    expect(screen.getByText(/90 minutes before suhoor ends/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('remind-late'));
+    await settle();
+    expect(screen.queryByTestId('remind-late')).toBeNull();
+  });
+
+  it('asks for a place first, since the times need one', async () => {
+    clearPlace();
+    chooseIftarReminder(true);
+    await open();
+    await fireEvent.press(screen.getByTestId('remind-place'));
+    expect(mockPush).toHaveBeenCalledWith('/place');
+  });
+});
+
+it('knows nothing of Rayhanah days (rule 7, D40)', () => {
+  const files = (dir: string): string[] =>
+    readdirSync(dir).flatMap((n) => {
+      const p = join(dir, n);
+      return statSync(p).isDirectory() ? files(p) : [p];
+    });
+  for (const f of [...files('src/features/notifications'), 'src/platform/reminders.ts']) {
+    const imports = readFileSync(f, 'utf8').match(/from '[^']+'/g) ?? [];
+    expect(imports.filter((i) => /rayhanah|cycle/i.test(i))).toEqual([]);
+  }
+});

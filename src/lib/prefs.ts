@@ -69,6 +69,10 @@ export const PREF_KEYS = {
   hijriCountry: 'bustandeen_hijri_country',
   /** Web key: the active moon-sighting records, JSON, from the public `/calendar/moon-sighting`. */
   moonSighting: 'bustandeen_moon_sighting',
+  /** App-only, this phone, never synced (doc 07 1.1): the suhoor reminder's minutes before the end ('0' or absent:
+   *  off), and '1' for the iftar reminder. */
+  notifSuhoor: 'device_notif_suhoor',
+  notifIftar: 'device_notif_iftar',
 } as const;
 
 /** The small part of the key-value store the preference code needs; a fake in unit tests. */

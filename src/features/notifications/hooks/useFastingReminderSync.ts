@@ -1,0 +1,137 @@
+import {
+  calcPrayerTimesForDay,
+  fastDate,
+  fastingDay,
+  formatTime,
+  resolveHijriDay,
+} from '@bustandeen/core';
+import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AppState } from 'react-native';
+
+import { useAuth } from '@/features/auth/store';
+import { historySpan } from '@/features/fasting/hooks/useFastingReads';
+import { useFastHistory, useFastingWrites } from '@/features/fasting/hooks/useFastingWrites';
+import { historyAsShown } from '@/features/fasting/logic/writes';
+import { readHijriInputs } from '@/features/hijri/logic/inputs';
+import { useHijriRev } from '@/features/hijri/store';
+import type { StoredPlace } from '@/features/place/logic/places';
+import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
+import { usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
+import { useLang } from '@/features/settings/langStore';
+import { noonOf } from '@/lib/days';
+import { digits } from '@/lib/format';
+import { prefStore } from '@/lib/prefs';
+import { setReminders } from '@/platform/reminders';
+
+import { planFastingReminders, type FastDayFacts } from '../logic/fastingReminders';
+import { useReminderPermissions, useReminderSettings } from '../store';
+
+/** Whether a fast date is a Ramadan day for the person's Hijri settings, and its times at the saved place, worked out
+ *  on the phone (rule 6). */
+function factsAt(place: StoredPlace): (day: string) => FastDayFacts {
+  const inputs = readHijriInputs(prefStore);
+  return (day) => {
+    const { hijri } = resolveHijriDay({ ...inputs, day });
+    const ramadan = fastingDay(hijri, noonOf(day).getDay()).level === 'ramadan';
+    try {
+      const { sehri, maghrib } = calcPrayerTimesForDay(place.latitude, place.longitude, day);
+      const known = !Number.isNaN(+sehri) && !Number.isNaN(+maghrib);
+      return { ramadan, times: known ? { sehri, maghrib } : null };
+    } catch {
+      return { ramadan, times: null };
+    }
+  };
+}
+
+/**
+ * Keeps the phone's waiting suhoor and iftar reminders right (P7-10). Mounted once at the root. Worked out again when
+ * the app starts or comes back, and when the choice, the place, the prayer settings, the Hijri date (choice or moon
+ * records), the logged fasts, the language or what the phone allows change.
+ */
+export function useFastingReminderSync(): void {
+  const { t } = useTranslation();
+  const lang = useLang();
+  const { suhoor, iftar } = useReminderSettings();
+  const allowed = useReminderPermissions();
+  const exact = allowed?.exact;
+  const place = useSavedPlace();
+  const placeVersion = usePlaceVersion();
+  const prayerRev = usePrayerSettingsRev();
+  const hijriRev = useHijriRev();
+  const { status } = useAuth();
+  const on = suhoor > 0 || iftar;
+
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setNow(new Date());
+    });
+    return () => sub.remove();
+  }, []);
+
+  // Today and tomorrow: a fast can be logged no further ahead.
+  const signedIn = status === 'signed_in';
+  const fasts = useFastHistory(1, on && signedIn, now);
+  const { ops } = useFastingWrites();
+  const failed = signedIn && fasts.isError && fasts.data === undefined;
+  const logs = useMemo(() => {
+    if (!signedIn) return undefined;
+    if (!failed) return fasts.data;
+    // Offline and never read on this phone: the fasts logged here are still known.
+    const { from, to } = historySpan(1, fastDate(now));
+    return historyAsShown([], ops, from, to);
+  }, [signedIn, failed, fasts.data, ops, now]);
+  // Before the fasts are read, planning would take away the reminders of the logged ones.
+  const ready = status !== 'loading' && (!signedIn || logs !== undefined);
+
+  useEffect(() => {
+    if (on && (!ready || exact === undefined)) return;
+    const at = new Date();
+    const planned =
+      on && place && exact !== undefined
+        ? planFastingReminders({
+            now: at,
+            today: fastDate(at),
+            settings: { suhoor, iftar },
+            exact,
+            logs: logs ?? [],
+            factsOf: factsAt(place),
+          })
+        : [];
+    setReminders(
+      planned.map((r) => ({
+        id: r.id,
+        fireAt: r.fireAt,
+        title: t(r.kind === 'suhoor' ? 'fasting.notifySuhoor' : 'fasting.notifyIftar', {
+          time: digits(formatTime(r.at), lang),
+        }),
+      })),
+      { channelName: t('fasting.remindersTitle'), keepOthers: on && !!place && failed }
+    ).catch((e: unknown) =>
+      console.error('Reminders not set', e instanceof Error ? e.name : 'unknown')
+    );
+  }, [
+    on,
+    ready,
+    suhoor,
+    iftar,
+    exact,
+    place,
+    logs,
+    failed,
+    t,
+    lang,
+    // Signals only: what they stand for is read from storage, outside React.
+    now,
+    placeVersion,
+    prayerRev,
+    hijriRev,
+  ]);
+}
+
+/** The sync as a component, for the root layout: it needs the query client and the language. */
+export function FastingReminders(): null {
+  useFastingReminderSync();
+  return null;
+}
