@@ -28,10 +28,11 @@ export function parseVibration(raw: string | undefined | null): boolean {
 
 export function createUiPrefs(store: PrefStore) {
   const listeners = new Set<() => void>();
-  let state = {
+  const load = () => ({
     reduceMotion: parseReduceMotionMode(store.getString(PREF_KEYS.reduceMotion)),
     vibration: parseVibration(store.getString(PREF_KEYS.vibration)),
-  };
+  });
+  let state = load();
   const emit = (next: Partial<typeof state>) => {
     state = { ...state, ...next };
     listeners.forEach((l) => l());
@@ -44,6 +45,8 @@ export function createUiPrefs(store: PrefStore) {
         listeners.delete(listener);
       };
     },
+    /** Reads the phone again, after settings sync changed it. */
+    reload: () => emit(load()),
     setReduceMotion(mode: ReduceMotionMode) {
       store.setString(PREF_KEYS.reduceMotion, mode);
       emit({ reduceMotion: mode });

@@ -43,6 +43,12 @@ void i18n.use(initReactI18next).init({
   react: { useSuspense: false },
 });
 
+/** The saved language, after settings sync changed it. */
+export function showSavedLang(): void {
+  const next = initialLang();
+  if (i18n.language !== next) void i18n.changeLanguage(next);
+}
+
 /** Switches the language now and remembers it. */
 export function changeLang(next: Lang): void {
   if (i18n.language === next) return;

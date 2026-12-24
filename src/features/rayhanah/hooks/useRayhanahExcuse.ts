@@ -1,10 +1,11 @@
 import { useAccountGender } from '@/features/auth/profile';
 import { prayerDateTimes, salatToday } from '@/features/salat/logic/salatDay';
 import { PRAYER_IDS, type PrayerId } from '@/features/salat/types';
+import { PREF_KEYS, prefStore, subscribePrefs } from '@/lib/prefs';
 import { useOwnedQuery } from '@/lib/query';
 
 import { fastDate } from '@bustandeen/core';
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 
 import { fetchRayhanahExcuse } from '../api/excused';
 import { shownCount } from '../logic/discreet';
@@ -97,5 +98,10 @@ export function useExcuseKnown(): boolean {
 /** Discreet mode (web `useDiscreet`): nothing on the screen may say or hint at her days. On until it is known. */
 export function useDiscreet(): boolean {
   const { female, data } = useExcuseRead();
-  return female && (data?.discreet ?? true);
+  // Switched on since her days were read: at once.
+  const on = useSyncExternalStore(
+    subscribePrefs,
+    () => prefStore.getString(PREF_KEYS.discreetMode) === '1'
+  );
+  return female && (on || (data?.discreet ?? true));
 }

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { loadZoneLookup, migratePrayerDefaultsOnce, readSavedPlace } from '@bustandeen/core';
 
 import '@/platform/coreEnv';
-import { PREF_KEYS, prefStore } from '@/lib/prefs';
+import { asApp, PREF_KEYS, prefStore } from '@/lib/prefs';
 
 import { parseStoredPlace, type StoredPlace } from './logic/places';
 
@@ -71,7 +71,7 @@ export function usePlaceVersion(): string {
   });
 }
 
-/** Where place names come from (web key `bustandeen_place_lookup`, synced on the website). */
+/** Where place names come from (web key `bustandeen_place_lookup`; this phone's own choice, D45). */
 export function getPlaceLookup(): PlaceLookup {
   return prefStore.getString(PREF_KEYS.placeLookup) === 'osm' ? 'osm' : 'device';
 }
@@ -89,7 +89,7 @@ export function startPrayerPlace(): void {
   if (started) return;
   started = true;
   try {
-    migratePrayerDefaultsOnce();
+    asApp(migratePrayerDefaultsOnce);
   } catch {
     // A storage problem must not stop the app from starting; core falls back to the country defaults.
   }

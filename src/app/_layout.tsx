@@ -11,6 +11,7 @@ import { installErrorHooks, useTrackRoute } from '@/features/errors/reporting';
 import { FastingReminders } from '@/features/notifications/hooks/useFastingReminderSync';
 import { startPrayerPlace } from '@/features/place/store';
 import { I18nProvider } from '@/features/settings/I18nProvider';
+import { usePrefsSync } from '@/features/settings/prefsSync';
 import { useHijriSync } from '@/features/hijri/store';
 import { useZikrSync } from '@/features/zikr/sync';
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -37,6 +38,7 @@ export default function RootLayout() {
   useAuthStart();
   useZikrSync();
   useHijriSync();
+  usePrefsSync();
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ServerDataProvider>

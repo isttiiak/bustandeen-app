@@ -262,6 +262,16 @@ export function createZikrStore(deps: ZikrStoreDeps) {
       return () => void editListeners.delete(listener);
     },
 
+    /** Re-reads the hidden zikr and the target after settings sync changed them. */
+    reloadPrefs(): void {
+      listState = { ...listState, hidden: parseNames(deps.prefs.getString(PREF_KEYS.zikrHidden)) };
+      emit({
+        targetOn: deps.prefs.getString(PREF_KEYS.tasbihMode) === '1',
+        target: parseStoredTarget(deps.prefs.getString(PREF_KEYS.tasbihTarget)),
+      });
+      showOwnerData();
+    },
+
     /** Re-reads the counts after sync changed them. */
     reload(): void {
       load();

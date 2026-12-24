@@ -128,6 +128,7 @@ function respond(
     return { log: { date: opts.query?.date, prayers: server.prayers, nafl: { completed: false } } };
   if (path === '/quran/summary') return { todayAyat: 12, profile: { dailyGoalAyat: 20 } };
   if (path === '/cycle/summary') return server.cycle;
+  if (path === '/user/prefs') return { ok: true, prefs: {} };
   return {};
 }
 

@@ -114,6 +114,7 @@ async function respond(
       recentLogs: [],
     };
   if (path === '/cycle/summary') return server.cycle;
+  if (path === '/user/prefs') return { ok: true, prefs: {} };
   return {};
 }
 

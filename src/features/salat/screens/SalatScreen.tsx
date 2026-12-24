@@ -1,6 +1,6 @@
 import { formatTime, placeToday } from '@bustandeen/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -22,7 +22,7 @@ import { discreetKind } from '@/features/rayhanah/logic/discreet';
 import { useLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
-import { PREF_KEYS, prefStore } from '@/lib/prefs';
+import { PREF_KEYS, prefStore, subscribePrefs } from '@/lib/prefs';
 import { useCacheOwner } from '@/lib/query';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -61,7 +61,6 @@ import {
   setAutoCountDhikr,
   setTasbihMode,
   type DhikrTick,
-  type TasbihMode,
 } from '../logic/dhikr';
 import { countsAsPrayed, rowKind, type RowKind } from '../logic/display';
 import {
@@ -153,8 +152,8 @@ export function SalatScreen() {
   const [debtOpen, setDebtOpen] = useState(false);
   const [settingsOpen, setSettingsOpenState] = useState(false);
   const [sheetNotice, setSheetNotice] = useState<string | null>(null);
-  const [autoCount, setAutoCountState] = useState(() => getAutoCountDhikr(prefStore));
-  const [tasbihMode, setTasbihModeState] = useState<TasbihMode>(() => getTasbihMode(prefStore));
+  const autoCount = useSyncExternalStore(subscribePrefs, () => getAutoCountDhikr(prefStore));
+  const tasbihMode = useSyncExternalStore(subscribePrefs, () => getTasbihMode(prefStore));
   const [naflOpen, setNaflOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calMonth, setCalMonth] = useState(() => salatToday().slice(0, 7));
@@ -718,12 +717,10 @@ export function SalatScreen() {
           notice={sheetNotice}
           autoCount={autoCount}
           onAutoCount={(on) => {
-            setAutoCountState(on);
             setAutoCountDhikr(prefStore, on);
           }}
           tasbihMode={tasbihMode}
           onTasbihMode={(mode) => {
-            setTasbihModeState(mode);
             setTasbihMode(prefStore, mode);
           }}
           lang={lang}
