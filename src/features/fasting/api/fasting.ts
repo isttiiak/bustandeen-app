@@ -19,10 +19,15 @@ export async function fetchFastingLog(uid: string, date: string): Promise<Fastin
   return res.log ?? null;
 }
 
-/** Profile, progress and recent logs, counted to `today`, a fast date (`GET /api/fasting/summary?today=`). */
-export async function fetchFastingSummary(uid: string, today: string): Promise<FastingSummary> {
+/** Profile, progress and recent logs, counted to `today`, a fast date (`GET /api/fasting/summary?today=&haram=`).
+ *  `haram`: announced Eid and Tashrīq days, comma-separated; a fast logged there counts towards nothing. */
+export async function fetchFastingSummary(
+  uid: string,
+  today: string,
+  haram = ''
+): Promise<FastingSummary> {
   const res = await api.request<FastingSummary & { ok?: boolean }>('/fasting/summary', {
-    query: { today, timezoneOffset: tz() },
+    query: { today, ...(haram ? { haram } : {}), timezoneOffset: tz() },
     asUid: uid,
   });
   const { ok: _ok, ...summary } = res;

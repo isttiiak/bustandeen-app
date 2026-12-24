@@ -233,6 +233,23 @@ describe('where a Hijri date comes from', () => {
     expect(sourceShort(own('2026-10-20'), 'BD', t, 'en')).toBe('Your adjustment');
     expect(sourceShort(dayOf('2026-10-20'), 'BD', t, 'en')).toBe('Umm al-Qura calendar');
   });
+  it('a 30th is expected until the next month is announced', () => {
+    const the30th = '2026-11-11';
+    const said = (d: ReturnType<typeof day>) => [
+      d.hijri.day,
+      sourceShort(d, 'BD', t, 'en'),
+      sourceLong(d, t, 'en'),
+    ];
+    const announced = 'Jumādā al-Ūlā 1448 began on 13 Oct in Bangladesh, as announced.';
+    expect(said(day('2026-11-10'))).toEqual([29, 'Announced in Bangladesh', announced]);
+    expect(said(day(the30th))).toEqual([
+      30,
+      'Expected in Bangladesh',
+      'This day is expected: Jumādā al-Ūlā 1448 may also end on the 29th. It can change when the next month is announced.',
+    ]);
+    const next = bd(record(1448, 5, '2026-10-13'), record(1448, 6, '2026-11-12'));
+    expect(said(next(the30th))).toEqual([30, 'Announced in Bangladesh', announced]);
+  });
 });
 
 describe('month beads', () => {
