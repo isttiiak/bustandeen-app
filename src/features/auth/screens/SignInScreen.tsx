@@ -6,17 +6,20 @@ import type { TextInputInstance } from 'react-native';
 import { ZikrAccountCard } from '@/features/zikr/components/ZikrAccountCard';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
+import { GoogleButton, OrDivider } from '@/ui/GoogleButton';
 import { TextField } from '@/ui/TextField';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { AuthHero, ErrorNote, HeroLine, LegalLine, TextAction } from '../components/parts';
+import { GenderCard } from '../components/GenderCard';
 import { VerifyEmailCard } from '../components/VerifyEmailCard';
+import { useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { emailDraft } from '../logic/draft';
 import { signInErrorKey } from '../logic/errors';
 import { authStore, useAuth, type AuthStore } from '../store';
 
-// Email sign-in and, once signed in, the account (P2-11b). Google follows (P2-11a).
+// Sign-in with Google or email and, once signed in, the account (P2-11a, P2-11b).
 export function SignInScreen({ store = authStore() }: { store?: AuthStore }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -27,16 +30,21 @@ export function SignInScreen({ store = authStore() }: { store?: AuthStore }) {
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
+  // Nothing of this account waits in the form after a sign-out.
+  const clear = () => {
+    setPassword('');
+    setEmail('');
+    emailDraft.set('');
+  };
+  const google = useGoogleSignIn(store, setErrorKey, clear);
+
   const submit = async () => {
-    if (busy || !email.trim() || !password) return;
+    if (busy || google.busy || !email.trim() || !password) return;
     setBusy(true);
     setErrorKey(null);
     try {
       await store.signIn(email, password);
-      // Nothing of this account waits in the form after a sign-out.
-      setPassword('');
-      setEmail('');
-      emailDraft.set('');
+      clear();
     } catch (e) {
       setErrorKey(signInErrorKey(e));
     } finally {
@@ -90,7 +98,12 @@ export function SignInScreen({ store = authStore() }: { store?: AuthStore }) {
           />
         </Card>
       ) : null}
-      {auth.status === 'signed_in' && auth.verified ? <ZikrAccountCard /> : null}
+      {auth.status === 'signed_in' && auth.verified && auth.user ? (
+        <>
+          <GenderCard uid={auth.user.uid} />
+          <ZikrAccountCard />
+        </>
+      ) : null}
       {inAccount ? (
         <Button
           fill
@@ -103,6 +116,18 @@ export function SignInScreen({ store = authStore() }: { store?: AuthStore }) {
       {inAccount ? null : (
         <Card className="gap-4 p-4">
           {message ? <ErrorNote message={t(message)} /> : null}
+          {google.start ? (
+            <>
+              <GoogleButton
+                label={t('authSignIn.continueWithGoogle')}
+                loading={google.busy}
+                disabled={busy}
+                onPress={() => void google.start?.()}
+                testID="sign-in-google"
+              />
+              <OrDivider label={t('authSignIn.orContinueWithEmail')} />
+            </>
+          ) : null}
           <TextField
             label={t('authSignIn.email')}
             value={email}
@@ -138,7 +163,7 @@ export function SignInScreen({ store = authStore() }: { store?: AuthStore }) {
             fill
             label={t('common.signIn')}
             loading={busy}
-            disabled={!email.trim() || !password}
+            disabled={google.busy || !email.trim() || !password}
             onPress={() => void submit()}
             testID="sign-in-submit"
           />

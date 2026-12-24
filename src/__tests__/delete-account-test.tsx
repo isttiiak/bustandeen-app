@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import type { AuthUser } from '@/features/auth/logic/backend';
-import { deleteAccount, type DeleteAccountDeps } from '@/features/auth/logic/deleteAccount';
+import {
+  deleteAccount,
+  type DeleteAccountDeps,
+  type Proof,
+} from '@/features/auth/logic/deleteAccount';
 import { DeleteAccountScreen } from '@/features/auth/screens/DeleteAccountScreen';
 import { createAuthStore } from '@/features/auth/store';
 import { setLang } from '@/features/settings/langStore';
@@ -33,10 +37,17 @@ jest.mock('expo-router', () => {
 
 const firebase = (code: string) => Object.assign(new Error('x'), { code });
 
-function setup(over: Partial<DeleteAccountDeps> = {}, remove = async (): Promise<unknown> => ({})) {
+function setup(
+  over: Partial<DeleteAccountDeps> = {},
+  remove = async (): Promise<unknown> => ({}),
+  proof: Proof = { password: 'pw' }
+) {
   const steps: string[] = [];
   const deps: DeleteAccountDeps = {
-    reauthenticate: async () => void steps.push('reauth'),
+    reauthenticate: async () => {
+      steps.push('reauth');
+      return true;
+    },
     freshToken: async () => ({}),
     alone: (work) =>
       work(async () => {
@@ -47,7 +58,7 @@ function setup(over: Partial<DeleteAccountDeps> = {}, remove = async (): Promise
     signOut: async () => void steps.push('signOut'),
     ...over,
   };
-  return { steps, run: () => deleteAccount(deps, 'u1', 'pw') };
+  return { steps, run: () => deleteAccount(deps, 'u1', proof) };
 }
 
 describe('deleteAccount', () => {
@@ -65,6 +76,23 @@ describe('deleteAccount', () => {
     ['auth/internal-error', 'settings.reauthFailed'],
   ])('stops before the server on %s', async (code, message) => {
     const t = setup({ reauthenticate: () => Promise.reject(firebase(code)) });
+    expect(await t.run()).toBe(message);
+    expect(t.steps).toEqual([]);
+  });
+
+  it('says it was cancelled when Google’s sheet was closed, and deletes nothing', async () => {
+    const t = setup({ reauthenticate: async () => false }, undefined, 'google');
+    expect(await t.run()).toBe('settings.reauthPopupClosed');
+    expect(t.steps).toEqual([]);
+  });
+
+  it.each([
+    ['auth/user-mismatch', 'app.deleteAccount.otherGoogle'],
+    ['auth/invalid-credential', 'settings.reauthFailed'],
+    ['google/failed', 'settings.reauthFailed'],
+    ['google/no-play-services', 'app.auth.googleNoPlay'],
+  ])('never speaks of a password with Google: %s', async (code, message) => {
+    const t = setup({ reauthenticate: () => Promise.reject(firebase(code)) }, undefined, 'google');
     expect(await t.run()).toBe(message);
     expect(t.steps).toEqual([]);
   });
@@ -195,8 +223,9 @@ describe('the screen', () => {
 
   async function open(user: AuthUser | null) {
     let push: (u: AuthUser | null) => void = () => undefined;
-    const remove = jest.fn(async (_b: unknown, _uid: string, password: string) => {
-      if (password === 'wrong') return 'settings.reauthWrongPassword' as const;
+    const remove = jest.fn(async (_b: unknown, _uid: string, proof: Proof) => {
+      if (proof !== 'google' && proof.password === 'wrong')
+        return 'settings.reauthWrongPassword' as const;
       push(null);
       return null;
     });
@@ -209,6 +238,7 @@ describe('the screen', () => {
         signIn: async () => undefined,
         signOut: async () => undefined,
         reauthenticate: async () => undefined,
+        google: { signIn: async () => true, reauthenticate: async () => true },
         refresh: async () => null,
         session: async () => null,
       },
@@ -242,6 +272,25 @@ describe('the screen', () => {
     await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
     expect(screen.getByText('Your account has been deleted.')).toBeOnTheScreen();
     expect(screen.queryByText('to /sign-in')).toBeNull();
+  });
+
+  it('a Google account verifies with Google, and is never asked for a password', async () => {
+    const { remove } = await open({ ...ayesha, methods: ['google'] });
+    await fireEvent.press(screen.getByTestId('delete-account-continue'));
+    expect(screen.queryByTestId('delete-account-password')).toBeNull();
+    await fireEvent.press(screen.getByTestId('delete-account-google'));
+    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
+    expect(remove.mock.calls[0]?.[2]).toBe('google');
+  });
+
+  it('with both ways to sign in, the person chooses', async () => {
+    const { remove } = await open({ ...ayesha, methods: ['password', 'google'] });
+    await fireEvent.press(screen.getByTestId('delete-account-continue'));
+    expect(screen.getByTestId('delete-account-password')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Google'));
+    await fireEvent.press(screen.getByTestId('delete-account-google'));
+    await waitFor(() => expect(remove).toHaveBeenCalled());
+    expect(remove.mock.calls[0]?.[2]).toBe('google');
   });
 
   it('sends a guest to sign in', async () => {
