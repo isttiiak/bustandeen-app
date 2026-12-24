@@ -69,6 +69,13 @@ function toIncrements(row: UnsentRow, now: number): Increment[] {
   return out;
 }
 
+/** The counts inside a queued batch, for telling the person what waits. */
+export function batchCounts(op: { domain: string; body: string }): number | null {
+  if (op.domain !== DOMAIN) return null;
+  const { increments } = JSON.parse(op.body) as BatchBody;
+  return increments.reduce((sum, i) => sum + Math.abs(i.amount), 0);
+}
+
 export function createZikrSyncRepo(db: SqlRunner, newId: () => string) {
   const outbox = createOutboxRepo(db);
 
@@ -165,6 +172,10 @@ export function createZikrSyncRepo(db: SqlRunner, newId: () => string) {
         }
       });
     },
+
+    /** Counts not in a batch yet. */
+    unstaged: (owner: string): number =>
+      unsent(owner).reduce((sum, r) => sum + Math.abs(r.amount), 0),
 
     /** Batches still on their way. */
     queued: (owner: string): number =>

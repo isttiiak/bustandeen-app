@@ -135,6 +135,12 @@ export function createOutbox(deps: OutboxDeps) {
     /** Those writes themselves, oldest first. */
     unsentOps: (owner: string, domain: string) => repo.unsentOps(owner, domain),
 
+    /** The account's writes of every domain not yet on the server. */
+    allUnsent: (owner: string) => repo.allUnsent(owner),
+
+    /** Makes backed-off writes due at once. Does not send: call `flush` after it. */
+    retryNow: (owner: string) => repo.retryNow(owner),
+
     /**
      * When the next backed-off write is due: the earliest retry time among the first waiting write of each
      * domain, if it is still ahead. Null when nothing is backing off; a paused write (sign-in, date) has no

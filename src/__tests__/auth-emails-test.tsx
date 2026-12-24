@@ -257,6 +257,7 @@ describe('sign-in', () => {
     await flush();
     await act(async () => t.push({ ...unconfirmed, emailVerified: true }));
     await fireEvent.press(screen.getByTestId('sign-out'));
+    await fireEvent.press(await screen.findByTestId('sign-out-confirm'));
     await flush();
     expect(screen.getByTestId('sign-in-email').props.value).toBe('');
     expect(screen.getByTestId('sign-in-password').props.value).toBe('');

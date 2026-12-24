@@ -30,18 +30,27 @@ const GUEST: AuthSnapshot = { status: 'guest', user: null, verified: false, ende
 export function createAuthStore({ backend, verify, remove }: AuthDeps) {
   const listeners = new Set<() => void>();
   let snap: AuthSnapshot = { ...GUEST, status: 'loading' };
-  let verifying: string | null = null;
+  let verifying: { uid: string; run: Promise<void> } | null = null;
 
   const emit = (next: AuthSnapshot) => {
     snap = next;
     listeners.forEach((l) => l());
   };
 
-  async function verifyNow(): Promise<void> {
+  /** One check at a time per account; a second caller waits for the one that is running. */
+  function verifyNow(): Promise<void> {
     const { user } = snap;
-    if (snap.status !== 'signed_in' || !user || snap.verified || verifying === user.uid) return;
-    const { uid } = user;
-    verifying = uid;
+    if (snap.status !== 'signed_in' || !user || snap.verified) return Promise.resolve();
+    if (verifying?.uid === user.uid) return verifying.run;
+    const mine = { uid: user.uid, run: Promise.resolve() };
+    verifying = mine;
+    mine.run = verifyUser(user.uid).finally(() => {
+      if (verifying === mine) verifying = null;
+    });
+    return mine.run;
+  }
+
+  async function verifyUser(uid: string): Promise<void> {
     const stillMe = () => snap.status === 'signed_in' && snap.user?.uid === uid;
     try {
       await verify(uid);
@@ -60,8 +69,6 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
         emit({ ...GUEST, ended });
         await backend.signOut().catch(() => undefined);
       }
-    } finally {
-      if (verifying === uid) verifying = null;
     }
   }
 

@@ -83,6 +83,15 @@ export function answerGuestOffer(add: boolean): void {
   refresh();
 }
 
+/** Counts of the account not in a batch yet, and whether the server refused any (for the sign-out dialog). */
+export async function zikrOnPhone(uid: string): Promise<{ unstaged: number; refused: boolean }> {
+  const r = repo ?? createZikrSyncRepo(await openZikrDatabase(), () => Crypto.randomUUID());
+  return { unstaged: r.unstaged(uid), refused: r.refused(uid) > 0 };
+}
+
+/** Batches and sends the counts now. */
+export const syncZikrNow = (): Promise<void> => sync();
+
 /** Mount once at the root. */
 export function useZikrSync(): void {
   useEffect(() => {
