@@ -113,9 +113,14 @@
     },
     "auth": {
       "account": "Account",
-      "unverified": "Please confirm your email on bustandeen.com, then sign in again.",
       "connected": "Connected to your account.",
-      "connecting": "Signed in. Waiting for the server."
+      "connecting": "Signed in. Waiting for the server.",
+      "verifyHint": "Open the link in the email to verify your address, then come back here. If you cannot find it, check your spam folder or send a new one.",
+      "verifyCheck": "I have verified it",
+      "verifyNotYet": "Your email is not verified yet. Open the link in the email first.",
+      "verifySendFailed": "Could not send the email. Please try again.",
+      "linkThenSignIn": "The link opens bustandeen.com. When your account is ready, come back here and sign in.",
+      "passwordChosen": "I have chosen my password"
     },
     "zikrSync": {
       "title": "Zikr",
@@ -139,7 +144,11 @@
       "backup": "Want a copy first? Download a backup from Settings on bustandeen.com.",
       "noUndo": "This cannot be undone.",
       "done": "Your account has been deleted."
-    }
+    },
+    "verifyEmailTitle": "Verify your email",
+    "verifyEmailSentTo": "A verification link was sent to",
+    "verifyEmailResent": "Email resent! Check your inbox.",
+    "resendVerification": "Resend verification email"
   },
   "home": {
     "ramadanDay": "Ramadan · Day {{day}}",
@@ -622,7 +631,22 @@
     "errUserDisabled": "This account has been disabled. Contact support.",
     "password": "Password",
     "subtitle": "Log in to continue your spiritual journey",
-    "welcomeBack": "Welcome Back"
+    "welcomeBack": "Welcome Back",
+    "forgotPasswordLink": "Forgot password?",
+    "noAccount": "Don't have an account?",
+    "signUpLink": "Sign up",
+    "emailAddress": "Email address",
+    "resetPassword": "Reset your password",
+    "resetPasswordDesc": "Enter your account email and we'll send you a link to reset your password.",
+    "sendResetLink": "Send Reset Link",
+    "backToSignIn": "Back to sign in",
+    "checkEmail": "Check your email",
+    "resetLinkSentIfAccount": "If an account uses this email, a password reset link is on its way to",
+    "resetLinkExpiry": "The link works once and expires within 1 hour.",
+    "didntReceive": "Didn't receive it? Check your spam folder or try again.",
+    "sendAgain": "Send again",
+    "errTooManyRequestsReset": "Too many requests. Please wait before trying again.",
+    "errResetGeneric": "Could not send reset email. Please try again."
   },
   "specialDays": {
     "notFound": "Special day not found.",
@@ -1132,5 +1156,35 @@
     "savedMidnight": "Your day now begins at midnight.",
     "savedKept": "Your day stays as it was.",
     "save": "Save"
+  },
+  "authSignUp": {
+    "joinIhsan": "Join Bustandeen",
+    "subtitle": "Start your spiritual journey today",
+    "firstName": "First Name",
+    "lastName": "Last Name",
+    "gender": "Gender",
+    "genderHint": "Required for personalized content and Rayhanah (cycle tracking for sisters).",
+    "brother": "Brother",
+    "sister": "Sister",
+    "sendLink": "Continue with email",
+    "alreadyHaveAccount": "Already have an account?",
+    "logIn": "Log in",
+    "checkInbox": "Check your inbox",
+    "linkSentTo": "We sent a link to finish creating your account to",
+    "linkSentHint": "Open it and choose your password. The link works once and expires within 1 hour. Your account is created only after that.",
+    "linkResent": "A new link is on its way.",
+    "wrongEmail": "Wrong email?",
+    "goBack": "Go back",
+    "errGenderRequired": "Please select your gender to continue.",
+    "errEmailFormat": "Please enter a valid email address (e.g. name@domain.com).",
+    "errTooManyRequests": "Too many attempts. Please wait a moment and try again.",
+    "errNetwork": "Network error. Check your connection and try again.",
+    "errGeneric": "Account creation failed. Please try again."
+  },
+  "legal": {
+    "agreeSignIn": "By continuing, you agree to our Terms of Service and Privacy Policy.",
+    "agreeSignUp": "By creating an account, you agree to our Terms of Service and Privacy Policy.",
+    "terms": "Terms of Service",
+    "privacy": "Privacy Policy"
   }
 }

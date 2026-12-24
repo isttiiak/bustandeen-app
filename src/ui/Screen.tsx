@@ -1,5 +1,11 @@
 import type { ReactElement, ReactNode, Ref } from 'react';
-import { ScrollView, View, type RefreshControlProps, type ScrollViewInstance } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  View,
+  type RefreshControlProps,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 export interface ScreenProps {
@@ -12,6 +18,8 @@ export interface ScreenProps {
   refreshControl?: ReactElement<RefreshControlProps>;
   /** The scroll view, e.g. to scroll back to the top. */
   scrollRef?: Ref<ScrollViewInstance>;
+  /** The screen has text fields: keeps the one being typed in above the keyboard. Use with `scroll`. */
+  form?: boolean;
   testID?: string;
 }
 
@@ -23,21 +31,31 @@ export function Screen({
   edges,
   refreshControl,
   scrollRef,
+  form,
   testID,
 }: ScreenProps) {
   const gutter = padded ? 'px-4' : '';
+  const scroller = scroll ? (
+    <ScrollView
+      ref={scrollRef}
+      className="flex-1"
+      contentContainerClassName={`${gutter} w-full max-w-[640px] gap-4 self-center pb-8 pt-2`}
+      refreshControl={refreshControl}
+      keyboardShouldPersistTaps="handled"
+    >
+      {children}
+    </ScrollView>
+  ) : null;
   return (
     <SafeAreaView className="flex-1 bg-void" edges={edges} testID={testID}>
-      {scroll ? (
-        <ScrollView
-          ref={scrollRef}
-          className="flex-1"
-          contentContainerClassName={`${gutter} w-full max-w-[640px] gap-4 self-center pb-8 pt-2`}
-          refreshControl={refreshControl}
-          keyboardShouldPersistTaps="handled"
-        >
-          {children}
-        </ScrollView>
+      {scroller ? (
+        form ? (
+          <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+            {scroller}
+          </KeyboardAvoidingView>
+        ) : (
+          scroller
+        )
       ) : (
         <View className={`w-full max-w-[640px] flex-1 self-center ${gutter}`}>{children}</View>
       )}

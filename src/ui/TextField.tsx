@@ -12,11 +12,21 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'classNam
   secret?: boolean;
   showLabel?: string;
   hideLabel?: string;
+  /** What is wrong with the value: shown under the field, which gets a red edge. */
+  error?: string;
   ref?: Ref<TextInputInstance>;
 }
 
 /** A labelled single-line input. */
-export function TextField({ label, secret, showLabel, hideLabel, ref, ...rest }: TextFieldProps) {
+export function TextField({
+  label,
+  secret,
+  showLabel,
+  hideLabel,
+  error,
+  ref,
+  ...rest
+}: TextFieldProps) {
   const theme = useTheme();
   const [shown, setShown] = useState(false);
   const toggle = (shown ? hideLabel : showLabel) ?? '';
@@ -51,8 +61,13 @@ export function TextField({ label, secret, showLabel, hideLabel, ref, ...rest }:
         {...rest}
         secureTextEntry={!!secret && !shown}
         style={{ fontSize: 16 }}
-        className="min-h-tap rounded-control border border-border bg-surface/50 px-3 text-ink"
+        className={`min-h-tap rounded-control border bg-surface/50 px-3 text-ink ${error ? 'border-danger' : 'border-border'}`}
       />
+      {error ? (
+        <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 }

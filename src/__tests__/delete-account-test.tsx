@@ -209,6 +209,7 @@ describe('the screen', () => {
         signIn: async () => undefined,
         signOut: async () => undefined,
         reauthenticate: async () => undefined,
+        refresh: async () => null,
         session: async () => null,
       },
       verify: async () => undefined,
