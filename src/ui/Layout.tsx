@@ -95,8 +95,8 @@ export function EmptyState({
   );
 }
 
-/** A small banner shown when the screen is working from saved data. */
-export function OfflineNote({ message }: { message: string }) {
+/** A small banner shown when the screen is working from saved data, or could not do what was asked. */
+export function OfflineNote({ message, icon = 'offline' }: { message: string; icon?: IconName }) {
   return (
     <View
       className="flex-row items-center gap-2 rounded-control border border-border bg-surface/50 px-3 py-2"
@@ -104,7 +104,7 @@ export function OfflineNote({ message }: { message: string }) {
       accessibilityRole="alert"
       accessibilityLabel={message}
     >
-      <Icon name="offline" size={18} color="warm" />
+      <Icon name={icon} size={18} color="warm" />
       <Text variant="small" tone="muted" className="flex-1">
         {message}
       </Text>

@@ -536,6 +536,17 @@ describe("tahajjud keeps the Salat tab's night", () => {
 });
 
 describe('worship and guests', () => {
+  it('every Quran entry leads to the Quran tab (BETA-01)', async () => {
+    at('2027-01-20');
+    await open();
+    await press('prepare-quran');
+    await kill();
+    at('2027-02-27', 19);
+    await open();
+    await press('worship-quran');
+    await press('ramadan-read-quran');
+    expect(mockPush.mock.calls).toEqual([['/quran'], ['/quran'], ['/quran']]);
+  });
   it('shows real numbers and marks a prayer', async () => {
     server.prayers = { fajr: { status: 'completed' } };
     await open();
