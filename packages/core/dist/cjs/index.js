@@ -1,7 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.getMaghribTime = exports.getFajrTime = exports.getDayStartMode = exports.prayerDate = exports.openPrayerDate = exports.nightDate = exports.getIslamicDay = exports.fastDate = exports.counterDayRange = exports.counterDay = exports.translateSalatName = exports.getPrayerEndTime = exports.getNight = exports.getMandatoryWidget = exports.getIstiwaStart = exports.getIshaPhase = exports.getForbiddenWindows = exports.getCurrentNaflWindow = exports.getCurrentAndNextPrayer = exports.formatTime = exports.calcPrayerTimesForDay = exports.calcPrayerTimes = exports.asrBySchool = exports.PRAYER_META = exports.setCalcMethod = exports.setAsrMadhab = exports.regionPrayerDefaults = exports.regionCountry = exports.migratePrayerDefaultsOnce = exports.getPrayerDefaultsSuggestion = exports.getCalcMethod = exports.getAsrMadhab = exports.dismissPrayerDefaultsSuggestion = exports.countryAt = exports.acceptPrayerDefaultsSuggestion = exports.DEFAULT_CALC_METHOD = exports.DEFAULT_ASR_MADHAB = exports.CALC_METHODS = exports.ASR_MADHABS = exports.sehriEnd = exports.prayerDefaultsForCountry = exports.deviceCountry = exports.countryTimeAdjustments = exports.countryName = exports.countryFromTimeZone = exports.applyTimeAdjustments = exports.FALLBACK_PRAYER_DEFAULTS = exports.COUNTRY_TIME_ADJUSTMENTS = exports.COUNTRY_PRAYER_DEFAULTS = exports.configureCore = void 0;
-exports.CORE_VERSION = exports.getUserTimezoneOffset = exports.zoneOffsetMin = exports.zoneMismatch = exports.ymdNoon = exports.weekdayOfYmd = exports.resetZoneLookupForTests = exports.readSavedPlace = exports.placeZone = exports.placeYmd = exports.placeToday = exports.placeShortName = exports.placeOffsetMin = exports.placeNoonTs = exports.placeMidnight = exports.placeClockOffsetMin = exports.loadZoneLookup = exports.foreignPlaceZone = exports.dismissZoneMismatch = exports.deviceZone = exports.deviceYmd = exports.addDaysYmd = exports.specialDayIds = exports.RECURRING_SPECIAL_DAYS = exports.NIGHT_SPECIAL_DAYS = exports.ramadanWindow = exports.haramFast = exports.fastingDay = exports.calcQiblaBearing = exports.countryCodeFromName = exports.autoHijriCountry = exports.PROFILE_COUNTRY_CODES = exports.ummAlQura = exports.resolveHijriToday = exports.resolveHijriDay = exports.recordShift = exports.nextHijriMonth = exports.daysBetween = exports.clampOffset = exports.addDays = exports.dayTimeline = exports.setDayStartModeLocal = exports.isNewTrackingDay = exports.getTrackingDayMiddayTsDaysBack = exports.getTrackingDayMiddayTs = exports.getTrackingDayDaysBack = exports.getTrackingDay = void 0;
+exports.placeZone = exports.placeYmd = exports.placeToday = exports.placeShortName = exports.placeOffsetMin = exports.placeNoonTs = exports.placeMidnight = exports.placeClockOffsetMin = exports.loadZoneLookup = exports.foreignPlaceZone = exports.dismissZoneMismatch = exports.deviceZone = exports.deviceYmd = exports.addDaysYmd = exports.upcomingEvents = exports.dayEvents = exports.weekdayOrder = exports.stepMonth = exports.monthInWindow = exports.monthDays = exports.leadingBlanks = exports.calendarWindow = exports.calendarDays = exports.bengaliMonthLength = exports.bengaliDate = exports.specialDayIds = exports.RECURRING_SPECIAL_DAYS = exports.NIGHT_SPECIAL_DAYS = exports.ramadanWindow = exports.haramFast = exports.fastingDay = exports.calcQiblaBearing = exports.countryCodeFromName = exports.autoHijriCountry = exports.PROFILE_COUNTRY_CODES = exports.ummAlQura = exports.resolveHijriToday = exports.resolveHijriDay = exports.recordShift = exports.nextHijriMonth = exports.daysBetween = exports.clampOffset = exports.addDays = exports.dayTimeline = exports.setDayStartModeLocal = exports.isNewTrackingDay = exports.getTrackingDayMiddayTsDaysBack = exports.getTrackingDayMiddayTs = exports.getTrackingDayDaysBack = exports.getTrackingDay = void 0;
+exports.CORE_VERSION = exports.getUserTimezoneOffset = exports.zoneOffsetMin = exports.zoneMismatch = exports.ymdNoon = exports.weekdayOfYmd = exports.resetZoneLookupForTests = exports.readSavedPlace = void 0;
 // The public API. Anything not exported here is internal and may change without notice.
 var env_js_1 = require("./env.js");
 Object.defineProperty(exports, "configureCore", { enumerable: true, get: function () { return env_js_1.configureCore; } });
@@ -90,6 +91,20 @@ var specialDays_js_1 = require("./specialDays.js");
 Object.defineProperty(exports, "NIGHT_SPECIAL_DAYS", { enumerable: true, get: function () { return specialDays_js_1.NIGHT_SPECIAL_DAYS; } });
 Object.defineProperty(exports, "RECURRING_SPECIAL_DAYS", { enumerable: true, get: function () { return specialDays_js_1.RECURRING_SPECIAL_DAYS; } });
 Object.defineProperty(exports, "specialDayIds", { enumerable: true, get: function () { return specialDays_js_1.specialDayIds; } });
+var bengaliCalendar_js_1 = require("./bengaliCalendar.js");
+Object.defineProperty(exports, "bengaliDate", { enumerable: true, get: function () { return bengaliCalendar_js_1.bengaliDate; } });
+Object.defineProperty(exports, "bengaliMonthLength", { enumerable: true, get: function () { return bengaliCalendar_js_1.bengaliMonthLength; } });
+var calendarMonth_js_1 = require("./calendarMonth.js");
+Object.defineProperty(exports, "calendarDays", { enumerable: true, get: function () { return calendarMonth_js_1.calendarDays; } });
+Object.defineProperty(exports, "calendarWindow", { enumerable: true, get: function () { return calendarMonth_js_1.calendarWindow; } });
+Object.defineProperty(exports, "leadingBlanks", { enumerable: true, get: function () { return calendarMonth_js_1.leadingBlanks; } });
+Object.defineProperty(exports, "monthDays", { enumerable: true, get: function () { return calendarMonth_js_1.monthDays; } });
+Object.defineProperty(exports, "monthInWindow", { enumerable: true, get: function () { return calendarMonth_js_1.monthInWindow; } });
+Object.defineProperty(exports, "stepMonth", { enumerable: true, get: function () { return calendarMonth_js_1.stepMonth; } });
+Object.defineProperty(exports, "weekdayOrder", { enumerable: true, get: function () { return calendarMonth_js_1.weekdayOrder; } });
+var calendarEvents_js_1 = require("./calendarEvents.js");
+Object.defineProperty(exports, "dayEvents", { enumerable: true, get: function () { return calendarEvents_js_1.dayEvents; } });
+Object.defineProperty(exports, "upcomingEvents", { enumerable: true, get: function () { return calendarEvents_js_1.upcomingEvents; } });
 var placeClock_js_1 = require("./placeClock.js");
 Object.defineProperty(exports, "addDaysYmd", { enumerable: true, get: function () { return placeClock_js_1.addDaysYmd; } });
 Object.defineProperty(exports, "deviceYmd", { enumerable: true, get: function () { return placeClock_js_1.deviceYmd; } });
@@ -114,4 +129,4 @@ Object.defineProperty(exports, "zoneOffsetMin", { enumerable: true, get: functio
 var timezone_js_1 = require("./timezone.js");
 Object.defineProperty(exports, "getUserTimezoneOffset", { enumerable: true, get: function () { return timezone_js_1.getUserTimezoneOffset; } });
 /** Core's own version (package.json), not the website's. */
-exports.CORE_VERSION = '0.13.0';
+exports.CORE_VERSION = '0.14.0';

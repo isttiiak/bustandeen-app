@@ -11,7 +11,10 @@ export { PROFILE_COUNTRY_CODES, autoHijriCountry, countryCodeFromName } from './
 export { calcQiblaBearing } from './qibla.js';
 export { fastingDay, haramFast, ramadanWindow } from './fasting.js';
 export { NIGHT_SPECIAL_DAYS, RECURRING_SPECIAL_DAYS, specialDayIds } from './specialDays.js';
+export { bengaliDate, bengaliMonthLength } from './bengaliCalendar.js';
+export { calendarDays, calendarWindow, leadingBlanks, monthDays, monthInWindow, stepMonth, weekdayOrder, } from './calendarMonth.js';
+export { dayEvents, upcomingEvents } from './calendarEvents.js';
 export { addDaysYmd, deviceYmd, deviceZone, dismissZoneMismatch, foreignPlaceZone, loadZoneLookup, placeClockOffsetMin, placeMidnight, placeNoonTs, placeOffsetMin, placeShortName, placeToday, placeYmd, placeZone, readSavedPlace, resetZoneLookupForTests, weekdayOfYmd, ymdNoon, zoneMismatch, zoneOffsetMin, } from './placeClock.js';
 export { getUserTimezoneOffset } from './timezone.js';
 /** Core's own version (package.json), not the website's. */
-export const CORE_VERSION = '0.13.0';
+export const CORE_VERSION = '0.14.0';

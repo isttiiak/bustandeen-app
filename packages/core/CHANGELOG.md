@@ -3,6 +3,24 @@
 Core has its own version. A change in a rule's result is at least a minor version and is listed under
 "Rule changes" with its source.
 
+## 0.14.0
+
+### Moved, rule unchanged
+
+- `calendarMonth.ts`: `calendarDays` (a day with its weekday and its Gregorian, Hijri and Bengali dates), `monthDays`,
+  `stepMonth`, `weekdayOrder`, `leadingBlanks`, `calendarWindow`, `monthInWindow` (the website's `calendarMonth.ts`).
+- `bengaliCalendar.ts`: `bengaliDate`, `bengaliMonthLength`, the Bangladesh national calendar as Bangla Academy revised
+  it in 2019 (1 Boishakh is 14 April). Month names and Bangla digits stay with each client.
+- `calendarEvents.ts`: `dayEvents` and `upcomingEvents`. A country's holiday lists and national days are now passed in
+  (`CountryDays`, or null); the website's `calendarEvents.ts` passes its curated ones. Content stays with each client.
+
+### Golden vectors
+
+- `fixtures/calendar.json`, recorded from the website v5.210.0 before the move: Bengali dates (January 2026 to April
+  2028, plus the century leap-year cases) and month lengths; every day from October 2026 to April 2027 and every Hijri
+  month from January 2026 to February 2028 in five Hijri settings; Gregorian and Bengali months; the grid helpers;
+  the events of 2026 and 2027 under eight filters.
+
 ## 0.13.0
 
 ### Rule changes
