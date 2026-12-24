@@ -15,7 +15,7 @@ export type { HijriDaySource, HijriInputs, HijriYmd, MoonSightingRecord } from '
 export { PROFILE_COUNTRY_CODES, autoHijriCountry, countryCodeFromName } from './hijriCountry.js';
 export type { DayTimelineEntry, DayTimelineEvent, DayTimelineEventId, DayTimelineForbidden, DayTimelineForbiddenId, DayTimelineId, DayTimelineNafl, DayTimelineNaflId, DayTimelinePrayer, DayTimelinePrayerId, } from './dayTimeline.js';
 export { calcQiblaBearing } from './qibla.js';
-export { fastingDay, haramFast, ramadanWindow } from './fasting.js';
+export { announcedHaramDays, fastingDay, haramFast, ramadanWindow } from './fasting.js';
 export type { FastCautionId, FastingDay, HaramFastId, RamadanDay, RamadanWindow, RecommendedFastId, } from './fasting.js';
 export { NIGHT_SPECIAL_DAYS, RECURRING_SPECIAL_DAYS, specialDayIds } from './specialDays.js';
 export type { SpecialDayId } from './specialDays.js';
@@ -29,4 +29,4 @@ export { addDaysYmd, deviceYmd, deviceZone, dismissZoneMismatch, foreignPlaceZon
 export type { SavedPlace } from './placeClock.js';
 export { getUserTimezoneOffset } from './timezone.js';
 /** Core's own version (package.json), not the website's. */
-export declare const CORE_VERSION = "0.14.0";
+export declare const CORE_VERSION = "0.16.0";

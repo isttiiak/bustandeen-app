@@ -22,6 +22,7 @@ export function calendarDays(inputs) {
             hijri: src.hijri,
             hijriSource: src.source,
             record: src.record,
+            certain: src.certain,
             bengali: bengaliDate(ymd),
         };
         cache.set(ymd, day);

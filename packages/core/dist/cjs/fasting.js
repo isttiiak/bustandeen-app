@@ -15,6 +15,7 @@
 // Ramaḍān itself is logged by the Ramadan tracker, so its days are `ramadan`, never ordinary.
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.haramFast = haramFast;
+exports.announcedHaramDays = announcedHaramDays;
 exports.fastingDay = fastingDay;
 exports.ramadanWindow = ramadanWindow;
 const hijriOffset_js_1 = require("./hijriOffset.js");
@@ -28,6 +29,27 @@ function haramFast(hijri) {
     if (month === 12 && day >= 11 && day <= 13)
         return 'tashriq';
     return null;
+}
+/**
+ * The ḥarām days (YYYY-MM-DD) that the country's own announcements fix, oldest first: 1 Shawwāl of an announced
+ * Shawwāl, 10 to 13 Dhul Ḥijjah of an announced Dhul Ḥijjah. A fast logged on one before the announcement does not
+ * count. Empty for the person's own offset: it is set for now and says nothing about a past year's Eid.
+ */
+function announcedHaramDays(inputs) {
+    if (inputs.manual)
+        return [];
+    return inputs.records
+        .filter((r) => r.country === inputs.country)
+        .flatMap((r) => r.hijriMonth === 10
+        ? [r.startDate]
+        : r.hijriMonth === 12
+            ? [9, 10, 11, 12].map((n) => (0, hijriOffset_js_1.addDays)(r.startDate, n))
+            : [])
+        .filter((day) => {
+        const h = (0, hijriOffset_js_1.resolveHijriDay)({ ...inputs, day });
+        return h.certain && haramFast(h.hijri) !== null;
+    })
+        .sort();
 }
 /**
  * Which fasting day it is. `hijri`: the day's Hijri date as the person's own settings give it (null when unknown:
