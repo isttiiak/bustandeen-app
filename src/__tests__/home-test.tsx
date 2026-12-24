@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useEffect as mockUseEffect } from 'react';
 
 import { islamicDay } from '@/lib/days';
@@ -60,8 +60,10 @@ jest.mock('@/features/salat/store', () => ({
   salatWrites: () => ({ markPrayer: mockMark }),
 }));
 const mockExcuse = { wholeDay: false, running: false, prayers: [] as string[] };
+let mockDiscreet = false;
 jest.mock('@/features/rayhanah/hooks/useRayhanahExcuse', () => ({
   useRayhanahExcuse: () => mockExcuse,
+  useDiscreet: () => mockDiscreet,
 }));
 jest.mock('@/features/auth/store', () => ({
   useAuth: () => ({ status: mockSignedIn ? 'signed_in' : 'signed_out' }),
@@ -390,6 +392,24 @@ describe('Home screen', () => {
       expect(screen.getAllByText('Excused')).toHaveLength(3);
     } finally {
       mockExcuse.prayers = [];
+    }
+  });
+  it('discreet mode: her excused prayers read Done from their time on, and nothing is written', async () => {
+    mockExcuse.prayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+    mockDiscreet = true;
+    try {
+      await renderHome(); // Dhuhr is on
+      expect(screen.queryByText('Excused')).toBeNull();
+      for (const id of ['fajr', 'dhuhr'])
+        expect(within(screen.getByTestId(`timeline-${id}`)).getByText('Done')).toBeTruthy();
+      for (const id of ['asr', 'maghrib', 'isha'])
+        expect(within(screen.getByTestId(`timeline-${id}`)).queryByText('Done')).toBeNull();
+      expect(screen.queryByTestId('timeline-done-dhuhr')).toBeNull();
+      expect(screen.queryByTestId('timeline-kaza-fajr')).toBeNull();
+      expect(mockMark).not.toHaveBeenCalled();
+    } finally {
+      mockExcuse.prayers = [];
+      mockDiscreet = false;
     }
   });
   it('timeline: a Done prayer offers nothing more; its tag says Done', async () => {

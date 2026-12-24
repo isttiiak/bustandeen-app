@@ -14,6 +14,8 @@ import {
   useFastExcused,
   useRayhanahExcuse,
 } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import { civil } from '@/features/events/logic/text';
+import { discreetKind } from '@/features/rayhanah/logic/discreet';
 import { useDhikrCredit } from '@/features/salat/hooks/useDhikrCredit';
 import {
   useSalatDayLog,
@@ -156,7 +158,14 @@ export function RamadanScreen() {
   const { dropped } = useSalatWrites(salat);
   const { data: salatLog, isError: salatError } = useSalatDayLog(prayerDay, salat);
   const prayers = useMemo(() => dayClock(prayerDay, now, place), [prayerDay, now, place]);
-  const { data: tahajjud } = useTahajjudNight(night, salat);
+  // Tahajjud by the Salat tab's rule: until Isha it is still last night's, unlike tarawih.
+  const tahajjudOf = useMemo(
+    () => tahajjudNight(prayerDay, true, now),
+    // `place`: a new saved place moves Isha and Fajr.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+    [prayerDay, now, place]
+  );
+  const { data: tahajjud } = useTahajjudNight(tahajjudOf.night, salat);
   const credit = useDhikrCredit(salatLog, prayerDay, prayerDay);
   useEffect(() => {
     if (dropped > 0) {
@@ -278,14 +287,13 @@ export function RamadanScreen() {
     save('salatTracker.guestTap', () => {
       const at = new Date();
       const done = !tahajjudDone;
-      // The moment is kept only when it is marked that night, from Isha to Fajr (the Salat tab's rule).
-      const { tonight } = tahajjudNight(prayerDay, true, at);
       void salat
         .setTahajjud({
-          night,
+          night: tahajjudOf.night,
           done,
           rakat: tahajjud?.entry?.rakat ?? MIN_RAKAT,
-          ...(done && tonight ? { at: at.toISOString(), date: placeToday(at) } : {}),
+          // The moment is kept only when it is marked that night, from Isha to Fajr (the Salat tab's rule).
+          ...(done && tahajjudOf.tonight ? { at: at.toISOString(), date: placeToday(at) } : {}),
         })
         .catch((e: unknown) => {
           console.error('Tahajjud not queued', errorName(e));
@@ -311,7 +319,7 @@ export function RamadanScreen() {
         ? t('salatNames.jumuah')
         : t(`prayerTimes.${id}`),
       // Discreet mode draws an excused prayer as done from its time on, as the website does. Nothing is saved.
-      kind: hers && discreet && kind !== 'locked' ? 'done' : kind,
+      kind: hers && discreet ? discreetKind(kind) : kind,
       fixed: hers && discreet,
     };
   });
@@ -426,6 +434,17 @@ export function RamadanScreen() {
           tarawih={tarawihDone}
           tarawihWaiting={ops.some((o) => o.kind === 'tarawih' && o.body.night === night)}
           tahajjud={tahajjudDone}
+          tahajjudNight={
+            tahajjudOf.night === night
+              ? null
+              : t('tahajjud.nightOf', {
+                  day: civil(tahajjudOf.night, lang, {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'short',
+                  }),
+                })
+          }
           night={nightNo}
           onMark={mark}
           onTarawih={toggleTarawih}

@@ -626,6 +626,7 @@
   },
   "specialDays": {
     "notFound": "বিশেষ দিন পাওয়া যায়নি।",
+    "trackFast": "এই রোজা ট্র্যাক করুন",
     "referencesLabel": "দলিলসমূহ"
   },
   "place": {

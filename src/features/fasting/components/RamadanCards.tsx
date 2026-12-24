@@ -155,6 +155,7 @@ export function RamadanSalat({
   tarawih,
   tarawihWaiting,
   tahajjud,
+  tahajjudNight,
   night,
   onMark,
   onTarawih,
@@ -168,6 +169,8 @@ export function RamadanSalat({
   tarawih: boolean;
   tarawihWaiting: boolean;
   tahajjud: boolean;
+  /** The night tahajjud is kept for, when it is not tarawih's (between Maghrib and Isha it is last night). */
+  tahajjudNight: string | null;
   /** Null once Ramadan has ended: no tarawih. */
   night: number | null;
   onMark: (id: PrayerId, status: 'done' | 'kaza') => void;
@@ -244,7 +247,7 @@ export function RamadanSalat({
           )}
           <NightRow
             name={t('salatNames.tahajjud')}
-            line={nightLine}
+            line={tahajjudNight ?? nightLine}
             on={tahajjud}
             onPress={onTahajjud}
             testID="ramadan-tahajjud"

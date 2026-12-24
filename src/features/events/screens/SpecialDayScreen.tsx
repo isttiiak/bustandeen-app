@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { ArchHero } from '@/ui/Art';
-import { IconButton } from '@/ui/Button';
+import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { EmptyState, SectionTitle } from '@/ui/Layout';
 import { Screen } from '@/ui/Screen';
@@ -31,6 +31,15 @@ import { useCalendarPrefs } from '../store';
 
 // A special day's page (task EV-04): its name and when it falls. What it means, what to do and the
 // references come in once each is verified (EV-05, CLAUDE.md rule 3).
+
+/** Days whose main act is fasting: a button opens the Fasting page (web `FASTING_DAY_IDS`). */
+const FASTING_DAYS: ReadonlySet<SpecialDayId> = new Set([
+  'fast_mon_thu',
+  'ayyam_al_bid',
+  'ashura',
+  'arafah',
+  'dhul_hijjah_first10',
+]);
 
 const isSpecialDay = (id: string | undefined): id is SpecialDayId =>
   !!id && Object.hasOwn(SPECIAL_DAY_NAMES, id);
@@ -121,6 +130,16 @@ export function SpecialDayScreen() {
           </View>
         </ArchHero>
       </View>
+
+      {FASTING_DAYS.has(id) ? (
+        <Button
+          label={t('specialDays.trackFast')}
+          icon="moon"
+          onPress={() => router.push('/fasting')}
+          fill
+          testID="track-fast"
+        />
+      ) : null}
 
       <Card className="gap-1 p-4">
         <SectionTitle icon="calendar">{t('app.events.when')}</SectionTitle>

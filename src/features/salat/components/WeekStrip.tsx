@@ -11,6 +11,7 @@ import type { SalatDayCount } from '../types';
 /** The last seven prayer dates with a dot each (the website's SalatWeekStrip), and the month calendar's toggle. */
 export function WeekStrip({
   days,
+  excused,
   selected,
   today,
   calendarOpen,
@@ -23,6 +24,8 @@ export function WeekStrip({
   onCalendar,
 }: {
   days: readonly SalatDayCount[];
+  /** Rayhanah days: a flower-coloured dot, never a missed one. Empty in discreet mode. */
+  excused: ReadonlySet<string>;
   selected: string;
   today: string;
   calendarOpen: boolean;
@@ -58,7 +61,9 @@ export function WeekStrip({
             accessibilityHint={
               future
                 ? undefined
-                : t('salatTracker.prayedOfFive', { done: num(d.completed), total: num(5) })
+                : excused.has(d.date)
+                  ? t('salatTracker.excusedPrayer')
+                  : t('salatTracker.prayedOfFive', { done: num(d.completed), total: num(5) })
             }
             containerClassName="min-w-0 flex-1"
             className={`min-h-[48px] items-center gap-1 rounded-control border py-2 ${isSel ? 'border-emerald/50 bg-deep' : 'border-border/60 bg-deep/50'}`}
@@ -76,7 +81,7 @@ export function WeekStrip({
               {dayNumber(d.date)}
             </Text>
             <View
-              className={`h-2 w-2 rounded-full ${future ? 'bg-ink/15' : DOT_CLASS[dayDot(d.completed)]}`}
+              className={`h-2 w-2 rounded-full ${future ? 'bg-ink/15' : excused.has(d.date) ? 'bg-pink' : DOT_CLASS[dayDot(d.completed)]}`}
             />
           </PressableScale>
         );

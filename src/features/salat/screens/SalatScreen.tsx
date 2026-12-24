@@ -12,7 +12,13 @@ import { formatHijri } from '@/features/hijri/logic/format';
 import { hijriOfDay } from '@/features/hijri/logic/inputs';
 import { useHijriRev, useHijriToday } from '@/features/hijri/store';
 import { useSavedPlace } from '@/features/place/store';
-import { useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import {
+  useDiscreet,
+  useExcusedDates,
+  useRayhanahExcuse,
+  useShownDone,
+} from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import { discreetKind } from '@/features/rayhanah/logic/discreet';
 import { useLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
@@ -95,6 +101,7 @@ import { PRAYER_IDS, type NaflType, type PrayerId } from '../types';
 /** No bottom edge: the tab bar below already keeps clear of the system bar. */
 const EDGES = ['top', 'left', 'right'] as const;
 /** Web key (device only): the first day the tracker goes back to. Absent: no limit. */
+const NO_DATES: ReadonlySet<string> = new Set();
 const START_KEY = 'bustandeen_salat_start_date';
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
@@ -189,7 +196,16 @@ export function SalatScreen() {
   const { data: week } = useSalatAnalytics(7, now);
   const counts = useMemo(() => countsByDate(week?.calendarData), [week]);
   const setDebt = useSalatDebtEdit();
+  // Her days, on screen only (rule 7). Discreet mode draws her excused prayers as ordinary ones (web `useDiscreet`).
   const excuse = useRayhanahExcuse(selected);
+  const discreet = useDiscreet();
+  const restDay = excuse.wholeDay && !discreet;
+  const excusedDates = useExcusedDates();
+  const shownDone = useShownDone(now);
+  const drawnDone = (date: string, completed: number) =>
+    discreet ? shownDone(date, completed) : completed;
+  const drawnCounts = new Map([...counts].map(([d, n]) => [d, drawnDone(d, n)]));
+  const flowers = discreet ? NO_DATES : excusedDates.whole;
   const clock = useMemo(() => dayClock(selected, now, place), [selected, now, place]);
   // Tahajjud by night (rule 5): the night of the date on screen, or tonight's from Isha to Fajr.
   const { night, tonight } = useMemo(
@@ -217,18 +233,19 @@ export function SalatScreen() {
   const counting = isCounting(debt);
 
   const kinds = Object.fromEntries(
-    PRAYER_IDS.map((id) => [
-      id,
-      rowKind(log?.prayers[id], {
+    PRAYER_IDS.map((id) => {
+      const hers = excuse.prayers.includes(id);
+      const kind = rowKind(log?.prayers[id], {
         isToday,
         isPastDay: pastDay,
         counting,
         firstDayOpen: firstDayOpen(debt, selected, id),
         timing: isToday ? prayerTiming(id, clock, now) : undefined,
-        excused: excuse.prayers.includes(id),
+        excused: hers && !discreet,
         joinedEarly: !!log?.prayers[id]?.jam,
-      }),
-    ])
+      });
+      return [id, hers && discreet ? discreetKind(kind) : kind];
+    })
   ) as Record<PrayerId, RowKind>;
 
   const name = (id: PrayerId) =>
@@ -485,7 +502,7 @@ export function SalatScreen() {
           hijri={formatHijri(hijriOf(selected), lang)}
           marks={marks}
           prayed={prayed}
-          excusedDay={excuse.wholeDay}
+          excusedDay={restDay}
           canGoPrev={!atStart}
           canGoNext={!isToday}
           onPrev={() => go(-1)}
@@ -508,7 +525,11 @@ export function SalatScreen() {
 
       {signedIn ? (
         <WeekStrip
-          days={week?.last7Days ?? []}
+          days={(week?.last7Days ?? []).map((d) => ({
+            ...d,
+            completed: drawnDone(d.date, d.completed),
+          }))}
+          excused={flowers}
           selected={selected}
           today={today}
           calendarOpen={calendarOpen}
@@ -529,7 +550,8 @@ export function SalatScreen() {
           month={calMonth}
           title={civil(`${calMonth}-15`, lang, { month: 'long', year: 'numeric' })}
           weekdays={weekdays}
-          counts={counts}
+          counts={drawnCounts}
+          excused={flowers}
           selected={selected}
           today={today}
           start={start}
@@ -557,7 +579,7 @@ export function SalatScreen() {
         </Block>
       )}
 
-      {excuse.wholeDay ? (
+      {restDay ? (
         <Block index={1}>
           <ExcusedDayCard date={selected} />
         </Block>
@@ -579,6 +601,7 @@ export function SalatScreen() {
                 name={t(`prayerTimes.${id}`)}
                 entry={entry}
                 kind={kinds[id]}
+                fixed={discreet && excuse.prayers.includes(id) && kinds[id] === 'done'}
                 timing={timing}
                 start={isToday ? clockText(clock?.starts[id]) : undefined}
                 end={isToday ? clockText(clock?.ends[id]) : undefined}
@@ -601,7 +624,7 @@ export function SalatScreen() {
       )}
 
       {/* A whole Rayhanah day: the web hides Tahajjud, Nafl, the kaza card and its note too. */}
-      {excuse.wholeDay ? null : (
+      {restDay ? null : (
         <Block index={2}>
           <TahajjudCard
             heading={
@@ -633,7 +656,7 @@ export function SalatScreen() {
         </Block>
       )}
 
-      {noteShown && !excuse.wholeDay ? (
+      {noteShown && !restDay ? (
         <Card className="gap-3 p-4" testID="kaza-counting-note">
           <View className="flex-row items-start gap-3">
             <Icon name="info" size={20} color="gold" />
@@ -656,7 +679,7 @@ export function SalatScreen() {
         </Card>
       ) : null}
 
-      {signedIn && debt && !excuse.wholeDay ? (
+      {signedIn && debt && !restDay ? (
         <Block index={2}>
           <KazaDebtCard
             debt={debt}
@@ -674,7 +697,7 @@ export function SalatScreen() {
             countingBusy={setCounting.isPending}
             onOpenSettings={() => setSettingsOpen(true)}
             onCommit={onDebtCommit}
-            missed={missedDays(counts, salatOpenDay(now))}
+            missed={missedDays(counts, salatOpenDay(now), excusedDates)}
             dayLabel={dayName}
             onPickDay={pick}
             lang={lang}

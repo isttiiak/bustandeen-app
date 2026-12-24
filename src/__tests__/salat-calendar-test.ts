@@ -98,8 +98,22 @@ describe('quick-mark kaza dates', () => {
   ]);
 
   it('days before the open one with a gap, newest first; an open day is never listed', () => {
-    expect(missedDays(counts, '2026-12-21')).toEqual(['2026-12-20', '2026-12-19', '2026-12-18']);
-    expect(missedDays(counts, '2026-12-20')).toEqual(['2026-12-19', '2026-12-18']);
+    const none = { whole: new Set<string>(), known: true };
+    expect(missedDays(counts, '2026-12-21', none)).toEqual([
+      '2026-12-20',
+      '2026-12-19',
+      '2026-12-18',
+    ]);
+    expect(missedDays(counts, '2026-12-20', none)).toEqual(['2026-12-19', '2026-12-18']);
+  });
+
+  it('an excused day is not owed, and no day is offered before hers are known', () => {
+    const whole = new Set(['2026-12-19']);
+    expect(missedDays(counts, '2026-12-21', { whole, known: true })).toEqual([
+      '2026-12-20',
+      '2026-12-18',
+    ]);
+    expect(missedDays(counts, '2026-12-21', { whole: new Set(), known: false })).toEqual([]);
   });
 
   it('one row of five, three rows when opened', () => {

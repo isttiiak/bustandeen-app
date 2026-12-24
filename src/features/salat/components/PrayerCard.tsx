@@ -173,6 +173,8 @@ export interface PrayerCardProps {
   name: string;
   entry: PrayerEntry;
   kind: RowKind;
+  /** Drawn as done with nothing to change: an excused prayer in discreet mode. */
+  fixed?: boolean;
   timing?: PrayerTiming;
   /** Today's window, already formatted. */
   start?: string;
@@ -220,6 +222,26 @@ export function PrayerCard(p: PrayerCardProps) {
             {t('salatTracker.excusedPrayerNote')}
           </Text>
         </View>
+      </View>
+    );
+  }
+
+  if (p.fixed) {
+    // Discreet mode: an excused prayer looks like one that is done, with nothing to change (web `ExcusedPrayerRow`).
+    return (
+      <View
+        className="flex-row items-center gap-3 rounded-card border border-emerald/40 bg-deep p-4"
+        accessible
+        accessibilityLabel={`${p.name}, ${t('salatTracker.done')}`}
+        testID={`prayer-${p.id}`}
+      >
+        <View className="h-10 w-10 items-center justify-center rounded-full border border-border bg-surface/40">
+          <PrayerMark kind="done" size={24} onHero={false} />
+        </View>
+        <Text weight="bold" variant="lead" className="flex-1">
+          {p.name}
+        </Text>
+        <Tag icon="check" label={t('salatTracker.done')} tone="emerald" />
       </View>
     );
   }

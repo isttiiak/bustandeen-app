@@ -1,23 +1,25 @@
 import { useAccountGender } from '@/features/auth/profile';
-import { salatToday } from '@/features/salat/logic/salatDay';
-import type { PrayerId } from '@/features/salat/types';
+import { prayerDateTimes, salatToday } from '@/features/salat/logic/salatDay';
+import { PRAYER_IDS, type PrayerId } from '@/features/salat/types';
 import { useOwnedQuery } from '@/lib/query';
 
 import { fastDate } from '@bustandeen/core';
+import { useMemo } from 'react';
 
 import { fetchRayhanahExcuse } from '../api/excused';
+import { shownCount } from '../logic/discreet';
 import { isFastExcused } from '../logic/fastExcuse';
 
 // Read only for a sister, as on the website. Domain `cycle` is kept in memory only, never written to the phone
 // by the query cache (`MEMORY_ONLY_DOMAINS`).
 
 export interface DayExcuse {
-  /** All five prayers are excused: nothing to log. */
+  /** The running episode excuses all five prayers: nothing to log. A finished one has them in `prayers`. */
   wholeDay: boolean;
   /** The day is in the running episode, from its first day on (its fast is excused, also when some prayers are not). */
   running: boolean;
-  /** The prayers excused on a day her days started or ended. */
-  prayers: PrayerId[];
+  /** The prayers excused that day: all five, or some on a day her days started or ended. */
+  prayers: readonly PrayerId[];
 }
 
 const NONE: DayExcuse = { wholeDay: false, running: false, prayers: [] };
@@ -41,12 +43,42 @@ export function useRayhanahExcuse(date: string): DayExcuse {
   if (!female || !data) return NONE;
   const running = data.activeStart !== null && date >= data.activeStart;
   // On the day it started the server may excuse only the prayers from then on; the ones before stay hers to log.
-  const partial = data.partialDays.find((d) => d.date === date);
+  const listed = (data.excusedDays ?? data.partialDays).find((d) => d.date === date);
+  const whole = data.excusedDays || listed ? listed?.excused.length === 5 : running;
   return {
     running,
-    wholeDay: running && (!partial || partial.excused.length === 5),
-    prayers: partial?.excused ?? [],
+    wholeDay: running && whole,
+    prayers: whole ? PRAYER_IDS : (listed?.excused ?? []),
   };
+}
+
+/** Her wholly excused days, finished episodes too, for the week strip, the calendars and the kaza list. `known` is
+ *  false for a sister until they have arrived: no day is called missed before that (web `useExcusedDates`). */
+export function useExcusedDates(): { whole: ReadonlySet<string>; known: boolean } {
+  const { female, data } = useExcuseRead();
+  const days = female ? data?.excusedDays : null;
+  const whole = useMemo(
+    () => new Set((days ?? []).filter((d) => d.excused.length === 5).map((d) => d.date)),
+    [days]
+  );
+  return { whole, known: !female || data !== undefined };
+}
+
+/** A day's count of settled prayers as it may be shown to others (web `useShownDone`). */
+export function useShownDone(now: Date): (date: string, completed: number) => number {
+  const { whole } = useExcusedDates();
+  const today = salatToday(now);
+  const { prayers } = useRayhanahExcuse(today);
+  const times = prayerDateTimes(now);
+  // With no saved place nothing is known to be waiting, as on the website.
+  const began = (id: PrayerId) => !times || times[id] <= now;
+  const her = {
+    whole,
+    today,
+    begun: PRAYER_IDS.filter(began).length,
+    waiting: prayers.filter((id) => !began(id)).length,
+  };
+  return (date, completed) => shownCount(date, completed, her);
 }
 
 /** Whether her days excuse a fast date (P7-04), for the Ramadan and Fasting screens. Always false for a brother. */

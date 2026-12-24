@@ -29,12 +29,12 @@ export function nextSunnahFast(
   today: string,
   dayOf: (day: string) => { hijri: HijriYmd; rule: FastingDay },
   days = 7
-): { day: string; kind: VoluntaryKind } | null {
+): { day: string; kind: VoluntaryKind; rule: FastingDay } | null {
   for (let i = 1; i <= days; i += 1) {
     const day = addDays(today, i);
     const { rule } = dayOf(day);
     const kind = rule.recommended[0];
-    if (rule.level === 'normal' && kind) return { day, kind };
+    if (rule.level === 'normal' && kind) return { day, kind, rule };
   }
   return null;
 }

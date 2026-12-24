@@ -18,6 +18,7 @@ export function MonthCalendar({
   title,
   weekdays,
   counts,
+  excused,
   selected,
   today,
   start,
@@ -33,6 +34,8 @@ export function MonthCalendar({
   /** Seven narrow weekday names, Sunday first. */
   weekdays: readonly string[];
   counts: Map<string, number>;
+  /** Rayhanah days: a flower-coloured dot, never a missed one. Empty in discreet mode. */
+  excused: ReadonlySet<string>;
   selected: string;
   today: string;
   start: string | null;
@@ -96,7 +99,11 @@ export function MonthCalendar({
                 onPress={() => onPick(date)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSel, disabled: !open }}
-                accessibilityLabel={dayName(date)}
+                accessibilityLabel={
+                  excused.has(date)
+                    ? `${dayName(date)}, ${t('salatTracker.excusedPrayer')}`
+                    : dayName(date)
+                }
                 className={`min-h-[48px] items-center justify-center gap-0.5 rounded-control ${isSel ? 'border border-emerald/50 bg-emerald/25' : isToday ? 'border border-emerald/30' : ''} ${open ? '' : 'opacity-20'}`}
                 testID={`calendar-day-${date}`}
               >
@@ -109,7 +116,9 @@ export function MonthCalendar({
                 >
                   {dayNumber(date)}
                 </Text>
-                {count != null && open ? (
+                {excused.has(date) && open ? (
+                  <View className="h-1 w-1 rounded-full bg-pink" />
+                ) : count != null && open ? (
                   <View className={`h-1 w-1 rounded-full ${DOT_CLASS[dayDot(count)]}`} />
                 ) : null}
               </PressableScale>
