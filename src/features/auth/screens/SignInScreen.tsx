@@ -13,6 +13,7 @@ import { Text } from '@/ui/Text';
 
 import { AuthHero, ErrorNote, HeroLine, LegalLine, TextAction } from '../components/parts';
 import { GenderCard } from '../components/GenderCard';
+import { SignOutButton } from '../components/SignOutButton';
 import { VerifyEmailCard } from '../components/VerifyEmailCard';
 import { useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { emailDraft } from '../logic/draft';
@@ -89,13 +90,9 @@ export function SignInScreen({ store = authStore() }: { store?: AuthStore }) {
               </Text>
             </>
           ) : null}
-          <Button
-            fill
-            variant="secondary"
-            label={t('nav.signOut')}
-            onPress={() => void store.signOut().catch(() => undefined)}
-            testID="sign-out"
-          />
+          {auth.user ? (
+            <SignOutButton key={auth.user.uid} store={store} uid={auth.user.uid} />
+          ) : null}
         </Card>
       ) : null}
       {auth.status === 'signed_in' && auth.verified && auth.user ? (

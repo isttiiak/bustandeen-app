@@ -124,6 +124,11 @@
       "googleFailed": "Google sign-in did not work. Check your connection and try again.",
       "googleNoPlay": "Google sign-in needs Google Play services, which are missing or out of date on this phone."
     },
+    "signOut": {
+      "waiting": "Some of your changes are not saved to your account yet: {{summary}}. If you sign out now, they wait on this phone until you sign in here again. A change can be saved for up to 14 days after you made it.",
+      "refused": "Some changes could not be saved to your account.",
+      "failed": "Could not sign out. Please try again."
+    },
     "zikrSync": {
       "title": "Zikr",
       "saved": "Your zikr is saved to your account.",
@@ -488,6 +493,17 @@
   "nav": {
     "home": "Home",
     "signOut": "Sign Out",
+    "signOutConfirm": "Sign Out?",
+    "signOutMsg": "Everything is saved to your account. You can sign back in any time.",
+    "unsyncedZikr_one": "{{n}} zikr count",
+    "unsyncedZikr_other": "{{n}} zikr counts",
+    "unsyncedOther_one": "{{n}} other change",
+    "unsyncedOther_other": "{{n}} other changes",
+    "signOutSyncFirst": "Save them, then sign out",
+    "signOutSyncing": "Saving...",
+    "signOutSyncAgain": "Try saving again",
+    "signOutSyncFailed": "They could not be saved. Check your connection and try again.",
+    "signOutAnyway": "Sign out anyway",
     "prayerTimes": "Prayer Times"
   },
   "zikr": {

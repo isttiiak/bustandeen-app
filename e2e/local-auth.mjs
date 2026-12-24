@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path';
 const PROJECT = 'demo-bustandeen';
 const backend = join(resolve(process.env.WEB_REPO ?? '../bustandeen'), 'backend');
 const require = createRequire(join(backend, 'package.json'));
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { MongoMemoryReplSet } = require('mongodb-memory-server');
 
 const mail = createServer((socket) => {
   let body = null;
@@ -63,7 +63,8 @@ const firebase = spawn(
   { cwd: folder, stdio: 'inherit' }
 );
 
-const mongo = await MongoMemoryServer.create();
+// A replica set: the server's writes use transactions, which a single database refuses.
+const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const api = spawn(process.execPath, ['--import', require.resolve('tsx'), 'src/index.ts'], {
   cwd: backend,

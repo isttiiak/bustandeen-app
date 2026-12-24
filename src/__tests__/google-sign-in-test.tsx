@@ -151,6 +151,7 @@ describe('the button', () => {
     await flush();
     expect(screen.getByText('a@example.com')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('sign-out'));
+    await fireEvent.press(await screen.findByTestId('sign-out-confirm'));
     expect(screen.getByTestId('sign-in-email').props.value).toBe('');
   });
 

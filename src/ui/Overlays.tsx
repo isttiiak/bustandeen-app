@@ -147,6 +147,9 @@ export interface DialogAction {
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;
+  loading?: boolean;
+  disabled?: boolean;
+  testID?: string;
 }
 
 /** A confirm dialog. Destructive ones must name what will be lost in `message` (doc 06 section 5). */
@@ -155,12 +158,15 @@ export function Dialog({
   onClose,
   title,
   message,
+  note,
   actions,
 }: {
   visible: boolean;
   onClose: () => void;
   title: string;
-  message: string;
+  message?: string;
+  /** What went wrong with the last try; read out when it appears. */
+  note?: string;
   actions: readonly DialogAction[];
 }) {
   const { mounted, progress, reduce } = useModalProgress(visible);
@@ -189,13 +195,26 @@ export function Dialog({
           <Text variant="title" display weight="bold">
             {title}
           </Text>
-          <Text tone="muted">{message}</Text>
+          {message ? (
+            <Text tone="muted" accessibilityLiveRegion="polite">
+              {message}
+            </Text>
+          ) : null}
+          {note ? (
+            <Text tone="danger" accessibilityLiveRegion="polite" accessibilityRole="alert">
+              {note}
+            </Text>
+          ) : null}
           <View className="mt-2 gap-2">
             {actions.map((a) => (
               <Button
-                key={a.label}
+                // The label may change while the button works ("Saving..."); the button stays the same.
+                key={a.testID ?? a.label}
                 label={a.label}
                 variant={a.variant ?? 'secondary'}
+                loading={a.loading}
+                disabled={a.disabled}
+                testID={a.testID}
                 fill
                 onPress={() => {
                   a.onPress();

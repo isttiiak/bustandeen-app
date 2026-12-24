@@ -125,6 +125,22 @@ export function createOutboxRepo(db: SqlRunner) {
       );
     },
 
+    /** All the account's writes not yet on the server, of every domain, oldest first. */
+    allUnsent(owner: string): OutboxOp[] {
+      return db.all<OutboxOp>(
+        `SELECT ${COLUMNS} FROM outbox WHERE owner_uid = ? AND state IN ('pending', 'sending')
+         ORDER BY rowid`,
+        [owner]
+      );
+    },
+
+    /** The person asked to send now: writes waiting for their next try are due at once. */
+    retryNow(owner: string): void {
+      db.run(`UPDATE outbox SET next_attempt_at = NULL WHERE owner_uid = ? AND state = 'pending'`, [
+        owner,
+      ]);
+    },
+
     /** Ops cut off by an app kill go back in the queue under the same id; the server drops repeats. */
     recover(): void {
       db.run(`UPDATE outbox SET state = 'pending' WHERE state = 'sending'`);
