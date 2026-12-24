@@ -5,6 +5,7 @@ import { View, type TextInputInstance } from 'react-native';
 
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
+import { GoogleButton, OrDivider } from '@/ui/GoogleButton';
 import { Option } from '@/ui/Inputs';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
@@ -20,6 +21,7 @@ import {
   TextAction,
 } from '../components/parts';
 import { useSignUpLink } from '../hooks/useAuthEmails';
+import { useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { emailDraft } from '../logic/draft';
 import { EMAIL_EXAMPLE, emailErrorKey, isValidEmail } from '../logic/email';
 import type { Gender } from '../profile';
@@ -42,6 +44,8 @@ export function SignUpScreen({ store = authStore() }: { store?: AuthStore }) {
   const [sent, setSent] = useState<SignUpInput | null>(null);
   const [resent, setResent] = useState(false);
 
+  const google = useGoogleSignIn(store, setErrorKey, () => emailDraft.set(''));
+
   // Already in an account, confirmed or not: that screen says what is next.
   if (auth.status === 'signed_in' || auth.status === 'unverified') {
     return <Redirect href="/sign-in" />;
@@ -59,7 +63,7 @@ export function SignUpScreen({ store = authStore() }: { store?: AuthStore }) {
   };
 
   const submit = async () => {
-    if (send.isPending) return;
+    if (send.isPending || google.busy) return;
     if (!gender) return setErrorKey('authSignUp.errGenderRequired');
     if (!isValidEmail(email)) return setErrorKey('authSignUp.errEmailFormat');
     const input = {
@@ -126,6 +130,18 @@ export function SignUpScreen({ store = authStore() }: { store?: AuthStore }) {
         <HeroLine>{t('authSignUp.subtitle')}</HeroLine>
       </AuthHero>
       <Card className="gap-4 p-4">
+        {google.start ? (
+          <>
+            <GoogleButton
+              label={t('authSignUp.signUpWithGoogle')}
+              loading={google.busy}
+              disabled={send.isPending}
+              onPress={() => void google.start?.()}
+              testID="sign-up-google"
+            />
+            <OrDivider label={t('authSignUp.or')} />
+          </>
+        ) : null}
         <TextField
           label={t('authSignUp.firstName')}
           value={firstName}
@@ -194,7 +210,7 @@ export function SignUpScreen({ store = authStore() }: { store?: AuthStore }) {
           fill
           label={t('authSignUp.sendLink')}
           loading={send.isPending}
-          disabled={emailBad || !email.trim()}
+          disabled={google.busy || emailBad || !email.trim()}
           onPress={() => void submit()}
           testID="sign-up-submit"
         />

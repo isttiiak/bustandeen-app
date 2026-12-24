@@ -18,3 +18,13 @@ export function signInErrorKey(error: unknown): string {
       return 'authSignIn.errGeneric';
   }
 }
+
+/** The message for a failed Google sign-in. Google's own refusals (`google/...`, the module) say little more. */
+export function googleErrorKey(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === 'google/no-play-services') return 'app.auth.googleNoPlay';
+  // Said of a password on the other form; here it is Google's token that Firebase did not accept.
+  if (code === 'auth/invalid-credential') return 'app.auth.googleFailed';
+  if (typeof code === 'string' && code.startsWith('auth/')) return signInErrorKey(error);
+  return 'app.auth.googleFailed';
+}

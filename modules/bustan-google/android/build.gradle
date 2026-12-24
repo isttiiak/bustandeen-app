@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.bustandeen'
+version = '1.0.0'
+
+android {
+  namespace "com.bustandeen.google"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // Pinned (D44). googleid 1.2.1 needs Kotlin 2.4 and React Native 0.88 builds with 2.2. The second one lets Credential Manager use Google Play services on Android 13 and older.
+  implementation "androidx.credentials:credentials:1.6.0"
+  implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
+  implementation "com.google.android.libraries.identity.googleid:googleid:1.2.0"
+}

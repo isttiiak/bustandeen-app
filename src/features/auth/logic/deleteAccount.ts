@@ -1,6 +1,6 @@
 import { ApiError } from '@/lib/api/errors';
 
-// Deleting the account (REL-01, web `useAccountDeletion`): the password again, the server's deletion, then
+// Deleting the account (REL-01, web `useAccountDeletion`): the password or Google again, the server's deletion, then
 // nothing of the account stays on this phone. Never queued: it happens now, online, or not at all.
 
 /** Why it did not happen, as an i18n key; null when the account is gone. */
@@ -9,13 +9,20 @@ export type DeleteOutcome =
   | 'settings.reauthWrongPassword'
   | 'settings.reauthTooManyRequests'
   | 'settings.reauthFailed'
+  | 'settings.reauthPopupClosed'
+  | 'app.deleteAccount.otherGoogle'
+  | 'app.auth.googleNoPlay'
   | 'settings.toast.reauthRequired'
   | 'settings.toast.deleteAccountFailed'
   | 'settings.toast.deleteBlockedStaff'
   | 'authSignIn.errNetwork';
 
+/** What the person gives to show it is still them. */
+export type Proof = { password: string } | 'google';
+
 export interface DeleteAccountDeps {
-  reauthenticate: (password: string) => Promise<void>;
+  /** False when the person closed Google's sheet. */
+  reauthenticate: (proof: Proof) => Promise<boolean>;
   /** A new token from Firebase: refused with `auth/user-not-found` once the login is gone. */
   freshToken: () => Promise<unknown>;
   /** Runs `work` while no other signed-in call goes out (`src/lib/api/client.ts`). */
@@ -26,11 +33,15 @@ export interface DeleteAccountDeps {
 
 const codeOf = (e: unknown): unknown => (e as { code?: unknown } | null)?.code;
 
-function reauthProblem(e: unknown): DeleteOutcome {
+function reauthProblem(e: unknown, proof: Proof): DeleteOutcome {
   switch (codeOf(e)) {
     case 'auth/wrong-password':
     case 'auth/invalid-credential':
-      return 'settings.reauthWrongPassword';
+      return proof === 'google' ? 'settings.reauthFailed' : 'settings.reauthWrongPassword';
+    case 'auth/user-mismatch':
+      return 'app.deleteAccount.otherGoogle';
+    case 'google/no-play-services':
+      return 'app.auth.googleNoPlay';
     case 'auth/too-many-requests':
       return 'settings.reauthTooManyRequests';
     case 'auth/network-request-failed':
@@ -56,12 +67,12 @@ const unsure = (e: unknown): boolean =>
 export async function deleteAccount(
   deps: DeleteAccountDeps,
   uid: string,
-  password: string
+  proof: Proof
 ): Promise<DeleteOutcome> {
   try {
-    await deps.reauthenticate(password);
+    if (!(await deps.reauthenticate(proof))) return 'settings.reauthPopupClosed';
   } catch (e) {
-    return reauthProblem(e);
+    return reauthProblem(e, proof);
   }
 
   /** The login goes last on the server, so without it everything else is gone too. */

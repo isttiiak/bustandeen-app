@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { ApiError, setSessionProvider } from '@/lib/api';
 
 import type { AuthBackend, AuthUser } from './logic/backend';
-import type { DeleteOutcome } from './logic/deleteAccount';
+import type { DeleteOutcome, Proof } from './logic/deleteAccount';
 
 // Who is signed in. The app renders from Firebase's local session at once and talks to the server in the
 // background, like the web (`App.tsx` `onUser`).
@@ -22,7 +22,7 @@ export interface AuthSnapshot {
 export interface AuthDeps {
   backend: AuthBackend;
   verify: (uid: string) => Promise<unknown>;
-  remove?: (backend: AuthBackend, uid: string, password: string) => Promise<DeleteOutcome>;
+  remove?: (backend: AuthBackend, uid: string, proof: Proof) => Promise<DeleteOutcome>;
 }
 
 const GUEST: AuthSnapshot = { status: 'guest', user: null, verified: false, ended: null };
@@ -110,12 +110,13 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
     },
     /** Rejects with Firebase's error; the screen turns it into a message. */
     signIn: (email: string, password: string) => backend.signIn(email.trim(), password),
+    google: backend.google,
     signOut: () => backend.signOut(),
     /** Deletes the account for good (logic/deleteAccount.ts); on success the person is a guest. */
-    async deleteAccount(password: string): Promise<DeleteOutcome> {
+    async deleteAccount(proof: Proof): Promise<DeleteOutcome> {
       const uid = snap.user?.uid;
       if (!uid || !remove) return 'settings.toast.deleteAccountFailed';
-      return remove(backend, uid, password);
+      return remove(backend, uid, proof);
     },
   };
 }

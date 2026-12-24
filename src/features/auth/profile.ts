@@ -12,6 +12,8 @@ export type Gender = 'male' | 'female';
 interface Saved {
   uid: string;
   gender: Gender | null;
+  /** The account has no answer at all, so the person can be asked. Not set for "other" or "prefer not to say". */
+  missing?: boolean;
 }
 
 const listeners = new Set<() => void>();
@@ -27,6 +29,7 @@ function read(store: PrefStore = prefStore): Saved | null {
       value = {
         uid: v.uid,
         gender: v.gender === 'male' || v.gender === 'female' ? v.gender : null,
+        missing: v.missing === true,
       };
     }
   } catch {
@@ -40,6 +43,7 @@ function read(store: PrefStore = prefStore): Saved | null {
 export function applyServerProfile(uid: string, user: unknown, store: PrefStore = prefStore): void {
   const g = (user as { gender?: unknown } | null | undefined)?.gender;
   const next: Saved = { uid, gender: g === 'male' || g === 'female' ? g : null };
+  if (user && !g) next.missing = true;
   store.setString(PREF_KEYS.profile, JSON.stringify(next));
   listeners.forEach((l) => l());
 }
@@ -63,4 +67,12 @@ export function useAccountGender(): Gender | null {
   const auth = useAuth();
   const uid = auth.status === 'signed_in' ? (auth.user?.uid ?? null) : null;
   return useSyncExternalStore(subscribe, () => genderOf(uid));
+}
+
+/** The server knows this account and has no gender for it. */
+export function useGenderMissing(uid: string): boolean {
+  return useSyncExternalStore(subscribe, () => {
+    const saved = read();
+    return saved?.uid === uid && saved.missing === true;
+  });
 }
