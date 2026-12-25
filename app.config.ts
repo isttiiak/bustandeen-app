@@ -88,6 +88,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     './plugins/withoutPushMessaging',
+    // Recitation that goes on with the screen off (D48). It never records: no microphone permission.
+    [
+      'expo-audio',
+      {
+        microphonePermission: false,
+        recordAudioAndroid: false,
+        enableBackgroundPlayback: true,
+        enableBackgroundRecording: false,
+      },
+    ],
     '@react-native-firebase/app',
     // English and Bangla: lets Android 13+ list the app in the per-app language settings (task P2-06).
     ['expo-localization', { supportedLocales: { ios: ['en', 'bn'], android: ['en', 'bn'] } }],
@@ -118,6 +128,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
               path: './assets/fonts/ElMessiri-Variable.ttf',
               fontDefinitions: [{ weight: 400 }, { weight: 500 }, { weight: 600 }, { weight: 700 }],
             },
+            // Quran text: one weight, never synthesised bold.
+            {
+              fontFamily: 'Scheherazade New',
+              fontDefinitions: [
+                { path: './assets/fonts/ScheherazadeNew-Regular.ttf', weight: 400 },
+              ],
+            },
           ],
         },
         ios: {
@@ -128,6 +145,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
             './assets/fonts/HindSiliguri-Bold.ttf',
             './assets/fonts/PlusJakartaSans-Variable.ttf',
             './assets/fonts/ElMessiri-Variable.ttf',
+            './assets/fonts/ScheherazadeNew-Regular.ttf',
           ],
         },
       },

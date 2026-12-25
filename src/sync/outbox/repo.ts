@@ -114,6 +114,24 @@ export function createOutboxRepo(db: SqlRunner) {
       );
     },
 
+    /** The account's writes of the domain that will not go through (refused, or too old), oldest first. */
+    refusedOps(owner: string, domain: string): OutboxOp[] {
+      return db.all<OutboxOp>(
+        `SELECT ${COLUMNS} FROM outbox WHERE owner_uid = ? AND domain = ?
+         AND state IN ('failed', 'dead') ORDER BY rowid`,
+        [owner, domain]
+      );
+    },
+
+    /** The person has replaced or given up a refused write of this thing. */
+    forgetRefused(owner: string, domain: string, key: string): void {
+      db.run(
+        `DELETE FROM outbox WHERE owner_uid = ? AND domain = ? AND op_key = ?
+         AND state IN ('failed', 'dead')`,
+        [owner, domain, key]
+      );
+    },
+
     /** Writes of the domain not yet on the server (waiting or on their way). */
     unsent(owner: string, domain: string): number {
       return (

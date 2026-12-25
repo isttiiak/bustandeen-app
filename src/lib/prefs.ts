@@ -64,6 +64,29 @@ export const PREF_KEYS = {
   /** Web key: where place names come from, 'device' (default) or 'osm' (D32). Synced on the website, never here:
    *  agreeing there does not switch it on in the app (D45). */
   placeLookup: 'bustandeen_place_lookup',
+  /** Web keys (web `quranPrefs.ts`): how the reader lays out the āyāt, 'one' (default), 'list' or 'page', and the Arabic
+   *  size in px. */
+  quranView: 'bustandeen_quran_view',
+  quranArabicSize: 'bustandeen_qfs_arabic',
+  /** Web key: the translation's size in px. */
+  quranMeaningSize: 'bustandeen_qfs_translation',
+  /** App only, this phone: the chosen translations, JSON `["bengali_rwwad"]`; absent = the app's language. Not in the
+   *  website's `bustandeen_quran_translations`: the website drops names it does not know, and with them its own choice. */
+  quranEditions: 'bustandeen_app_quran_translations',
+  /** Web key: the last place read in the Quran, JSON `{ surah, ayah }`. Follows the account and leaves with it. */
+  quranLast: 'bustandeen_quran_last',
+  /** Web key, this phone: where each surah was left, JSON `{ "2": 255 }`. Leaves with the account. */
+  quranPos: 'bustandeen_reader_pos',
+  /** Web key, this phone: the stretch each of those readings had covered, JSON `{ "2": [1, 255] }`. Leaves with it. */
+  quranReach: 'bustandeen_reader_reach',
+  /** Web keys: the reciter and the speed of the recitation, and whether listening counts as āyāt ('0': no). */
+  quranReciter: 'bustandeen_reciter',
+  quranSpeed: 'bustandeen_quran_speed',
+  quranListenCounts: 'bustandeen_quran_listen_counts',
+  /** Web keys, this phone: the surah last listened to, and where each was stopped, JSON
+   *  `{ "2": { r: reciter, t: seconds, at: ms } }`. Both leave with the account. */
+  quranLastSurah: 'bustandeen_last_surah',
+  quranListenPos: 'bustandeen_listen_pos',
   /** Web keys (T4.1), this phone: the person's own Hijri offset -2 to +2 and whether they chose it ('1') or
    *  follow Automatic ('0'); copied from the server at sign-in, as on the website. */
   hijriOffset: 'bustandeen_hijri_offset',
@@ -167,6 +190,14 @@ export function forgetAccountPrefs(uid: string, store: PrefStore = prefStore): v
   }
   // Whether she hides her days says something about her; the next sign-in brings it back.
   asApp(() => store.remove(PREF_KEYS.discreetMode));
+  // What the account read is not the next person's to see. The last place also comes back at sign-in.
+  asApp(() => {
+    store.remove(PREF_KEYS.quranLast);
+    store.remove(PREF_KEYS.quranPos);
+    store.remove(PREF_KEYS.quranReach);
+    store.remove(PREF_KEYS.quranLastSurah);
+    store.remove(PREF_KEYS.quranListenPos);
+  });
   const profile = store.getString(PREF_KEYS.profile);
   try {
     if (profile && (JSON.parse(profile) as { uid?: unknown }).uid === uid)

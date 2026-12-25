@@ -18,8 +18,8 @@ import { fetchPrefs } from './api/prefs';
 
 const K = PREF_KEYS;
 
-/** Whoever holds a setting in memory reads it again. Home sections, the salat tasbih and discreet mode follow
- *  `subscribePrefs` themselves. A new prayer method also plans the reminders again (`usePrayerSettingsRev`). */
+/** Whoever holds a setting in memory reads it again. Home sections, the salat tasbih, discreet mode and the
+ *  Quran's view, size and last place follow `subscribePrefs` themselves. A new prayer method also plans the reminders again (`usePrayerSettingsRev`). */
 function show(keys: ReadonlySet<string>): void {
   const any = (...of: string[]) => of.some((k) => keys.has(k));
   if (any(K.themeMode)) showSavedTheme();

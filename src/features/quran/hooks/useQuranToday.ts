@@ -1,18 +1,14 @@
-import { useSyncExternalStore } from 'react';
+import { useQuranSummary } from './useQuranSummary';
 
-import { subscribeDayStart } from '@/features/settings/dayStart';
-import { counterDay } from '@/lib/days';
-import { useOwnedQuery } from '@/lib/query';
+export interface QuranToday {
+  /** Āyāt read on the counter day. */
+  ayat: number;
+  /** The daily goal; 0 is none. */
+  goal: number;
+}
 
-import { fetchQuranToday, type QuranToday } from '../api/summary';
-
-/** Today's reading of the signed-in account, by the counter day (CLAUDE.md rule 5). A guest makes no request. */
-export function useQuranToday(now: Date = new Date()) {
-  const today = useSyncExternalStore(subscribeDayStart, () => counterDay(now));
-  return useOwnedQuery<QuranToday>({
-    domain: 'quran',
-    key: ['today', today],
-    fetch: (uid) => fetchQuranToday(uid, today),
-    staleTime: 60_000,
-  });
+/** Today's reading of the signed-in account, for the Ramadan page. */
+export function useQuranToday(now?: Date): { data: QuranToday | undefined } {
+  const { data } = useQuranSummary(now);
+  return { data: data && { ayat: data.todayAyat, goal: data.profile.dailyGoalAyat } };
 }
