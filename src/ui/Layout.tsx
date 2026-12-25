@@ -23,11 +23,21 @@ export interface ListItemProps {
   leading?: ReactNode;
   trailing?: ReactNode;
   onPress?: () => void;
+  /** It leaves the app: what it is called and where it leads, starting with the title. */
+  link?: string;
   testID?: string;
 }
 
 /** A row inside a card or list. Tappable rows show a chevron that flips in RTL. */
-export function ListItem({ title, subtitle, leading, trailing, onPress, testID }: ListItemProps) {
+export function ListItem({
+  title,
+  subtitle,
+  leading,
+  trailing,
+  onPress,
+  link,
+  testID,
+}: ListItemProps) {
   const body = (
     <>
       {leading}
@@ -47,8 +57,8 @@ export function ListItem({ title, subtitle, leading, trailing, onPress, testID }
   return onPress ? (
     <PressableScale
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+      accessibilityRole={link ? 'link' : 'button'}
+      accessibilityLabel={[link ?? title, subtitle].filter(Boolean).join(', ')}
       testID={testID}
       className={classes}
     >

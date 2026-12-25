@@ -1,12 +1,4 @@
-// The website's Quran pages, opened from the Quran tab until the app has its own reader (BETA-01, D45). Fixed
-// addresses: nothing about the person or their day may be added to them (CLAUDE.md rule 6, doc 05).
+// The website's Quran page, opened from the Quran tab for what the app leaves there (D46): special surahs, āyah bundles,
+// duas and the numbers page. A fixed address: nothing about the person or their day may be added to it (CLAUDE.md rule 6, doc 05).
 
-export const QURAN_SITE = {
-  read: 'https://bustandeen.com/quran/read',
-  listen: 'https://bustandeen.com/quran/listen',
-  goal: 'https://bustandeen.com/quran',
-  khatam: 'https://bustandeen.com/quran/khatam',
-  hifz: 'https://bustandeen.com/quran/hifz',
-} as const;
-
-export type QuranPage = keyof typeof QURAN_SITE;
+export const QURAN_SITE = 'https://bustandeen.com/quran';

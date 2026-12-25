@@ -8,6 +8,7 @@ import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/fonts';
+import { IconButton } from '@/ui/Button';
 import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Segmented } from '@/ui/Inputs';
@@ -22,7 +23,15 @@ export type OpenAt = { surah: number; ayah?: number };
 export type OpenSpot = (at: OpenAt) => void;
 
 /** Every surah, and every juz, of the Quran (web `pages/QuranBrowse.tsx`; the juz list is the app's own). */
-export function SurahListScreen({ onOpen, note }: { onOpen: OpenSpot; note?: string }) {
+export function SurahListScreen({
+  onOpen,
+  onBack,
+  note,
+}: {
+  onOpen: OpenSpot;
+  onBack: () => void;
+  note?: string;
+}) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -34,7 +43,12 @@ export function SurahListScreen({ onOpen, note }: { onOpen: OpenSpot; note?: str
   return (
     <Screen edges={['top', 'left', 'right']} testID="surah-list">
       <View className="gap-3 pb-3 pt-2">
-        <Text variant="h1">{t('home.quick.quran')}</Text>
+        <View className="flex-row items-center gap-2">
+          <IconButton icon="chevron-start" label={t('common.back')} onPress={onBack} />
+          <Text variant="h1" className="flex-1">
+            {t('home.quick.quran')}
+          </Text>
+        </View>
         {note ? (
           <Text variant="caption" tone="warm">
             {note}

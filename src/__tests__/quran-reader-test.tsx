@@ -237,7 +237,7 @@ describe('surah search', () => {
 describe('the screens', () => {
   it('lists surahs and juz, and opens where a juz begins', async () => {
     const open = jest.fn();
-    await render(<SurahListScreen onOpen={open} />);
+    await render(<SurahListScreen onBack={jest.fn()} onOpen={open} />);
     await fireEvent.press(screen.getByTestId('surah-1'));
     expect(open).toHaveBeenLastCalledWith({ surah: 1 });
     await fireEvent.changeText(screen.getByTestId('surah-search'), 'zzz');
@@ -250,7 +250,7 @@ describe('the screens', () => {
 
   it('names surahs in Bangla, without an English meaning', async () => {
     await setLanguage('bn');
-    await render(<SurahListScreen onOpen={jest.fn()} />);
+    await render(<SurahListScreen onBack={jest.fn()} onOpen={jest.fn()} />);
     expect(screen.getByTestId('surah-1').props.accessibilityLabel).toContain(SURAHS[0].nameBn);
     expect(screen.queryByText(/The Opening/)).toBeNull();
   });

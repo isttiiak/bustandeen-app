@@ -41,16 +41,11 @@
     "allDone": "All five prayers done",
     "quickQibla": "Qibla",
     "quranSite": {
-      "title": "Read and listen",
-      "lead": "For now, the Quran opens on our website, bustandeen.com.",
       "more": "Also on the website",
-      "goal": "Daily goal",
-      "goalSub": "Your reading, day by day",
-      "khatamSub": "Surah 1 to 114, at your own pace",
       "hifzSub": "Memorise and review",
-      "account": "To save your progress, sign in on the website with the same account. Signing in to the app does not sign you in there.",
       "failed": "The website could not be opened. Please try again.",
-      "opens": "{{name}}, opens bustandeen.com"
+      "opens": "{{name}}, opens bustandeen.com",
+      "moreSub": "Special surahs, āyah bundles, duas and your reading numbers"
     },
     "location": "Dhaka (sample)",
     "themeSystem": "System",
