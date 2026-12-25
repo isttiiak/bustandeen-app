@@ -10,11 +10,34 @@ import { RECITERS, type ReciterId } from './logic/reciters';
 
 export const RECITATION_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5] as const;
 
-export function getReciter(): ReciterId {
-  const saved = prefStore.getString(PREF_KEYS.quranReciter);
+const reciterAt = (key: string): ReciterId => {
+  const saved = prefStore.getString(key);
   return RECITERS.find((r) => r.id === saved)?.id ?? 'dossari';
-}
+};
+export const getReciter = () => reciterAt(PREF_KEYS.quranReciter);
 export const setReciter = (id: ReciterId) => prefStore.setString(PREF_KEYS.quranReciter, id);
+
+/** The reader has a reciter of its own: one voice to listen to, another to read with (web). */
+export const getAyahReciter = () => reciterAt(PREF_KEYS.quranAyahReciter);
+export const setAyahReciter = (id: ReciterId) =>
+  prefStore.setString(PREF_KEYS.quranAyahReciter, id);
+
+/** Off by default: a tap recites one āyah. */
+export const getAutoPlay = () => prefStore.getString(PREF_KEYS.quranAutoPlay) === '1';
+export const setAutoPlay = (on: boolean) =>
+  prefStore.setString(PREF_KEYS.quranAutoPlay, on ? '1' : '0');
+/** With auto-play: open the next āyah when one ends. On by default. */
+export const getAutoNext = () => prefStore.getString(PREF_KEYS.quranAutoNext) !== '0';
+export const setAutoNext = (on: boolean) =>
+  prefStore.setString(PREF_KEYS.quranAutoNext, on ? '1' : '0');
+
+export function useRecitePrefs(): { reciter: ReciterId; autoPlay: boolean; autoNext: boolean } {
+  return {
+    reciter: useSyncExternalStore(subscribePrefs, getAyahReciter),
+    autoPlay: useSyncExternalStore(subscribePrefs, getAutoPlay),
+    autoNext: useSyncExternalStore(subscribePrefs, getAutoNext),
+  };
+}
 
 export function getSpeed(): number {
   const saved = Number(prefStore.getString(PREF_KEYS.quranSpeed));

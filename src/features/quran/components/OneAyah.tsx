@@ -13,6 +13,7 @@ import { useCopyAyah } from '../hooks/useCopyAyah';
 import { surahName } from '../logic/names';
 import { onScreen } from '../logic/readerText';
 import type { useAyahMarks } from '../hooks/useAyahMarks';
+import type { Recitation } from '../hooks/useRecitation';
 import { ArabicText } from './ArabicText';
 import { AyahActions } from './AyahActions';
 import { AyahMeaning } from './AyahMeaning';
@@ -28,6 +29,7 @@ export function OneAyah({
   inOrder = false,
   marks,
   onNote,
+  recitation,
   onNext,
   onPrevious,
   onSurah,
@@ -40,6 +42,7 @@ export function OneAyah({
   inOrder?: boolean;
   marks: ReturnType<typeof useAyahMarks>;
   onNote: (surah: number, ayah: number) => void;
+  recitation: Recitation;
   /** On past this āyah; from the last one, past the surah. */
   onNext: () => void;
   onPrevious: () => void;
@@ -50,6 +53,7 @@ export function OneAyah({
   const insets = useSafeAreaInsets();
   const copy = useCopyAyah();
   const { surah, ayah } = spot;
+  const { reciting } = recitation;
   const { ayahs, bismillah } = loadSurah(surah);
   const meta = getSurah(surah);
   const text = ayahs[ayah - 1] ?? '';
@@ -106,6 +110,8 @@ export function OneAyah({
           onSave={marks.save}
           onNote={onNote}
           onCopy={copy}
+          reciting={reciting?.surah === surah && reciting.ayah === ayah ? reciting.phase : null}
+          onRecite={recitation.onRecite}
         />
         {atEnd && !inOrder && surah > 1 ? (
           <View className="flex-row justify-center">

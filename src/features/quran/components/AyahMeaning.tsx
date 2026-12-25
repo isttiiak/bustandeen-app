@@ -9,8 +9,8 @@ import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
 import { BANGLA_LINE_RATIO, Text, type TextTone } from '@/ui/Text';
 
-/** Each footnote begins on its own line with its mark, as `[4]`. */
-const NOTE = /^\[\d+\]/gm;
+/** Each footnote begins on its own line with its mark, as `[4]`, or `[৪]` in the Bangla translation. */
+const NOTE = /^\[[\d০-৯]+\]/gm;
 
 /** What an āyah means, in the chosen translations. The words are the translators', unchanged; their footnotes, which may not be
  *  left out, open below. */

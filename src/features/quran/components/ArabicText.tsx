@@ -103,6 +103,7 @@ export const PageText = memo(function PageText({
   from,
   size,
   picked,
+  reciting,
   onPick,
   onTextLayout,
 }: {
@@ -113,6 +114,8 @@ export const PageText = memo(function PageText({
   size: number;
   /** The picked āyah, if it is one of these. */
   picked: number | null;
+  /** The āyah being recited, if it is one of these. */
+  reciting: number | null;
   onPick: (surah: number, ayah: number) => void;
   onTextLayout?: TextProps['onTextLayout'];
 }) {
@@ -135,7 +138,7 @@ export const PageText = memo(function PageText({
             key={n}
             suppressHighlighting
             onPress={() => onPick(surah, n)}
-            className={n === picked ? 'bg-gold/20' : ''}
+            className={n === picked ? 'bg-gold/20' : n === reciting ? 'bg-emerald/20' : ''}
             testID={`page-ayah-${surah}:${n}`}
           >
             <AyahWords text={text} n={n} />{' '}
