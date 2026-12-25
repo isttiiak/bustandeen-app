@@ -21,11 +21,14 @@ import { loadSurah, type AyahSpot } from '@/content/quran/text';
 import type { EditionKey } from '@/content/quran/translations';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
-import { IconButton } from '@/ui/Button';
+import { Button, IconButton } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
+import { useReduceMotion } from '@/ui/motion';
 import { Text } from '@/ui/Text';
 
 import { useCopyAyah } from '../hooks/useCopyAyah';
+import type { Recitation } from '../hooks/useRecitation';
+import type { RecitePhase } from '../logic/ayahRecitation';
 import { ayahAt, ayahIndex } from '../logic/ayahRanges';
 import { nameOf } from '../logic/names';
 import {
@@ -45,6 +48,7 @@ import { ArabicText, AyahWords, PageText } from './ArabicText';
 import type { useAyahMarks } from '../hooks/useAyahMarks';
 import { AyahMeaning } from './AyahMeaning';
 import { AyahActions } from './AyahActions';
+import { RecitationBar } from './RecitationBar';
 import { SurahArch } from './SurahArch';
 import { SurahEnd } from './SurahEnd';
 
@@ -61,6 +65,10 @@ const VIEWABLE = { itemVisiblePercentThreshold: 0 } as const;
 /** Never keep the text hidden longer than this while looking for the place to open at. */
 const LAND_MS = 5000;
 const STEP_MS = 50;
+/** The view moves by itself this long after it was sent to an āyah: that is not the reader scrolling. */
+const OWN_MOVE_MS = 900;
+/** Room above an āyah the view goes to. */
+const ABOVE_PX = 8;
 /** Page is Arabic only. */
 const NONE: readonly EditionKey[] = [];
 
@@ -78,6 +86,7 @@ export function ScrollReader({
   inOrder = false,
   marks,
   onNote,
+  recitation,
   count,
   paused,
   onPlace,
@@ -97,6 +106,7 @@ export function ScrollReader({
   inOrder?: boolean;
   marks: ReturnType<typeof useAyahMarks>;
   onNote: (surah: number, ayah: number) => void;
+  recitation: Recitation;
   count: ReadingCount;
   /** Something lies over the text: nothing is being read. */
   paused: boolean;
@@ -264,10 +274,89 @@ export function ScrollReader({
     });
   }, [onPlace]);
 
+  // ── The text follows the recitation (web `ReaderScrollView`) ──
+  const reduceMotion = useReduceMotion();
+  const { reciting, onRecite } = recitation;
+  /** Scrolled away from the āyah being recited: which way back. */
+  const [away, setAway] = useState<'up' | 'down' | null>(null);
+  /** The view moves by itself until then (ms). */
+  const ownMove = useRef(0);
+  const following = useRef({ reciting, away, barHeight });
+  useEffect(() => {
+    following.current = { reciting, away, barHeight };
+  });
+
+  /** Where an āyah is on the screen, and how much of the screen is free; null while it is not drawn. */
+  const whereIs = useCallback(({ surah, ayah }: AyahSpot) => {
+    const block = visible.current.find((b) => b.surah === surah && b.from <= ayah && ayah <= b.to);
+    const row = block && texts.current.get(block.key);
+    if (!block || !row) return null;
+    let found: { top: number; bottom: number; height: number } | null = null;
+    box.current?.measureInWindow((_x, top, _w, height) => {
+      row.measureInWindow((_rx, y, _rw, tall) => {
+        if (tall <= 0) return;
+        const at = (block.to > block.from
+          ? spans.current.get(block.key)?.[ayah - block.from]
+          : null) ?? { top: 0, bottom: tall };
+        found = {
+          top: y - top + at.top,
+          bottom: y - top + at.bottom,
+          height: height - following.current.barHeight,
+        };
+      });
+    });
+    return found as { top: number; bottom: number; height: number } | null;
+  }, []);
+
+  const goBackTo = useCallback(
+    (spot: AyahSpot) => {
+      held.current = false;
+      ownMove.current = Date.now() + OWN_MOVE_MS;
+      const at = whereIs(spot);
+      if (at) {
+        list.current?.scrollToOffset({
+          offset: Math.max(0, offset.current + at.top - ABOVE_PX),
+          animated: !reduceMotion,
+        });
+      } else {
+        const index = blocks.findIndex((b) => b.surah === spot.surah && spot.ayah <= b.to);
+        if (index >= 0)
+          list.current?.scrollToIndex({ index, viewOffset: ABOVE_PX, animated: false });
+      }
+      onPlace({ surah: spot.surah, ayah: spot.ayah });
+    },
+    [blocks, onPlace, reduceMotion, whereIs]
+  );
+
+  // An āyah begins: it comes into sight, unless the reader has scrolled away to read elsewhere.
+  const nowSurah = reciting?.surah;
+  const nowAyah = reciting?.ayah;
+  const asked = reciting?.asked;
+  useEffect(() => {
+    if (nowSurah === undefined || nowAyah === undefined || !landed) return;
+    if (!asked && following.current.away) return;
+    // After the bar has come up, whose height counts.
+    const soon = setTimeout(() => {
+      const at = whereIs({ surah: nowSurah, ayah: nowAyah });
+      if (!at || at.top < 0 || at.bottom > at.height) goBackTo({ surah: nowSurah, ayah: nowAyah });
+    }, STEP_MS);
+    return () => clearTimeout(soon);
+  }, [nowSurah, nowAyah, asked, landed, whereIs, goBackTo]);
+
+  const lookAway = useCallback(() => {
+    const { reciting: now } = following.current;
+    if (!now) return;
+    const at = whereIs(now);
+    if (at && at.bottom > 0 && at.top < at.height) return setAway(null);
+    const top = visible.current[0];
+    const before = !!top && ayahIndex(now.surah, now.ayah) < ayahIndex(top.surah, top.from);
+    setAway(at ? (at.top < 0 ? 'up' : 'down') : before ? 'up' : 'down');
+  }, [whereIs]);
+
   const onScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       offset.current = e.nativeEvent.contentOffset.y;
-      if (going.current) return;
+      if (going.current || Date.now() < ownMove.current) return;
       count.touch();
       if (held.current) {
         // By the āyah itself: the offset also changes when rows above get their real height.
@@ -276,8 +365,9 @@ export function ScrollReader({
         held.current = false;
       }
       findPlace();
+      lookAway();
     },
-    [findPlace, start, toStart, count]
+    [findPlace, lookAway, start, toStart, count]
   );
 
   // One function for the list's whole life: FlatList does not accept a new one.
@@ -314,6 +404,19 @@ export function ScrollReader({
                 ? picked.ayah
                 : null
             }
+            reciting={
+              reciting?.surah === item.surah &&
+              reciting.ayah >= item.from &&
+              reciting.ayah <= item.to
+                ? reciting.ayah
+                : null
+            }
+            phase={
+              !page && reciting?.surah === item.surah && reciting.ayah === item.from
+                ? reciting.phase
+                : null
+            }
+            onRecite={onRecite}
             onPick={onPick}
             saved={!page && marks.isSaved(item.surah, item.from)}
             noted={!page && marks.isNoted(item.surah, item.from)}
@@ -331,6 +434,12 @@ export function ScrollReader({
         onViewableItemsChanged={onViewable}
         viewabilityConfig={VIEWABLE}
         onScroll={onScroll}
+        onScrollBeginDrag={() => {
+          ownMove.current = 0;
+        }}
+        onScrollToIndexFailed={({ index, averageItemLength }) =>
+          list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false })
+        }
         onContentSizeChange={(_w, h) => {
           contentHeight.current = h;
         }}
@@ -355,32 +464,66 @@ export function ScrollReader({
           />
         }
         // The system bar and the bar of a picked āyah must not cover the last lines.
-        contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, picked ? barHeight : 0) }}
+        contentContainerStyle={{
+          paddingBottom: Math.max(insets.bottom, picked || reciting ? barHeight : 0),
+        }}
         testID="reader-list"
       />
-      {picked ? (
+      {reciting && away ? (
+        <View
+          className="absolute inset-x-0 flex-row justify-center"
+          style={{ bottom: barHeight + 12 }}
+          pointerEvents="box-none"
+        >
+          <Button
+            icon={away === 'up' ? 'chevron-up' : 'chevron-down'}
+            label={t('quranReader.backToAyah', { n: digits(reciting.ayah, lang) })}
+            onPress={() => {
+              setAway(null);
+              goBackTo(reciting);
+            }}
+            testID="back-to-ayah"
+          />
+        </View>
+      ) : null}
+      {picked || reciting ? (
         <View
           className="absolute inset-x-0 bottom-0 rounded-t-card border border-b-0 border-border bg-deep px-4 pt-1"
           style={{ paddingBottom: insets.bottom + 8 }}
           onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
           testID="picked-bar"
         >
-          <View className="flex-row items-center gap-3">
-            <Text weight="bold" className="flex-1" accessibilityLiveRegion="polite">
-              {`${nameOf(picked.surah, lang)} · ${digits(picked.ayah, lang)}`}
-            </Text>
-            <IconButton icon="close" label={t('app.closeSheet')} onPress={() => setPicked(null)} />
-          </View>
-          <AyahActions
-            row
-            surah={picked.surah}
-            ayah={picked.ayah}
-            saved={marks.isSaved(picked.surah, picked.ayah)}
-            noted={marks.isNoted(picked.surah, picked.ayah)}
-            onSave={marks.save}
-            onNote={onNote}
-            onCopy={copy}
-          />
+          {reciting ? <RecitationBar reciting={reciting} recitation={recitation} /> : null}
+          {picked ? (
+            <>
+              <View className="flex-row items-center gap-3">
+                <Text weight="bold" className="flex-1" accessibilityLiveRegion="polite">
+                  {`${nameOf(picked.surah, lang)} · ${digits(picked.ayah, lang)}`}
+                </Text>
+                <IconButton
+                  icon="close"
+                  label={t('app.closeSheet')}
+                  onPress={() => setPicked(null)}
+                />
+              </View>
+              <AyahActions
+                row
+                surah={picked.surah}
+                ayah={picked.ayah}
+                saved={marks.isSaved(picked.surah, picked.ayah)}
+                noted={marks.isNoted(picked.surah, picked.ayah)}
+                onSave={marks.save}
+                onNote={onNote}
+                onCopy={copy}
+                reciting={
+                  reciting?.surah === picked.surah && reciting.ayah === picked.ayah
+                    ? reciting.phase
+                    : null
+                }
+                onRecite={onRecite}
+              />
+            </>
+          ) : null}
         </View>
       ) : null}
     </View>
@@ -396,6 +539,9 @@ const Row = memo(function Row({
   next,
   counted,
   picked,
+  reciting,
+  phase,
+  onRecite,
   onPick,
   saved,
   noted,
@@ -414,6 +560,11 @@ const Row = memo(function Row({
   next: boolean;
   counted: boolean;
   picked: number | null;
+  /** The āyah of this row being recited. */
+  reciting: number | null;
+  /** List: how that stands. */
+  phase: RecitePhase | null;
+  onRecite: (surah: number, ayah: number) => void;
   onPick: (surah: number, ayah: number) => void;
   saved: boolean;
   noted: boolean;
@@ -433,7 +584,11 @@ const Row = memo(function Row({
       <View
         ref={(el) => setText(key, el)}
         collapsable={false}
-        className={page ? 'px-5' : `px-5 pb-1 pt-5 ${from > 1 ? 'border-t border-border/60' : ''}`}
+        className={
+          page
+            ? 'px-5'
+            : `px-5 pb-1 pt-5 ${from > 1 ? 'border-t border-border/60' : ''} ${reciting ? 'bg-emerald/15' : ''}`
+        }
       >
         {page ? (
           <PageText
@@ -442,6 +597,7 @@ const Row = memo(function Row({
             from={from}
             size={size}
             picked={picked}
+            reciting={reciting}
             onPick={onPick}
             onTextLayout={({ nativeEvent: { lines } }) =>
               onLines(key, placeLines(ayahs, from, lines), placeAyahs(ayahs, from, lines))
@@ -464,6 +620,8 @@ const Row = memo(function Row({
                 onSave={onSave}
                 onNote={onNote}
                 onCopy={onCopy}
+                reciting={phase}
+                onRecite={onRecite}
               />
               {counted ? (
                 <View

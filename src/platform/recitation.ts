@@ -23,7 +23,9 @@ export interface OpenSound {
   /** Start here (seconds). */
   from?: number;
   speed: number;
-  /** About twice a second, also with the screen off, where the app's own timers rest: time is counted from here. */
+  /** How often `onSound` is told; twice a second when left out. */
+  updateMs?: number;
+  /** Also with the screen off, where the app's own timers rest: time is counted from here. */
   onSound: (sound: Sound) => void;
   /** The file could not be loaded or played on. This player is closed then. */
   onFailed: () => void;
@@ -52,7 +54,7 @@ export async function openSound(sound: OpenSound): Promise<OpenedSound> {
 
   const list = createAudioPlaylist({
     sources: [{ uri: sound.url }],
-    updateInterval: UPDATE_MS,
+    updateInterval: sound.updateMs ?? UPDATE_MS,
   });
   let closed = false;
   /** Moves under way: until they are done the player still tells the old place. */

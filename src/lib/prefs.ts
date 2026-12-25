@@ -83,6 +83,11 @@ export const PREF_KEYS = {
   quranReciter: 'bustandeen_reciter',
   quranSpeed: 'bustandeen_quran_speed',
   quranListenCounts: 'bustandeen_quran_listen_counts',
+  /** Web keys: the reader's own reciter, whether it recites each āyah that is opened ('1': yes), and whether it then moves
+   *  on by itself ('0': no). */
+  quranAyahReciter: 'bustandeen_ayah_reciter',
+  quranAutoPlay: 'bustandeen_quran_autoplay',
+  quranAutoNext: 'bustandeen_quran_autonext',
   /** Web keys, this phone: the surah last listened to, and where each was stopped, JSON
    *  `{ "2": { r: reciter, t: seconds, at: ms } }`. Both leave with the account. */
   quranLastSurah: 'bustandeen_last_surah',

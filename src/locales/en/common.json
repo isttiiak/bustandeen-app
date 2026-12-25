@@ -201,7 +201,7 @@
       "textSize": "Arabic text size",
       "smaller": "Smaller text",
       "larger": "Larger text",
-      "textOptions": "Text and translations",
+      "textOptions": "Reading and recitation",
       "meaningSize": "Translation size",
       "meaningSource": "{{title}}, version {{version}}, from QuranEnc.com, unchanged.",
       "footnotes": "Footnotes: {{n}}",
@@ -219,7 +219,8 @@
       "listenFailed": "The recitation could not be loaded. Check your connection and try again.",
       "listenOptions": "Reciter and speed",
       "listenCredit": "Recitations from Quran Foundation (quran.com)",
-      "listenAt": "{{at}} of {{total}}"
+      "listenAt": "{{at}} of {{total}}",
+      "autoNextDesc": "When an āyah ends, open the next one and recite it. Turn off to stay on the āyah and read its meaning; the next one plays when you open it."
     },
     "downloads": {
       "title": "Downloads",
@@ -1389,7 +1390,14 @@
     "save": "Save",
     "savedWord": "Saved",
     "bookmarkAyah": "Bookmark this ayah",
-    "removeBookmark": "Remove bookmark"
+    "removeBookmark": "Remove bookmark",
+    "recite": "Recite",
+    "reciteAyah": "Recite this ayah",
+    "stop": "Stop",
+    "stopRecitation": "Stop recitation",
+    "pause": "Pause",
+    "resume": "Resume",
+    "backToAyah": "Back to āyah {{n}}"
   },
   "quranSettings": {
     "noneTranslation": "None, one translation only",
@@ -1418,7 +1426,11 @@
     "speedTitle": "Recitation speed",
     "speedDesc": "For the reader and Listen. The voice keeps its natural pitch.",
     "listenTitle": "Count listening as āyāt",
-    "listenDesc": "When on, listening time is converted into āyāt and logged toward your daily goal and streak."
+    "listenDesc": "When on, listening time is converted into āyāt and logged toward your daily goal and streak.",
+    "autoPlayTitle": "Auto-play āyāt",
+    "autoPlayDesc": "In the reader, after you press play, each āyah you open is recited by itself, until you pause. The List view goes on down the surah; the Page view recites only the āyah you tap.",
+    "autoNextTitle": "Move to the next āyah",
+    "ayahReciterLabel": "Reciter in the reader (āyah by āyah)"
   },
   "shareAyah": {
     "copy": "Copy",

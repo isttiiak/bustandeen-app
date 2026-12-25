@@ -25,6 +25,7 @@ import { ReadingStatus } from '../components/ReadingStatus';
 import { ScrollReader } from '../components/ScrollReader';
 import { useAyahMarks, useDroppedNotice } from '../hooks/useAyahMarks';
 import { useReadingCount } from '../hooks/useReadingCount';
+import { useRecitation } from '../hooks/useRecitation';
 import { forgetPlace, savePlace, useSavedPlaces, type LeftAt } from '../hooks/useSavedPlaces';
 import { useScreenReader } from '../hooks/useScreenReader';
 import { nameOf } from '../logic/names';
@@ -159,6 +160,7 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
   };
   /** To another surah, from its start or where it was left. It is a place once there is a move in it (web). */
   const goToSurah = (surah: number) => {
+    recitation.stop();
     if (surah > at.current.surah) forgetPlace(at.current.surah);
     moveTo({ surah, ayah: 1 });
     count.open({ surah, ayah: 1 });
@@ -194,6 +196,13 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
   };
   const previous = () => keep({ surah: at.current.surah, ayah: Math.max(1, at.current.ayah - 1) });
   const close = () => setSheet(null);
+  const recitation = useRecitation({
+    view,
+    place,
+    onNext: next,
+    onHeard: (heard) => onRead([heard]),
+    touch: count.touch,
+  });
 
   useDroppedNotice();
   const marks = useAyahMarks();
@@ -282,6 +291,7 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
           inOrder={khatam}
           marks={marks}
           onNote={openNote}
+          recitation={recitation}
           onNext={next}
           onPrevious={previous}
           onSurah={goToSurah}
@@ -298,6 +308,7 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
           inOrder={khatam}
           marks={marks}
           onNote={openNote}
+          recitation={recitation}
           count={count}
           paused={!ready || asking !== null || left !== null || sheet !== null || note !== null}
           onPlace={onPlace}

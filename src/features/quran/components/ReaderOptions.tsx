@@ -20,13 +20,16 @@ import {
   setReaderView,
   useReaderPrefs,
 } from '../store';
+import { setAutoNext, setAutoPlay, setAyahReciter, useRecitePrefs } from '../listenPrefs';
 import { MeaningCredit } from './MeaningCredit';
+import { ReciterChoice, SpeedChoice, SwitchRow } from './ReciteChoices';
 import { TanzilCredit } from './TanzilCredit';
 
 /** How to read: the view, the sizes and the translations. */
 export function ReaderOptions({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useTranslation();
   const { view, size, meaningSize, editions } = useReaderPrefs();
+  const { reciter, autoPlay, autoNext } = useRecitePrefs();
   const [first, second] = editions;
   return (
     <Sheet
@@ -101,6 +104,33 @@ export function ReaderOptions({ visible, onClose }: { visible: boolean; onClose:
             </View>
           </>
         )}
+        <SwitchRow
+          title={t('quranSettings.autoPlayTitle')}
+          detail={t('quranSettings.autoPlayDesc')}
+          value={autoPlay}
+          onChange={setAutoPlay}
+          testID="auto-play"
+        />
+        {autoPlay ? (
+          <SwitchRow
+            title={t('quranSettings.autoNextTitle')}
+            detail={t('app.quran.autoNextDesc')}
+            value={autoNext}
+            onChange={setAutoNext}
+            testID="auto-next"
+          />
+        ) : null}
+        <SpeedChoice />
+        <View className="gap-2">
+          <ReciterChoice
+            label={t('quranSettings.ayahReciterLabel')}
+            value={reciter}
+            onChange={setAyahReciter}
+          />
+          <Text variant="caption" tone="muted">
+            {t('app.quran.listenCredit')}
+          </Text>
+        </View>
         {/* Page flows on without an end, so the source is named here too. */}
         <View>
           <TanzilCredit />

@@ -28,6 +28,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
   useIsFocused: () => true,
 }));
+jest.mock('@/platform/recitation', () => ({ openSound: jest.fn() }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'session-0001' }));
 const mockSummary = jest.fn();
 jest.mock('@/features/quran/api/notes', () => ({ fetchQuranNotes: async () => [] }));

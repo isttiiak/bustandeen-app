@@ -15,7 +15,7 @@ Core version shipped: 0.7.0 (web `d346e550`).
 
 - The full Quran, built and not yet shown: the Quran tab still opens the website. The reader (one āyah, list or page), surah
   and juz lists, last place, daily goal, khatam, bookmarks, notes, hifz, two kinds of translation text from QuranEnc.com and
-  listening to whole surahs with the screen off. The text is Tanzil's, unchanged, and works offline. Download screens are a
+  listening to whole surahs with the screen off, and to one āyah or on from it with the text following. The text is Tanzil's, unchanged, and works offline. Download screens are a
   design only.
 - `@bustandeen/core` 0.7.0 in the app, synced from the website by script and checked in CI. The Hijri date, the
   Today's tab and the zikr day now come from core's days; with no saved place they are still the phone's date (D29).

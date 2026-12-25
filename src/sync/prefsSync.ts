@@ -33,6 +33,9 @@ export const SYNCED_KEYS = [
   PREF_KEYS.quranReciter,
   PREF_KEYS.quranSpeed,
   PREF_KEYS.quranListenCounts,
+  PREF_KEYS.quranAyahReciter,
+  PREF_KEYS.quranAutoPlay,
+  PREF_KEYS.quranAutoNext,
 ] as const;
 
 const SYNCED: ReadonlySet<string> = new Set(SYNCED_KEYS);

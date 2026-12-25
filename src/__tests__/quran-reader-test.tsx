@@ -55,6 +55,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
   useIsFocused: () => true,
 }));
+jest.mock('@/platform/recitation', () => ({ openSound: jest.fn() }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'session-0001' }));
 const mockSummary = jest.fn();
 jest.mock('@/features/quran/api/notes', () => ({ fetchQuranNotes: async () => [] }));
@@ -373,6 +374,7 @@ describe('the screens', () => {
         onRead={jest.fn()}
         onPlace={jest.fn()}
         onSurah={jest.fn()}
+        recitation={{ reciting: null, onRecite: jest.fn(), toggle: jest.fn(), stop: jest.fn() }}
         onFinish={jest.fn()}
       />
     );

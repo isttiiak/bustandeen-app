@@ -30,6 +30,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
   useIsFocused: () => true,
 }));
+jest.mock('@/platform/recitation', () => ({ openSound: jest.fn() }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'session-0001' }));
 jest.mock('@/features/quran/api/notes', () => ({ fetchQuranNotes: async () => [] }));
 jest.mock('@/features/quran/api/summary', () => ({ fetchQuranSummary: jest.fn() }));
@@ -171,6 +172,12 @@ describe('in the reader', () => {
     expect(screen.getByTestId(`notes-text-${EN}-1:1`).props.children).toBe(notes);
     await fireEvent.press(button);
     expect(screen.queryByTestId(`notes-text-${EN}-1:1`)).toBeNull();
+  });
+
+  it('counts the Bangla footnotes too, whose marks have Bangla digits', async () => {
+    setEditions([BN]);
+    await open(67, 3);
+    expect(screen.getByTestId(`notes-${BN}-67:3`)).toHaveTextContent('Footnotes: 1');
   });
 
   it('List shows two under every āyah, Page none', async () => {
