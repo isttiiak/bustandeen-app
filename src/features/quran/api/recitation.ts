@@ -12,9 +12,8 @@ export interface Recitation {
   ayat: readonly (readonly [number, number, number])[];
 }
 
-/** The hosts written down in docs/05-SECURITY-PRIVACY.md: the phone fetches sound from nowhere else. */
-const AUDIO_HOST =
-  /^https:\/\/(?:[a-z0-9-]+\.)*quranicaudio\.com\/|^https:\/\/audio\.qurancdn\.com\//;
+/** The one host written down in D49 and docs/05-SECURITY-PRIVACY.md: the phone fetches sound from nowhere else. */
+const AUDIO_HOST = /^https:\/\/download\.quranicaudio\.com\//;
 
 const isTime = (v: unknown): v is [number, number, number] =>
   Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n));

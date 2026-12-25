@@ -1,0 +1,28 @@
+# The Quran tab, once `run.sh` has opened the dev client.
+appId: com.bustandeen.app
+---
+- extendedWaitUntil:
+    visible: 'Verse of the day|আজকের আয়াত|Runtime version.*'
+    timeout: 45000
+# The developer menu of the dev client, which may come up over the app.
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: 'This is the developer menu.*'
+    commands:
+      - tapOn: 'Continue'
+- runFlow:
+    when:
+      visible: 'Runtime version.*'
+    commands:
+      - back
+- extendedWaitUntil:
+    visible:
+      id: 'tab-quran'
+    timeout: 10000
+- tapOn:
+    id: 'tab-quran'
+- extendedWaitUntil:
+    visible:
+      id: 'quran-home'
+    timeout: 20000

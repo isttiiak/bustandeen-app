@@ -1,0 +1,66 @@
+# F-40, F-42, F-44, F-45 without a connection to the server (`run.sh` takes it away): surah 112 read to its end, 112:1 saved
+# with a note, one āyah begun in hifz. Then the app is closed with everything still waiting.
+appId: com.bustandeen.app
+---
+- runFlow: _open-quran.yaml
+- scrollUntilVisible:
+    element:
+      id: 'quran-browse'
+    direction: DOWN
+- tapOn:
+    id: 'quran-browse'
+- tapOn:
+    id: 'surah-search'
+- inputText: '112'
+- hideKeyboard
+- tapOn:
+    id: 'surah-112'
+- extendedWaitUntil:
+    visible:
+      id: 'save-row'
+    timeout: 20000
+- tapOn:
+    id: 'save-row'
+- tapOn:
+    id: 'note-row'
+- extendedWaitUntil:
+    visible:
+      id: 'note-field'
+    timeout: 10000
+- tapOn:
+    id: 'note-field'
+- inputText: 'A test note'
+- tapOn:
+    id: 'note-save'
+- extendedWaitUntil:
+    notVisible:
+      id: 'note-sheet'
+    timeout: 10000
+# The fourth press is "Next surah": al-Ikhlāṣ is read to its end.
+- repeat:
+    times: 4
+    commands:
+      - tapOn:
+          id: 'next-ayah'
+          retryTapIfNoChange: false
+- back
+- back
+- extendedWaitUntil:
+    visible:
+      id: 'quran-home'
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: 'quran-hifz-open'
+    direction: DOWN
+- tapOn:
+    id: 'quran-hifz-open'
+- tapOn:
+    id: 'hifz-start'
+- tapOn:
+    id: 'hifz-confirm'
+- extendedWaitUntil:
+    notVisible:
+      id: 'hifz-confirm'
+    timeout: 10000
+- stopApp

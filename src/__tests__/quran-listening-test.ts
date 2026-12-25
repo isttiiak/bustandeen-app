@@ -276,6 +276,27 @@ describe('one visit', () => {
     expect(getListenPlace(112, 'dossari')).toBeNull();
   });
 
+  it('the same surah by another reciter: what was heard of it is not counted again', async () => {
+    const v = visit();
+    await v.play();
+    v.hear(0, 20);
+    v.listening.setReciter('husary');
+    await v.play();
+    v.hear(0, 40);
+    v.tell({ at: 40, ended: true, playing: false });
+    expect(v.reads.flatMap((r) => r.ayat).sort()).toEqual([1, 2, 3, 4]);
+  });
+
+  it('an account that has left leaves no place behind', async () => {
+    const v = visit();
+    await v.play();
+    v.hear(0, 20);
+    prefStore.remove(PREF_KEYS.quranListenPos);
+    v.w.account = null;
+    v.listening.leave();
+    expect(prefStore.getString(PREF_KEYS.quranListenPos)).toBeUndefined();
+  });
+
   it('without a connection it says so, and tries again from the same place', async () => {
     const v = visit();
     await v.play();
@@ -367,6 +388,8 @@ describe('where the sound comes from (doc 05)', () => {
     'https://quranicaudio.com.evil.example/1.mp3',
     'https://evilquranicaudio.com/1.mp3',
     'http://download.quranicaudio.com/1.mp3',
+    'https://other.quranicaudio.com/1.mp3',
+    'https://audio.qurancdn.com/1.mp3',
     undefined,
   ])('plays nothing from %s', async (url) => {
     answer(url);

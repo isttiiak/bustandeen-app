@@ -204,8 +204,10 @@ export function startQueryCache(
       console.error('Query cache not opened', e instanceof Error ? e.name : 'unknown');
       const follow = () => {
         const next = cacheOwnerOf(auth.get());
-        if (next === undefined || next === getCacheOwner()) return;
+        const prev = getCacheOwner();
+        if (next === undefined || next === prev) return;
         client.clear();
+        if (prev) forgetAccountPrefs(prev);
         setCacheOwner(next);
       };
       follow();

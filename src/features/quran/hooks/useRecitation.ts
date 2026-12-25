@@ -14,9 +14,6 @@ import { nameOf } from '../logic/names';
 import { reciterName } from '../logic/reciters';
 import type { ReaderView } from '../store';
 
-/** While it recites, someone is listening: the reading clock does not stop (web `useQuranReadingSession`). */
-const TOUCH_MS = 5000;
-
 export interface Recitation {
   reciting: Reciting | null;
   /** Recites this āyah, or stops it if it is the one being recited. */
@@ -32,6 +29,8 @@ interface Host {
   /** List: heard to its end, and the recitation goes on. */
   onHeard: (spot: AyahSpot) => void;
   onFailed: () => void;
+  /** The reading clock goes on with the recitation, also with the phone locked. */
+  recited: (playing: boolean) => void;
 }
 
 /** The recitation of one visit to the reader, and what it goes on to. */
@@ -62,6 +61,7 @@ function begin() {
       else host.onHeard(heard);
       return { surah: heard.surah, ayah: heard.ayah + 1 };
     },
+    onPlaying: (playing) => host?.recited(playing),
     onFailed: () => {
       running = false;
       host?.onFailed();
@@ -108,8 +108,8 @@ export function useRecitation({
   place,
   onNext,
   onHeard,
-  touch,
-}: Omit<Host, 'onFailed'> & { place: AyahSpot; touch: () => void }): Recitation {
+  recited,
+}: Omit<Host, 'onFailed'> & { place: AyahSpot }): Recitation {
   const { t } = useTranslation();
   const { show } = useToast();
   const [run] = useState(begin);
@@ -119,6 +119,7 @@ export function useRecitation({
       view,
       onNext,
       onHeard,
+      recited,
       onFailed: () => show(t('app.quran.listenFailed'), 'warning'),
     });
   });
@@ -136,14 +137,6 @@ export function useRecitation({
   useEffect(() => {
     run.setSpeed(speed);
   }, [run, speed]);
-
-  const playing = reciting?.phase === 'playing';
-  useEffect(() => {
-    if (!playing) return;
-    touch();
-    const on = setInterval(touch, TOUCH_MS);
-    return () => clearInterval(on);
-  }, [playing, touch]);
 
   return { reciting, onRecite: run.press, toggle: run.toggle, stop: run.stop };
 }

@@ -28,6 +28,8 @@ export interface AyahRecitationDeps {
   open: (sound: OpenSound) => Promise<OpenedSound>;
   /** Heard to its end: the āyah of the same surah to go on with, or null to stop. */
   next: (heard: AyahSpot) => AyahSpot | null;
+  /** Told each time the player says where it is, also with the phone locked. */
+  onPlaying: (playing: boolean) => void;
   /** The recording could not be loaded or played on. */
   onFailed: () => void;
 }
@@ -69,6 +71,7 @@ export function createAyahRecitation(deps: AyahRecitationDeps) {
 
   function close(): void {
     turn++;
+    deps.onPlaying(false);
     sound?.close();
     sound = null;
     file = null;
@@ -104,6 +107,7 @@ export function createAyahRecitation(deps: AyahRecitationDeps) {
 
   function onSound(s: Sound): void {
     if (!state) return;
+    deps.onPlaying(s.playing);
     if (s.ended) return onEnd();
     if (s.at < stretch.to) inside = true;
     else if (inside) return onEnd();

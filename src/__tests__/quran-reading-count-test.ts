@@ -270,3 +270,51 @@ describe('a note', () => {
     expect(sessions.at(-1)).toMatchObject({ activeDurationSec: 180, notesSec: 180 });
   });
 });
+
+describe('an āyah recited (web `useQuranReadingSession`)', () => {
+  /** The player tells where it is every `ms`; the app's own clock is not started: the phone is locked. */
+  const plays = (count: ReturnType<typeof visit>['count'], sec: number, ms = 500) => {
+    for (let t = 0; t < sec * 1000; t += ms) {
+      jest.advanceTimersByTime(ms);
+      count.recited(true);
+    }
+  };
+  const seconds = (s: QuranSessionBody[]) => s[s.length - 1]?.activeDurationSec ?? 0;
+
+  it('ten minutes with the phone locked are ten minutes, and each āyah is sent at once', () => {
+    const { count, next, reads, sessions } = visit();
+    count.look({ surah: 67, ayah: 1 }, 10);
+    count.recited(true);
+    count.setInFront(false);
+    plays(count, 600);
+    next(67, 1);
+    expect(reads.map((r) => r.ayat)).toEqual([[1]]);
+    count.recited(false);
+    count.setInFront(true);
+    count.setInFront(false);
+    expect(Math.round(seconds(sessions))).toBeGreaterThanOrEqual(598);
+    expect(Math.round(seconds(sessions))).toBeLessThanOrEqual(601);
+  });
+
+  it('a pause is not time with it, however long the phone lay there', () => {
+    const { count, sessions } = visit();
+    count.look({ surah: 67, ayah: 1 }, 10);
+    count.setInFront(false);
+    count.recited(true);
+    plays(count, 30);
+    count.recited(false);
+    jest.advanceTimersByTime(3_600_000);
+    count.recited(true);
+    plays(count, 30);
+    count.recited(false);
+    count.setInFront(true);
+    count.setInFront(false);
+    // An hour apart: two sessions of half a minute.
+    const last = new Map(sessions.map((s) => [s.clientSessionId, s.activeDurationSec]));
+    expect(last.size).toBe(2);
+    for (const sec of last.values()) {
+      expect(sec).toBeGreaterThanOrEqual(28);
+      expect(sec).toBeLessThanOrEqual(33);
+    }
+  });
+});
