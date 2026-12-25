@@ -13,6 +13,8 @@ import { startPrayerPlace } from '@/features/place/store';
 import { I18nProvider } from '@/features/settings/I18nProvider';
 import { usePrefsSync } from '@/features/settings/prefsSync';
 import { useHijriSync } from '@/features/hijri/store';
+import { UpdateGate } from '@/features/update/components/UpdateGate';
+import { useUpdateCheck } from '@/features/update/store';
 import { useZikrSync } from '@/features/zikr/sync';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 import { MotionPreference } from '@/ui/motion';
@@ -35,6 +37,7 @@ export const ErrorBoundary = ErrorScreen;
 
 export default function RootLayout() {
   useTrackRoute();
+  useUpdateCheck();
   useAuthStart();
   useZikrSync();
   useHijriSync();
@@ -53,6 +56,7 @@ export default function RootLayout() {
                   contentStyle: { backgroundColor: 'transparent' },
                 }}
               />
+              <UpdateGate />
             </ToastProvider>
           </ThemeProvider>
         </I18nProvider>

@@ -15,6 +15,8 @@ export interface OutboxDeps {
   now: () => number;
   /** Before a run sends anything: a write whose body must be current can be rewritten here. */
   beforeRun?: (owner: string) => void;
+  /** While true nothing is sent and nothing ages out; every write stays queued. */
+  held?: () => boolean;
   onSent?: (op: OutboxOp) => void;
   /** The write will not go through: undo its optimistic effect and tell the person. */
   onGivenUp?: (op: OutboxOp, state: 'failed' | 'dead') => void;
@@ -87,11 +89,11 @@ export function createOutbox(deps: OutboxDeps) {
 
   async function run(): Promise<void> {
     const owner = deps.owner();
-    if (!owner) return;
+    if (!owner || deps.held?.()) return;
     tell(() => deps.beforeRun?.(owner));
     for (const domain of repo.domains(owner)) {
       for (;;) {
-        if (deps.owner() !== owner) return;
+        if (deps.owner() !== owner || deps.held?.()) return;
         const op = repo.next(owner, domain);
         if (!op) break;
         const now = deps.now();

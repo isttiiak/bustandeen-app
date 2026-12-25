@@ -85,6 +85,10 @@ export const PREF_KEYS = {
    *  off), and '1' for the iftar reminder. */
   notifSuhoor: 'device_notif_suhoor',
   notifIftar: 'device_notif_iftar',
+  /** App-only, this phone: the server's last word on app versions (P2-15), JSON as sent, and the newest build whose
+   *  hint was closed. */
+  appConfig: 'device_app_config',
+  updateHintClosed: 'device_update_hint_closed',
 } as const;
 
 /** The small part of the key-value store the preference code needs; a fake in unit tests. */

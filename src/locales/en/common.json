@@ -12,6 +12,20 @@
     "tomorrow": "Tomorrow"
   },
   "app": {
+    "update": {
+      "neededTitle": "Time for an update",
+      "neededBody": "This version of Bustandeen can no longer be used. Please update it from Google Play to continue.",
+      "neededWaiting": "Some of your changes are not sent yet. They wait on this phone for up to 14 days and are sent after the update.",
+      "openStore": "Update on Google Play",
+      "storeFailed": "Google Play could not be opened. Please try again.",
+      "newerTitle": "A new version is ready",
+      "newerBody": "Version {{version}} is on Google Play.",
+      "newerButton": "Update",
+      "close": "Close",
+      "maintenanceTitle": "Maintenance in progress",
+      "maintenanceBody": "You can keep using the app. What you mark is saved on this phone and sent when we are done.",
+      "maintenanceGuest": "You can keep using the app. Signing in may not work until we are done."
+    },
     "tabSalat": "Salat",
     "tabMore": "More",
     "nextPrayer": "Next prayer",
