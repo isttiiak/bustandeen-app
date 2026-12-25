@@ -12,6 +12,7 @@ const MARKERS = [
   'Storage spike (G7)',
   'Crash test (dev)',
   'Golden vectors (dev)',
+  'Quran prototype (dev)',
 ];
 
 const out = mkdtempSync(join(tmpdir(), 'bustandeen-export-'));

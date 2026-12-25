@@ -70,11 +70,15 @@ export function Sheet({
   title,
   children,
   closeLabel,
+  guarded = false,
 }: {
   visible: boolean;
   onClose: () => void;
   title?: string;
   children?: ReactNode;
+  /** For a sheet to write in: only its top drags, so the text can be scrolled, and it springs back, because `onClose` may
+   *  ask first instead of closing. */
+  guarded?: boolean;
   /** Accessible name of the dim area that closes the sheet. */
   closeLabel: string;
 }) {
@@ -94,6 +98,7 @@ export function Sheet({
     .onEnd((e) => {
       if (drag.get() > 120 || e.velocityY > 900) {
         runOnJS(onClose)();
+        if (guarded) drag.set(withSpring(0, springSoft));
       } else {
         drag.set(withSpring(0, springSoft));
       }
@@ -104,6 +109,27 @@ export function Sheet({
     transform: [{ translateY: (reduce ? 0 : (1 - progress.get()) * height * 0.6) + drag.get() }],
   }));
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.get() * 0.55 }));
+
+  const top = (
+    <View collapsable={false}>
+      <View className="mb-3 h-1.5 w-10 self-center rounded-full bg-ink/20" />
+      {title ? (
+        <Text variant="title" display weight="bold" className="mb-3">
+          {title}
+        </Text>
+      ) : null}
+    </View>
+  );
+  const panel = (head: ReactNode) => (
+    <Animated.View
+      accessibilityViewIsModal
+      className="rounded-t-card border border-b-0 border-border bg-deep px-4 pt-2"
+      style={[{ paddingBottom: insets.bottom + 16, maxHeight: height * 0.9 }, sheetStyle]}
+    >
+      {head}
+      {children}
+    </Animated.View>
+  );
 
   return (
     <Modal
@@ -123,21 +149,11 @@ export function Sheet({
             accessibilityLabel={closeLabel}
           />
         </Animated.View>
-        <GestureDetector gesture={pan}>
-          <Animated.View
-            accessibilityViewIsModal
-            className="rounded-t-card border border-b-0 border-border bg-deep px-4 pt-2"
-            style={[{ paddingBottom: insets.bottom + 16, maxHeight: height * 0.9 }, sheetStyle]}
-          >
-            <View className="mb-3 h-1.5 w-10 self-center rounded-full bg-ink/20" />
-            {title ? (
-              <Text variant="title" display weight="bold" className="mb-3">
-                {title}
-              </Text>
-            ) : null}
-            {children}
-          </Animated.View>
-        </GestureDetector>
+        {guarded ? (
+          panel(<GestureDetector gesture={pan}>{top}</GestureDetector>)
+        ) : (
+          <GestureDetector gesture={pan}>{panel(top)}</GestureDetector>
+        )}
       </GestureHandlerRootView>
     </Modal>
   );

@@ -7,4 +7,6 @@ export const fonts = {
   body: 'Plus Jakarta Sans',
   /** Bangla text. */
   bangla: 'Hind Siliguri',
+  /** Quran text (web `naskh`). */
+  quran: 'Scheherazade New',
 } as const;

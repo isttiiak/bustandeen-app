@@ -12,8 +12,10 @@ SIL Open Font License 1.1; each family's licence text is in this folder and must
 | `HindSiliguri-Regular.ttf`, `-Medium`, `-SemiBold`, `-Bold` | `ofl/hindsiliguri/HindSiliguri-<Weight>.ttf`                           | `HindSiliguri-OFL.txt`    |
 | `PlusJakartaSans-Variable.ttf`                              | `ofl/plusjakartasans/PlusJakartaSans[wght].ttf` (renamed: no brackets) | `PlusJakartaSans-OFL.txt` |
 | `ElMessiri-Variable.ttf`                                    | `ofl/elmessiri/ElMessiri[wght].ttf` (renamed: no brackets)             | `ElMessiri-OFL.txt`       |
+| `ScheherazadeNew-Regular.ttf`                               | `ofl/scheherazadenew/ScheherazadeNew-Regular.ttf`                      | `ScheherazadeNew-OFL.txt` |
 
 The files are unmodified; only the two variable fonts were renamed. Renaming a file is not a
 modification under the OFL, and the fonts' internal names are unchanged.
 
-Not bundled yet: Amiri and Scheherazade New (Quran and dua text, Phase 6).
+Scheherazade New (Quran text, Phase 6) was downloaded on 2026-12-25 from the same commit. Amiri is not bundled: on Android it
+draws the pause marks so high that they seem to belong to the line above (owner, 2026-12-25).

@@ -140,6 +140,13 @@ export function createOutbox(deps: OutboxDeps) {
     /** Those writes themselves, oldest first. */
     unsentOps: (owner: string, domain: string) => repo.unsentOps(owner, domain),
 
+    /** Writes that will not go through, oldest first: what the person wrote is still in them. */
+    refusedOps: (owner: string, domain: string) => repo.refusedOps(owner, domain),
+
+    /** Drops the refused writes of one thing. */
+    forgetRefused: (owner: string, domain: string, key: string) =>
+      repo.forgetRefused(owner, domain, key),
+
     /** A new body for a waiting write, which keeps its age and place (see `beforeRun`). */
     rewrite: (id: string, body: unknown) => repo.rewrite(id, body),
 

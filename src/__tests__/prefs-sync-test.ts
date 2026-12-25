@@ -1,4 +1,4 @@
-import { PREF_KEYS, type PrefSource, type PrefStore } from '@/lib/prefs';
+import { forgetAccountPrefs, PREF_KEYS, type PrefSource, type PrefStore } from '@/lib/prefs';
 import { createOutbox, type Outbox } from '@/sync/outbox/engine';
 import { createOutboxRepo } from '@/sync/outbox/repo';
 import { createPrefsSync, SYNCED_KEYS, type PrefsMap } from '@/sync/prefsSync';
@@ -146,7 +146,7 @@ async function phone(init: Record<string, string> = {}) {
 describe('which settings', () => {
   it('are all on the website list', () => {
     expect(SYNCED_KEYS.filter((k) => !WEB_KEYS.includes(k))).toEqual([]);
-    expect(new Set(SYNCED_KEYS).size).toBe(18);
+    expect(new Set(SYNCED_KEYS).size).toBe(25);
   });
 
   it.each([
@@ -403,6 +403,35 @@ describe('two accounts on one phone', () => {
     expect(p.data.get(D)).toBe('1');
     p.server = {};
     await p.pull();
+    expect(p.puts).toEqual([]);
+  });
+
+  it('the last place read goes to the account, leaves with it, comes back at sign-in, and never reaches another', async () => {
+    const LAST = PREF_KEYS.quranLast;
+    const at = (surah: number, ayah: number) => JSON.stringify({ surah, ayah });
+    const p = await phone();
+    // A guest's place is not sent.
+    p.choose(LAST, at(36, 5));
+    expect(p.puts).toEqual([]);
+    await p.signIn('a');
+    p.choose(LAST, at(2, 255));
+    p.choose(PREF_KEYS.quranPos, '{"2":255}');
+    await p.push();
+    expect(p.server[LAST]?.v).toBe(at(2, 255));
+    expect(Object.keys(p.server)).not.toContain(PREF_KEYS.quranPos);
+    // Sign-out, as the query cache does it.
+    forgetAccountPrefs('a', p.store);
+    await p.signOut();
+    expect(p.data.get(LAST)).toBeUndefined();
+    expect(p.data.get(PREF_KEYS.quranPos)).toBeUndefined();
+    await p.signIn('a');
+    expect(p.data.get(LAST)).toBe(at(2, 255));
+    forgetAccountPrefs('a', p.store);
+    await p.signOut();
+    p.server = {};
+    p.puts.length = 0;
+    await p.signIn('b');
+    expect(p.data.get(LAST)).toBeUndefined();
     expect(p.puts).toEqual([]);
   });
 

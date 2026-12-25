@@ -12,6 +12,7 @@
     "adhan": "4.4.6",
     "drizzle-orm": "^0.45.4",
     "expo": "~58.1.3",
+    "expo-audio": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.23",
@@ -82,6 +83,8 @@
     "i18n:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-i18n.mjs",
     "zikr:content": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/gen-zikr-content.mjs",
     "events:content": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/gen-events-content.mjs",
+    "quran:sync": "node scripts/sync-quran.mjs && prettier --write src/content/quran",
+    "quran:translations": "node scripts/sync-translations.mjs",
     "test:golden": "jest golden"
   },
   "private": true,

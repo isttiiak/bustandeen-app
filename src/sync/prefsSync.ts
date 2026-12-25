@@ -26,6 +26,13 @@ export const SYNCED_KEYS = [
   PREF_KEYS.calendarWeekend,
   PREF_KEYS.calendarShow,
   PREF_KEYS.themeMode,
+  PREF_KEYS.quranLast,
+  PREF_KEYS.quranView,
+  PREF_KEYS.quranArabicSize,
+  PREF_KEYS.quranMeaningSize,
+  PREF_KEYS.quranReciter,
+  PREF_KEYS.quranSpeed,
+  PREF_KEYS.quranListenCounts,
 ] as const;
 
 const SYNCED: ReadonlySet<string> = new Set(SYNCED_KEYS);

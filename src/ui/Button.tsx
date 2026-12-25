@@ -1,6 +1,7 @@
 import { ActivityIndicator, View } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
+import type { ColorName } from '@/theme/tokens';
 
 import { Icon, type IconName } from './Icon';
 import { PressableScale } from './PressableScale';
@@ -91,11 +92,23 @@ export interface IconButtonProps {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** No round background: a quiet action that repeats in a list. */
+  plain?: boolean;
+  /** Set for something that is on (saved): shown in full, also when `plain`. */
+  color?: ColorName;
   testID?: string;
 }
 
 /** A 48 dp icon-only button. */
-export function IconButton({ icon, label, onPress, disabled, testID }: IconButtonProps) {
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+  plain,
+  color,
+  testID,
+}: IconButtonProps) {
   return (
     <PressableScale
       onPress={onPress}
@@ -103,9 +116,9 @@ export function IconButton({ icon, label, onPress, disabled, testID }: IconButto
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
-      className={`h-tap w-tap items-center justify-center rounded-full bg-surface/60 ${disabled ? 'opacity-50' : ''}`}
+      className={`h-tap w-tap items-center justify-center rounded-full ${plain ? (color ? '' : 'opacity-70') : 'bg-surface/60'} ${disabled ? 'opacity-50' : ''}`}
     >
-      <Icon name={icon} size={22} />
+      <Icon name={icon} size={22} color={color} />
     </PressableScale>
   );
 }

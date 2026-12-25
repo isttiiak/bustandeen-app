@@ -5,7 +5,7 @@
 // The app: Metro with EXPO_PUBLIC_API_URL=http://10.0.2.2:5021/api EXPO_PUBLIC_AUTH_EMULATOR=http://localhost:9099
 // (development builds only). Links point to bustandeen.com; use their codes against this server, not the website.
 import { spawn } from 'node:child_process';
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -81,6 +81,8 @@ const api = spawn(process.execPath, ['--import', require.resolve('tsx'), 'src/in
     FIREBASE_PROJECT_ID: PROJECT,
     FIREBASE_CLIENT_EMAIL: `local@${PROJECT}.example`,
     FIREBASE_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+    // Private fields (cycle days, notes on āyāt) are stored encrypted: a new key for each throwaway database.
+    FIELD_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
     ZOHO_SMTP_HOST: '127.0.0.1',
     ZOHO_SMTP_PORT: '2525',
     ANSAR_SMTP_USER: 'local@example.com',
