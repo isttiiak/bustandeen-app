@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { useRouter } from 'expo-router';
 
+import { useDiscreet } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { useCacheOwner } from '@/lib/query';
@@ -229,6 +230,8 @@ function Habit({ summary, onKhatam }: { summary: QuranSummary; onKhatam: () => v
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
   const { profile, last7 } = summary;
+  // A streak beside empty days would tell why it still stands (CLAUDE.md rule 7).
+  const discreet = useDiscreet();
   const most = Math.max(1, ...last7.map((d) => d.units));
   const { next, percent, started } = khatamAt(profile);
   const streak = t('quranHabit.dayStreak', { n: digits(summary.streak, lang) });
@@ -259,19 +262,22 @@ function Habit({ summary, onKhatam }: { summary: QuranSummary; onKhatam: () => v
               {best}
             </Text>
           </View>
-          <View
-            className="h-10 w-28 flex-row items-end gap-1"
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            {last7.map((d) => (
-              <View
-                key={d.date}
-                className={`flex-1 rounded-t ${d.units > 0 ? 'bg-data-mid' : 'bg-ink/10'}`}
-                style={{ height: `${Math.max(10, (d.units / most) * 100)}%` }}
-              />
-            ))}
-          </View>
+          {discreet ? null : (
+            <View
+              testID="quran-week"
+              className="h-10 w-28 flex-row items-end gap-1"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              {last7.map((d) => (
+                <View
+                  key={d.date}
+                  className={`flex-1 rounded-t ${d.units > 0 ? 'bg-data-mid' : 'bg-ink/10'}`}
+                  style={{ height: `${Math.max(10, (d.units / most) * 100)}%` }}
+                />
+              ))}
+            </View>
+          )}
         </View>
       </Card>
       <Card

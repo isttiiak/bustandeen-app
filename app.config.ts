@@ -42,6 +42,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Prebuild adds these to the main manifest, so release builds would request them (D11).
     // Storage is on doc 05's "never requested" list; the overlay permission is only for the dev menu.
     blockedPermissions: [
+      // The app only plays sound (D48).
+      'android.permission.RECORD_AUDIO',
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
       'android.permission.SYSTEM_ALERT_WINDOW',

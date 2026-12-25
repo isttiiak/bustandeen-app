@@ -13,6 +13,8 @@ const BATCH = 5;
 const TICK_MS = 1000;
 /** A tick that comes later than this means the phone slept: only this much of it counts (web). */
 const MAX_TICK_SEC = 2;
+/** While an āyah is recited, a phone that is locked only tells it less often (web). */
+const MAX_RECITED_SEC = 60;
 const SAVE_MS = 20_000;
 /** Working out the day reads the place's prayer times: not on every tick (web). */
 const DAY_CHECK_MS = 20_000;
@@ -83,6 +85,9 @@ export function createReadingCount(deps: ReadingCountDeps) {
   let touchedAt = deps.now();
   let tickedAt = deps.now();
   let inFront = true;
+  /** When the recitation last said that it plays; null while none does. */
+  let recitedAt: number | null = null;
+  let savedAt = deps.now();
   let saved = '';
 
   let status: ReadingStatus = { pending: 0, activeSec: 0, paused: false };
@@ -164,10 +169,12 @@ export function createReadingCount(deps: ReadingCountDeps) {
       if (before < numbers.goal && before + 1 >= numbers.goal) deps.onGoal();
     }
     setStatus({ pending: status.pending + 1 });
-    if (waiting.ayat.length >= BATCH) flush(surah);
+    // Recited at the back, where the phone may close the app at any moment: nothing waits there.
+    if (waiting.ayat.length >= BATCH || (recitedAt !== null && !inFront)) flush(surah);
   }
 
   function save(body: QuranSessionBody | null): void {
+    savedAt = deps.now();
     if (!body || !counts()) return;
     const text = JSON.stringify(body);
     if (text === saved) return;
@@ -175,15 +182,16 @@ export function createReadingCount(deps: ReadingCountDeps) {
     deps.saveSession(body);
   }
 
-  function tick(): void {
+  function tick(goesOn = false): void {
     const now = deps.now();
-    const sec = Math.min((now - tickedAt) / 1000, MAX_TICK_SEC);
+    const sec = Math.min((now - tickedAt) / 1000, goesOn ? MAX_RECITED_SEC : MAX_TICK_SEC);
     tickedAt = now;
     const on = writing ?? screen;
     const still = stillnessAllowedMs(
       writing ? { writing: true } : { words: wordsShown || (screen?.words ?? 0) }
     );
-    const active = inFront && on !== null && now - touchedAt <= still;
+    // Listening to it is time with the Quran, also with the phone locked (web).
+    const active = on !== null && (recitedAt !== null || (inFront && now - touchedAt <= still));
     if (!active || !on || !(sec > 0)) return setStatus({ paused: !active });
     if (now - day.at > DAY_CHECK_MS) day = { is: deps.today(), at: now };
     if (day.is !== session.sessionDay) todaySec = 0;
@@ -282,6 +290,18 @@ export function createReadingCount(deps: ReadingCountDeps) {
       touchedAt = deps.now();
     },
 
+    /** The recitation's own clock, many times a second: the app's stands still while the phone is locked. */
+    recited(playing: boolean): void {
+      const now = deps.now();
+      const goesOn = recitedAt !== null;
+      recitedAt = playing ? now : null;
+      if (!playing) return;
+      touchedAt = now;
+      if (now - tickedAt < TICK_MS) return;
+      tick(goesOn);
+      if (now - savedAt > SAVE_MS) save(session.body());
+    },
+
     /** The app has come to the front or gone to the back, where the phone may close it: send what was read first. */
     setInFront(front: boolean): void {
       if (inFront === front) return;
@@ -296,7 +316,7 @@ export function createReadingCount(deps: ReadingCountDeps) {
     /** The clock, for as long as the reader is open. */
     start(): () => void {
       tickedAt = deps.now();
-      const ticking = setInterval(tick, TICK_MS);
+      const ticking = setInterval(() => tick(recitedAt !== null), TICK_MS);
       const saving = setInterval(() => save(session.body()), SAVE_MS);
       return () => {
         clearInterval(ticking);

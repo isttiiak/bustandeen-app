@@ -201,7 +201,7 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
     place,
     onNext: next,
     onHeard: (heard) => onRead([heard]),
-    touch: count.touch,
+    recited: count.recited,
   });
 
   useDroppedNotice();

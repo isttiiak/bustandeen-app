@@ -161,6 +161,8 @@ export function createListening(deps: ListeningDeps, start: { surah: number; rec
   function savePlace(force: boolean): void {
     const now = deps.now();
     if (!sound || (!force && now - placedAt < PLACE_MS)) return;
+    // The account has left: its place must not stay behind for the next person.
+    if (deps.account() !== deps.owner) return;
     placedAt = now;
     deps.place.save(state.surah, state.reciter, state.at, now);
   }
@@ -271,7 +273,10 @@ export function createListening(deps: ListeningDeps, start: { surah: number; rec
     if (next.surah === state.surah && next.reciter === state.reciter) return;
     flush();
     close();
+    const heard = next.surah === state.surah ? [...taken] : [];
     newListening();
+    // The same surah by another reciter: what was heard of it is not counted again (web).
+    heard.forEach((n) => taken.add(n));
     stretches = [];
     times = [];
     const offer = deps.place.get(next.surah, next.reciter);

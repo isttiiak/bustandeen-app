@@ -1,0 +1,30 @@
+# Signs in to a TEST account of `e2e/local-auth.mjs` (EMAIL and PASSWORD from the command line, never written here).
+appId: com.bustandeen.app
+---
+- runFlow: _open-quran.yaml
+- runFlow:
+    when:
+      visible:
+        id: 'reading-guest'
+    commands:
+      - tapOn:
+          id: 'reading-guest'
+      - extendedWaitUntil:
+          visible:
+            id: 'sign-in-email'
+          timeout: 20000
+      - tapOn:
+          id: 'sign-in-email'
+      - inputText: ${EMAIL}
+      - tapOn:
+          id: 'sign-in-password'
+      - inputText: ${PASSWORD}
+      - hideKeyboard
+      - tapOn:
+          id: 'sign-in-submit'
+      - extendedWaitUntil:
+          notVisible:
+            id: 'sign-in-submit'
+          timeout: 30000
+      # Signing in ends on the account page.
+      - back

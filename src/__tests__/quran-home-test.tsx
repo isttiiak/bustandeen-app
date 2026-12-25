@@ -19,6 +19,10 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
+let mockDiscreet = false;
+jest.mock('@/features/rayhanah/hooks/useRayhanahExcuse', () => ({
+  useDiscreet: () => mockDiscreet,
+}));
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
@@ -78,6 +82,7 @@ const signIn = (s: QuranSummary) => {
 beforeEach(async () => {
   jest.clearAllMocks();
   mockAccount = null;
+  mockDiscreet = false;
   mockQueued.length = 0;
   setCacheOwner(null);
   queryClient().clear();
@@ -106,6 +111,18 @@ describe('the place in the khatam', () => {
 });
 
 describe('the Quran home', () => {
+  it('in discreet mode the week’s bars are not drawn: empty days beside a streak would tell why', async () => {
+    signIn(summary({}, { streak: 9 }));
+    const hidden = { includeHiddenElements: true };
+    const { unmount } = await render(<QuranHomeScreen {...go} />);
+    expect(await screen.findByTestId('quran-week', hidden)).toBeOnTheScreen();
+    await unmount();
+    mockDiscreet = true;
+    await render(<QuranHomeScreen {...go} />);
+    expect(await screen.findByText(/9 day streak/)).toBeOnTheScreen();
+    expect(screen.queryByTestId('quran-week', hidden)).toBeNull();
+  });
+
   it('shows today against the goal, the streak and the khatam', async () => {
     signIn(
       summary(
