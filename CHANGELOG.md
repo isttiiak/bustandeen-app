@@ -13,7 +13,7 @@ Core version shipped: 0.7.0 (web `d346e550`).
 
 ### Added
 
-- The full Quran, built and not yet shown: the Quran tab still opens the website. The reader (one āyah, list or page), surah
+- The full Quran in the app: the Quran tab opens it, and Home has its Quran card again. The reader (one āyah, list or page), surah
   and juz lists, last place, daily goal, khatam, bookmarks, notes, hifz, two kinds of translation text from QuranEnc.com and
   listening to whole surahs with the screen off, and to one āyah or on from it with the text following. The text is Tanzil's, unchanged, and works offline. Download screens are a
   design only.

@@ -47,6 +47,7 @@ import { haptic } from '@/ui/haptics';
 import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
 import { useTodayFast } from '@/features/fasting/hooks/useTodayFast';
 import { useFastingOnHome } from '@/features/home/sections';
+import { useQuranSummary } from '@/features/quran/hooks/useQuranSummary';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
 import { UpdateNotice } from '@/features/update/components/UpdateNotice';
@@ -99,6 +100,9 @@ function HomeBody() {
       zikrStore().refreshDay();
     }, [])
   );
+
+  // Today's āyāt and the streak on the counter day; a guest has none.
+  const { data: quran } = useQuranSummary(now);
 
   const num = (n: number | string) => digits(n, lang);
   // The saved place's day from core (null with no place); the hero and the sheets read only this.
@@ -362,6 +366,23 @@ function HomeBody() {
                 countLabel={t('app.todayWord')}
                 streakLabel={t('app.dayStreak')}
                 word={t('home.quick.zikr')}
+                num={num}
+              />
+            </QuickCard>
+          </View>
+          <View className="flex-1">
+            <QuickCard
+              icon="book"
+              title={t('home.quick.quran')}
+              label={lbl(t('home.quick.quran'))}
+              onPress={() => router.navigate('/quran')}
+            >
+              <CounterValue
+                count={quran?.todayAyat ?? 0}
+                streak={quran?.streak ?? 0}
+                countLabel={t('quranHabit.ayatToday')}
+                streakLabel={t('app.dayStreak')}
+                word={t('home.quick.quran')}
                 num={num}
               />
             </QuickCard>

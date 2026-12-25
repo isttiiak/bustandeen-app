@@ -22,7 +22,7 @@ import { setSample, useSampleDownloads, type SampleKind } from './downloadsSampl
 import { QuranNumbers } from './QuranNumbers';
 import { READER_VIEWS, setArabicSize, setEditions, setReaderView } from '../store';
 
-// Development only: the way into the app's Quran until the tab opens it (P6-18).
+// Development only: opens a Quran screen in a chosen state, and the screens that are a design only (P6-17).
 // bustandeen://dev/quran?surah=2&ayah=142&view=page&size=30&lang=bn&theme=light
 // &tr=english_saheeh,bengali_rwwad chooses the translations (P6-12).
 // ?go=home, ?go=khatam and ?go=khatam-read (reading on in the khatam): P6-08. ?go=saved: P6-09. ?go=hifz: P6-10. ?go=listen: P6-15. ?go=downloads (&reciter=abdulbasit, &sample=empty, some, busy, wifi, full or offline; made-up data): P6-17. ?go=last opens the last place read (Home's "Continue" on the website); ?go=numbers shows the account's numbers.
@@ -117,6 +117,7 @@ export function QuranPrototype() {
   return (
     <SurahListScreen
       note={`Quran prototype (dev)${last ? `, last read ${last.surah}:${last.ayah}` : ''}`}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       onOpen={(at) => router.push({ pathname: '/dev/quran', params: at })}
     />
   );

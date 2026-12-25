@@ -56,6 +56,11 @@ jest.mock('@/features/salat/hooks/useSalatWrites', () => ({
   useSalatDayLog: (date: string) => ({ data: { _id: '', date, ...mockLog } }),
   useSalatWrites: () => ({ owner: 'user-a', ops: [], dropped: 0 }),
 }));
+// The account's Quran numbers (P6-18); a guest has none.
+let mockQuran: { todayAyat: number; streak: number } | undefined;
+jest.mock('@/features/quran/hooks/useQuranSummary', () => ({
+  useQuranSummary: () => ({ data: mockQuran }),
+}));
 jest.mock('@/features/salat/store', () => ({
   salatWrites: () => ({ markPrayer: mockMark }),
 }));
@@ -289,11 +294,9 @@ describe('Home screen', () => {
     expect(screen.getByRole('button', { name: 'Dhaka' })).toBeOnTheScreen();
     expect(screen.getByText('Iftar')).toBeOnTheScreen();
     expect(screen.getByText('Verse of the day')).toBeOnTheScreen();
-    for (const name of ['Prayer times', 'Tracker', 'Zikr']) {
+    for (const name of ['Prayer times', 'Tracker', 'Zikr', 'Quran']) {
       expect(screen.getByRole('button', { name: `Open ${name}` })).toBeOnTheScreen();
     }
-    // Quran's card waits for its feature (owner, 2026-12-11).
-    expect(screen.queryByRole('button', { name: 'Open Quran' })).toBeNull();
   });
 
   it('puts forbidden time in the place of the current prayer', async () => {
@@ -329,6 +332,25 @@ describe('Home screen', () => {
     Object.assign(mockZikr, { todayTotal: 0, streak: 0 });
     await renderHome();
     expect(screen.getAllByText('Zikr').length).toBeGreaterThan(1); // card title + the word
+  });
+
+  it('quran card: today, else the streak, else the word; it opens the Quran tab', async () => {
+    mockQuran = { todayAyat: 37, streak: 8 };
+    const first = await renderHome();
+    expect(screen.getByText('37')).toBeOnTheScreen();
+    expect(screen.queryByText('8')).toBeNull();
+    await first.unmount();
+
+    mockQuran = { todayAyat: 0, streak: 8 };
+    const second = await renderHome();
+    expect(screen.getByText('8')).toBeOnTheScreen();
+    await second.unmount();
+
+    mockQuran = undefined;
+    await renderHome();
+    expect(screen.getAllByText('Quran')).toHaveLength(2); // card title + the word
+    await fireEvent.press(screen.getByRole('button', { name: 'Open Quran' }));
+    expect(mockNavigate).toHaveBeenCalledWith('/quran');
   });
 
   it('opens the zikr counter from the card', async () => {

@@ -20,6 +20,7 @@ import { GoalSheet } from '../components/GoalSheet';
 import { GuestLine } from '../components/GuestLine';
 import { HadithNote } from '../components/HadithNote';
 import { ProgressLine } from '../components/ProgressLine';
+import { useQuranSite } from '../hooks/useQuranSite';
 import { useDroppedNotice } from '../hooks/useAyahMarks';
 import { useQuranSummary } from '../hooks/useQuranSummary';
 import { GUEST_SUMMARY, khatamAt } from '../logic/khatam';
@@ -43,7 +44,7 @@ export interface QuranHomeProps {
 }
 
 /** The Quran tab (web `pages/QuranHabit.tsx`): today's āyāt against the goal, the streak, and the khatam. Special surahs, āyah
- *  bundles and duas stay on the website for 1.0 (D46). */
+ *  bundles, duas and the numbers page stay on the website for 1.0 (D46): one marked link leads there. */
 export function QuranHomeScreen(props: QuranHomeProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
@@ -53,6 +54,7 @@ export function QuranHomeScreen(props: QuranHomeProps) {
   const summary = data ?? (signedIn ? null : GUEST_SUMMARY);
   const last = useLastRead();
   const [goalOpen, setGoalOpen] = useState(false);
+  const site = useQuranSite();
   useDroppedNotice();
 
   return (
@@ -116,6 +118,25 @@ export function QuranHomeScreen(props: QuranHomeProps) {
         onPress={props.onHifz}
         testID="quran-hifz-open"
       />
+      <ListItem
+        title={t('app.quranSite.more')}
+        subtitle={t('app.quranSite.moreSub')}
+        leading={<Icon name="star" size={20} color="emerald" />}
+        trailing={<Icon name="external" size={18} color="gold" />}
+        link={t('app.quranSite.opens', { name: t('app.quranSite.more') })}
+        onPress={() => void site.open()}
+        testID="quran-site"
+      />
+      <View accessibilityLiveRegion="polite">
+        {site.problem ? (
+          <OfflineNote
+            icon={site.problem === 'offline' ? 'offline' : 'alert'}
+            message={t(
+              site.problem === 'offline' ? 'salatTracker.needsConnection' : 'app.quranSite.failed'
+            )}
+          />
+        ) : null}
+      </View>
       <View className="gap-3 px-1">
         <HadithNote id="reward" />
         <HadithNote id="best" />

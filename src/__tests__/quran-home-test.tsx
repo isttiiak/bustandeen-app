@@ -20,7 +20,10 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useFocusEffect: () => undefined,
+}));
 const mockSummary = jest.fn();
 const mockReset = jest.fn();
 jest.mock('@/features/quran/api/notes', () => ({ fetchQuranNotes: async () => [] }));
