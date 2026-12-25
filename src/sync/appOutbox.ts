@@ -60,6 +60,15 @@ export function beforeSending(listener: BeforeSending): void {
   beforeListeners.add(listener);
 }
 
+let held = false;
+
+/** Maintenance, or a build that is too old to write (P2-15): writes stay queued. Off again sends what waits. */
+export function holdAppOutbox(on: boolean): void {
+  if (held === on) return;
+  held = on;
+  if (!on) void flushAppOutbox();
+}
+
 let ready: Promise<Outbox> | null = null;
 
 /** Opens the database and the engine once; ops cut off by an app kill go back in the queue first. */
@@ -72,6 +81,7 @@ export function appOutbox(): Promise<Outbox> {
       newId: () => Crypto.randomUUID(),
       now: () => Date.now(),
       beforeRun: (owner) => beforeListeners.forEach((l) => l(outbox, owner)),
+      held: () => held,
       onSent: (op) => emit({ type: 'sent', op }),
       onGivenUp: (op, state) => emit({ type: 'given_up', op, state }),
       // Every flush (a feature's write, the start, the return to the app) sets the retry timer.
@@ -146,6 +156,7 @@ export function useAppOutbox(): void {
 /** For tests: forget the engine. */
 export function resetAppOutboxForTests(): void {
   ready = null;
+  held = false;
   clearRetryTimer();
   foreground = true;
 }

@@ -49,6 +49,7 @@ import { useTodayFast } from '@/features/fasting/hooks/useTodayFast';
 import { useFastingOnHome } from '@/features/home/sections';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
+import { UpdateNotice } from '@/features/update/components/UpdateNotice';
 import { calendarDay, noonOf } from '@/lib/days';
 import { digits } from '@/lib/format';
 
@@ -226,6 +227,8 @@ function HomeBody() {
           ) : null}
         </View>
       </Block>
+
+      <UpdateNotice />
 
       {mismatch ? (
         <ZoneMismatchCard
