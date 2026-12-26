@@ -9,6 +9,8 @@ import {
 
 import { addDays } from '@/lib/days';
 
+import { isOwnRecord, type PersonInputs } from './answers';
+
 // Ramadan has 29 or 30 days, and which one is known only when Shawwāl is announced, on the evening of the 29th fast.
 // Until this phone has read that announcement, core shows a forecast. This file only says which days that forecast
 // leaves open, so no screen calls a day Eid, or a day to fast, before it is known. It decides nothing itself.
@@ -46,16 +48,27 @@ export function openDay(inputs: HijriInputs, day: string): OpenDay | null {
  * Whether no sunnah fast is suggested on this day, because it is or may be Eid where the person lives. Besides the days
  * their own date leaves open, that is, whatever their own adjustment says:
  *  - a day the country's announcements leave open, or fix as one on which fasting is ḥarām;
- *  - where the country has no record at all, one day more: its Ramadan may have begun a day after Umm al-Qura's.
+ *  - where the country has no record at all, or only the person's answer from before this Ramadan, one day more: its
+ *    Ramadan may have begun a day after Umm al-Qura's;
+ *  - a day the entered announcements call Eid, also where the person's answer says otherwise.
  * It only withholds a suggestion. The date shown and what may be logged stay the person's own.
  */
-export function mayBeEid(inputs: HijriInputs, day: string): boolean {
+export function mayBeEid({ announced, ...inputs }: PersonInputs, day: string): boolean {
   if (openDay(inputs, day)) return true;
+  if (announced) {
+    const entered = { ...inputs, records: announced };
+    const it = resolveHijriDay({ ...entered, day });
+    if (it.certain && haramFast(it.hijri)) return true;
+    if (it.source === 'country' && openDay(entered, day)) return true;
+  }
   const country = { ...inputs, manual: false, userOffset: 0 };
   if (openDay(country, day)) return true;
-  const { hijri, certain, source } = resolveHijriDay({ ...country, day });
+  const { hijri, certain, source, record } = resolveHijriDay({ ...country, day });
   if (certain && haramFast(hijri)) return true;
-  return source === 'none' && openDay(country, addDays(day, -1)) === 'maybeEid';
+  const before = (r: { hijriYear: number; hijriMonth: number }) =>
+    r.hijriYear * 12 + r.hijriMonth < hijri.year * 12 + 9;
+  const unknownStart = source === 'none' || (!!record && isOwnRecord(record) && before(record));
+  return unknownStart && openDay(country, addDays(day, -1)) === 'maybeEid';
 }
 
 /** Core's Ramadan with the possible 30th as its last day. */

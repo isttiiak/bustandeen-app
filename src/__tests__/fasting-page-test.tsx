@@ -623,6 +623,20 @@ describe('a fast logged before the moon was announced', () => {
     await settle();
     expect(asked()).toEqual(['none']);
   });
+  it("never sends the days of the person's own answer", async () => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'GB');
+    prefStore.setString(PREF_KEYS.moonSighting, '[]');
+    prefStore.setString(
+      PREF_KEYS.hijriAnswers,
+      JSON.stringify([{ country: 'GB', year: 1448, month: 10, start: '2027-03-10' }])
+    );
+    at('2027-05-25');
+    await open();
+    const sent = JSON.stringify(api.request.mock.calls);
+    expect(sent).toContain('/fasting/summary');
+    expect(sent).not.toContain('2027-03-10');
+    prefStore.remove(PREF_KEYS.hijriAnswers);
+  });
 });
 
 describe('her Rayhanah days', () => {

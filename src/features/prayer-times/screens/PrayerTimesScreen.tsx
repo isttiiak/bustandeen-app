@@ -63,7 +63,7 @@ export function PrayerTimesScreen() {
     day: 'numeric',
   });
   const hijriToday = useHijriToday(now);
-  const hijri = formatHijri(hijriToday.hijri, lang, hijriToday.open) ?? t('app.hijriFallback');
+  const hijri = formatHijri(hijriToday.hijri, lang, hijriToday.named) ?? t('app.hijriFallback');
 
   return (
     <Screen scroll testID="prayer-times-screen">

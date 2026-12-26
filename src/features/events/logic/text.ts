@@ -1,12 +1,7 @@
 import type { TFunction } from 'i18next';
 
-import {
-  countryNameIn,
-  firstOrSecond,
-  openNumbers,
-  thirtiethOrFirst,
-} from '@/features/hijri/logic/format';
-import type { OpenDay } from '@/features/hijri/logic/openDay';
+import { isOwnRecord, type OpenDate } from '@/features/hijri/logic/answers';
+import { countryNameIn, eitherDay, openNumbers } from '@/features/hijri/logic/format';
 import type { Lang } from '@/features/settings/langStore';
 import { addDays, noonOf } from '@/lib/days';
 import { digits } from '@/lib/format';
@@ -44,14 +39,10 @@ export const civilShort = (ymd: string, lang: Lang) =>
 export const hijriMonth = (month: number, lang: Lang) => HIJRI_MONTHS[month - 1]?.[lang] ?? '';
 export const hijriMonthYear = (h: Ymd, lang: Lang) =>
   `${hijriMonth(h.month, lang)} ${digits(h.year, lang)} ${HIJRI_ERA[lang]}`;
-export const hijriDay = (h: Ymd, lang: Lang, open: OpenDay | null = null) =>
-  open === 'thirtieth'
-    ? thirtiethOrFirst(lang)
-    : open === 'maybeEid'
-      ? firstOrSecond(lang)
-      : `${digits(h.day, lang)} ${hijriMonth(h.month, lang)}`;
+export const hijriDay = (h: Ymd, lang: Lang, open: OpenDate | null = null) =>
+  open ? eitherDay(open, lang) : `${digits(h.day, lang)} ${hijriMonth(h.month, lang)}`;
 /** "1 Shawwāl 1448 AH", or both names of a day the moon has not settled. */
-export const hijriFull = (h: Ymd, lang: Lang, open: OpenDay | null = null) =>
+export const hijriFull = (h: Ymd, lang: Lang, open: OpenDate | null = null) =>
   `${hijriDay(h, lang, open)} ${digits(h.year, lang)} ${HIJRI_ERA[lang]}`;
 
 /** Whether the country announced this very month; a later month only follows its last announcement. */
@@ -62,6 +53,7 @@ const isAnnounced = ({ record, hijri }: EventDay): boolean =>
 export function sourceShort(d: EventDay, country: string | null, t: TFunction, lang: Lang): string {
   if (d.hijriSource === 'manual') return t('calendar.heroManual');
   if (d.hijriSource === 'none' || !country) return t('calendar.heroUq');
+  if (isOwnRecord(d.record)) return t('calendar.heroOwn');
   return t(d.certain && isAnnounced(d) ? 'calendar.heroAnnounced' : 'calendar.heroExpected', {
     country: countryNameIn(country, lang),
   });
@@ -74,6 +66,12 @@ export function sourceLong(d: EventDay, t: TFunction, lang: Lang): string {
   const r = d.record;
   if (d.hijriSource === 'none' || !r) return t('calendar.srcNone');
   const month = `${hijriMonth(d.hijri.month, lang)} ${digits(d.hijri.year, lang)}`;
+  if (isOwnRecord(r)) {
+    if (!isAnnounced(d)) return t('calendar.srcOwnForecast', { month });
+    return d.certain
+      ? t('calendar.srcOwn', { month, date: civilShort(r.startDate, lang) })
+      : t('calendar.srcThirtieth', { month });
+  }
   const country = countryNameIn(r.country, lang);
   if (!isAnnounced(d)) return t('calendar.srcForecast', { month, country });
   return d.certain
@@ -151,7 +149,7 @@ export function dayNumber(
   d: EventDay,
   kind: CalendarKind,
   lang: Lang,
-  open: OpenDay | null = null
+  open: OpenDate | null = null
 ): string {
   if (kind === 'hijri' && open) return openNumbers(open, lang).replaceAll(' ', '');
   if (kind === 'greg') return digits(Number(d.ymd.slice(8)), lang);

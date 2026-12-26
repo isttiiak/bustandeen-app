@@ -8,6 +8,7 @@ import Animated from 'react-native-reanimated';
 import { useAuth } from '@/features/auth/store';
 import { civil, hijriMonth } from '@/features/events/logic/text';
 import { formatHijri } from '@/features/hijri/logic/format';
+import { useMoonOpen } from '@/features/hijri/store';
 import {
   useDiscreet,
   useExcuseKnown,
@@ -125,6 +126,7 @@ export function FastingScreen() {
 
   const num = (n: number | string) => digits(n, lang);
   const { hijri, rule, open: unsettled } = useFastDayRule(selected);
+  const { namedOf } = useMoonOpen(today);
   // A day that may have been Eid can be logged once it is over, as before: by then the person knows.
   const open = unsettled === 'maybeEid' && selected < today ? null : unsettled;
   // Empty on a day that is or may have been Eid, also once it is over and can be logged.
@@ -263,7 +265,7 @@ export function FastingScreen() {
       : log.category === 'nadhr'
         ? vowTitle(log.vowId)
         : t(`fasting.${log.category}`);
-  const hijriLine = formatHijri(hijri, lang, unsettled);
+  const hijriLine = formatHijri(hijri, lang, unsettled ?? namedOf(selected));
 
   const notQueued = (e: unknown) => {
     console.error('Fast not queued', e instanceof Error ? e.name : 'unknown');

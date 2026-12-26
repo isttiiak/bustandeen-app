@@ -36,7 +36,7 @@ export function SelectedDay({
   const { t } = useTranslation();
   const lang = useLang();
   const moon = useMoonOpen(today);
-  const open = moon.openOf(day.ymd);
+  const open = moon.namedOf(day.ymd);
   const all = eventsOf(day, filters);
   const events = moon.noFast(day.ymd) ? withoutFasts(all) : all;
   const eve = civil(addDays(day.ymd, -1), lang, {

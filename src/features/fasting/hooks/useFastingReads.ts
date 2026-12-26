@@ -1,6 +1,7 @@
-import { announcedHaramDays, fastDate } from '@bustandeen/core';
+import { announcedHaramDays, fastDate, resolveHijriDay } from '@bustandeen/core';
 import { useMemo } from 'react';
 
+import { isOwnRecord } from '@/features/hijri/logic/answers';
 import { readHijriInputs } from '@/features/hijri/logic/inputs';
 import { useHijriRev } from '@/features/hijri/store';
 import { addDays } from '@/lib/days';
@@ -31,11 +32,17 @@ export function useFastingLog(date: string) {
 }
 
 /** The Eid and Tashrīq days the person's country has announced, for the summary: the latest 100 (20 years), as the
- *  website sends them. */
+ *  website sends them. Not those the person's own answer fixes: an answer stays on the phone. */
 function useAnnouncedHaram(): string {
   const rev = useHijriRev();
   return useMemo(
-    () => announcedHaramDays(readHijriInputs(prefStore)).slice(-100).join(','),
+    () => {
+      const inputs = readHijriInputs(prefStore);
+      return announcedHaramDays(inputs)
+        .filter((day) => !isOwnRecord(resolveHijriDay({ ...inputs, day }).record))
+        .slice(-100)
+        .join(',');
+    },
     // `rev` is the Hijri inputs' version: they are read from storage, outside React.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
     [rev]

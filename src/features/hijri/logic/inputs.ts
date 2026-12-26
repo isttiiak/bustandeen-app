@@ -8,10 +8,13 @@ import {
 
 import { PREF_KEYS, type PrefStore } from '@/lib/prefs';
 
+import { isDisputedEid, parseAnswers, withAnswers, type PersonInputs } from './answers';
+
 // The Hijri date's inputs on this phone, under the website's keys and rules (web `utils/islamicCalendar.ts`,
 // T4.1). In this order the first that applies wins: the person's own -2 to +2, then their country's
 // moon-sighting records ("Automatic"), then plain Umm al-Qura. Core's `resolveHijriDay` applies the order;
-// this file only stores and reads what it needs. Nothing here leaves the phone.
+// this file only stores and reads what it needs. App only: where nobody enters the country's announcements, the
+// person's answers (`answers.ts`) come before all three. Nothing here leaves the phone.
 
 /** The person's own offset; used only when they chose it (`isHijriManual`). */
 export function readUserOffset(store: PrefStore): number {
@@ -47,14 +50,29 @@ export function parseRecords(raw: string | undefined): MoonSightingRecord[] {
   }
 }
 
-/** Everything the Hijri date depends on besides the day, read once. */
-export function readHijriInputs(store: PrefStore): HijriInputs {
+/** What the website also has: the choice, the country and its entered announcements, without the person's answers. */
+export function readStoredInputs(store: PrefStore): HijriInputs {
   return {
     manual: isHijriManual(store),
     userOffset: readUserOffset(store),
     country: store.getString(PREF_KEYS.hijriCountry) ?? null,
     records: parseRecords(store.getString(PREF_KEYS.moonSighting)),
   };
+}
+
+/** Everything the Hijri date depends on besides the day, read once. */
+export function readHijriInputs(store: PrefStore): PersonInputs {
+  return withAnswers(
+    readStoredInputs(store),
+    parseAnswers(store.getString(PREF_KEYS.hijriAnswers))
+  );
+}
+
+/** Whether a day is announced as one on which nobody fasts, beside an answer that says otherwise (`isDisputedEid`). */
+export function readDisputedEid(store: PrefStore): (day: string) => boolean {
+  const stored = readStoredInputs(store);
+  const answers = parseAnswers(store.getString(PREF_KEYS.hijriAnswers));
+  return (day) => isDisputedEid(stored, answers, day);
 }
 
 /** Stores one input (null removes it); true only when the stored value changed. */
