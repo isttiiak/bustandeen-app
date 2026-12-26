@@ -18,7 +18,6 @@ import {
   withAnswer,
   withAnswers,
   type Answer,
-  type AskedMonth,
 } from '@/features/hijri/logic/answers';
 import { mayBeEid, openDay } from '@/features/hijri/logic/openDay';
 import { addDays } from '@/lib/days';
@@ -38,7 +37,7 @@ const stored = (
   records,
   ...over,
 });
-const ans = (month: AskedMonth, start: string, over: Partial<Answer> = {}): Answer => ({
+const ans = (month: number, start: string, over: Partial<Answer> = {}): Answer => ({
   country: 'GB',
   year: 1448,
   month,

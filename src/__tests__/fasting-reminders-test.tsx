@@ -345,6 +345,22 @@ describe('on the phone', () => {
     prefStore.remove(PREF_KEYS.hijriAnswers);
   });
 
+  it('silent on a day that may be Eid because only an earlier month was answered', async () => {
+    at(dhaka('2027-03-08', 20));
+    chooseSuhoorReminder(30);
+    prefStore.setString(PREF_KEYS.hijriCountry, 'GB');
+    prefStore.setString(PREF_KEYS.moonSighting, '[]');
+    prefStore.setString(
+      PREF_KEYS.hijriAnswers,
+      JSON.stringify([{ country: 'GB', year: 1448, month: 8, start: '2027-01-10' }])
+    );
+    await render(app());
+    await settle();
+    // Shown as the 29th fast, but Ramadan may have begun on 8 February, and Eid be on 9 March.
+    expect(ids()).not.toContain('2027-03-09-suhoor');
+    prefStore.remove(PREF_KEYS.hijriAnswers);
+  });
+
   it('moves every waiting reminder when the place changes', async () => {
     at(dhaka('2027-02-20', 1));
     chooseIftarReminder(true);

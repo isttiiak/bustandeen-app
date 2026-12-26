@@ -232,7 +232,7 @@ export function CalendarSettingsSheet({
           <Text variant="small" tone="muted">
             {t('settings.hijriSubtitle')}
           </Text>
-          <HijriDateSetting />
+          <HijriDateSetting onLeave={onClose} />
         </View>
       </ScrollView>
       <View className="pt-3">

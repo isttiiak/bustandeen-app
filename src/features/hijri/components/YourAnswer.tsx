@@ -10,7 +10,7 @@ import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
 import { monthKey, namedDay } from '../logic/answers';
-import { answerDate, MONTH_TEXT } from '../logic/askText';
+import { answerDate, askedName } from '../logic/askText';
 import { countryNameIn } from '../logic/format';
 import { answerMonth, removeAnswers, useHijriAnswers } from '../store';
 
@@ -64,7 +64,7 @@ export function YourAnswer() {
       </Text>
       {months.map(({ month, starts, answer }) => {
         const key = monthKey(month);
-        const name = t(MONTH_TEXT[month.month].name);
+        const name = askedName(month.month, lang, t);
         const action = t(answer ? 'hijriAsk.change' : 'hijriAsk.add');
         const said = answer
           ? civil(namedDay(month.month, answer.start), lang, {
@@ -115,7 +115,10 @@ export function YourAnswer() {
       })}
       {active ? (
         <View className="mt-2 border-t border-border pt-1">
-          <Button variant="quiet" label={t('hijriAsk.remove')} onPress={removeAnswers} />
+          {/* In line with the rows above: the button's own padding is taken back. */}
+          <View className="-ms-4">
+            <Button variant="quiet" label={t('hijriAsk.remove')} onPress={removeAnswers} />
+          </View>
         </View>
       ) : null}
     </View>

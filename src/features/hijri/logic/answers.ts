@@ -22,13 +22,15 @@ const COVERED: readonly string[] = ['BD'];
 /** Any other country counts as covered while its latest entered announcement is no older than this. */
 export const FOLLOWED_DAYS = 90;
 
-/** The months asked about: Ramaḍān, Shawwāl (Eid al-Fiṭr) and Dhul Ḥijjah (Eid al-Aḍḥā). */
-export type AskedMonth = 9 | 10 | 12;
-const ASKED: readonly number[] = [9, 10, 12] satisfies AskedMonth[];
+/** The months everyone is asked about: Ramaḍān, Shawwāl (Eid al-Fiṭr) and Dhul Ḥijjah (Eid al-Aḍḥā). The other nine
+ *  only for a person who chose every month. */
+const MAIN: readonly number[] = [9, 10, 12];
+export const isMainMonth = (month: number): boolean => MAIN.includes(month);
 
 export interface MonthRef {
   year: number;
-  month: AskedMonth;
+  /** 1 (Muḥarram) to 12. */
+  month: number;
 }
 export const monthKey = ({ year, month }: MonthRef): string => `${year}-${month}`;
 
@@ -41,7 +43,7 @@ export interface Answer extends MonthRef {
 }
 
 /** The day a question names: the 1st, but the 10th of Dhul Ḥijjah. */
-export const namedDay = (month: AskedMonth, start: string): string =>
+export const namedDay = (month: number, start: string): string =>
   month === 12 ? addDays(start, 9) : start;
 
 const OWN_ID = 'own';
@@ -72,7 +74,9 @@ export function parseAnswers(raw: string | undefined): Answer[] {
         typeof a === 'object' &&
         typeof a.country === 'string' &&
         typeof a.year === 'number' &&
-        ASKED.includes(a.month as number) &&
+        Number.isInteger(a.month) &&
+        a.month! >= 1 &&
+        a.month! <= 12 &&
         typeof a.start === 'string' &&
         DATE.test(a.start) &&
         recordShift(asRecord(a as Answer)) !== null &&
@@ -157,14 +161,18 @@ export function isAsked(stored: HijriInputs, answers: readonly Answer[], day: st
   );
 }
 
-/** The month that is starting, from the evening of the 29th: Ramaḍān and Shawwāl to their 3rd, Dhul Ḥijjah to its 8th
- *  (ʿArafah is the 9th). Null at any other time. */
-export function startingMonth({ year, month, day }: HijriYmd): MonthRef | null {
+/** The month that is starting, from the evening of the 29th to its 3rd, Dhul Ḥijjah to its 8th (ʿArafah is the 9th).
+ *  Null at any other time, and for the other nine months without `every`. */
+export function startingMonth({ year, month, day }: HijriYmd, every = false): MonthRef | null {
   // The 30th is what the evening of the 29th shows, or a real 30th.
-  if (day >= 30 && (month === 8 || month === 9 || month === 11))
-    return { year, month: (month + 1) as AskedMonth };
-  const last = month === 9 || month === 10 ? 3 : month === 12 ? 8 : 0;
-  return day <= last ? { year, month: month as AskedMonth } : null;
+  const ref =
+    day < 30
+      ? { year, month }
+      : month === 12
+        ? { year: year + 1, month: 1 }
+        : { year, month: month + 1 };
+  if (!every && !isMainMonth(ref.month)) return null;
+  return day >= 30 || day <= (month === 12 ? 8 : 3) ? ref : null;
 }
 
 /** Umm al-Qura's 1st of a month that begins within `reach` days of `day`. */
@@ -178,21 +186,23 @@ function ummAlQuraStart({ year, month }: MonthRef, day: string, reach = 12): str
 }
 
 /** The dates a month can begin on, by its 1st: a day before Umm al-Qura to two after, as far as the person's other
- *  answers allow. `likely`: Umm al-Qura's date and the day after; after a known first fast, both dates of Eid. */
+ *  answers allow. `likely`: Umm al-Qura's date and the day after; once the month before is known, both dates that leaves
+ *  (`afterKnown`). */
 function startsOf(
   m: MonthRef,
   first: string,
   mine: readonly Answer[]
-): { likely: string[]; others: string[]; afterFirstFast: boolean } {
+): { likely: string[]; others: string[]; afterKnown: boolean } {
   const rest = mine.filter((a) => monthKey(a) !== monthKey(m));
   const all = [-1, 0, 1, 2]
     .map((n) => addDays(first, n))
     .filter((s) => rest.every((a) => fits(startOf(a, a.start), startOf(m, s))));
-  const afterFirstFast = m.month === 10 && rest.some((a) => a.year === m.year && a.month === 9);
+  const index = (a: MonthRef) => a.year * 12 + a.month;
+  const afterKnown = rest.some((a) => index(a) === index(m) - 1);
   const usual = [first, addDays(first, 1)];
-  const near = afterFirstFast ? all : all.filter((s) => usual.includes(s));
+  const near = afterKnown ? all : all.filter((s) => usual.includes(s));
   const likely = near.length ? near : all;
-  return { likely, others: all.filter((s) => !likely.includes(s)), afterFirstFast };
+  return { likely, others: all.filter((s) => !likely.includes(s)), afterKnown };
 }
 
 export interface Question {
@@ -205,24 +215,25 @@ export interface Question {
   others: string[];
 }
 
-/** What to ask on an Islamic day (`day`; `today`: the civil date), or null. */
+/** What to ask on an Islamic day (`day`; `today`: the civil date), or null. `every`: about all twelve months. */
 export function questionOn(
   stored: HijriInputs,
   answers: readonly Answer[],
   day: string,
-  today: string
+  today: string,
+  every = false
 ): Question | null {
   if (!isAsked(stored, answers, day)) return null;
   const inputs = withAnswers(stored, answers);
   // A date that runs behind Umm al-Qura's would ask only after a possible first day, so its 1st asks too.
   const uq = ummAlQura(day);
   const month =
-    startingMonth(resolveHijriDay({ ...inputs, day }).hijri) ??
-    (uq.day < 30 ? startingMonth(uq) : null);
+    startingMonth(resolveHijriDay({ ...inputs, day }).hijri, every) ??
+    (uq.day < 30 ? startingMonth(uq, every) : null);
   if (!month || announcedStart(inputs, month)) return null;
   const first = ummAlQuraStart(month, day);
   if (!first) return null;
-  const { likely, others, afterFirstFast } = startsOf(
+  const { likely, others, afterKnown } = startsOf(
     month,
     first,
     answersFor(stored.country, answers)
@@ -232,10 +243,38 @@ export function questionOn(
   const last = all.at(-1);
   // Not before the evening of the first day it can be.
   if (!soonest || !last || day < soonest) return null;
-  const either = afterFirstFast && likely.length === 2;
+  const either = month.month === 10 && afterKnown && likely.length === 2;
   const kind =
     either && today < soonest ? 'tomorrow' : either && today === soonest ? 'today' : 'dates';
   return { month, kind, past: today >= namedDay(month.month, last), likely, others };
+}
+
+/** How far ahead the evening reminders are planned; renewed each time the app opens. */
+const COMING_DAYS = 100;
+
+/** The questions of the months that begin from an Islamic day on, each as Home asks it on the evening its first likely date
+ *  can begin (`evening`, a civil day). One a month. None for a person who is not asked today. */
+export function comingQuestions(
+  stored: HijriInputs,
+  answers: readonly Answer[],
+  day: string,
+  every = false
+): { evening: string; question: Question }[] {
+  if (!isAsked(stored, answers, day)) return [];
+  const mine = answersFor(stored.country, answers);
+  const out: { evening: string; question: Question }[] = [];
+  for (let i = -3; i <= COMING_DAYS; i += 1) {
+    const first = addDays(day, i);
+    const h = ummAlQura(first);
+    if (h.day !== 1 || (!every && !isMainMonth(h.month))) continue;
+    const month: MonthRef = { year: h.year, month: h.month };
+    const [soonest] = startsOf(month, first, mine).likely;
+    if (!soonest || soonest < day) continue;
+    const evening = addDays(soonest, -1);
+    const question = questionOn(stored, answers, soonest, evening, every);
+    if (question && monthKey(question.month) === monthKey(month)) out.push({ evening, question });
+  }
+  return out;
 }
 
 /** A month the person can answer for in the date setting, with every possible date and their answer. */
@@ -245,23 +284,26 @@ export interface Answerable {
   answer: Answer | null;
 }
 
-/** The months whose beginning can be known on `day`, and still matters: those of the last 90 days, oldest first. */
+/** The months whose beginning can be known on `day`, and still matters, oldest first: those of the last 90 days. Of the
+ *  other nine only the ones answered, and with `every` the latest. */
 export function answerableOn(
   stored: HijriInputs,
   answers: readonly Answer[],
-  day: string
+  day: string,
+  every = false
 ): Answerable[] {
   const mine = answersFor(stored.country, answers);
   const out: Answerable[] = [];
   for (let i = -FOLLOWED_DAYS; i <= 3; i += 1) {
     const first = addDays(day, i);
     const h = ummAlQura(first);
-    if (h.day !== 1 || !ASKED.includes(h.month)) continue;
-    const month: MonthRef = { year: h.year, month: h.month as AskedMonth };
+    if (h.day !== 1) continue;
+    const month: MonthRef = { year: h.year, month: h.month };
     const { likely, others } = startsOf(month, first, mine);
     const starts = [...likely, ...others].sort();
     const answer = mine.find((a) => monthKey(a) === monthKey(month)) ?? null;
-    if (answer || (starts[0] && starts[0] <= day)) out.push({ month, starts, answer });
+    const offered = isMainMonth(month.month) || (every && i > -30);
+    if (answer || (offered && starts[0] && starts[0] <= day)) out.push({ month, starts, answer });
   }
   return out;
 }
@@ -273,21 +315,26 @@ export interface Difference {
   /** Their answer for the same month, or for another one that it does not fit. */
   own: { month: MonthRef; start: string };
   /** Other answers that following the announcement would remove as well. */
-  others: AskedMonth[];
+  others: number[];
 }
 
 const seenAs = (r: MoonSightingRecord) =>
-  `${monthKey({ year: r.hijriYear, month: r.hijriMonth as AskedMonth })}:${r.startDate}`;
-const isAskedMonth = (r: MoonSightingRecord) => ASKED.includes(r.hijriMonth);
+  `${monthKey({ year: r.hijriYear, month: r.hijriMonth })}:${r.startDate}`;
 const against = (r: MoonSightingRecord) => (a: Answer) =>
   !fits(startOf(a, a.start), recordStart(r));
 
-/** The announcements the person has not chosen about, each with the answers it does not fit. */
+/** The announcements the person has not chosen about, each with the answers it does not fit. Of the other nine months only
+ *  one they answered for as well. */
 const undecided = (stored: HijriInputs, answers: readonly Answer[]) =>
   stored.records
-    .filter((r) => r.country === stored.country && isAskedMonth(r) && recordShift(r) !== null)
+    .filter((r) => r.country === stored.country && recordShift(r) !== null)
     .map((record) => ({ record, own: answersFor(stored.country, answers).filter(against(record)) }))
-    .filter(({ record, own }) => own.some((a) => !a.kept?.includes(seenAs(record))));
+    .filter(
+      ({ record, own }) =>
+        (isMainMonth(record.hijriMonth) ||
+          own.some((a) => a.year === record.hijriYear && a.month === record.hijriMonth)) &&
+        own.some((a) => !a.kept?.includes(seenAs(record)))
+    );
 
 export function differenceOn(
   stored: HijriInputs,
@@ -300,7 +347,7 @@ export function differenceOn(
   );
   if (!now) return null;
   const { record } = now;
-  const month: MonthRef = { year: record.hijriYear, month: record.hijriMonth as AskedMonth };
+  const month: MonthRef = { year: record.hijriYear, month: record.hijriMonth };
   const own = now.own.find((a) => monthKey(a) === monthKey(month)) ?? now.own.at(-1)!;
   return {
     month,
@@ -367,6 +414,36 @@ export function followAnnouncement(
   );
 }
 
+/** Whether this day may be Eid or Tashrīq where the person is, although their dates say otherwise: they answered for an
+ *  earlier month, but not for Ramaḍān and Shawwāl, or not for Dhul Ḥijjah, and it may have begun a day sooner than those
+ *  dates expect. By the two likely dates, as everywhere else. `inputs`: with their answers in them. */
+export function mayBeUnansweredEid(inputs: PersonInputs, day: string): boolean {
+  // `announced` is there once the person has answered. An answer that agrees with an announcement is that record.
+  if (!inputs.announced) return false;
+  const known = inputs.records
+    .filter((r) => r.country === inputs.country && recordShift(r) !== null)
+    .map((r) => ({
+      country: r.country,
+      year: r.hijriYear,
+      month: r.hijriMonth,
+      start: r.startDate,
+    }));
+  const h = ummAlQura(day);
+  const isKnown = (month: number) => !!announcedStart(inputs, { year: h.year, month });
+  const thisFirst = addDays(day, 1 - h.day);
+  if (h.month === 12 && !isKnown(12)) {
+    const { likely } = startsOf({ year: h.year, month: 12 }, thisFirst, known);
+    return (
+      day >= addDays(likely[0] ?? thisFirst, 9) && day <= addDays(likely.at(-1) ?? thisFirst, 12)
+    );
+  }
+  if ((h.month !== 9 && h.month !== 10) || isKnown(9) || isKnown(10)) return false;
+  const eve = addDays(thisFirst, -1);
+  const first = h.month === 9 ? thisFirst : addDays(eve, 1 - ummAlQura(eve).day);
+  const { likely } = startsOf({ year: h.year, month: 9 }, first, known);
+  return day >= addDays(likely[0] ?? first, 29) && day <= addDays(likely.at(-1) ?? first, 30);
+}
+
 /** The first days of Ramaḍān while the person has not said when it began: `thirtiethShaban` (30 Shaʿbān or the 1st),
  *  then `firstRamadan` (the 1st or the 2nd). */
 export type OpenStart = 'thirtiethShaban' | 'firstRamadan';
@@ -379,12 +456,19 @@ export function openStart(
   day: string
 ): OpenStart | null {
   const h = ummAlQura(day);
-  if (h.month !== 9 || h.day > 2 || !isAsked(stored, answers, day)) return null;
+  const ending = h.month === 8 && h.day >= 29;
+  if (!(ending || (h.month === 9 && h.day <= 3)) || !isAsked(stored, answers, day)) return null;
   const inputs = withAnswers(stored, answers);
-  if (announcedStart(inputs, { year: h.year, month: 9 })) return null;
+  const month: MonthRef = { year: h.year, month: 9 };
+  const first = ummAlQuraStart(month, day);
+  if (!first || announcedStart(inputs, month)) return null;
+  // The first of the two dates it can be: Umm al-Qura's, or what a known 1st of Shaʿbān leaves.
+  const { likely, afterKnown } = startsOf(month, first, answersFor(stored.country, answers));
+  const from = (afterKnown && likely[0]) || first;
+  if (day !== from && day !== addDays(from, 1)) return null;
   // Only where the date shown is one of the two, or it would seem to run backwards for an own number.
   const shown = resolveHijriDay({ ...inputs, day }).hijri;
   const isDay = (month: number, n: number) => shown.month === month && shown.day === n;
-  if (h.day === 1) return isDay(8, 30) || isDay(9, 1) ? 'thirtiethShaban' : null;
+  if (day === from) return isDay(8, 30) || isDay(9, 1) ? 'thirtiethShaban' : null;
   return isDay(9, 1) || isDay(9, 2) ? 'firstRamadan' : null;
 }

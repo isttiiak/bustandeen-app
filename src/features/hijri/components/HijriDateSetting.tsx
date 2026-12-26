@@ -3,17 +3,20 @@ import { Linking, View } from 'react-native';
 
 import { HIJRI_MONTHS } from '@/features/events/content/data';
 import { civil } from '@/features/events/logic/text';
+import { MonthReminderSetting } from '@/features/notifications/components/MonthReminderSetting';
 import { useLang } from '@/features/settings/langStore';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { Option } from '@/ui/Inputs';
+import { Option, Switch } from '@/ui/Inputs';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
 import { countryNameIn, formatHijri } from '../logic/format';
 import {
+  chooseEveryMonth,
   chooseHijri,
   useAutoOffer,
+  useEveryMonth,
   useHijriAnswers,
   useHijriAutomatic,
   useHijriChoice,
@@ -126,8 +129,31 @@ function OffsetButton({ offset, selected }: { offset: Offset; selected: boolean 
   );
 }
 
-/** Automatic or -2 to +2. Saved on the phone; signed in, also on the profile (through the outbox). */
-export function HijriDateSetting() {
+/** Asked about the other nine months too; only where the app asks at all. */
+function EveryMonth() {
+  const { t } = useTranslation();
+  const every = useEveryMonth();
+  return (
+    <View className="flex-row items-center gap-3">
+      <View className="flex-1">
+        <Text weight="semibold">{t('hijriAsk.every')}</Text>
+        <Text variant="small" tone="muted">
+          {t('hijriAsk.everyDetail')}
+        </Text>
+      </View>
+      <Switch
+        value={every}
+        onValueChange={chooseEveryMonth}
+        label={t('hijriAsk.every')}
+        testID="hijri-every-month"
+      />
+    </View>
+  );
+}
+
+/** Automatic or -2 to +2. Saved on the phone; signed in, also on the profile (through the outbox). `onLeave`: closes the
+ *  sheet it stands in before another page opens. */
+export function HijriDateSetting({ onLeave }: { onLeave?: () => void }) {
   const { t } = useTranslation();
   const lang = useLang();
   const answers = useHijriAnswers(new Date());
@@ -143,6 +169,12 @@ export function HijriDateSetting() {
     <View className="gap-2">
       <AutoDetail active={choice === null} />
       <YourAnswer />
+      {answers ? (
+        <View className="gap-3 py-1">
+          <EveryMonth />
+          <MonthReminderSetting onLeave={onLeave} />
+        </View>
+      ) : null}
       <Text variant="small" tone="muted" className="mt-1">
         {t('settings.hijriManualLabel')}
       </Text>

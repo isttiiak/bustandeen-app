@@ -34,6 +34,14 @@ export function chooseIftarReminder(on: boolean): void {
   emit();
 }
 
+const readMonth = () => prefStore.getString(PREF_KEYS.notifMonth) === '1';
+/** The evening reminder to say when a month began (`logic/monthReminder.ts`). */
+export function chooseMonthReminder(on: boolean): void {
+  prefStore.setString(PREF_KEYS.notifMonth, on ? '1' : '0');
+  emit();
+}
+export const useMonthReminder = (): boolean => useSyncExternalStore(subscribe, readMonth);
+
 export function useReminderSettings(): ReminderSettings {
   const suhoor = useSyncExternalStore(subscribe, readSuhoor);
   const iftar = useSyncExternalStore(subscribe, readIftar);
@@ -73,5 +81,6 @@ export function resetRemindersForTests(): void {
   permissions = null;
   prefStore.remove(PREF_KEYS.notifSuhoor);
   prefStore.remove(PREF_KEYS.notifIftar);
+  prefStore.remove(PREF_KEYS.notifMonth);
   emit();
 }

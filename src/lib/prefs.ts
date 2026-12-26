@@ -123,6 +123,10 @@ export const PREF_KEYS = {
    *  `answers.ts`); and the month ("1448-9") whose question was closed on Home. */
   hijriAnswers: 'device_hijri_answers',
   hijriAskClosed: 'device_hijri_ask_closed',
+  /** App-only, this phone: '1' to be asked about every month, not only Ramadan and the two Eids; and '1' for the evening
+   *  reminder of that question. */
+  hijriEveryMonth: 'device_hijri_every_month',
+  notifMonth: 'device_notif_month',
 } as const;
 
 /** The small part of the key-value store the preference code needs; a fake in unit tests. */
