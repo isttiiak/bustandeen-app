@@ -7,6 +7,7 @@ import {
 } from '@/features/hijri/logic/inputs';
 import {
   RECORDS_STALE_MS,
+  OPEN_STALE_MS,
   refreshMoonSighting,
   resetHijriSyncForTests,
 } from '@/features/hijri/store';
@@ -116,7 +117,41 @@ describe('moon-sighting records', () => {
   });
 });
 
+describe('while the end of Ramadan is not known', () => {
+  afterEach(() => {
+    prefStore.remove(PREF_KEYS.moonSighting);
+    prefStore.remove(PREF_KEYS.hijriCountry);
+  });
+  it('looks for the announcement again after five minutes', async () => {
+    resetHijriSyncForTests();
+    fetchMoonSighting.mockReset();
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+    fetchMoonSighting.mockResolvedValue([
+      { country: 'BD', hijriYear: 1448, hijriMonth: 9, startDate: '2027-02-09' },
+    ]);
+    const clock = jest.spyOn(Date, 'now');
+    // No place in this file, so the Islamic day is the phone's date.
+    const noon = new Date(2027, 2, 10, 12).getTime();
+    clock.mockReturnValue(noon);
+    await refreshMoonSighting(noon);
+    await refreshMoonSighting(noon + OPEN_STALE_MS - 1);
+    expect(fetchMoonSighting).toHaveBeenCalledTimes(1);
+    await refreshMoonSighting(noon + OPEN_STALE_MS);
+    expect(fetchMoonSighting).toHaveBeenCalledTimes(2);
+    clock.mockRestore();
+    resetHijriSyncForTests();
+  });
+});
+
 describe('formatHijri', () => {
+  it('names both dates of a possible 30th of Ramadan', () => {
+    const eid = { year: 1448, month: 10, day: 1 };
+    expect(formatHijri(eid, 'en', 'thirtieth')).toBe('30 Ramaḍān or 1 Shawwāl 1448 AH');
+    expect(formatHijri(eid, 'bn', 'thirtieth')).toMatch(/^৩০ .+ অথবা ১ .+ ১৪৪৮ হিজরি$/);
+    expect(formatHijri({ ...eid, day: 2 }, 'en', 'maybeEid')).toBe('1 or 2 Shawwāl 1448 AH');
+    expect(formatHijri({ ...eid, day: 2 }, 'bn', 'maybeEid')).toMatch(/^১ অথবা ২ /);
+  });
+
   it("writes the website's form in English and Bangla", () => {
     expect(formatHijri({ year: 1448, month: 9, day: 1 }, 'en')).toBe('1 Ramaḍān 1448 AH');
     expect(formatHijri({ year: 1448, month: 7, day: 25 }, 'bn')).toBe('২৫ রজব ১৪৪৮ হিজরি');

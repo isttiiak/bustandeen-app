@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import Svg, { Circle, Rect } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 
+import type { MoonOpen } from '@/features/hijri/store';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -13,7 +14,7 @@ import { Text } from '@/ui/Text';
 
 import type { SpecialDayId } from '../content/data';
 import { addDays, type DayEvent, type UpcomingEvent } from '../data/source';
-import { civil, civilShort, eventDetail, eventName, hijriDay, inDays } from '../logic/text';
+import { civil, civilShort, eventDetail, eventTitle, hijriDay, inDays } from '../logic/text';
 
 /** The mark of each kind of day: a shape as well as a colour (circle, square, diamond as on the web). */
 export function Mark({ type, size = 12 }: { type: DayEvent['type']; size?: number }) {
@@ -62,10 +63,12 @@ const ROW = 'min-h-14 flex-row items-center gap-3 py-2';
 export function TodayRows({
   ymd,
   events,
+  moon,
   onOpen,
 }: {
   ymd: string;
   events: readonly DayEvent[];
+  moon: MoonOpen;
   onOpen: (id: SpecialDayId) => void;
 }) {
   const { t } = useTranslation();
@@ -73,7 +76,7 @@ export function TodayRows({
   return (
     <Rows>
       {events.map((e, i) => {
-        const name = eventName(e, lang);
+        const name = eventTitle(e, ymd, moon.expected, t, lang);
         const detail = eventDetail(e, t, lang);
         const night =
           e.type === 'islamic' && e.night
@@ -126,9 +129,11 @@ export function TodayRows({
 /** The next days, with how far away each one is. */
 export function UpcomingRows({
   rows,
+  moon,
   onOpen,
 }: {
   rows: readonly UpcomingEvent[];
+  moon: MoonOpen;
   onOpen: (ymd: string) => void;
 }) {
   const { t } = useTranslation();
@@ -136,10 +141,10 @@ export function UpcomingRows({
   return (
     <Rows>
       {rows.map(({ ymd, hijri, daysAway, event }) => {
-        const name = eventName(event, lang);
+        const name = eventTitle(event, ymd, moon.expected, t, lang);
         // A day that is here or past has no countdown.
         const when = daysAway > 0 ? inDays(daysAway, t, lang) : null;
-        const dates = `${civilShort(ymd, lang)} · ${hijriDay(hijri, lang)}`;
+        const dates = `${civilShort(ymd, lang)} · ${hijriDay(hijri, lang, moon.openOf(ymd))}`;
         return (
           <PressableScale
             key={`${ymd}-${event.type}-${name}`}

@@ -46,9 +46,11 @@ describe('special-day page', () => {
   it.each(IDS)('%s: its names and a date, and no religious text or citation', async (id) => {
     await show({ id });
     const { name, arabic, badge } = SPECIAL_DAY_NAMES[id];
-    expect(screen.getByText(name.en)).toBeTruthy();
+    // Eid al-Fitr is not announced here.
+    const title = id === 'eid_fitr' ? `${name.en} (expected)` : name.en;
+    expect(screen.getByText(title)).toBeTruthy();
     expect(screen.getByText(arabic)).toBeTruthy();
-    expect(screen.getByLabelText(`${name.en}, ${badge.en}`)).toBeTruthy();
+    expect(screen.getByLabelText(`${title}, ${badge.en}`)).toBeTruthy();
     expect(isSpecialOn(nextDayOf(dayOf, id, '2026-12-01')!, id)).toBe(true);
     expect(
       screen.queryByText(/expiat|forgiv|Bukh|Muslim \d|Ṣaḥīḥ|Significance|What to do/)
@@ -71,6 +73,16 @@ describe('special-day page', () => {
     expect(mockPush).toHaveBeenCalledWith('/fasting');
   });
 
+  it('a Thursday that may be Eid is passed over, and offers no fast when opened for it', async () => {
+    // No moon records: 11 March 2027 may still be Eid in the country.
+    await show({ id: 'fast_mon_thu', now: '2027-03-09' });
+    expect(screen.getByText(/15 March 2027$/)).toBeTruthy();
+    expect(screen.getByTestId('track-fast')).toBeTruthy();
+    await screen.unmount();
+    await show({ id: 'fast_mon_thu', now: '2027-03-09', d: '2027-03-11' });
+    expect(screen.queryByTestId('track-fast')).toBeNull();
+  });
+
   it('shows the day it was opened for', async () => {
     await show({ id: 'ayyam_al_bid', d: '2026-11-24' });
     expect(screen.getByText(/24 November 2026$/)).toBeTruthy();
@@ -82,6 +94,8 @@ describe('special-day page', () => {
     await show({ id: 'eid_fitr', d: '2026-12-16' });
     expect(screen.getByText(/9 March 2027$/)).toBeTruthy();
     expect(screen.getByText('in 98 days')).toBeTruthy();
+    expect(screen.getByText('Eid al-Fiṭr (expected)')).toBeTruthy();
+    expect(screen.getByText('30 Ramaḍān or 1 Shawwāl 1448 AH')).toBeTruthy();
   });
 
   it("says when a night begins: mid-Sha'ban on the 15th only", async () => {

@@ -202,7 +202,8 @@ function HomeBody() {
     day: 'numeric',
     month: 'long',
   });
-  const hijri = formatHijri(useHijriToday(now).hijri, lang) ?? t('app.hijriFallback');
+  const hijriToday = useHijriToday(now);
+  const hijri = formatHijri(hijriToday.hijri, lang, hijriToday.open) ?? t('app.hijriFallback');
   const lbl = (name: string) => t('app.openCard', { name });
 
   return (

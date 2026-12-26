@@ -9,7 +9,7 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { usePlaceVersion } from '@/features/place/store';
-import { islamicDay } from '@/lib/days';
+import { addDays, islamicDay } from '@/lib/days';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { appOutbox, queueAccount, useAppOutbox } from '@/sync/appOutbox';
 
@@ -21,6 +21,7 @@ import {
   readHijriInputs,
   writeHijriInput,
 } from './logic/inputs';
+import { isAnnounced, mayBeEid, openDay, type OpenDay } from './logic/openDay';
 
 // Keeps the Hijri date's inputs current and redraws the screens that show it when one changes (the website's
 // `MoonSightingSync` and `HIJRI_INPUTS_EVENT`).
@@ -111,12 +112,16 @@ export function useHijriAutomatic(now: Date): { country: string | null; auto: Hi
 /** As the website's query: a committee announces in the evening, so look again when the app returns, at most
  *  once an hour. */
 export const RECORDS_STALE_MS = 60 * 60_000;
+/** While the end of Ramadan is not known, each return to the app may look again after this. */
+export const OPEN_STALE_MS = 5 * 60_000;
 let lastFetch = 0;
 let inFlight: Promise<void> | null = null;
 
 export function refreshMoonSighting(now = Date.now()): Promise<void> {
   if (inFlight) return inFlight;
-  if (lastFetch && now - lastFetch < RECORDS_STALE_MS) return Promise.resolve();
+  const open = openDay(readHijriInputs(prefStore), islamicDay(new Date(now))) !== null;
+  if (lastFetch && now - lastFetch < (open ? OPEN_STALE_MS : RECORDS_STALE_MS))
+    return Promise.resolve();
   inFlight = fetchMoonSighting()
     .then((records) => {
       lastFetch = Date.now();
@@ -168,16 +173,41 @@ export function useHijriSync(): void {
 
 /** Today's Hijri date: the Islamic day (from Maghrib at the saved place, `islamicDay`) under the person's
  *  choice, their country's records, then Umm al-Qura (core `resolveHijriDay`). */
-export function useHijriToday(now: Date): HijriDaySource {
+export function useHijriToday(now: Date): HijriDaySource & { open: OpenDay | null } {
   const day = islamicDay(now);
   const r = useHijriRev();
   return useMemo(
-    () => resolveHijriDay({ ...readHijriInputs(prefStore), day }),
+    () => {
+      const inputs = readHijriInputs(prefStore);
+      return { ...resolveHijriDay({ ...inputs, day }), open: openDay(inputs, day) };
+    },
     // `r` is the inputs' version: the inputs are read from storage, outside React.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
     [day, r]
   );
 }
+
+/** What the moon still leaves open, for a calendar's days from `today` on. A day gone by is shown as it was, but
+ *  while today may be Eid, yesterday is not called Eid either. */
+export function useMoonOpen(today: string) {
+  const r = useHijriRev();
+  return useMemo(
+    () => {
+      const inputs = readHijriInputs(prefStore);
+      const from = openDay(inputs, today) === 'maybeEid' ? addDays(today, -1) : today;
+      return {
+        openOf: (day: string): OpenDay | null => (day < from ? null : openDay(inputs, day)),
+        /** Whether no sunnah fast is named on this day (`mayBeEid`). */
+        noFast: (day: string): boolean => mayBeEid(inputs, day),
+        /** Whether an Eid on this day is only expected. */
+        expected: (day: string): boolean => day >= from && !isAnnounced(inputs, day),
+      };
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+    [today, r]
+  );
+}
+export type MoonOpen = ReturnType<typeof useMoonOpen>;
 
 /** For tests: forget the last fetch time. */
 export function resetHijriSyncForTests(): void {

@@ -136,6 +136,8 @@ export interface MonthArchProps {
   month: HijriMonthView | null;
   dayNumber: string;
   monthYear: string;
+  /** The date in words, when the number above it is not one day; null otherwise. */
+  dateLabel: string | null;
   monthArabic: string | null;
   civilDate: string;
   /** Null when the Bengali calendar is off. */
@@ -150,7 +152,7 @@ export function MonthArch(p: MonthArchProps) {
     <View
       accessible
       accessibilityLabel={[
-        `${p.dayNumber} ${p.monthYear}`,
+        p.dateLabel ?? `${p.dayNumber} ${p.monthYear}`,
         p.civilDate,
         ...(p.bengali ? [p.bengali] : []),
         ...(p.source ? [p.source] : []),

@@ -157,6 +157,7 @@ export function RamadanSalat({
   tahajjud,
   tahajjudNight,
   night,
+  only30,
   onMark,
   onTarawih,
   onTahajjud,
@@ -173,6 +174,8 @@ export function RamadanSalat({
   tahajjudNight: string | null;
   /** Null once Ramadan has ended: no tarawih. */
   night: number | null;
+  /** The night comes only if Ramadan has 30 days. */
+  only30: boolean;
   onMark: (id: PrayerId, status: 'done' | 'kaza') => void;
   onTarawih: () => void;
   onTahajjud: () => void;
@@ -181,7 +184,12 @@ export function RamadanSalat({
 }) {
   const { t } = useTranslation();
   const nightLine =
-    night == null ? null : t('ramadanSalat.tarawihNight', { night: digits(night, lang) });
+    night == null
+      ? null
+      : [
+          t('ramadanSalat.tarawihNight', { night: digits(night, lang) }),
+          ...(only30 ? [t('ramadan.sheetPossible30')] : []),
+        ].join(' · ');
   return (
     <Card className="gap-3 p-4" testID="ramadan-salat">
       <View className="flex-row items-center">
@@ -436,6 +444,7 @@ const ASHRA = [
 /** The month in its three tens (web `RamadanMonthGrid`). */
 export function RamadanMonth({
   days,
+  possible30,
   today,
   fasts,
   tarawih,
@@ -444,6 +453,8 @@ export function RamadanMonth({
   lang,
 }: {
   days: readonly RamadanDay[];
+  /** The date of the last day while it is only possible: dashed, and said so. */
+  possible30: string | null;
   today: number;
   fasts: ReadonlyMap<number, FastingStatus>;
   tarawih: ReadonlySet<number>;
@@ -486,6 +497,7 @@ export function RamadanMonth({
                 const kind = monthCell(n, today, fasts.get(n), excused.includes(n), discreet);
                 // Its night came before the day, so it is shown on a day that became hers too, as it is counted above.
                 const prayed = tarawih.has(n);
+                const possible = d.date === possible30;
                 return (
                   <View key={d.date} className="w-1/5 p-1">
                     <View
@@ -500,13 +512,14 @@ export function RamadanMonth({
                           }),
                           oddNightNote: odd ? t('ramadan.oddNightSuffix') : '',
                         }),
+                        possible ? t('ramadan.sheetPossible30') : null,
                         n === today ? t('common.today') : null,
                         spoken[kind],
                         prayed ? t('ramadan.legendTarawih') : null,
                       ]
                         .filter(Boolean)
                         .join(', ')}
-                      className={`min-h-[72px] items-center justify-center gap-0.5 rounded-control py-1.5 ${n === today ? 'border-2 border-gold' : `border ${CELL[kind].edge}`} ${CELL[kind].fill}`}
+                      className={`min-h-[72px] items-center justify-center gap-0.5 rounded-control py-1.5 ${n === today ? 'border-2 border-gold' : `border ${CELL[kind].edge}`} ${CELL[kind].fill} ${possible ? 'border-dashed' : ''}`}
                     >
                       {odd ? (
                         <View className="absolute start-1 top-1">
@@ -563,6 +576,11 @@ export function RamadanMonth({
         </View>
       ))}
 
+      {possible30 ? (
+        <Text variant="caption" tone="muted" testID="ramadan-possible-30">
+          {`${num(30)}: ${t('ramadan.sheetPossible30')}`}
+        </Text>
+      ) : null}
       <View className="flex-row flex-wrap gap-x-4 gap-y-1.5">
         <Legend mark={<Icon name="check" size={14} color="data-good" />} text="legendFasted" />
         <Legend mark={<Icon name="close" size={14} color="danger" />} text="legendBroken" />

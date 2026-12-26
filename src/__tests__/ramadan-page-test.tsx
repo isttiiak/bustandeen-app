@@ -320,6 +320,7 @@ describe('which day it is', () => {
     at('2027-03-10');
     await open();
     const forecast = screen.queryByText('Day 30') !== null;
+    expect(screen.getByText('Possible day 30')).toBeTruthy();
     await kill();
     prefStore.setString(
       PREF_KEYS.moonSighting,
@@ -328,6 +329,73 @@ describe('which day it is', () => {
     await open();
     expect(forecast).toBe(false);
     expect(screen.getByText('Day 30')).toBeTruthy();
+  });
+});
+
+describe('the possible 30th fast', () => {
+  const rec = (hijriMonth: number, startDate: string) => ({
+    country: 'BD',
+    hijriYear: 1448,
+    hijriMonth,
+    startDate,
+  });
+  beforeEach(() => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+    prefStore.setString(PREF_KEYS.moonSighting, JSON.stringify([rec(9, '2027-02-09')]));
+  });
+  const IF_30 = /If Ramadan has 30 days/;
+
+  it('the evening of the 29th: times and tarawih only if there is a 30th, and no countdown to it', async () => {
+    at('2027-03-09', 20);
+    await open();
+    expect(screen.getByText('Day 29')).toBeTruthy();
+    expect(screen.getByText('of 29 or 30')).toBeTruthy();
+    expect(screen.getByText('Tomorrow · If Ramadan has 30 days')).toBeTruthy();
+    expect(has('ramadan-clock')).toBe(false);
+    expect(screen.getAllByText('Night 30 of Ramadan · If Ramadan has 30 days').length).toBe(2);
+    expect(cell(30)).toMatch(IF_30);
+    expect(cell(29)).not.toMatch(IF_30);
+  });
+  it('the day itself: never plain Eid nor a plain day 30, and a fast can be kept', async () => {
+    at('2027-03-10');
+    await open();
+    expect(screen.getByText('Possible day 30')).toBeTruthy();
+    expect(screen.getByText(i18n.t('ramadan.thirtiethOrEid'))).toBeTruthy();
+    await press('ramadan-log');
+    expect(screen.queryByText(/Day 30 fasted/)).toBeNull();
+    await sync();
+    expect(server.logs.get('2027-03-10')).toMatchObject({
+      category: 'ramadan',
+      hijriDay: { month: 10, day: 1, certain: false },
+    });
+  });
+  it('the own adjustment is no announcement: that fast is not sent as a certain Eid', async () => {
+    chooseHijri(-1);
+    at('2027-03-10');
+    await open();
+    await press('ramadan-log');
+    await sync();
+    expect(server.logs.get('2027-03-10')).toMatchObject({ hijriDay: { certain: false } });
+  });
+  it('the day after, still not announced: it may be Eid', async () => {
+    at('2027-03-11');
+    await open();
+    expect(has('ramadan-maybe-eid')).toBe(true);
+  });
+  it('announced as 29 days: the page is past the month and says nothing of a 30th', async () => {
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([rec(9, '2027-02-09'), rec(10, '2027-03-10')])
+    );
+    at('2027-03-09', 20);
+    await open();
+    expect(screen.getByText('of 29')).toBeTruthy();
+    expect(screen.queryByText(IF_30)).toBeNull();
+    await kill();
+    at('2027-03-10');
+    await open();
+    expect(has('ramadan-countdown')).toBe(true);
+    expect(has('ramadan-maybe-eid')).toBe(false);
   });
 });
 
@@ -410,7 +478,12 @@ describe('the fast', () => {
 });
 
 describe('the nights', () => {
-  it('tarawih begins on the eve and is not offered on Eid night', async () => {
+  it('tarawih begins on the eve and is not offered on an announced Eid night', async () => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'SA');
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([{ country: 'SA', hijriYear: 1448, hijriMonth: 10, startDate: '2027-03-09' }])
+    );
     at('2027-02-07', 13);
     await open();
     expect(has('ramadan-countdown')).toBe(true);

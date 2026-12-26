@@ -32,6 +32,8 @@ export function RamadanArch({
   tarawih,
   excusedCount,
   times,
+  only30 = false,
+  longTitle,
   askPlace,
   state,
   waiting,
@@ -50,6 +52,10 @@ export function RamadanArch({
   tarawih: number;
   excusedCount: number;
   times: RamadanTimes | null;
+  /** The times are for a day that comes only if Ramadan has 30 days: they say so, and nothing counts down to it. */
+  only30?: boolean;
+  /** A smaller title, so "Possible day 30" stays inside the dome at large text. */
+  longTitle?: boolean;
   /** No saved place. (Times are also absent once Ramadan has ended: then nothing is asked.) */
   askPlace: boolean;
   /** `hidden`: no action (the eve). `reading`: today's fast is not known yet. */
@@ -82,7 +88,13 @@ export function RamadanArch({
           >
             {`${t('ramadan.ramadanYear', { year: num(year) })} ${HIJRI_ERA[lang]}`}
           </Text>
-          <Text variant="display" tone="hero" fullWidth className="self-stretch text-center">
+          <Text
+            variant={longTitle ? 'h2' : 'display'}
+            weight="bold"
+            tone="hero"
+            fullWidth
+            className="self-stretch text-center"
+          >
             {title}
           </Text>
           {sub ? (
@@ -98,7 +110,7 @@ export function RamadanArch({
           ) : null}
         </View>
 
-        {times ? (
+        {times && !only30 ? (
           <CountdownPill next={times.clock.next} until={times.clock.until} lang={lang} />
         ) : null}
 
@@ -111,7 +123,7 @@ export function RamadanArch({
 
         {times ? (
           <View className="gap-2">
-            {times.clock.tomorrow ? (
+            {times.clock.tomorrow || only30 ? (
               <Text
                 variant="caption"
                 tone="heroGold"
@@ -119,7 +131,9 @@ export function RamadanArch({
                 fullWidth
                 className="self-stretch text-center"
               >
-                {t('common.tomorrow')}
+                {only30
+                  ? `${t('common.tomorrow')} · ${t('ramadan.sheetPossible30')}`
+                  : t('common.tomorrow')}
               </Text>
             ) : null}
             <View className="flex-row gap-2">

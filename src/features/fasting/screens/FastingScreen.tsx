@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { useAuth } from '@/features/auth/store';
-import { civil } from '@/features/events/logic/text';
+import { civil, hijriMonth } from '@/features/events/logic/text';
 import { formatHijri } from '@/features/hijri/logic/format';
 import {
   useDiscreet,
@@ -43,6 +43,7 @@ import {
   ExcusedFast,
   GuestCard,
   haramTitle,
+  openNote,
   HeroLink,
   Medallion,
   ProgressLine,
@@ -123,7 +124,11 @@ export function FastingScreen() {
   const [ask, setAsk] = useState<{ cautions: FastCautionId[]; status: FastingStatus } | null>(null);
 
   const num = (n: number | string) => digits(n, lang);
-  const { hijri, rule } = useFastDayRule(selected);
+  const { hijri, rule, open: unsettled } = useFastDayRule(selected);
+  // A day that may have been Eid can be logged once it is over, as before: by then the person knows.
+  const open = unsettled === 'maybeEid' && selected < today ? null : unsettled;
+  // Empty on a day that is or may have been Eid, also once it is over and can be logged.
+  const { recommended } = rule;
   const times = useFastTimes(selected);
   const { data: summary, isError } = useFastingSummary(now);
   const { ops } = useFastingWrites();
@@ -170,7 +175,13 @@ export function FastingScreen() {
     if (readAgain) void refetch();
   }, [readAgain, refetch]);
   const toCount =
-    fresh && signedIn && excuseKnown && !running && !excusedPast(selected) && rule.level !== 'haram'
+    fresh &&
+    signedIn &&
+    excuseKnown &&
+    !running &&
+    !excusedPast(selected) &&
+    rule.level !== 'haram' &&
+    !open
       ? kept
       : undefined;
   useEffect(() => {
@@ -233,7 +244,7 @@ export function FastingScreen() {
       })),
   ];
 
-  const suggested: FastType = { category: 'voluntary', kind: rule.recommended[0] ?? 'general' };
+  const suggested: FastType = { category: 'voluntary', kind: recommended[0] ?? 'general' };
   // A make-up, kaffarah or vow stays chosen from day to day, for logging several; a sunnah kind belongs to its day.
   const type =
     picked && (picked.day === selected || picked.type.category !== 'voluntary')
@@ -252,7 +263,7 @@ export function FastingScreen() {
       : log.category === 'nadhr'
         ? vowTitle(log.vowId)
         : t(`fasting.${log.category}`);
-  const hijriLine = formatHijri(hijri, lang);
+  const hijriLine = formatHijri(hijri, lang, unsettled);
 
   const notQueued = (e: unknown) => {
     console.error('Fast not queued', e instanceof Error ? e.name : 'unknown');
@@ -280,7 +291,7 @@ export function FastingScreen() {
   };
   const request = (status: FastingStatus) => {
     if (!signedIn) return toast.show(t('fasting.guestTap'));
-    if (rule.level !== 'normal') return;
+    if (rule.level !== 'normal' || open) return;
     const cautions = cautionsToConfirm(
       rule,
       type.category,
@@ -414,7 +425,7 @@ export function FastingScreen() {
                 ) : null}
               </View>
 
-              {capsules.length && rule.level === 'normal' ? (
+              {capsules.length && rule.level === 'normal' && !open ? (
                 <View className="flex-row flex-wrap justify-center gap-2">
                   {capsules.map((c) => {
                     const x = typeOf(c);
@@ -448,7 +459,43 @@ export function FastingScreen() {
                 </View>
               ) : null}
 
-              {rule.level === 'haram' && rule.haram ? (
+              {open ? (
+                <View className="gap-2" testID="fast-open-day">
+                  <Medallion icon="moon" tone="gold" />
+                  <Text
+                    variant="lead"
+                    weight="bold"
+                    tone="hero"
+                    fullWidth
+                    className="self-stretch text-center"
+                  >
+                    {selected === today
+                      ? openNote(t, open)
+                      : open === 'thirtieth'
+                        ? t('calendar.srcThirtieth', {
+                            month: `${hijriMonth(9, lang)} ${num(hijri.year)}`,
+                          })
+                        : t('calendar.moonNote')}
+                  </Text>
+                  {selected === today && open === 'thirtieth' ? (
+                    <Button
+                      label={t('fasting.openRamadanTracker')}
+                      icon="moon"
+                      onPress={() => router.push('/ramadan')}
+                      fill
+                      testID="open-ramadan"
+                    />
+                  ) : null}
+                  {log ? (
+                    <HeroLink
+                      label={t('fasting.removeLogAriaLabel')}
+                      icon="trash"
+                      onPress={remove}
+                      testID="fast-remove"
+                    />
+                  ) : null}
+                </View>
+              ) : rule.level === 'haram' && rule.haram ? (
                 <View className="gap-2" testID="fast-haram">
                   <Medallion icon="ban" tone="danger" />
                   <Text
@@ -609,7 +656,7 @@ export function FastingScreen() {
                 </View>
               )}
 
-              {times && rule.level !== 'haram' ? (
+              {times && rule.level !== 'haram' && !open ? (
                 <View className="flex-row flex-wrap justify-center gap-x-6 gap-y-1 border-t border-hero-ink/15 pt-3">
                   <TimeText label={t('fasting.suhoorEnds')} time={clockText(times.sehri)} />
                   <TimeText label={t('fasting.iftar')} time={clockText(times.maghrib)} />
@@ -620,8 +667,8 @@ export function FastingScreen() {
         </Block>
       )}
 
-      {rule.level === 'normal' && !excused
-        ? rule.recommended.map((r, i) => {
+      {rule.level === 'normal' && !excused && !open
+        ? recommended.map((r, i) => {
             const special = r in SPECIAL_DAY ? SPECIAL_DAY[r as keyof typeof SPECIAL_DAY] : null;
             return (
               <Block key={r} index={i + 1}>
@@ -658,7 +705,7 @@ export function FastingScreen() {
           })
         : null}
 
-      {rule.level === 'normal' && rule.cautions.length && !log && !excused ? (
+      {rule.level === 'normal' && rule.cautions.length && !log && !excused && !open ? (
         <View className="flex-row items-start gap-2 px-1" accessible testID="fast-caution-line">
           <Icon name="warning" size={18} color="gold" />
           <Text variant="small" tone="gold" className="flex-1">
@@ -719,13 +766,15 @@ export function FastingScreen() {
 
       <SourcesNote
         refs={
-          rule.level === 'ramadan'
-            ? [RAMADAN_REFS.prescribed]
-            : rule.level === 'normal'
-              ? rule.recommended.map((r) => VOLUNTARY_REFS[r])
-              : rule.haram
-                ? [HARAM_REFS[rule.haram]]
-                : []
+          open
+            ? []
+            : rule.level === 'ramadan'
+              ? [RAMADAN_REFS.prescribed]
+              : rule.level === 'normal'
+                ? recommended.map((r) => VOLUNTARY_REFS[r])
+                : rule.haram
+                  ? [HARAM_REFS[rule.haram]]
+                  : []
         }
       />
 
@@ -741,7 +790,7 @@ export function FastingScreen() {
       <FastTypeSheet
         visible={typeOpen}
         onClose={() => setTypeOpen(false)}
-        recommended={rule.recommended}
+        recommended={recommended}
         type={type}
         debts={debtOptions}
         onPick={choose}

@@ -94,6 +94,10 @@ const coreFilters = ({ show }: EventFilters, weekly: boolean) => ({
 export const eventsOf = (day: EventDay, filters: EventFilters): DayEvent[] =>
   dayEvents(day, coreFilters(filters, true), localOf(filters.country));
 
+/** Without the Monday and Thursday fast: for a day that may be Eid. */
+export const withoutFasts = (events: readonly DayEvent[]): DayEvent[] =>
+  events.filter((e) => e.type !== 'islamic' || e.id !== 'fast_mon_thu');
+
 /** The days the month grid and the lists mark: the website leaves the weekly ones out there. */
 export const calendarEventsOf = (day: EventDay, filters: EventFilters): DayEvent[] =>
   dayEvents(day, coreFilters(filters, false), localOf(filters.country));
@@ -166,10 +170,15 @@ export const isSpecialOn = (day: EventDay, id: SpecialDayId): boolean =>
   specialDayIds(day.hijri, day.weekday).includes(id);
 
 /** The first day from `from` on (that day included) that is this special day; null when none is within a year. */
-export function nextDayOf(day: DayResolver, id: SpecialDayId, from: string): EventDay | null {
+export function nextDayOf(
+  day: DayResolver,
+  id: SpecialDayId,
+  from: string,
+  skip: (ymd: string) => boolean = () => false
+): EventDay | null {
   for (let n = 0; n <= HIJRI_YEAR; n++) {
     const d = day(addDays(from, n));
-    if (isSpecialOn(d, id)) return d;
+    if (isSpecialOn(d, id) && !skip(d.ymd)) return d;
   }
   return null;
 }

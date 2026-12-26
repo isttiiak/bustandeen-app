@@ -5,6 +5,7 @@ import { I18nManager, View, type ScrollViewInstance } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, FadeInLeft, FadeInRight } from 'react-native-reanimated';
 
+import { useMoonOpen } from '@/features/hijri/store';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { IconButton } from '@/ui/Button';
@@ -65,6 +66,7 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
   // The grid marks the calendar date; each event counts down from its own day (CLAUDE.md rule 5).
   const todays = useToday(link);
   const today = todays.civil;
+  const moon = useMoonOpen(today);
 
   // A link may ask for any day; one outside the years shown opens today.
   const [start] = useState(() => (link.day && inYearsShown(link.day, today) ? link.day : today));
@@ -265,13 +267,7 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
         ) : null}
       </View>
 
-      <SelectedDay
-        day={day}
-        isToday={selected === today}
-        layers={layers}
-        filters={filters}
-        onOpen={openSpecial}
-      />
+      <SelectedDay day={day} today={today} layers={layers} filters={filters} onOpen={openSpecial} />
 
       <View className="gap-1">
         {missing.length > 0 ? (
@@ -293,7 +289,7 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
             {t('calendar.thisMonthSub', { month: monthTitle(first, grid, lang) })}
           </Text>
           {thisMonth.length > 0 ? (
-            <UpcomingRows rows={thisMonth} onOpen={pick} />
+            <UpcomingRows moon={moon} rows={thisMonth} onOpen={pick} />
           ) : (
             <Card className="p-4">
               <Text tone="muted">{t(empty[0])}</Text>
@@ -314,7 +310,7 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
                 <Text variant="small" tone="gold" weight="bold" accessibilityRole="header">
                   {g.title}
                 </Text>
-                <UpcomingRows rows={g.rows} onOpen={pick} />
+                <UpcomingRows moon={moon} rows={g.rows} onOpen={pick} />
               </View>
             ))
           ) : (

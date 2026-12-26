@@ -25,7 +25,7 @@ import { qadaNoticeDays, qadaRemaining } from '../logic/page';
 import { quickFastPlan } from '../logic/quick';
 import { fastingWrites } from '../store';
 import type { FastingLog } from '../types';
-import { haramTitle, WillSync } from './parts';
+import { haramTitle, openNote, WillSync } from './parts';
 import { QadaNotice } from './QadaNotice';
 
 /** Today's fast, when today is the day before `day`. */
@@ -40,7 +40,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   const toast = useToast();
   const lang = useLang();
   const num = (n: number | string) => digits(n, lang);
-  const { signedIn, today, hijri, rule, log, excused, discreet, reading } = fast;
+  const { signedIn, today, hijri, rule, open, log, excused, discreet, reading } = fast;
 
   const { data } = useFastingSummary(now);
   const summary = signedIn ? data : undefined;
@@ -49,6 +49,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   const soon = qadaNoticeDays(month, qadaLeft);
   const next = useNextSunnahFast(today);
   const nextTimes = useFastTimes(next?.day ?? today);
+  const todayTimes = useFastTimes(today);
   // The Fasting page's own rule: the day needs the note unless it is joined to today's fast or has its own virtue.
   const fridayAlone =
     !!next &&
@@ -137,14 +138,41 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
               testID="home-ramadan"
             >
               <Text variant="caption" tone="gold" weight="bold" tight>
-                {month.active
-                  ? t('home.ramadanDay', { day: num(month.todayNumber ?? 0) })
-                  : t('home.ramadanIn', { days: num(month.daysUntil) })}
+                {open === 'thirtieth'
+                  ? t('ramadan.possibleDay', { day: num(30) })
+                  : month.active
+                    ? t('home.ramadanDay', { day: num(month.todayNumber ?? 0) })
+                    : t('home.ramadanIn', { days: num(month.daysUntil) })}
               </Text>
             </PressableScale>
           ) : null}
         </View>
-        {excused ? null : plan.kind === 'haram' ? (
+        {excused ? null : open ? (
+          <View className="gap-2" testID="home-fasting-open-day">
+            <Text variant="small" weight="semibold">
+              {openNote(t, open)}
+            </Text>
+            {open === 'thirtieth' ? (
+              <>
+                {todayTimes ? (
+                  <Text variant="small" tone="muted">
+                    {`${t('ramadan.sheetPossible30')}: ${t('home.quick.suhoorIftar', {
+                      fajr: num(formatTime(todayTimes.sehri)),
+                      maghrib: num(formatTime(todayTimes.maghrib)),
+                    })}`}
+                  </Text>
+                ) : null}
+                <Button
+                  label={t('home.quick.openRamadan')}
+                  variant="secondary"
+                  onPress={() => router.push('/ramadan')}
+                  fill
+                  testID="home-open-ramadan"
+                />
+              </>
+            ) : null}
+          </View>
+        ) : plan.kind === 'haram' ? (
           <Text variant="small" tone="danger" weight="semibold" testID="home-fasting-haram">
             {haramTitle(t, plan.id, hijri.day, lang)}
           </Text>

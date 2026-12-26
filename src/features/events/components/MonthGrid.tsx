@@ -3,6 +3,7 @@ import { memo } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
+import { useMoonOpen } from '@/features/hijri/store';
 import { useLang } from '@/features/settings/langStore';
 import { useTheme } from '@/theme/ThemeProvider';
 import { PressableScale } from '@/ui/PressableScale';
@@ -19,7 +20,7 @@ import {
   bengaliDate,
   civilLong,
   dayNumber,
-  eventName,
+  eventTitle,
   hijriDay,
   isMonthStart,
   weekdayName,
@@ -47,6 +48,7 @@ export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const lang = useLang();
+  const moon = useMoonOpen(p.today);
   const order = weekdayOrder(p.weekStart);
   const first = p.days[0];
   const lead = first ? leadingBlanks(first.weekday, p.weekStart) : 0;
@@ -58,10 +60,10 @@ export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
     [
       ...(d.ymd === p.today ? [t('calendar.today')] : []),
       civilLong(d.ymd, lang),
-      ...(p.layers.includes('hijri') ? [hijriDay(d.hijri, lang)] : []),
+      ...(p.layers.includes('hijri') ? [hijriDay(d.hijri, lang, moon.openOf(d.ymd))] : []),
       ...(p.layers.includes('bn') ? [bengaliDate(d.bengali)] : []),
       ...(weekend ? [t('calendar.kind.weekend')] : []),
-      ...events.map((e) => eventName(e, lang)),
+      ...events.map((e) => eventTitle(e, d.ymd, moon.expected, t, lang)),
     ].join(', ');
 
   return (
@@ -119,7 +121,7 @@ export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
                   tone={kinds.includes('holiday') ? 'danger' : 'ink'}
                   maxFontSizeMultiplier={1.3}
                 >
-                  {dayNumber(d, p.grid, lang)}
+                  {dayNumber(d, p.grid, lang, moon.openOf(d.ymd))}
                 </Text>
                 {p.others.map((k) => (
                   <Text
@@ -132,7 +134,7 @@ export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
                     maxFontSizeMultiplier={1.3}
                     className={isMonthStart(d, k) ? 'rounded-full bg-gold/20 px-1.5' : ''}
                   >
-                    {dayNumber(d, k, lang)}
+                    {dayNumber(d, k, lang, moon.openOf(d.ymd))}
                   </Text>
                 ))}
                 <View className="mt-0.5 h-2 flex-row items-center gap-[3px]">

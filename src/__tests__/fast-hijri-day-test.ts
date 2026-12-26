@@ -21,7 +21,8 @@ describe('the Hijri date of a fast at two days either way', () => {
     [2, '2027-03-07', '2027-05-14', ['2027-05-15', '2027-05-16', '2027-05-17']],
   ])('%i: both Eids and Tashrīq follow the choice', (offset, fitr, adha, tashriq) => {
     applyHijriChoice(prefStore, offset);
-    expect(hijriDayOfFast(fitr)).toEqual({ year: 1448, month: 10, day: 1, certain: true });
+    // The day after a 29th fast may be the 30th: the choice names it, but no announcement has made it certain.
+    expect(hijriDayOfFast(fitr)).toEqual({ year: 1448, month: 10, day: 1, certain: false });
     expect(hijriDayOfFast(adha)).toEqual({ year: 1448, month: 12, day: 10, certain: true });
     expect(tashriq.map((d) => hijriDayOfFast(d).day)).toEqual([11, 12, 13]);
     for (const day of [fitr, adha, ...tashriq]) expect(isHaram(day)).toBe(true);

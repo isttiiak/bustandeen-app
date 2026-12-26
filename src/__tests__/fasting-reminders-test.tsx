@@ -66,7 +66,7 @@ const { api } = jest.requireMock('@/lib/api') as { api: { request: jest.Mock } }
 
 interface Waiting {
   identifier: string;
-  content: { title: string };
+  content: { title: string; body?: string };
   trigger: { date: Date };
 }
 const { __phone: phone } = jest.requireMock('expo-notifications') as {
@@ -215,8 +215,11 @@ describe('the plan', () => {
     );
     expect(isReminderOff(id, both, () => 'haram', none)).toBe(true);
     expect(isReminderOff(id, both, () => 'normal', gone)).toBe(true);
-    // A Ramadan day whose log was removed is still a day to fast.
+    // A Ramadan day whose log was removed is still a day to fast, and the possible 30th may be one.
     expect(isReminderOff(id, both, () => 'ramadan', gone)).toBe(false);
+    expect(isReminderOff(id, both, () => 'thirtieth', gone)).toBe(false);
+    expect(isReminderOff(id, both, () => 'thirtieth', broken)).toBe(true);
+    expect(isReminderOff(id, both, () => 'maybeEid', none)).toBe(true);
     expect(isReminderOff(id, both, () => 'ramadan', broken)).toBe(true);
   });
 
@@ -250,18 +253,21 @@ describe('on the phone', () => {
     logs = [log('2027-03-10', 'intended')];
     prefStore.setString(PREF_KEYS.hijriCountry, 'SA');
     chooseHijri(0);
+    // 9 March may be the 30th by this calendar, so 10 March may be Eid: the fast logged on it brings no reminder.
+    const day30 = ['2027-03-09-iftar', '2027-03-09-suhoor'];
     const { unmount } = await render(app());
     await settle();
-    expect(ids()).toEqual(['2027-03-10-iftar', '2027-03-10-suhoor']);
+    expect(ids()).toEqual(day30);
+    expect(waiting('2027-03-09-suhoor')?.content.title).toMatch(/^If Ramadan has 30 days/);
     await unmount();
-    logs = [];
+    logs = [log('2027-03-11', 'intended')];
     queryClient().clear();
     await render(app());
     await settle();
-    expect(ids()).toEqual([]);
+    expect(ids()).toEqual([...day30, '2027-03-11-iftar', '2027-03-11-suhoor']);
   });
 
-  it('day 30: none by the forecast, both once Bangladesh announces Shawwal for 11 March', async () => {
+  it('day 30: conditional by the forecast, plain once Bangladesh announces Shawwal for 11 March', async () => {
     at(dhaka('2027-03-09', 20));
     chooseSuhoorReminder(30);
     chooseIftarReminder(true);
@@ -269,7 +275,14 @@ describe('on the phone', () => {
     prefStore.setString(PREF_KEYS.moonSighting, JSON.stringify([record(9, '2027-02-09')]));
     const { unmount } = await render(app());
     await settle();
-    expect(ids()).toEqual([]);
+    expect(ids()).toEqual(['2027-03-10-iftar', '2027-03-10-suhoor']);
+    expect(waiting('2027-03-10-suhoor')?.content).toMatchObject({
+      title: 'If Ramadan has 30 days, suhoor ends at 04:55 AM',
+      body: 'Today may be Eid instead. Check the moon announcement first.',
+    });
+    expect(waiting('2027-03-10-iftar')?.content.title).toBe(
+      'If today is the 30th fast, iftar: Maghrib at 06:08 PM'
+    );
     await unmount();
     prefStore.setString(
       PREF_KEYS.moonSighting,
@@ -278,6 +291,34 @@ describe('on the phone', () => {
     await render(app());
     await settle();
     expect(ids()).toEqual(['2027-03-10-iftar', '2027-03-10-suhoor']);
+    expect(waiting('2027-03-10-suhoor')?.content.title).toBe('Suhoor ends at 04:55 AM');
+    expect(waiting('2027-03-10-suhoor')?.content.body).toBeUndefined();
+    expect(waiting('2027-03-10-iftar')?.content.title).toBe('Iftar: Maghrib at 06:08 PM');
+  });
+
+  it('day 30: a phone last opened on 8 March still has both, and Eid announced for 10 March takes them away', async () => {
+    at(dhaka('2027-03-08', 20));
+    setLang('bn');
+    chooseSuhoorReminder(30);
+    chooseIftarReminder(true);
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+    prefStore.setString(PREF_KEYS.moonSighting, JSON.stringify([record(9, '2027-02-09')]));
+    const { unmount } = await render(app());
+    await settle();
+    const day29 = ['2027-03-09-iftar', '2027-03-09-suhoor'];
+    expect(ids()).toEqual([...day29, '2027-03-10-iftar', '2027-03-10-suhoor']);
+    expect(waiting('2027-03-09-suhoor')?.content.title).toMatch(/^সাহরির শেষ সময়/);
+    expect(waiting('2027-03-10-suhoor')?.content.title).toMatch(/^রমজান ৩০ দিনের হলে/);
+    expect(waiting('2027-03-10-suhoor')?.content.body).toMatch(/^আজ ঈদও হতে পারে/);
+    expect(waiting('2027-03-10-iftar')?.content.title).toMatch(/^আজ ৩০তম রোজা হলে/);
+    await unmount();
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([record(9, '2027-02-09'), record(10, '2027-03-10')])
+    );
+    await render(app());
+    await settle();
+    expect(ids()).toEqual(day29);
   });
 
   it('moves every waiting reminder when the place changes', async () => {

@@ -1,6 +1,12 @@
 import type { TFunction } from 'i18next';
 
-import { countryNameIn } from '@/features/hijri/logic/format';
+import {
+  countryNameIn,
+  firstOrSecond,
+  openNumbers,
+  thirtiethOrFirst,
+} from '@/features/hijri/logic/format';
+import type { OpenDay } from '@/features/hijri/logic/openDay';
 import type { Lang } from '@/features/settings/langStore';
 import { addDays, noonOf } from '@/lib/days';
 import { digits } from '@/lib/format';
@@ -38,8 +44,15 @@ export const civilShort = (ymd: string, lang: Lang) =>
 export const hijriMonth = (month: number, lang: Lang) => HIJRI_MONTHS[month - 1]?.[lang] ?? '';
 export const hijriMonthYear = (h: Ymd, lang: Lang) =>
   `${hijriMonth(h.month, lang)} ${digits(h.year, lang)} ${HIJRI_ERA[lang]}`;
-export const hijriDay = (h: Ymd, lang: Lang) =>
-  `${digits(h.day, lang)} ${hijriMonth(h.month, lang)}`;
+export const hijriDay = (h: Ymd, lang: Lang, open: OpenDay | null = null) =>
+  open === 'thirtieth'
+    ? thirtiethOrFirst(lang)
+    : open === 'maybeEid'
+      ? firstOrSecond(lang)
+      : `${digits(h.day, lang)} ${hijriMonth(h.month, lang)}`;
+/** "1 Shawwāl 1448 AH", or both names of a day the moon has not settled. */
+export const hijriFull = (h: Ymd, lang: Lang, open: OpenDay | null = null) =>
+  `${hijriDay(h, lang, open)} ${digits(h.year, lang)} ${HIJRI_ERA[lang]}`;
 
 /** Whether the country announced this very month; a later month only follows its last announcement. */
 const isAnnounced = ({ record, hijri }: EventDay): boolean =>
@@ -78,6 +91,20 @@ const special = (id: keyof typeof SPECIAL_DAY_NAMES): SpecialDayName => SPECIAL_
 export function eventName(e: DayEvent, lang: Lang): string {
   if (e.type === 'islamic') return special(e.id).name[lang];
   return (e.type === 'holiday' ? e.holiday : e.day)[lang];
+}
+
+/** The name, with "expected" on an Eid al-Fiṭr that is not announced yet (`expected`: hijri `useMoonOpen`). */
+export function eventTitle(
+  e: DayEvent,
+  ymd: string,
+  expected: (ymd: string) => boolean,
+  t: TFunction,
+  lang: Lang
+): string {
+  const name = eventName(e, lang);
+  return e.type === 'islamic' && e.id === 'eid_fitr' && expected(ymd)
+    ? t('calendar.expectedName', { name })
+    : name;
 }
 
 /** The line under a name: what kind of day it is. */
@@ -120,7 +147,13 @@ export function monthSpan(days: readonly EventDay[], kind: CalendarKind, lang: L
 }
 
 /** A day's number in a calendar. */
-export function dayNumber(d: EventDay, kind: CalendarKind, lang: Lang): string {
+export function dayNumber(
+  d: EventDay,
+  kind: CalendarKind,
+  lang: Lang,
+  open: OpenDay | null = null
+): string {
+  if (kind === 'hijri' && open) return openNumbers(open, lang).replaceAll(' ', '');
   if (kind === 'greg') return digits(Number(d.ymd.slice(8)), lang);
   return kind === 'hijri' ? digits(d.hijri.day, lang) : digits(d.bengali.day, 'bn');
 }
