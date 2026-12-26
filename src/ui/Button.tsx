@@ -59,7 +59,7 @@ export function Button({
   const theme = useTheme();
   const inactive = disabled || loading;
   return (
-    <View className={fill ? 'self-stretch' : 'self-start'}>
+    <View className={fill ? 'self-stretch' : 'max-w-full self-start'}>
       <PressableScale
         onPress={onPress}
         disabled={inactive}
@@ -75,7 +75,8 @@ export function Button({
         ) : icon ? (
           <Icon name={icon} size={20} color={variant === 'primary' ? 'on-color' : 'ink'} />
         ) : null}
-        <Text tight weight="bold" tone={tone[variant]} className="text-center">
+        {/* `shrink` leaves room for the icon: a long label wraps instead of running past the edge. */}
+        <Text tight weight="bold" tone={tone[variant]} className="shrink text-center">
           {label}
         </Text>
         {iconEnd && !loading ? (

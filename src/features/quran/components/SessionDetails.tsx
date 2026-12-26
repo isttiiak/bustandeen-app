@@ -61,7 +61,7 @@ export function SessionDetails({ on, onCleared }: { on: boolean; onCleared: () =
           {t('quranSettings.sessionDetailsFail')}
         </Text>
       ) : null}
-      {/* Not a `Button`: its label does not wrap, and this one is cut off at large text. */}
+      {/* A text link, not a `Button`: a quiet line under the switch it belongs to. */}
       <PressableScale
         onPress={() => setAsking(true)}
         accessibilityRole="button"

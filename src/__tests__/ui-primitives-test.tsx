@@ -48,6 +48,22 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Off' })).toBeDisabled();
   });
 
+  it('lets a long label wrap beside its icon and stays inside its parent', async () => {
+    await render(
+      <Button
+        label="Clear the details of past sessions"
+        icon="trash"
+        onPress={() => undefined}
+        testID="long"
+      />
+    );
+    // Class names, not styles: NativeWind does not turn them into styles under Jest.
+    const label = screen.getByText('Clear the details of past sessions');
+    expect(label.props.className.split(' ')).toContain('shrink');
+    const outer = screen.getByTestId('long').parent;
+    expect(outer?.props.className.split(' ')).toContain('max-w-full');
+  });
+
   it('has an icon-only variant that must carry a label', async () => {
     await render(<IconButton icon="close" label="Close" onPress={() => undefined} />);
     expect(screen.getByRole('button', { name: 'Close' })).toBeOnTheScreen();
