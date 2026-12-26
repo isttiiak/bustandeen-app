@@ -297,6 +297,18 @@ describe('each address has its screen, for a guest without a connection', () => 
     });
   });
 
+  it('a dua takes its name along to the reader, which then tells its story', async () => {
+    mockParams = { part: 'duas' };
+    await open(SpecialRoute);
+    await press('special-dua-musa');
+    const params = { surah: '20', start: '25', dua: 'dua-musa' };
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/quran/read/[surah]', params });
+    await screen.unmount();
+    mockParams = params;
+    await open(ReadRoute);
+    expect(screen.getByTestId('dua-story-open')).toBeTruthy();
+  });
+
   it('a wrong start is left out', () => {
     expect(spotFrom({ surah: '2', start: 'x' })).toEqual({ surah: 2 });
     expect(spotFrom({ surah: '2', start: '142' })).toEqual({ surah: 2, ayah: 142 });

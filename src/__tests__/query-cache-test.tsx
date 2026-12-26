@@ -180,6 +180,20 @@ describe('query cache per account', () => {
     binding.stop();
   });
 
+  it('never writes Quran Foundation texts to the phone, whoever is signed in', () => {
+    const db = openDb();
+    const { client, binding } = start(db, fakeAuth('signed_in', 'A'));
+    // As the reader asks for them: for nobody. And if they were ever asked for an account.
+    for (const owner of ['', 'A']) {
+      client.setQueryData([owner, 'tafsir', 'text', 2, 255, 169], { text: 'Paragraph one' });
+      client.setQueryData([owner, 'transliteration', 2], ['line one']);
+    }
+    client.setQueryData(['A', 'salat', 'debt'], { totalOwed: 0 });
+    binding.saveNow();
+    expect(rows(db).map((r) => r.key)).toEqual([JSON.stringify(['A', 'salat', 'debt'])]);
+    binding.stop();
+  });
+
   it('saves a little after an answer arrives, not on every change', () => {
     const db = openDb();
     const { client, binding, saves } = start(db, fakeAuth('signed_in', 'A'));

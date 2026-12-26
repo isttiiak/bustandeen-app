@@ -32,10 +32,11 @@ import { ayahRef, startOf } from '../logic/passage';
 import { onScreen } from '../logic/readerText';
 import { bySurah, type SavedSurah } from '../logic/saved';
 import type { QuranBookmark, QuranNote } from '../types';
+import type { OpenAt } from './SurahListScreen';
 
 interface SavedProps {
   onBack: () => void;
-  onOpen: (at: AyahSpot) => void;
+  onOpen: (at: OpenAt) => void;
   onBrowse: () => void;
   /** The list of duas to save from. */
   onDuas: () => void;
@@ -435,7 +436,7 @@ function SavedDua({
   onRemove,
 }: {
   dua: QuranDua;
-  onOpen: (at: AyahSpot) => void;
+  onOpen: (at: OpenAt) => void;
   onRemove: (dua: QuranDua) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -445,7 +446,7 @@ function SavedDua({
   return (
     <Card className="px-4 pt-3" testID={`saved-${dua.id}`}>
       <PressableScale
-        onPress={() => onOpen(startOf(dua))}
+        onPress={() => onOpen({ ...startOf(dua), dua: dua.id })}
         accessibilityRole="button"
         accessibilityLabel={`${title}, ${place}`}
         className="min-h-tap flex-row items-center gap-3"

@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { QuranDua } from '@/content/quran/special';
 import { loadSurah, type AyahSpot } from '@/content/quran/text';
 import type { EditionKey } from '@/content/quran/translations';
 import { digits } from '@/lib/format';
@@ -48,9 +49,11 @@ import { ArabicText, AyahWords, PageText } from './ArabicText';
 import type { useAyahMarks } from '../hooks/useAyahMarks';
 import { AyahMeaning } from './AyahMeaning';
 import { AyahActions } from './AyahActions';
+import { DuaStory } from './DuaStory';
 import { RecitationBar } from './RecitationBar';
 import { SurahArch } from './SurahArch';
 import { SurahEnd } from './SurahEnd';
+import { TranslitLine } from './Transliteration';
 
 /** How often what is on screen is looked at (web `useScrollPlace.ts`). */
 const TICK_MS = 200;
@@ -67,6 +70,8 @@ const LAND_MS = 5000;
 const STEP_MS = 50;
 /** The view moves by itself this long after it was sent to an āyah: that is not the reader scrolling. */
 const OWN_MOVE_MS = 900;
+/** Rows that grew are drawn anew within this: the āyah being read is held in its place meanwhile. */
+const HOLD_MS = 1200;
 /** Room above an āyah the view goes to. */
 const ABOVE_PX = 8;
 /** Page is Arabic only. */
@@ -86,6 +91,9 @@ export function ScrollReader({
   inOrder = false,
   marks,
   onNote,
+  onTafsir,
+  translit: arrived,
+  dua,
   recitation,
   count,
   paused,
@@ -106,6 +114,11 @@ export function ScrollReader({
   inOrder?: boolean;
   marks: ReturnType<typeof useAyahMarks>;
   onNote: (surah: number, ayah: number) => void;
+  onTafsir: (surah: number, ayah: number) => void;
+  /** List: the transliteration of the surah, when it is on and here. */
+  translit?: readonly string[];
+  /** List: opened from this dua. Its story stands under the last of its āyāt. */
+  dua?: QuranDua;
   recitation: Recitation;
   count: ReadingCount;
   /** Something lies over the text: nothing is being read. */
@@ -129,6 +142,12 @@ export function ScrollReader({
   const [picked, setPicked] = useState<AyahSpot | null>(null);
   const [barHeight, setBarHeight] = useState(0);
   const [landed, setLanded] = useState(start.ayah === 1);
+  /** The view moves by itself until then (ms). */
+  const ownMove = useRef(0);
+  /** The transliteration in the rows. */
+  const [translit, setTranslit] = useState(arrived);
+  /** While late lines go into the rows: the row that must not move, and where it stands on the screen. */
+  const holding = useRef<{ key: string; y: number } | null>(null);
 
   const blocks = useMemo(() => {
     const surahs = Array.from({ length: last - start.surah + 1 }, (_, i) => start.surah + i);
@@ -200,6 +219,52 @@ export function ScrollReader({
     };
   }, [toStart, first]);
 
+  /** Where a row stands on the screen; null while it is not drawn. */
+  const topOf = useCallback((key: string): number | null => {
+    let y: number | null = null;
+    texts.current.get(key)?.measureInWindow((_x, top, _w, height) => {
+      if (height > 0) y = top;
+    });
+    return y;
+  }, []);
+
+  // A transliteration that comes after the text goes into the rows that are there, once the view has come to its place. To lay
+  // a long surah out a second time can use up a small phone's memory.
+  useEffect(() => {
+    if (!landed || arrived === translit) return;
+    const soon = setTimeout(() => {
+      let top = -Infinity;
+      box.current?.measureInWindow((_x, y) => (top = y));
+      const rows = visible.current.flatMap(({ key }) => {
+        const y = topOf(key);
+        return y === null ? [] : [{ key, y }];
+      });
+      // The first āyah that begins on the screen; else the one that fills it.
+      holding.current = rows.find((r) => r.y >= top - 1) ?? rows[rows.length - 1] ?? null;
+      setTranslit(arrived);
+    }, STEP_MS);
+    return () => clearTimeout(soon);
+  }, [landed, arrived, translit, topOf]);
+  useEffect(() => {
+    if (!holding.current) return;
+    const step = setInterval(() => {
+      const row = holding.current;
+      const y = row && topOf(row.key);
+      if (!row || y === null || Math.abs(y - row.y) < 1) return;
+      ownMove.current = Date.now() + OWN_MOVE_MS;
+      list.current?.scrollToOffset({ offset: offset.current + y - row.y, animated: false });
+    }, STEP_MS);
+    const done = setTimeout(() => {
+      clearInterval(step);
+      holding.current = null;
+    }, HOLD_MS);
+    return () => {
+      clearInterval(step);
+      clearTimeout(done);
+      holding.current = null;
+    };
+  }, [translit, topOf]);
+
   const onLines = useCallback(
     (key: string, placed: PlacedLine[] | null, ayahs: PlacedAyah[] | null) => {
       lines.current.set(key, placed);
@@ -243,7 +308,7 @@ export function ScrollReader({
       const now = Date.now();
       const sec = Math.min(MAX_TICK_SEC, (now - last) / 1000);
       last = now;
-      if (!count.isInFront()) return;
+      if (!count.isInFront() || holding.current) return;
       const on = look();
       if (!on) return;
       count.setWordsShown(on.ayat.reduce((n, a) => n + a.words, 0));
@@ -279,8 +344,6 @@ export function ScrollReader({
   const { reciting, onRecite } = recitation;
   /** Scrolled away from the āyah being recited: which way back. */
   const [away, setAway] = useState<'up' | 'down' | null>(null);
-  /** The view moves by itself until then (ms). */
-  const ownMove = useRef(0);
   const following = useRef({ reciting, away, barHeight });
   useEffect(() => {
     following.current = { reciting, away, barHeight };
@@ -356,7 +419,7 @@ export function ScrollReader({
   const onScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       offset.current = e.nativeEvent.contentOffset.y;
-      if (going.current || Date.now() < ownMove.current) return;
+      if (going.current || holding.current || Date.now() < ownMove.current) return;
       count.touch();
       if (held.current) {
         // By the āyah itself: the offset also changes when rows above get their real height.
@@ -423,6 +486,9 @@ export function ScrollReader({
             onSave={marks.save}
             onNote={onNote}
             onCopy={copy}
+            onTafsir={onTafsir}
+            translit={page ? undefined : translit?.[item.from - 1]}
+            dua={!page && dua?.surah === item.surah && dua.to === item.from ? dua : undefined}
             onLines={onLines}
             setText={setText}
           />
@@ -435,6 +501,7 @@ export function ScrollReader({
         viewabilityConfig={VIEWABLE}
         onScroll={onScroll}
         onScrollBeginDrag={() => {
+          holding.current = null;
           ownMove.current = 0;
         }}
         onScrollToIndexFailed={({ index, averageItemLength }) =>
@@ -453,6 +520,7 @@ export function ScrollReader({
             inOrder={inOrder}
             whole={read.whole.has(last)}
             editions={page ? NONE : editions}
+            translit={!page && !!translit}
             onSurah={(surah) => {
               if (surah > last) settle();
               onSurah(surah);
@@ -515,6 +583,7 @@ export function ScrollReader({
                 onSave={marks.save}
                 onNote={onNote}
                 onCopy={copy}
+                onTafsir={onTafsir}
                 reciting={
                   reciting?.surah === picked.surah && reciting.ayah === picked.ayah
                     ? reciting.phase
@@ -548,6 +617,9 @@ const Row = memo(function Row({
   onSave,
   onNote,
   onCopy,
+  onTafsir,
+  translit,
+  dua,
   onLines,
   setText,
 }: {
@@ -571,6 +643,9 @@ const Row = memo(function Row({
   onSave: (surah: number, ayah: number, saved: boolean) => void;
   onNote: (surah: number, ayah: number) => void;
   onCopy: (surah: number, ayah: number) => void;
+  onTafsir: (surah: number, ayah: number) => void;
+  translit?: string;
+  dua?: QuranDua;
   onLines: (key: string, placed: PlacedLine[] | null, ayahs: PlacedAyah[] | null) => void;
   setText: (key: string, el: ViewInstance | null) => void;
 }) {
@@ -608,7 +683,8 @@ const Row = memo(function Row({
             <ArabicText size={size} accessibilityLabel={`${ayahs[0]} ${n}`}>
               <AyahWords text={ayahs[0] ?? ''} n={from} counted={counted} />
             </ArabicText>
-            <View className="mt-2">
+            <View className="mt-2 gap-2">
+              <TranslitLine text={translit} />
               <AyahMeaning surah={surah} ayah={from} editions={editions} size={meaningSize} />
             </View>
             <View className="-ms-3 flex-row items-center">
@@ -620,6 +696,7 @@ const Row = memo(function Row({
                 onSave={onSave}
                 onNote={onNote}
                 onCopy={onCopy}
+                onTafsir={onTafsir}
                 reciting={phase}
                 onRecite={onRecite}
               />
@@ -633,6 +710,11 @@ const Row = memo(function Row({
                 </View>
               ) : null}
             </View>
+            {dua ? (
+              <View className="pb-4 pt-1">
+                <DuaStory dua={dua} />
+              </View>
+            ) : null}
           </>
         )}
       </View>

@@ -70,6 +70,12 @@ export const PREF_KEYS = {
   quranArabicSize: 'bustandeen_qfs_arabic',
   /** Web key: the translation's size in px. */
   quranMeaningSize: 'bustandeen_qfs_translation',
+  /** Web keys: the tafsir's size in px and its edition (Quran Foundation's number). */
+  quranTafsirSize: 'bustandeen_qfs_tafsir',
+  quranTafsirEdition: 'bustandeen_tafsir_edition',
+  /** Web keys: the transliteration line ('1': on; off by default here, on by default on the website), and its size in px. */
+  quranTranslit: 'bustandeen_quran_translit',
+  quranTranslitSize: 'bustandeen_qfs_translit',
   /** App only, this phone: the chosen translations, JSON `["bengali_rwwad"]`; absent = the app's language. Not in the
    *  website's `bustandeen_quran_translations`: the website drops names it does not know, and with them its own choice. */
   quranEditions: 'bustandeen_app_quran_translations',

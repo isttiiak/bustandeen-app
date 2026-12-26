@@ -271,6 +271,41 @@ describe('a note', () => {
   });
 });
 
+describe('tafsir', () => {
+  it('its time is its own, for as long as its length needs, and part of the whole', () => {
+    const { count, sessions } = visit();
+    count.look({ surah: 2, ayah: 1 }, 5);
+    const leave = count.start();
+    jest.advanceTimersByTime(20_000);
+    // On its way: the āyah's time, not the tafsir's.
+    count.study({ surah: 2, ayah: 3 });
+    jest.advanceTimersByTime(10_000);
+    count.study({ surah: 2, ayah: 3, text: { edition: 169, chars: 3000 } });
+    // An open āyah of five words would count one minute; 3,000 characters may take six.
+    jest.advanceTimersByTime(300_000);
+    count.study(null);
+    jest.advanceTimersByTime(10_000);
+    leave();
+    expect(sessions.at(-1)).toMatchObject({
+      activeDurationSec: 340,
+      tafsirSec: 300,
+      tafsir: [{ surah: 2, ayah: 3, edition: 169, sec: 300 }],
+      ayahCount: 0,
+    });
+  });
+
+  it('left open with nobody there, the clock stands still; a touch or scrolling starts it again', () => {
+    const { count } = visit();
+    count.start();
+    count.study({ surah: 2, ayah: 3, text: { edition: 169, chars: 100 } });
+    jest.advanceTimersByTime(600_000);
+    expect(count.getStatus()).toMatchObject({ activeSec: 120, paused: true });
+    count.touch();
+    jest.advanceTimersByTime(5_000);
+    expect(count.getStatus()).toMatchObject({ activeSec: 125, paused: false });
+  });
+});
+
 describe('an āyah recited (web `useQuranReadingSession`)', () => {
   /** The player tells where it is every `ms`; the app's own clock is not started: the phone is locked. */
   const plays = (count: ReturnType<typeof visit>['count'], sec: number, ms = 500) => {

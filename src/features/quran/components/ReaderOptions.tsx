@@ -2,9 +2,6 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 
 import { EDITIONS } from '@/content/quran/translations';
-import { digits } from '@/lib/format';
-import type { Lang } from '@/lib/i18n';
-import { IconButton } from '@/ui/Button';
 import { Option, Segmented } from '@/ui/Inputs';
 import { Sheet } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
@@ -18,12 +15,19 @@ import {
   setEditions,
   setMeaningSize,
   setReaderView,
+  setTranslit,
+  setTranslitSize,
+  TRANSLIT_OFFERED,
+  TRANSLIT_SIZE,
   useReaderPrefs,
+  useTranslitPrefs,
 } from '../store';
 import { setAutoNext, setAutoPlay, setAyahReciter, useRecitePrefs } from '../listenPrefs';
 import { MeaningCredit } from './MeaningCredit';
 import { ReciterChoice, SpeedChoice, SwitchRow } from './ReciteChoices';
+import { SizeRow } from './SizeRow';
 import { TanzilCredit } from './TanzilCredit';
+import { TranslitCredit } from './Transliteration';
 
 /** How to read: the view, the sizes and the translations. */
 export function ReaderOptions({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -31,6 +35,7 @@ export function ReaderOptions({ visible, onClose }: { visible: boolean; onClose:
   const { view, size, meaningSize, editions } = useReaderPrefs();
   const { reciter, autoPlay, autoNext } = useRecitePrefs();
   const [first, second] = editions;
+  const translit = useTranslitPrefs();
   return (
     <Sheet
       visible={visible}
@@ -51,7 +56,7 @@ export function ReaderOptions({ visible, onClose }: { visible: boolean; onClose:
             onChange={setReaderView}
           />
         </View>
-        <Size
+        <SizeRow
           label={t('app.quran.textSize')}
           value={size}
           range={ARABIC_SIZE}
@@ -60,13 +65,31 @@ export function ReaderOptions({ visible, onClose }: { visible: boolean; onClose:
         />
         {view === 'page' ? null : (
           <>
-            <Size
+            <SizeRow
               label={t('app.quran.meaningSize')}
               value={meaningSize}
               range={MEANING_SIZE}
               onChange={setMeaningSize}
               id="meaning"
             />
+            {TRANSLIT_OFFERED ? (
+              <SwitchRow
+                title={t('app.quranTexts.translit.title')}
+                detail={t('app.quranTexts.translit.desc')}
+                value={translit.on}
+                onChange={setTranslit}
+                testID="translit"
+              />
+            ) : null}
+            {translit.on ? (
+              <SizeRow
+                label={t('app.quranTexts.translit.size')}
+                value={translit.size}
+                range={TRANSLIT_SIZE}
+                onChange={setTranslitSize}
+                id="translit"
+              />
+            ) : null}
             <View className="gap-2">
               <Text variant="small" weight="semibold">
                 {`${t('quranSettings.translationsLabel')} ${t('quranSettings.translationsHint')}`}
@@ -135,48 +158,9 @@ export function ReaderOptions({ visible, onClose }: { visible: boolean; onClose:
         <View>
           <TanzilCredit />
           {view === 'page' ? null : <MeaningCredit editions={editions} />}
+          {view !== 'page' && translit.on ? <TranslitCredit /> : null}
         </View>
       </ScrollView>
     </Sheet>
-  );
-}
-
-function Size({
-  label,
-  value,
-  range: { min, max, step },
-  onChange,
-  id,
-}: {
-  label: string;
-  value: number;
-  range: { min: number; max: number; step: number };
-  onChange: (px: number) => void;
-  id: string;
-}) {
-  const { t, i18n } = useTranslation();
-  return (
-    <View className="flex-row items-center gap-3">
-      <Text variant="small" weight="semibold" className="flex-1">
-        {label}
-      </Text>
-      <IconButton
-        icon="minus"
-        label={`${label}, ${t('app.quran.smaller')}`}
-        disabled={value <= min}
-        onPress={() => onChange(value - step)}
-        testID={`${id}-smaller`}
-      />
-      <Text weight="bold" tabular accessibilityLiveRegion="polite" testID={`${id}-size`}>
-        {digits(value, i18n.language as Lang)}
-      </Text>
-      <IconButton
-        icon="plus"
-        label={`${label}, ${t('app.quran.larger')}`}
-        disabled={value >= max}
-        onPress={() => onChange(value + step)}
-        testID={`${id}-larger`}
-      />
-    </View>
   );
 }

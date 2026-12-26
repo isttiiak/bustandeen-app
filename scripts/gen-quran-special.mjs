@@ -1,6 +1,6 @@
 // Copies the website's special surahs, āyah bundles and duas from the Quran into src/content/quran/special.json: the words,
 // numbers and references exactly as the website has them, so the app holds no hand-typed religious text (CLAUDE.md rule 3).
-// Left out: the emoji (icons are SVG only) and, until the reader shows it, the story behind each dua (`context`).
+// Left out: the emoji (icons are SVG only).
 // Usage: npm run quran:special [-- <web-ref>]   (default origin/main; BUSTANDEEN_WEB=../bustandeen, read-only)
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -43,6 +43,8 @@ try {
     from: d.fromAyah,
     to: d.toAyah,
     title: both(d.id, d.title, d.titleBn),
+    story: both(`${d.id}, story`, d.context?.text, d.context?.textBn),
+    ref: d.context.ref,
   }));
   const out = 'src/content/quran/special.json';
   writeFileSync(out, JSON.stringify({ webCommit, path, surahs, bundles, duas }));

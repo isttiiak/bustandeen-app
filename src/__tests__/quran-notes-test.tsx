@@ -430,7 +430,7 @@ describe('the screens', () => {
       { duaId: 'dua-musa', saved: false },
     ]);
     await press('special-dua-musa');
-    expect(go.onOpen).toHaveBeenLastCalledWith({ surah: 20, ayah: 25 });
+    expect(go.onOpen).toHaveBeenLastCalledWith({ surah: 20, ayah: 25, dua: 'dua-musa' });
   });
 
   it('offline a dua is saved on the screen at once; a guest is asked to sign in', async () => {
@@ -458,13 +458,28 @@ describe('the screens', () => {
     expect(screen.getByLabelText(/^Remove dua: Yūnus/)).toBeTruthy();
   });
 
+  it('an āyah saved before the account’s numbers ever loaded shows its mark in the reader', async () => {
+    signIn();
+    mockSummary.mockRejectedValue(offline());
+    answer = offline();
+    await show(<ReaderScreen spot={{ surah: 112, ayah: 1 }} onBack={jest.fn()} />);
+    await press('save-row');
+    expect(screen.getByText('Saved')).toBeTruthy();
+    await press('save-row');
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
   it('lists saved duas, opens one, and takes it off only after a yes; one it does not know is left out', async () => {
     signIn(withDuas(['dua-salat-descendants', 'dua-of-a-newer-app']));
     await show(<SavedScreen {...go} />);
     await fireEvent.press(screen.getByLabelText('Duas · 1'));
     expect(screen.getByText('Quran 14:40–41')).toBeTruthy();
     await press('saved-open-dua-salat-descendants');
-    expect(go.onOpen).toHaveBeenLastCalledWith({ surah: 14, ayah: 40 });
+    expect(go.onOpen).toHaveBeenLastCalledWith({
+      surah: 14,
+      ayah: 40,
+      dua: 'dua-salat-descendants',
+    });
     await press('saved-remove-dua-salat-descendants');
     expect(duasSent()).toEqual([]);
     mockSummary.mockResolvedValue(withDuas(['dua-of-a-newer-app']));

@@ -104,7 +104,7 @@ export function SpecialScreen({ onBack, onOpen, first = 'surahs' }: SpecialScree
                   key={d.id}
                   dua={d}
                   saved={isSaved(d.id)}
-                  onPress={() => onOpen(startOf(d))}
+                  onPress={() => onOpen({ ...startOf(d), dua: d.id })}
                   onSave={(on) => save(d.id, on)}
                 />
               ))}

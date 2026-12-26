@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { QURAN_DUAS } from '@/content/quran/special';
 import { getSurah, juzOf, loadSurah, type AyahSpot } from '@/content/quran/text';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
@@ -23,13 +24,16 @@ import { NoteSheet } from '../components/NoteSheet';
 import { ReaderOptions } from '../components/ReaderOptions';
 import { ReadingStatus } from '../components/ReadingStatus';
 import { ScrollReader } from '../components/ScrollReader';
+import { TafsirSheet } from '../components/TafsirSheet';
+import { TranslitProblem } from '../components/Transliteration';
 import { useAyahMarks, useDroppedNotice } from '../hooks/useAyahMarks';
 import { useReadingCount } from '../hooks/useReadingCount';
 import { useRecitation } from '../hooks/useRecitation';
 import { forgetPlace, savePlace, useSavedPlaces, type LeftAt } from '../hooks/useSavedPlaces';
 import { useScreenReader } from '../hooks/useScreenReader';
+import { useTransliteration } from '../hooks/useTexts';
 import { nameOf } from '../logic/names';
-import { useReaderPrefs } from '../store';
+import { useReaderPrefs, useTranslitPrefs } from '../store';
 import type { OpenAt } from './SurahListScreen';
 
 /** Is the text of this surah in the app? It always is, unless the address is wrong. */
@@ -77,6 +81,7 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
   const { view, size, meaningSize, editions } = useReaderPrefs();
+  const { on: showTranslit, size: translitSize } = useTranslitPrefs();
   const perAyah = useScreenReader();
   const [place, setPlace] = useState<AyahSpot>(() => ({
     surah: spot.surah,
@@ -221,6 +226,14 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
     setNote(null);
   };
 
+  const [tafsir, setTafsir] = useState<AyahSpot | null>(null);
+  const openTafsir = useCallback(
+    (surah: number, ayah: number) => setTafsir({ surah, ayah }),
+    [setTafsir]
+  );
+  const dua = QURAN_DUAS.find((d) => d.id === spot.dua);
+  const translit = useTransliteration(place.surah, showTranslit && view !== 'page');
+
   const where = t('quranReader.placeOf', {
     n: digits(place.ayah, lang),
     total: digits(total, lang),
@@ -282,6 +295,9 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
         />
       </View>
       <ReadingStatus count={count} khatam={khatam} />
+      {translit.problem ? (
+        <TranslitProblem problem={translit.problem} onAgain={translit.retry} />
+      ) : null}
       {view === 'one' ? (
         <OneAyah
           spot={place}
@@ -291,14 +307,20 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
           inOrder={khatam}
           marks={marks}
           onNote={openNote}
+          onTafsir={openTafsir}
+          translit={translit.lines}
+          dua={dua}
           recitation={recitation}
           onNext={next}
           onPrevious={previous}
           onSurah={goToSurah}
         />
+      ) : translit.waiting ? (
+        <View className="flex-1" testID="reader-waiting" />
       ) : (
         <ScrollReader
-          key={`${view}:${size}:${perAyah}:${visit}:${view === 'list' ? `${meaningSize}:${editions.join()}` : ''}`}
+          // Not by whether the transliteration is here: a long surah laid out a second time can use up a small phone's memory.
+          key={`${view}:${size}:${perAyah}:${visit}:${view === 'list' ? `${meaningSize}:${editions.join()}:${showTranslit ? translitSize : ''}` : ''}`}
           view={view}
           start={place}
           size={size}
@@ -308,9 +330,19 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
           inOrder={khatam}
           marks={marks}
           onNote={openNote}
+          onTafsir={openTafsir}
+          translit={translit.lines}
+          dua={dua}
           recitation={recitation}
           count={count}
-          paused={!ready || asking !== null || left !== null || sheet !== null || note !== null}
+          paused={
+            !ready ||
+            asking !== null ||
+            left !== null ||
+            sheet !== null ||
+            note !== null ||
+            tafsir !== null
+          }
           onPlace={onPlace}
           onRead={onRead}
           onSurah={(surah) =>
@@ -337,6 +369,7 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
         onClose={() => setLeft(null)}
       />
       {note ? <NoteSheet spot={note} onType={count.touch} onClose={closeNote} /> : null}
+      {tafsir ? <TafsirSheet spot={tafsir} time={count} onClose={() => setTafsir(null)} /> : null}
       <ReaderOptions visible={sheet === 'options'} onClose={close} />
       <JumpSheet
         visible={sheet === 'jump'}

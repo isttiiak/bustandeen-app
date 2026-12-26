@@ -21,14 +21,26 @@ import { getLastRead, useLastRead } from '../place';
 import { RECITERS } from '../logic/reciters';
 import { setSample, useSampleDownloads, type SampleKind } from './downloadsSample';
 import { QuranNumbers } from './QuranNumbers';
-import { READER_VIEWS, setArabicSize, setEditions, setReaderView } from '../store';
+import { READER_VIEWS, setArabicSize, setEditions, setReaderView, setTranslit } from '../store';
 
 // Development only: opens a Quran screen in a chosen state, and the screens that are a design only (P6-17).
 // bustandeen://dev/quran?surah=2&ayah=142&view=page&size=30&lang=bn&theme=light
-// &tr=english_saheeh,bengali_rwwad chooses the translations (P6-12).
+// &tr=english_saheeh,bengali_rwwad chooses the translations (P6-12). &translit=1 and &dua=dua-steadfast (with its āyah): P6-13.
 // ?go=home, ?go=khatam and ?go=khatam-read (reading on in the khatam): P6-08. ?go=saved: P6-09. ?go=special: special surahs, bundles and duas. ?go=hifz: P6-10. ?go=listen: P6-15. ?go=downloads (&reciter=abdulbasit, &sample=empty, some, busy, wifi, full or offline; made-up data): P6-17. ?go=last opens the last place read (Home's "Continue" on the website); ?go=numbers shows the account's numbers.
 type Params = Record<
-  'surah' | 'ayah' | 'reciter' | 'sample' | 'view' | 'size' | 'lang' | 'theme' | 'go' | 'tr' | 'x',
+  | 'surah'
+  | 'ayah'
+  | 'reciter'
+  | 'sample'
+  | 'view'
+  | 'size'
+  | 'lang'
+  | 'theme'
+  | 'go'
+  | 'tr'
+  | 'dua'
+  | 'translit'
+  | 'x',
   string | undefined
 >;
 
@@ -42,10 +54,10 @@ export function QuranPrototype() {
       p.go === 'last'
         ? getLastRead()
         : p.surah
-          ? { surah: Number(p.surah), ...(p.ayah ? { ayah: Number(p.ayah) } : {}) }
+          ? { surah: Number(p.surah), ...(p.ayah ? { ayah: Number(p.ayah) } : {}), dua: p.dua }
           : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `x` makes a new link of the same address
-    [p.go, p.surah, p.ayah, p.x]
+    [p.go, p.surah, p.ayah, p.dua, p.x]
   );
   useEffect(() => {
     if (p.lang === 'en' || p.lang === 'bn') setLang(p.lang);
@@ -53,9 +65,10 @@ export function QuranPrototype() {
     const view = READER_VIEWS.find((v) => v === p.view);
     if (view) setReaderView(view);
     if (p.size) setArabicSize(Number(p.size));
+    if (p.translit) setTranslit(p.translit === '1');
     const editions = EDITIONS.map((e) => e.key).filter((k) => p.tr?.split(',').includes(k));
     if (editions.length) setEditions(editions);
-  }, [p.lang, p.theme, p.view, p.size, p.tr]);
+  }, [p.lang, p.theme, p.view, p.size, p.tr, p.translit]);
 
   if (p.go === 'numbers') return <QuranNumbers />;
   if (p.go === 'hifz') {
