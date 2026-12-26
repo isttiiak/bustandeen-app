@@ -85,6 +85,7 @@
     "events:content": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/gen-events-content.mjs",
     "quran:sync": "node scripts/sync-quran.mjs && prettier --write src/content/quran",
     "quran:translations": "node scripts/sync-translations.mjs",
+    "quran:special": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/gen-quran-special.mjs",
     "test:golden": "jest golden"
   },
   "private": true,

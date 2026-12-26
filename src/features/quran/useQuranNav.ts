@@ -12,6 +12,9 @@ export function useQuranNav() {
       back: () => (router.canGoBack() ? router.back() : router.replace('/quran')),
       surahs: () => router.push('/quran/surahs'),
       saved: () => router.push('/quran/saved'),
+      /** Special surahs, āyah bundles and duas; at the duas from the empty list of saved ones. */
+      special: () => router.push('/quran/special'),
+      duas: () => router.push({ pathname: '/quran/special', params: { part: 'duas' } }),
       hifz: () => router.push('/quran/hifz'),
       listen: () => router.push('/quran/listen'),
       khatam: () => router.push('/quran/khatam'),

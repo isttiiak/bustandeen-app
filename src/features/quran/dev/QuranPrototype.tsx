@@ -15,6 +15,7 @@ import { DownloadsScreen } from '../screens/DownloadsScreen';
 import { ReciterDownloadsScreen } from '../screens/ReciterDownloadsScreen';
 import { ReaderScreen } from '../screens/ReaderScreen';
 import { SavedScreen } from '../screens/SavedScreen';
+import { SpecialScreen } from '../screens/SpecialScreen';
 import { SurahListScreen } from '../screens/SurahListScreen';
 import { getLastRead, useLastRead } from '../place';
 import { RECITERS } from '../logic/reciters';
@@ -25,7 +26,7 @@ import { READER_VIEWS, setArabicSize, setEditions, setReaderView } from '../stor
 // Development only: opens a Quran screen in a chosen state, and the screens that are a design only (P6-17).
 // bustandeen://dev/quran?surah=2&ayah=142&view=page&size=30&lang=bn&theme=light
 // &tr=english_saheeh,bengali_rwwad chooses the translations (P6-12).
-// ?go=home, ?go=khatam and ?go=khatam-read (reading on in the khatam): P6-08. ?go=saved: P6-09. ?go=hifz: P6-10. ?go=listen: P6-15. ?go=downloads (&reciter=abdulbasit, &sample=empty, some, busy, wifi, full or offline; made-up data): P6-17. ?go=last opens the last place read (Home's "Continue" on the website); ?go=numbers shows the account's numbers.
+// ?go=home, ?go=khatam and ?go=khatam-read (reading on in the khatam): P6-08. ?go=saved: P6-09. ?go=special: special surahs, bundles and duas. ?go=hifz: P6-10. ?go=listen: P6-15. ?go=downloads (&reciter=abdulbasit, &sample=empty, some, busy, wifi, full or offline; made-up data): P6-17. ?go=last opens the last place read (Home's "Continue" on the website); ?go=numbers shows the account's numbers.
 type Params = Record<
   'surah' | 'ayah' | 'reciter' | 'sample' | 'view' | 'size' | 'lang' | 'theme' | 'go' | 'tr' | 'x',
   string | undefined
@@ -72,11 +73,20 @@ export function QuranPrototype() {
     );
   }
   if (p.go === 'downloads') return <Downloads reciter={p.reciter} sample={p.sample} />;
+  if (p.go === 'special') {
+    return (
+      <SpecialScreen
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/dev/quran'))}
+        onOpen={(at) => router.push({ pathname: '/dev/quran', params: at })}
+      />
+    );
+  }
   if (p.go === 'saved') {
     return (
       <SavedScreen
         onBack={() => (router.canGoBack() ? router.back() : router.replace('/dev/quran'))}
         onBrowse={() => router.push('/dev/quran')}
+        onDuas={() => router.push({ pathname: '/dev/quran', params: { go: 'special' } })}
         onOpen={(at) => router.push({ pathname: '/dev/quran', params: { ...at } })}
       />
     );
@@ -89,6 +99,7 @@ export function QuranPrototype() {
       <QuranHomeScreen
         onBrowse={() => router.push('/dev/quran')}
         onSaved={() => router.push({ pathname: '/dev/quran', params: { go: 'saved' } })}
+        onSpecial={() => router.push({ pathname: '/dev/quran', params: { go: 'special' } })}
         onHifz={() => router.push({ pathname: '/dev/quran', params: { go: 'hifz' } })}
         onListen={() => router.push({ pathname: '/dev/quran', params: { go: 'listen' } })}
         onOpen={(at) => router.push({ pathname: '/dev/quran', params: at })}

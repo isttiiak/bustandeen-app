@@ -9,6 +9,7 @@ import { bySurah } from '@/features/quran/logic/saved';
 import { NOTE_MAX, noteOp, SAVED_MAX } from '@/features/quran/logic/writes';
 import { ReaderScreen } from '@/features/quran/screens/ReaderScreen';
 import { SavedScreen } from '@/features/quran/screens/SavedScreen';
+import { SpecialScreen } from '@/features/quran/screens/SpecialScreen';
 import { setReaderView } from '@/features/quran/store';
 import type { QuranNote, QuranSummary } from '@/features/quran/types';
 import { createQuranWrites, quranWrites } from '@/features/quran/writesStore';
@@ -266,7 +267,7 @@ describe('the screens', () => {
     await fireEvent.press(screen.getByTestId(id));
     await settle();
   };
-  const go = { onBack: jest.fn(), onOpen: jest.fn(), onBrowse: jest.fn() };
+  const go = { onBack: jest.fn(), onOpen: jest.fn(), onBrowse: jest.fn(), onDuas: jest.fn() };
 
   it('saves an āyah and takes it back, in each view', async () => {
     signIn();
@@ -407,6 +408,69 @@ describe('the screens', () => {
     expect(notesSent()).toEqual([]);
     await press('note-sure');
     expect(notesSent()).toMatchObject([{ surah: 2, ayah: 255, text: '' }]);
+  });
+
+  const duasSent = () =>
+    sent.filter((s) => s.path === '/quran/dua-bookmark').map((s) => s.opts.body);
+  const withDuas = (savedDuas: string[] | undefined) =>
+    summary({ profile: { ...GUEST_SUMMARY.profile, savedDuas } });
+
+  it('saves a dua and takes it back; a tap on it opens its first āyah', async () => {
+    signIn(withDuas(undefined));
+    await show(<SpecialScreen {...go} first="duas" />);
+    // The server answers with what it was sent.
+    mockSummary.mockResolvedValue(withDuas(['dua-musa']));
+    await press('special-save-dua-musa');
+    expect(screen.getByLabelText('Remove dua: Mūsā — expand my chest, ease my task')).toBeTruthy();
+    mockSummary.mockResolvedValue(withDuas([]));
+    await press('special-save-dua-musa');
+    expect(screen.getByLabelText('Save dua: Mūsā — expand my chest, ease my task')).toBeTruthy();
+    expect(duasSent()).toMatchObject([
+      { duaId: 'dua-musa', saved: true },
+      { duaId: 'dua-musa', saved: false },
+    ]);
+    await press('special-dua-musa');
+    expect(go.onOpen).toHaveBeenLastCalledWith({ surah: 20, ayah: 25 });
+  });
+
+  it('offline a dua is saved on the screen at once; a guest is asked to sign in', async () => {
+    signIn();
+    answer = offline();
+    await show(<SpecialScreen {...go} first="duas" />);
+    await press('special-save-dua-yunus');
+    expect(screen.getByLabelText(/^Remove dua: Yūnus/)).toBeTruthy();
+    await screen.unmount();
+    mockAccount = null;
+    setCacheOwner(null);
+    sent.length = 0;
+    await show(<SpecialScreen {...go} first="duas" />);
+    await press('special-save-dua-yunus');
+    expect(mockPush).toHaveBeenCalledWith('/sign-in');
+    expect(sent).toEqual([]);
+  });
+
+  it('a dua saved before the account’s numbers ever loaded shows as saved', async () => {
+    signIn();
+    mockSummary.mockRejectedValue(offline());
+    answer = offline();
+    await show(<SpecialScreen {...go} first="duas" />);
+    await press('special-save-dua-yunus');
+    expect(screen.getByLabelText(/^Remove dua: Yūnus/)).toBeTruthy();
+  });
+
+  it('lists saved duas, opens one, and takes it off only after a yes; one it does not know is left out', async () => {
+    signIn(withDuas(['dua-salat-descendants', 'dua-of-a-newer-app']));
+    await show(<SavedScreen {...go} />);
+    await fireEvent.press(screen.getByLabelText('Duas · 1'));
+    expect(screen.getByText('Quran 14:40–41')).toBeTruthy();
+    await press('saved-open-dua-salat-descendants');
+    expect(go.onOpen).toHaveBeenLastCalledWith({ surah: 14, ayah: 40 });
+    await press('saved-remove-dua-salat-descendants');
+    expect(duasSent()).toEqual([]);
+    mockSummary.mockResolvedValue(withDuas(['dua-of-a-newer-app']));
+    await press('saved-dua-remove-sure');
+    expect(duasSent()).toMatchObject([{ duaId: 'dua-salat-descendants', saved: false }]);
+    expect(screen.getByLabelText(/^No saved duʿās yet/)).toBeTruthy();
   });
 
   it('with nothing saved it says how to begin, also to a guest', async () => {

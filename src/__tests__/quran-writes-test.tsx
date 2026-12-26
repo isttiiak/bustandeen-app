@@ -49,6 +49,7 @@ const summary = (over: Partial<QuranSummary> = {}, profile = {}): QuranSummary =
     readerPos: {},
     readerReach: {},
     sessionDetails: true,
+    savedDuas: [],
     ...profile,
   },
   todayAyat: 0,
@@ -263,11 +264,47 @@ describe('what is sent', () => {
     expect(mark).toMatchObject({ surah: 2, ayah: 255, saved: false });
   });
 
+  it('a dua is sent as the state wanted, once, and shows at once; also over a copy from an older app', async () => {
+    const t = await setup();
+    t.net.answer = offline();
+    await t.writes.setDuaBookmark({ duaId: 'dua-yunus', saved: true });
+    await t.writes.setDuaBookmark({ duaId: 'dua-musa', saved: true });
+    await t.writes.setDuaBookmark({ duaId: 'dua-musa', saved: false });
+    await t.settle();
+    const saved = (duas: string[] | undefined) =>
+      summaryAsShown(summary({}, { savedDuas: duas }), DAY, t.writes.get().ops).profile.savedDuas;
+    expect(saved(['dua-musa', 'dua-offspring'])).toEqual(['dua-offspring', 'dua-yunus']);
+    expect(saved(['dua-yunus'])).toEqual(['dua-yunus']);
+    expect(saved(undefined)).toEqual(['dua-yunus']);
+    // The app is killed, and the write goes out in the next run.
+    const again = launch(t.sqlite, t.shared);
+    await again.writes.start();
+    again.outbox.retryNow('a');
+    await again.settle();
+    expect(again.sent.map((s) => `${s.opts.method} ${s.path}`)).toEqual([
+      'POST /quran/dua-bookmark',
+      'POST /quran/dua-bookmark',
+    ]);
+    expect(again.bodies()).toEqual([
+      { duaId: 'dua-yunus', saved: true, timezoneOffset: 360 },
+      { duaId: 'dua-musa', saved: false, timezoneOffset: 360 },
+    ]);
+  });
+
+  it('a dua too many is told as a full list', async () => {
+    const t = await setup();
+    t.net.answer = httpError(400, { code: 'bookmark_limit_reached' }, null);
+    await t.writes.setDuaBookmark({ duaId: 'dua-yunus', saved: true });
+    await t.settle();
+    expect(t.writes.takeDropped()).toBe('savedFull');
+  });
+
   it('refuses an āyah that does not exist before it reaches the queue', async () => {
     const t = await setup();
     await expect(t.writes.readAyat({ surah: 112, track: 'read', ayat: [5] })).rejects.toThrow();
     await expect(t.writes.readAyat({ surah: 112, track: 'read', ayat: [] })).rejects.toThrow();
     await expect(t.writes.setBookmark({ surah: 1, ayah: 8, saved: true })).rejects.toThrow();
+    await expect(t.writes.setDuaBookmark({ duaId: 'x', saved: true })).rejects.toThrow();
     expect(t.outbox.unsent('a', 'quran')).toBe(0);
   });
 

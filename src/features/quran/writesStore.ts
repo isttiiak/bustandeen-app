@@ -16,6 +16,7 @@ import type { NewOp, OutboxOp } from '@/sync/outbox/repo';
 import { clearSessionDetails, resetKhatam } from './api/summary';
 import {
   bookmarkOp,
+  duaOp,
   khatamStartOp,
   noteOp,
   noteOpKey,
@@ -31,6 +32,7 @@ import {
   summaryAfter,
   type BookmarkVars,
   type Clock,
+  type DuaVars,
   type KeyedOp,
   type NoteVars,
   type ProfileVars,
@@ -152,7 +154,9 @@ export function createQuranWrites(deps: QuranWritesDeps) {
       .invalidateQueries({ queryKey: what === 'notes' ? notes(uid) : summaries(uid) });
 
   function whyDropped(op: QuranOp | null, failed: boolean): Dropped {
-    if (op?.kind === 'bookmark' && op.body.saved && failed) return 'savedFull';
+    if ((op?.kind === 'bookmark' || op?.kind === 'dua') && op.body.saved && failed) {
+      return 'savedFull';
+    }
     if (op?.kind !== 'note' || !op.body.text) return 'other';
     const key = noteOpKey(op.body);
     const kept = state.refusedNotes.find((n) => noteOpKey(n) === key);
@@ -294,6 +298,8 @@ export function createQuranWrites(deps: QuranWritesDeps) {
 
     setBookmark: (vars: BookmarkVars) =>
       queue((uid, clock) => ({ sets: bookmarkOp(uid, vars, clock) })),
+
+    setDuaBookmark: (vars: DuaVars) => queue((uid, clock) => ({ sets: duaOp(uid, vars, clock) })),
 
     /**
      * The whole note, in place of one still waiting or refused; empty text removes it. Resolves once it is known what became

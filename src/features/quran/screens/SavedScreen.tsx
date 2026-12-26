@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { QuranDua } from '@/content/quran/special';
 import { getSurah, loadSurah, type AyahSpot } from '@/content/quran/text';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
+import { translateReference } from '@/lib/reference';
 import { useCacheOwner } from '@/lib/query';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -24,7 +26,9 @@ import { useAyahMarks, useDroppedNotice } from '../hooks/useAyahMarks';
 import { useQuranNotes } from '../hooks/useQuranNotes';
 import { useQuranSummary } from '../hooks/useQuranSummary';
 import { useWritingTime } from '../hooks/useReadingCount';
+import { useSavedDuas } from '../hooks/useSavedDuas';
 import { nameOf } from '../logic/names';
+import { ayahRef, startOf } from '../logic/passage';
 import { onScreen } from '../logic/readerText';
 import { bySurah, type SavedSurah } from '../logic/saved';
 import type { QuranBookmark, QuranNote } from '../types';
@@ -33,16 +37,18 @@ interface SavedProps {
   onBack: () => void;
   onOpen: (at: AyahSpot) => void;
   onBrowse: () => void;
+  /** The list of duas to save from. */
+  onDuas: () => void;
 }
 
-/** What the person saved: āyāt by surah, and their own notes (web `pages/QuranBookmarks.tsx`). Saved duas stay on the website
- *  for 1.0 (D46). */
-export function SavedScreen({ onBack, onOpen, onBrowse }: SavedProps) {
+/** What the person saved: āyāt by surah, their own notes, and duas from the Quran (web `pages/QuranBookmarks.tsx`). */
+export function SavedScreen({ onBack, onOpen, onBrowse, onDuas }: SavedProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
-  const [tab, setTab] = useState<'ayat' | 'notes'>('ayat');
+  const [tab, setTab] = useState<'ayat' | 'notes' | 'duas'>('ayat');
   const saved = useQuranSummary().data?.bookmarks.length ?? 0;
   const notes = useQuranNotes().data?.length ?? 0;
+  const duas = useSavedDuas().duas.length;
   useDroppedNotice();
   const label = (word: string, n: number) => (n > 0 ? `${word} · ${digits(n, lang)}` : word);
 
@@ -59,6 +65,7 @@ export function SavedScreen({ onBack, onOpen, onBrowse }: SavedProps) {
           options={[
             { value: 'ayat', label: label(t('quranBookmarks.tabAyat'), saved) },
             { value: 'notes', label: label(t('quranNotes.tab'), notes) },
+            { value: 'duas', label: label(t('quranBookmarks.tabDuas'), duas) },
           ]}
           value={tab}
           onChange={setTab}
@@ -67,8 +74,10 @@ export function SavedScreen({ onBack, onOpen, onBrowse }: SavedProps) {
       </View>
       {tab === 'ayat' ? (
         <SavedAyat onOpen={onOpen} onBrowse={onBrowse} />
-      ) : (
+      ) : tab === 'notes' ? (
         <SavedNotes onOpen={onOpen} onBrowse={onBrowse} />
+      ) : (
+        <SavedDuas onOpen={onOpen} onBrowse={onDuas} />
       )}
     </Screen>
   );
@@ -95,18 +104,35 @@ function Failed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function Nothing({ of, onBrowse }: { of: 'ayat' | 'notes'; onBrowse: () => void }) {
+const NOTHING = {
+  ayat: {
+    icon: 'bookmark',
+    title: 'quranBookmarks.noAyatYet',
+    hint: 'quranBookmarks.noAyatHint',
+    go: 'quranBookmarks.startReading',
+  },
+  notes: {
+    icon: 'pencil',
+    title: 'quranNotes.empty',
+    hint: 'quranNotes.emptyHint',
+    go: 'quranBookmarks.startReading',
+  },
+  duas: {
+    icon: 'dua',
+    title: 'quranBookmarks.noDuasYet',
+    hint: 'app.quranSpecial.noneHint',
+    go: 'quranBookmarks.browseDuas',
+  },
+} as const;
+
+function Nothing({ of, onBrowse }: { of: keyof typeof NOTHING; onBrowse: () => void }) {
   const { t } = useTranslation();
-  const ayat = of === 'ayat';
+  const { icon, title, hint, go } = NOTHING[of];
   return (
     <View className="items-center" testID="saved-empty">
-      <EmptyState
-        icon={ayat ? 'bookmark' : 'pencil'}
-        title={t(ayat ? 'quranBookmarks.noAyatYet' : 'quranNotes.empty')}
-        message={t(ayat ? 'quranBookmarks.noAyatHint' : 'quranNotes.emptyHint')}
-      />
+      <EmptyState icon={icon} title={t(title)} message={t(hint)} />
       <View>
-        <Button label={t('quranBookmarks.startReading')} onPress={onBrowse} testID="saved-browse" />
+        <Button label={t(go)} onPress={onBrowse} testID="saved-browse" />
       </View>
     </View>
   );
@@ -356,6 +382,91 @@ function NoteCard({
           accessibilityLabel={`${t('quranNotes.edit')}, ${ref}`}
           onPress={() => onEdit(at)}
           testID={`note-edit-${surah}:${ayah}`}
+        />
+      </View>
+    </Card>
+  );
+}
+
+function SavedDuas({ onOpen, onBrowse }: ListProps) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language as Lang;
+  const insets = useSafeAreaInsets();
+  const { duas, unknown, isError, refetch, save } = useSavedDuas();
+  const [removing, setRemoving] = useState<QuranDua | null>(null);
+  if (unknown) return isError ? <Failed onRetry={() => void refetch()} /> : <Loading />;
+  if (!duas.length) return <Nothing of="duas" onBrowse={onBrowse} />;
+
+  return (
+    <>
+      <FlatList
+        data={duas}
+        keyExtractor={(d) => d.id}
+        renderItem={({ item }) => <SavedDua dua={item} onOpen={onOpen} onRemove={setRemoving} />}
+        contentContainerStyle={{ gap: 8, paddingBottom: insets.bottom + 16 }}
+      />
+      <Dialog
+        visible={removing !== null}
+        onClose={() => setRemoving(null)}
+        title={t('quranBookmarks.removeDuaTitle')}
+        message={
+          removing ? `${removing.title[lang]}\n${t('app.quranSpecial.removeMsg')}` : undefined
+        }
+        actions={[
+          { label: t('common.cancel'), onPress: () => setRemoving(null) },
+          {
+            label: t('quranBookmarks.yesRemove'),
+            variant: 'danger',
+            onPress: () => {
+              if (removing) save(removing.id, false);
+              setRemoving(null);
+            },
+            testID: 'saved-dua-remove-sure',
+          },
+        ]}
+      />
+    </>
+  );
+}
+
+function SavedDua({
+  dua,
+  onOpen,
+  onRemove,
+}: {
+  dua: QuranDua;
+  onOpen: (at: AyahSpot) => void;
+  onRemove: (dua: QuranDua) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language as Lang;
+  const title = dua.title[lang];
+  const place = translateReference(`Quran ${ayahRef(dua, 'en')}`, lang);
+  return (
+    <Card className="px-4 pt-3" testID={`saved-${dua.id}`}>
+      <PressableScale
+        onPress={() => onOpen(startOf(dua))}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}, ${place}`}
+        className="min-h-tap flex-row items-center gap-3"
+        testID={`saved-open-${dua.id}`}
+      >
+        <Icon name="dua" size={26} color="gold" />
+        <View className="flex-1">
+          <Text weight="bold">{title}</Text>
+          <Text variant="caption" tone="gold">
+            {place}
+          </Text>
+        </View>
+      </PressableScale>
+      <View className="flex-row justify-end">
+        <Button
+          variant="quiet"
+          icon="trash"
+          label={t('quranBookmarks.remove')}
+          accessibilityLabel={`${t('quranBookmarks.remove')}, ${title}`}
+          onPress={() => onRemove(dua)}
+          testID={`saved-remove-${dua.id}`}
         />
       </View>
     </Card>

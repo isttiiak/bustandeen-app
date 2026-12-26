@@ -24,6 +24,7 @@ function summaryOf(res: Answer | undefined): QuranSummary {
       readerPos: p?.readerPos ?? {},
       readerReach: p?.readerReach ?? {},
       sessionDetails: p?.sessionDetails ?? true,
+      savedDuas: p?.savedDuas ?? [],
     },
     todayAyat: count(res?.todayAyat),
     todayByTrack: {

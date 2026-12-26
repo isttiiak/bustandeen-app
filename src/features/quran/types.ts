@@ -33,6 +33,8 @@ export interface QuranSummary {
     /** [first, furthest] āyah of the reading each place belongs to. */
     readerReach: Record<string, number[]>;
     sessionDetails: boolean;
+    /** Ids of duas from the Quran (`content/quran/special`), oldest first. Absent in a copy an older app left on the phone. */
+    savedDuas?: string[];
   };
   todayAyat: number;
   todayByTrack: Record<QuranTrack, number>;

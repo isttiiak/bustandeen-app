@@ -35,6 +35,8 @@ export interface QuranHomeProps {
   /** The surah list. */
   onBrowse: () => void;
   onSaved: () => void;
+  /** Special surahs, āyah bundles and duas. */
+  onSpecial: () => void;
   onHifz: () => void;
   onListen: () => void;
   onOpen: (at: OpenAt) => void;
@@ -44,8 +46,8 @@ export interface QuranHomeProps {
   onReadKhatam: () => void;
 }
 
-/** The Quran tab (web `pages/QuranHabit.tsx`): today's āyāt against the goal, the streak, and the khatam. Special surahs, āyah
- *  bundles, duas and the numbers page stay on the website for 1.0 (D46): one marked link leads there. */
+/** The Quran tab (web `pages/QuranHabit.tsx`): today's āyāt against the goal, the streak, and the khatam. The
+ *  numbers page stays on the website for 1.0 (D46): one marked link leads there. */
 export function QuranHomeScreen(props: QuranHomeProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
@@ -106,8 +108,19 @@ export function QuranHomeScreen(props: QuranHomeProps) {
         testID="quran-listen-open"
       />
       <ListItem
+        title={t('app.quranSpecial.title')}
+        subtitle={t('app.quranSpecial.sub')}
+        leading={<Icon name="dua" size={20} color="emerald" />}
+        onPress={props.onSpecial}
+        testID="quran-special-open"
+      />
+      <ListItem
         title={t('quranTabs.saved')}
-        subtitle={`${t('quranBookmarks.tabAyat')}, ${t('quranNotes.tab')}`}
+        subtitle={[
+          t('quranBookmarks.tabAyat'),
+          t('quranNotes.tab'),
+          t('quranBookmarks.tabDuas'),
+        ].join(', ')}
         leading={<Icon name="bookmark" size={20} color="emerald" />}
         onPress={props.onSaved}
         testID="quran-saved-open"
@@ -122,7 +135,7 @@ export function QuranHomeScreen(props: QuranHomeProps) {
       <ListItem
         title={t('app.quranSite.more')}
         subtitle={t('app.quranSite.moreSub')}
-        leading={<Icon name="star" size={20} color="emerald" />}
+        leading={<Icon name="chart" size={20} color="emerald" />}
         trailing={<Icon name="external" size={18} color="gold" />}
         link={t('app.quranSite.opens', { name: t('app.quranSite.more') })}
         onPress={() => void site.open()}
