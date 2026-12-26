@@ -9,16 +9,37 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { usePlaceVersion } from '@/features/place/store';
-import { addDays, islamicDay } from '@/lib/days';
+import { addDays, calendarDay, islamicDay } from '@/lib/days';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { appOutbox, queueAccount, useAppOutbox } from '@/sync/appOutbox';
 
 import { fetchMoonSighting } from './api/moonSighting';
 import {
+  answerableOn,
+  answersFor,
+  differenceOn,
+  followAnnouncement,
+  keepAnswers,
+  isAsked,
+  monthKey,
+  openStart,
+  parseAnswers,
+  questionOn,
+  withAnswer,
+  type Answer,
+  type Answerable,
+  type Difference,
+  type MonthRef,
+  type OpenDate,
+  type OpenStart,
+  type Question,
+} from './logic/answers';
+import {
   applyHijriChoice,
   applyServerHijri,
   readHijriChoice,
   readHijriInputs,
+  readStoredInputs,
   writeHijriInput,
 } from './logic/inputs';
 import { autoOffer, type AutoOffer } from './logic/autoOffer';
@@ -64,7 +85,10 @@ export async function syncHijriFromServer(uid: string, user: unknown): Promise<v
  * phone at once; signed in, it goes to the profile through the outbox (`hijriOffset`, null = Automatic).
  */
 export function chooseHijri(days: number | null): void {
-  if (applyHijriChoice(prefStore, days)) bump();
+  let changed = applyHijriChoice(prefStore, days);
+  // The newest choice wins: it replaces the person's answers.
+  changed = writeHijriInput(prefStore, PREF_KEYS.hijriAnswers, null) || changed;
+  if (changed) bump();
   // Kept for the profile even before the sign-in is confirmed (an offline start), or the server's older copy would
   // undo it.
   const uid = queueAccount();
@@ -103,7 +127,7 @@ export function useHijriAutomatic(now: Date): {
   const r = useHijriRev();
   return useMemo(
     () => {
-      const inputs = readHijriInputs(prefStore);
+      const inputs = readStoredInputs(prefStore);
       const auto = resolveHijriDay({ ...inputs, manual: false, userOffset: 0, day });
       return { country: inputs.country, auto, ahead: !!auto.record && auto.record.startDate > day };
     },
@@ -132,6 +156,101 @@ export function useAutoOffer(now: Date): (AutoOffer & { onHome: boolean }) | nul
 /** The cross on Home's offer: not shown again for that month. */
 export function closeAutoOffer(month: string): void {
   if (writeHijriInput(prefStore, PREF_KEYS.hijriOfferClosed, month)) bump();
+}
+
+// ---- The person's own answers, where nobody enters their country's announcements (`logic/answers.ts`) ----
+
+const readAnswers = (): Answer[] => parseAnswers(prefStore.getString(PREF_KEYS.hijriAnswers));
+function writeAnswers(answers: Answer[]): void {
+  const value = answers.length ? JSON.stringify(answers) : null;
+  if (writeHijriInput(prefStore, PREF_KEYS.hijriAnswers, value)) bump();
+}
+/** Whether the entered announcements were read at least once; before that nobody is asked. */
+const recordsRead = () => prefStore.getString(PREF_KEYS.moonSighting) !== undefined;
+const startOn = (day: string): OpenStart | null =>
+  recordsRead() ? openStart(readStoredInputs(prefStore), readAnswers(), day) : null;
+
+/** The month put off with "Not known yet", until the app is opened again. */
+let later: string | null = null;
+function askLater(key: string | null): void {
+  if (later === key) return;
+  later = key;
+  bump();
+}
+export const putOffQuestion = (m: MonthRef): void => askLater(monthKey(m));
+/** The cross: not asked again on Home for that month. The date setting still takes an answer. */
+export function closeQuestion(m: MonthRef): void {
+  if (writeHijriInput(prefStore, PREF_KEYS.hijriAskClosed, monthKey(m))) bump();
+}
+
+/** When a month began where the person is. Kept on this phone only, and in force at once. */
+export const answerMonth = (m: MonthRef, start: string): void =>
+  writeAnswers(withAnswer(readAnswers(), readStoredInputs(prefStore), m, start));
+
+/** Back to what applied before the answers: Automatic, or the person's own number. */
+export function removeAnswers(): void {
+  const mine = answersFor(readStoredInputs(prefStore).country, readAnswers());
+  writeAnswers(readAnswers().filter((a) => !mine.some((m) => m.country === a.country)));
+}
+
+/** An entered announcement differs from the answer: follow it, or keep the answer and do not ask again. */
+export function settleDifference(d: Difference, follow: boolean): void {
+  const stored = readStoredInputs(prefStore);
+  if (!follow) {
+    writeAnswers(keepAnswers(readAnswers(), stored, d));
+    return;
+  }
+  const rest = followAnnouncement(readAnswers(), stored, d.month);
+  // Without an answer left, an own number from before would come back and hide the announcement just chosen.
+  if (stored.manual && !answersFor(stored.country, rest).length) chooseHijri(null);
+  else writeAnswers(rest);
+}
+
+/** What Home asks now, or the difference to choose between; null when nothing. */
+export function useHijriQuestion(now: Date): {
+  question: Question | null;
+  difference: Difference | null;
+  country: string | null;
+} {
+  const day = islamicDay(now);
+  const today = calendarDay(now);
+  const r = useHijriRev();
+  return useMemo(
+    () => {
+      const stored = readStoredInputs(prefStore);
+      const answers = readAnswers();
+      const difference = differenceOn(stored, answers, day);
+      const q = !difference && recordsRead() ? questionOn(stored, answers, day, today) : null;
+      const key = q && monthKey(q.month);
+      const hidden = key === later || key === prefStore.getString(PREF_KEYS.hijriAskClosed);
+      return { question: hidden ? null : q, difference, country: stored.country };
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+    [day, today, r]
+  );
+}
+
+/** "Your answer" in the date setting: null where the app does not ask and holds no answer. */
+export function useHijriAnswers(now: Date): {
+  country: string;
+  /** Whether the person's answers decide the date now. */
+  active: boolean;
+  months: Answerable[];
+} | null {
+  const day = islamicDay(now);
+  const r = useHijriRev();
+  return useMemo(
+    () => {
+      const stored = readStoredInputs(prefStore);
+      const answers = readAnswers();
+      const active = answersFor(stored.country, answers).length > 0;
+      if (!stored.country || !(active || (recordsRead() && isAsked(stored, answers, day))))
+        return null;
+      return { country: stored.country, active, months: answerableOn(stored, answers, day) };
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+    [day, r]
+  );
 }
 
 /** As the website's query: a committee announces in the evening, so look again when the app returns, at most
@@ -191,6 +310,8 @@ export function useHijriSync(): void {
     void refreshMoonSighting();
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void refreshMoonSighting();
+      // "Not known yet" is asked again the next time the app is opened.
+      if (state === 'background') askLater(null);
     });
     return () => sub.remove();
   }, []);
@@ -198,13 +319,18 @@ export function useHijriSync(): void {
 
 /** Today's Hijri date: the Islamic day (from Maghrib at the saved place, `islamicDay`) under the person's
  *  choice, their country's records, then Umm al-Qura (core `resolveHijriDay`). */
-export function useHijriToday(now: Date): HijriDaySource & { open: OpenDay | null } {
+export function useHijriToday(now: Date): HijriDaySource & {
+  open: OpenDay | null;
+  /** How to write the date: also as one of two while the person has not said when Ramadan began. */
+  named: OpenDate | null;
+} {
   const day = islamicDay(now);
   const r = useHijriRev();
   return useMemo(
     () => {
       const inputs = readHijriInputs(prefStore);
-      return { ...resolveHijriDay({ ...inputs, day }), open: openDay(inputs, day) };
+      const open = openDay(inputs, day);
+      return { ...resolveHijriDay({ ...inputs, day }), open, named: open ?? startOn(day) };
     },
     // `r` is the inputs' version: the inputs are read from storage, outside React.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
@@ -219,9 +345,15 @@ export function useMoonOpen(today: string) {
   return useMemo(
     () => {
       const inputs = readHijriInputs(prefStore);
-      const from = openDay(inputs, today) === 'maybeEid' ? addDays(today, -1) : today;
+      const second = openDay(inputs, today) === 'maybeEid' || startOn(today) === 'firstRamadan';
+      const from = second ? addDays(today, -1) : today;
+      const openOf = (day: string): OpenDay | null => (day < from ? null : openDay(inputs, day));
       return {
-        openOf: (day: string): OpenDay | null => (day < from ? null : openDay(inputs, day)),
+        openOf,
+        /** How to write a day's Hijri date (`useHijriToday`). Of Ramadan's beginning only as far as the evening of
+         *  `today`: a later year's first day stays the calendar's plain date. */
+        namedOf: (day: string): OpenDate | null =>
+          openOf(day) ?? (day < from || day > addDays(today, 1) ? null : startOn(day)),
         /** Whether no sunnah fast is named on this day (`mayBeEid`). */
         noFast: (day: string): boolean => mayBeEid(inputs, day),
         /** Whether an Eid on this day is only expected. */
@@ -238,4 +370,5 @@ export type MoonOpen = ReturnType<typeof useMoonOpen>;
 export function resetHijriSyncForTests(): void {
   lastFetch = 0;
   inFlight = null;
+  later = null;
 }

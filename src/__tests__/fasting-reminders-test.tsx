@@ -321,6 +321,30 @@ describe('on the phone', () => {
     expect(ids()).toEqual(day29);
   });
 
+  it('an Eid announced beside an answer that says otherwise: silent until the person chooses', async () => {
+    at(dhaka('2027-03-08', 20));
+    chooseSuhoorReminder(30);
+    prefStore.setString(PREF_KEYS.hijriCountry, 'GB');
+    prefStore.setString(
+      PREF_KEYS.hijriAnswers,
+      JSON.stringify([{ country: 'GB', year: 1448, month: 9, start: '2027-02-09' }])
+    );
+    prefStore.setString(PREF_KEYS.moonSighting, '[]');
+    const { unmount } = await render(app());
+    await settle();
+    // By the answer: the 29th fast, then a possible 30th.
+    expect(ids()).toEqual(['2027-03-09-suhoor', '2027-03-10-suhoor']);
+    await unmount();
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([{ ...record(10, '2027-03-09'), country: 'GB' }])
+    );
+    await render(app());
+    await settle();
+    expect(ids()).not.toContain('2027-03-09-suhoor');
+    prefStore.remove(PREF_KEYS.hijriAnswers);
+  });
+
   it('moves every waiting reminder when the place changes', async () => {
     at(dhaka('2027-02-20', 1));
     chooseIftarReminder(true);

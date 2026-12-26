@@ -98,6 +98,14 @@ function Block({
   );
 }
 
+/** What Ramadan's first day rests on, where no announcement was entered. */
+const BASIS = {
+  manual: 'ramadan.expectedBasisManual',
+  ummAlQura: 'ramadan.expectedBasisUmmAlQura',
+  own: 'ramadan.expectedBasisOwn',
+  ownForecast: 'ramadan.expectedBasisOwnForecast',
+} as const;
+
 const errorName = (e: unknown) => (e instanceof Error ? e.name : 'unknown');
 
 /**
@@ -230,11 +238,7 @@ export function RamadanScreen() {
                     : 'ramadan.expectedBasisForecast',
                   { country: countryName(basis.country, lang) }
                 )
-              : t(
-                  basis.kind === 'manual'
-                    ? 'ramadan.expectedBasisManual'
-                    : 'ramadan.expectedBasisUmmAlQura'
-                )
+              : t(BASIS[basis.kind])
           }
           note={open === 'maybeEid' ? openNote(t, open) : null}
           onFasting={() => router.push('/fasting')}

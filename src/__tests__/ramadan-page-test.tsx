@@ -287,6 +287,19 @@ describe('logic', () => {
     expect(src('none')).toEqual({ kind: 'ummAlQura' });
     expect(src('country', 9)).toEqual({ kind: 'announced', country: 'BD' });
     expect(src('country', 8)).toEqual({ kind: 'forecast', country: 'BD' });
+    // The person's own answer is never called an announcement.
+    const own = (hijriMonth: number) =>
+      ramadanBasis(
+        {
+          source: 'country',
+          offset: 0,
+          certain: true,
+          record: { ...record(hijriMonth), id: 'own' },
+        } as never,
+        1448
+      );
+    expect(own(9)).toEqual({ kind: 'own' });
+    expect(own(10)).toEqual({ kind: 'ownForecast' });
   });
 });
 

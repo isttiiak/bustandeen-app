@@ -251,6 +251,17 @@ describe('real dates', () => {
     expect(screen.queryByText('Victory Day')).toBeNull();
   });
 
+  it('names both days of a Ramadan the person has not dated yet, only where the app asks', async () => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'GB');
+    prefStore.setString(PREF_KEYS.moonSighting, '[]');
+    await show({ now: '2027-02-08' });
+    expect(screen.getByLabelText(/30 Sha'bān or 1 Ramaḍān 1448 AH/)).toBeTruthy();
+    await screen.unmount();
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+    await show({ now: '2027-02-08' });
+    expect(screen.queryByLabelText(/30 Sha'bān or 1 Ramaḍān/)).toBeNull();
+  });
+
   it('an impossible date in a link is ignored', async () => {
     await show({ now: '2026-02-31' });
     expect(screen.getByTestId('month-arch')).toBeTruthy();

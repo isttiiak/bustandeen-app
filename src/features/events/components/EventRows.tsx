@@ -144,7 +144,7 @@ export function UpcomingRows({
         const name = eventTitle(event, ymd, moon.expected, t, lang);
         // A day that is here or past has no countdown.
         const when = daysAway > 0 ? inDays(daysAway, t, lang) : null;
-        const dates = `${civilShort(ymd, lang)} · ${hijriDay(hijri, lang, moon.openOf(ymd))}`;
+        const dates = `${civilShort(ymd, lang)} · ${hijriDay(hijri, lang, moon.namedOf(ymd))}`;
         return (
           <PressableScale
             key={`${ymd}-${event.type}-${name}`}

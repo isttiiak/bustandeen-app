@@ -85,7 +85,7 @@ export function SpecialDayScreen() {
     asked && isSpecialOn(asked, id)
       ? asked
       : nextDayOf(dayOf, id, today, (d) => id === 'fast_mon_thu' && moon.noFast(d));
-  const open = day ? moon.openOf(day.ymd) : null;
+  const open = day ? moon.namedOf(day.ymd) : null;
   const name =
     day && id === 'eid_fitr' && moon.expected(day.ymd)
       ? t('calendar.expectedName', { name: special.name[lang] })

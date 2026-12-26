@@ -14,10 +14,12 @@ import { countryNameIn, formatHijri } from '../logic/format';
 import {
   chooseHijri,
   useAutoOffer,
+  useHijriAnswers,
   useHijriAutomatic,
   useHijriChoice,
   useHijriToday,
 } from '../store';
+import { YourAnswer } from './YourAnswer';
 
 // The Hijri date choice (web `components/settings/HijriDateSetting.tsx`, T4.1): Automatic (the country's
 // moon-sighting records) or the person's own -2 to +2 (D42). One setting with two doors, as on the website: the
@@ -128,14 +130,19 @@ function OffsetButton({ offset, selected }: { offset: Offset; selected: boolean 
 export function HijriDateSetting() {
   const { t } = useTranslation();
   const lang = useLang();
-  const choice = useHijriChoice();
-  const { hijri, open } = useHijriToday(new Date());
+  const answers = useHijriAnswers(new Date());
+  const answered = !!answers?.active;
+  // An answer stands before the number, which stays stored (and on the profile) unchanged.
+  const stored = useHijriChoice();
+  const choice = answered ? undefined : stored;
+  const { hijri, named } = useHijriToday(new Date());
   const offer = useAutoOffer(new Date());
-  const today = formatHijri(hijri, lang, open);
+  const today = formatHijri(hijri, lang, named);
 
   return (
     <View className="gap-2">
       <AutoDetail active={choice === null} />
+      <YourAnswer />
       <Text variant="small" tone="muted" className="mt-1">
         {t('settings.hijriManualLabel')}
       </Text>

@@ -217,7 +217,7 @@ export function SalatScreen() {
   const hijriToday = useHijriToday(now);
   // Tarawih is offered on the night of a possible 30th fast too.
   const ramadan = hijriToday.hijri.month === 9 || hijriToday.open === 'thirtieth';
-  const { openOf } = useMoonOpen(today);
+  const { namedOf } = useMoonOpen(today);
   // The hero's Hijri date follows the person's offset and the moon-sighting records (web `getHijriDate`);
   // reading the version re-renders when either changes.
   useHijriRev();
@@ -501,7 +501,7 @@ export function SalatScreen() {
         <SalatHero
           title={title}
           dateLine={dateLine}
-          hijri={formatHijri(hijriOf(selected), lang, openOf(selected))}
+          hijri={formatHijri(hijriOf(selected), lang, namedOf(selected))}
           marks={marks}
           prayed={prayed}
           excusedDay={restDay}

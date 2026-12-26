@@ -119,6 +119,10 @@ export const PREF_KEYS = {
   updateHintClosed: 'device_update_hint_closed',
   /** App-only, this phone: the Hijri month ("1448-10") whose offer to go back to Automatic was closed on Home. */
   hijriOfferClosed: 'device_hijri_offer_closed',
+  /** App-only, this phone, never sent: when months began where the person is, by their own answers, JSON (hijri
+   *  `answers.ts`); and the month ("1448-9") whose question was closed on Home. */
+  hijriAnswers: 'device_hijri_answers',
+  hijriAskClosed: 'device_hijri_ask_closed',
 } as const;
 
 /** The small part of the key-value store the preference code needs; a fake in unit tests. */

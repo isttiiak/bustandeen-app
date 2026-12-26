@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { formatHijri, openNumbers, ramadanOrShawwal } from '@/features/hijri/logic/format';
+import { eitherMonth, formatHijri, openNumbers } from '@/features/hijri/logic/format';
 import { useMoonOpen } from '@/features/hijri/store';
 import { useLang } from '@/features/settings/langStore';
 import { Button, IconButton } from '@/ui/Button';
@@ -99,6 +99,7 @@ export function EventsScreen() {
 
   const moon = useMoonOpen(ymd);
   const open = moon.openOf(islamicYmd);
+  const named = moon.namedOf(islamicYmd);
   const day = dayOf(ymd);
   const islamicDay = dayOf(islamicYmd);
   const all = todayEvents(dayOf, today, filters);
@@ -110,9 +111,8 @@ export function EventsScreen() {
   const maybe30 = open === 'thirtieth';
   const monthDay = maybe30 ? addDays(islamicYmd, -1) : islamicYmd;
   const year = `${digits(islamicDay.hijri.year, lang)} ${HIJRI_ERA[lang]}`;
-  const hijriName = maybe30
-    ? `${ramadanOrShawwal(lang)} ${year}`
-    : hijriMonthYear(islamicDay.hijri, lang);
+  const either = named && eitherMonth(named, lang);
+  const hijriName = either ? `${either} ${year}` : hijriMonthYear(islamicDay.hijri, lang);
   const lines: Record<YearLine['kind'], YearLine> = {
     greg: {
       kind: 'greg',
@@ -137,14 +137,14 @@ export function EventsScreen() {
           today={maybe30 ? 30 : islamicDay.hijri.day}
           month={hijriOn ? hijriMonthOf(dayOf, monthDay, show.islamic) : null}
           dayNumber={
-            hijriOn && open
-              ? openNumbers(open, lang)
+            hijriOn && named
+              ? openNumbers(named, lang)
               : digits(hijriOn ? islamicDay.hijri.day : Number(ymd.slice(8)), lang)
           }
           monthYear={hijriOn ? hijriName : lines.greg.name}
-          dateLabel={hijriOn && open ? formatHijri(islamicDay.hijri, lang, open) : null}
+          dateLabel={hijriOn && named ? formatHijri(islamicDay.hijri, lang, named) : null}
           monthArabic={
-            hijriOn && !maybe30 ? (HIJRI_MONTHS_AR[islamicDay.hijri.month - 1] ?? null) : null
+            hijriOn && !either ? (HIJRI_MONTHS_AR[islamicDay.hijri.month - 1] ?? null) : null
           }
           civilDate={hijriOn ? civilLong(ymd, lang) : civil(ymd, lang, { weekday: 'long' })}
           bengali={layers.includes('bn') ? bengaliDate(day.bengali) : null}
@@ -199,7 +199,7 @@ export function EventsScreen() {
                 <Text variant="small" weight="semibold">
                   {afterMaghrib
                     ? `${t('calendar.changedLabel')}: ${hijriDay(islamicDay.hijri, lang, open)}`
-                    : `${t('calendar.changesLabel')}: ${hijriDay(tomorrow.hijri, lang, moon.openOf(tomorrow.ymd))}`}
+                    : `${t('calendar.changesLabel')}: ${hijriDay(tomorrow.hijri, lang, moon.namedOf(tomorrow.ymd))}`}
                 </Text>
                 <Text variant="small" tone="muted">
                   {maghrib

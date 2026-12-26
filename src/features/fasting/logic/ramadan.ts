@@ -1,5 +1,7 @@
 import type { HijriDaySource, RamadanWindow } from '@bustandeen/core';
 
+import { isOwnRecord } from '@/features/hijri/logic/answers';
+
 import type { FastingLog, FastingStatus } from '../types';
 
 // What the Ramadan page works out from its reads (web `components/ramadan/useRamadanPage.ts`, `utils/ramadan.ts`).
@@ -59,13 +61,15 @@ export const daysWhere = (w: RamadanWindow, test: (date: string) => boolean): nu
 
 /** What Ramadan's first day rests on (web `ramadanStartBasis`). `source`: the Hijri source of that day. */
 export type RamadanBasis =
-  { kind: 'announced' | 'forecast'; country: string } | { kind: 'manual' | 'ummAlQura' };
+  | { kind: 'announced' | 'forecast'; country: string }
+  | { kind: 'manual' | 'ummAlQura' | 'own' | 'ownForecast' };
 
 export function ramadanBasis(source: HijriDaySource, hijriYear: number): RamadanBasis {
   if (source.source === 'manual') return { kind: 'manual' };
   const r = source.record;
   if (source.source !== 'country' || !r) return { kind: 'ummAlQura' };
   const announced = r.hijriYear === hijriYear && r.hijriMonth === 9;
+  if (isOwnRecord(r)) return { kind: announced ? 'own' : 'ownForecast' };
   return { kind: announced ? 'announced' : 'forecast', country: r.country };
 }
 

@@ -49,6 +49,7 @@ import { useTodayFast } from '@/features/fasting/hooks/useTodayFast';
 import { useFastingOnHome } from '@/features/home/sections';
 import { useQuranSummary } from '@/features/quran/hooks/useQuranSummary';
 import { AutoOfferCard } from '@/features/hijri/components/AutoOfferCard';
+import { MonthQuestionCard } from '@/features/hijri/components/MonthQuestionCard';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
 import { UpdateNotice } from '@/features/update/components/UpdateNotice';
@@ -204,7 +205,7 @@ function HomeBody() {
     month: 'long',
   });
   const hijriToday = useHijriToday(now);
-  const hijri = formatHijri(hijriToday.hijri, lang, hijriToday.open) ?? t('app.hijriFallback');
+  const hijri = formatHijri(hijriToday.hijri, lang, hijriToday.named) ?? t('app.hijriFallback');
   const lbl = (name: string) => t('app.openCard', { name });
 
   return (
@@ -246,6 +247,7 @@ function HomeBody() {
       ) : null}
 
       <AutoOfferCard now={now} />
+      <MonthQuestionCard now={now} />
 
       <Block index={1}>
         {day && info ? (

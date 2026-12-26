@@ -24,6 +24,7 @@ import {
 import { i18n } from '@/lib/i18n';
 import { beadKind, beadPoint } from '@/features/events/logic/beads';
 import { defaultLayers } from '@/features/events/logic/calendarPrefs';
+import { withAnswers } from '@/features/hijri/logic/answers';
 import { eventName, monthSpan, sourceLong, sourceShort } from '@/features/events/logic/text';
 
 const UQ: HijriInputs = { manual: false, userOffset: 0, country: null, records: [] };
@@ -224,6 +225,22 @@ describe('where a Hijri date comes from', () => {
     );
     expect(sourceLong(own('2026-12-20'), t, 'en')).toBe('Umm al-Qura with your own adjustment.');
     expect(sourceLong(dayOf('2026-12-20'), t, 'en')).toMatch(/^Umm al-Qura calendar\. No announce/);
+  });
+  it("the person's own answer is not called an announcement", () => {
+    const answered = calendarDays(
+      withAnswers({ ...UQ, country: 'GB' }, [
+        { country: 'GB', year: 1448, month: 9, start: '2027-02-09' },
+      ])
+    );
+    const said = (ymd: string) => {
+      const d = answered(ymd);
+      return [sourceShort(d, 'GB', t, 'en'), sourceLong(d, t, 'en')];
+    };
+    expect(said('2027-02-20')).toEqual([
+      'By your answer',
+      'Ramaḍān 1448 from 9 Feb, by your answer.',
+    ]);
+    expect(said('2027-03-20')[1]).toMatch(/^Shawwāl 1448 is expected, worked out from your last/);
   });
   it('in short, for the arch', () => {
     expect(sourceShort(day('2026-10-20'), 'BD', t, 'en')).toBe('Announced in Bangladesh');
