@@ -4,6 +4,7 @@ import { ScrollView, TextInput, View } from 'react-native';
 
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
+import { banglaFont } from '@/theme/fonts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Chip } from '@/ui/Inputs';
@@ -109,7 +110,7 @@ export function QuranSettingsSheet({
             selectionColor={theme.color('emerald')}
             onSubmitEditing={save}
             className="min-h-tap rounded-control border border-border bg-surface/50 px-3 text-ink"
-            style={{ fontSize: 16 }}
+            style={{ fontSize: 16, ...banglaFont(lang) }}
             testID="goal-field"
           />
         </View>
