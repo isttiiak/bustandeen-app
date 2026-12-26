@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-import { fetchQuranSummary } from '@/features/quran/api/summary';
+import { clearSessionDetails, fetchQuranSummary } from '@/features/quran/api/summary';
+import type { QuranSessionBody } from '@/features/quran/logic/session';
 import { addAyat, advanceKhatam, ayahIndex, TOTAL_AYAT } from '@/features/quran/logic/ayahRanges';
 import { carriedOver, summaryAfter, summaryAsShown } from '@/features/quran/logic/writes';
 import type { QuranSummary } from '@/features/quran/types';
@@ -90,6 +91,7 @@ function launch(sqlite: DatabaseSync, shared: Shared) {
   outbox.recover();
   const qc = createAppQueryClient();
   const reset = jest.fn(async () => undefined);
+  const clear = jest.fn(async () => undefined);
   const writes = createQuranWrites({
     outbox: async () => outbox,
     account: () => shared.owner,
@@ -102,6 +104,7 @@ function launch(sqlite: DatabaseSync, shared: Shared) {
     queryClient: () => qc,
     clock: () => ({ today: shared.today, timezoneOffset: 360 }),
     resetKhatam: reset,
+    clearSessionDetails: clear,
   });
   stops.push(() => (writes.stop(), qc.clear()));
   const settle = async () => {
@@ -109,7 +112,7 @@ function launch(sqlite: DatabaseSync, shared: Shared) {
     await outbox.flush();
   };
   const bodies = () => sent.map((s) => s.opts.body as Record<string, unknown>);
-  return { sent, bodies, net, outbox, qc, reset, writes, settle };
+  return { sent, bodies, net, outbox, qc, reset, clear, writes, settle };
 }
 
 async function setup(owner: string | null = 'a') {
@@ -411,6 +414,148 @@ describe('khatam reset', () => {
     await expect(t.writes.resetKhatam()).rejects.toMatchObject({ kind: 'network' });
     expect(t.reset).not.toHaveBeenCalled();
     expect(t.outbox.unsent('a', 'quran')).toBe(1);
+  });
+});
+
+describe('session details', () => {
+  const session = (over: Partial<QuranSessionBody> = {}): QuranSessionBody => ({
+    clientSessionId: 'session-1',
+    date: DAY,
+    startedAt: '2026-12-25T11:40:00.000Z',
+    endedAt: '2026-12-25T12:00:00.000Z',
+    activeDurationSec: 900,
+    tafsirSec: 60,
+    ayahCount: 2,
+    pagesRead: 0,
+    surahs: [2],
+    source: 'read',
+    mode: 'free',
+    parts: [{ surah: 2, sec: 900, ayat: 2, from: 254, to: 255 }],
+    tafsir: [{ surah: 2, ayah: 255, edition: 169, sec: 60 }],
+    notesSec: 10,
+    notes: [{ surah: 2, ayah: 255, sec: 10 }],
+    ...over,
+  });
+  const bare = { surahs: [], parts: [], tafsir: [], notes: [] };
+  /** The server's rule (`saveReadingSession`): what it stores of each session, by the setting when it arrives. */
+  const stored = (bodies: Record<string, unknown>[], on: boolean) => {
+    const out: Record<string, unknown> = {};
+    for (const b of bodies) {
+      if ('sessionDetails' in b) on = b.sessionDetails as boolean;
+      else out[b.clientSessionId as string] = on ? b.parts : [];
+    }
+    return out;
+  };
+
+  it('the choice shows at once, is kept without a connection, and only the last one is sent', async () => {
+    const t = await setup();
+    const shown = () => summaryAsShown(summary(), DAY, t.writes.get().ops).profile.sessionDetails;
+    t.net.answer = offline();
+    await t.writes.setProfile({ sessionDetails: false });
+    expect(shown()).toBe(false);
+    await t.settle();
+    expect(shown()).toBe(false);
+    await t.writes.setProfile({ sessionDetails: true });
+    await t.writes.setProfile({ sessionDetails: false });
+    await t.settle();
+    expect(t.outbox.unsent('a', 'quran')).toBe(1);
+    t.sent.length = 0;
+    t.net.answer = null;
+    t.outbox.retryNow('a');
+    await t.settle();
+    expect(t.sent).toMatchObject([
+      { path: '/quran/profile', opts: { method: 'PATCH', body: { sessionDetails: false } } },
+    ]);
+  });
+
+  it('are sent while they are kept', async () => {
+    const t = await setup();
+    await t.writes.saveSession(session());
+    await t.settle();
+    expect(t.bodies()).toEqual([{ ...session(), timezoneOffset: 360 }]);
+  });
+
+  it('turned off without a connection: what is read after it waits without them, its time and count stay', async () => {
+    const t = await setup();
+    t.net.answer = offline();
+    await t.writes.setProfile({ sessionDetails: false });
+    await t.writes.saveSession(session());
+    const waiting = t.outbox.unsentOps('a', 'quran').map((o) => JSON.parse(o.body));
+    expect(waiting.at(-1)).toEqual({ ...session(), ...bare, timezoneOffset: 360 });
+  });
+
+  it('turned off and on again without a connection: what was read in between arrives without them', async () => {
+    const t = await setup();
+    t.net.answer = offline();
+    await t.writes.saveSession(session({ clientSessionId: 'before-1' }));
+    await t.writes.setProfile({ sessionDetails: false });
+    await t.writes.saveSession(session({ clientSessionId: 'while-off' }));
+    await t.writes.setProfile({ sessionDetails: true });
+    await t.writes.saveSession(session({ clientSessionId: 'after-on' }));
+    await t.settle();
+    t.sent.length = 0;
+    t.net.answer = null;
+    t.outbox.retryNow('a');
+    await t.settle();
+    const { parts } = session();
+    expect(stored(t.bodies(), true)).toEqual({
+      'before-1': parts,
+      'while-off': [],
+      'after-on': parts,
+    });
+  });
+
+  it('are cleared as the account, after the sessions that wait: none arrives later with its details', async () => {
+    const t = await setup();
+    t.net.answer = offline();
+    await t.writes.saveSession(session());
+    await t.settle();
+    t.net.answer = null;
+    t.clear.mockImplementation(async () => {
+      expect(t.outbox.unsent('a', 'quran')).toBe(0);
+    });
+    await t.writes.clearSessionDetails();
+    expect(t.clear).toHaveBeenCalledWith('a');
+    expect(t.sent.at(-1)!.path).toBe('/quran/session');
+  });
+
+  it('offline they are not cleared, and the clearing is not queued', async () => {
+    const t = await setup();
+    t.net.answer = offline();
+    await t.writes.saveSession(session());
+    await expect(t.writes.clearSessionDetails()).rejects.toMatchObject({ kind: 'network' });
+    expect(t.clear).not.toHaveBeenCalled();
+    expect(t.outbox.unsentOps('a', 'quran').map((o) => o.path)).toEqual(['/quran/session']);
+  });
+
+  it('clearing also drops sessions the server refused, and leaves refused notes', async () => {
+    const t = await setup();
+    t.net.answer = httpError(400, {}, null);
+    await t.writes.saveSession(session());
+    await t.settle();
+    await t.writes.saveNote({ surah: 1, ayah: 1, text: 'mine' });
+    t.net.answer = null;
+    expect(t.outbox.refusedOps('a', 'quran')).toHaveLength(2);
+    t.clear.mockRejectedValueOnce(offline());
+    await expect(t.writes.clearSessionDetails()).rejects.toMatchObject({ kind: 'network' });
+    expect(t.outbox.refusedOps('a', 'quran')).toHaveLength(2);
+    await t.writes.clearSessionDetails();
+    expect(t.outbox.refusedOps('a', 'quran').map((o) => o.path)).toEqual(['/quran/notes']);
+  });
+
+  it('a guest has none to clear', async () => {
+    const t = await setup(null);
+    await expect(t.writes.clearSessionDetails()).rejects.toMatchObject({ kind: 'signed_out' });
+    expect(t.clear).not.toHaveBeenCalled();
+  });
+
+  it('the server is asked with the website’s request', async () => {
+    request.mockResolvedValue({ ok: true, sessions: 3 });
+    await clearSessionDetails('a');
+    expect(request).toHaveBeenCalledWith('/quran/session-details', {
+      method: 'DELETE',
+      asUid: 'a',
+    });
   });
 });
 

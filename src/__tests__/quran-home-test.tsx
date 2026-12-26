@@ -7,6 +7,7 @@ import { KhatamScreen } from '@/features/quran/screens/KhatamScreen';
 import { QuranHomeScreen } from '@/features/quran/screens/QuranHomeScreen';
 import type { QuranSummary } from '@/features/quran/types';
 import { setLang } from '@/features/settings/langStore';
+import { ApiError } from '@/lib/api/errors';
 import { queryClient, setCacheOwner } from '@/lib/query';
 import { ToastProvider } from '@/ui/Overlays';
 
@@ -30,10 +31,12 @@ jest.mock('expo-router', () => ({
 }));
 const mockSummary = jest.fn();
 const mockReset = jest.fn();
+const mockClear = jest.fn();
 jest.mock('@/features/quran/api/notes', () => ({ fetchQuranNotes: async () => [] }));
 jest.mock('@/features/quran/api/summary', () => ({
   fetchQuranSummary: () => mockSummary(),
   resetKhatam: () => mockReset(),
+  clearSessionDetails: (uid: string) => mockClear(uid),
 }));
 let mockAccount: string | null = null;
 const mockQueued: { method: string; path: string; body: unknown }[] = [];
@@ -168,6 +171,45 @@ describe('the Quran home', () => {
     await fireEvent.press(screen.getByTestId('goal-0'));
     await fireEvent.press(screen.getByTestId('goal-save'));
     expect(mockQueued.at(-1)).toMatchObject({ body: { dailyGoalAyat: 0 } });
+  });
+
+  it('session details: the switch shows the account’s choice and saves the other', async () => {
+    signIn(summary({ sessionDetails: false }));
+    await render(<QuranHomeScreen {...go} />);
+    await screen.findByText(/day streak/);
+    await fireEvent.press(screen.getByTestId('quran-goal-open'));
+    const toggle = screen.getByRole('switch', { name: 'Keep session details' });
+    expect(toggle).not.toBeChecked();
+    await fireEvent.press(toggle);
+    expect(mockQueued).toMatchObject([
+      { method: 'PATCH', path: '/quran/profile', body: { sessionDetails: true } },
+    ]);
+  });
+
+  it('session details are cleared only after a yes, and a failure says so in the question', async () => {
+    signIn(summary({}));
+    await render(<QuranHomeScreen {...go} />);
+    await screen.findByText(/day streak/);
+    await fireEvent.press(screen.getByTestId('quran-goal-open'));
+    await fireEvent.press(screen.getByText('Clear the details of past sessions'));
+    expect(screen.getByText(/This cannot be undone/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Cancel'));
+    expect(mockClear).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByText('Clear the details of past sessions'));
+    mockClear.mockRejectedValueOnce(new ApiError({ kind: 'network' }));
+    await fireEvent.press(screen.getByTestId('session-details-clear-yes'));
+    expect(await screen.findByText("You're offline. Connect and try again.")).toBeOnTheScreen();
+    mockClear.mockRejectedValueOnce(new ApiError({ kind: 'http', status: 500 }));
+    await fireEvent.press(screen.getByTestId('session-details-clear-yes'));
+    expect(await screen.findByText('Could not save. Please try again.')).toBeOnTheScreen();
+    expect(screen.queryByText('Session details cleared')).toBeNull();
+
+    mockClear.mockResolvedValueOnce(undefined);
+    await fireEvent.press(screen.getByTestId('session-details-clear-yes'));
+    expect(await screen.findByText('Session details cleared')).toBeOnTheScreen();
+    expect(mockClear.mock.calls).toEqual([['u1'], ['u1'], ['u1']]);
+    expect(mockQueued).toEqual([]);
   });
 
   it('is open to a guest, who signs in before anything is saved', async () => {

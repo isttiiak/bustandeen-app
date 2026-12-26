@@ -17,10 +17,10 @@ import { ListItem, OfflineNote } from '@/ui/Layout';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
-import { GoalSheet } from '../components/GoalSheet';
 import { GuestLine } from '../components/GuestLine';
 import { HadithNote } from '../components/HadithNote';
 import { ProgressLine } from '../components/ProgressLine';
+import { QuranSettingsSheet } from '../components/QuranSettingsSheet';
 import { useQuranSite } from '../hooks/useQuranSite';
 import { useDroppedNotice } from '../hooks/useAyahMarks';
 import { useQuranSummary } from '../hooks/useQuranSummary';
@@ -54,7 +54,7 @@ export function QuranHomeScreen(props: QuranHomeProps) {
   const { data, isError } = useQuranSummary();
   const summary = data ?? (signedIn ? null : GUEST_SUMMARY);
   const last = useLastRead();
-  const [goalOpen, setGoalOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const site = useQuranSite();
   useDroppedNotice();
 
@@ -66,9 +66,9 @@ export function QuranHomeScreen(props: QuranHomeProps) {
         </Text>
         <IconButton
           icon="sliders"
-          label={t('quranSettings.goalTitle')}
+          label={t('quranSettings.title')}
           disabled={!summary}
-          onPress={() => (signedIn ? setGoalOpen(true) : router.push('/sign-in'))}
+          onPress={() => (signedIn ? setSettingsOpen(true) : router.push('/sign-in'))}
           testID="quran-goal-open"
         />
       </View>
@@ -142,8 +142,8 @@ export function QuranHomeScreen(props: QuranHomeProps) {
         <HadithNote id="reward" />
         <HadithNote id="best" />
       </View>
-      {goalOpen && summary ? (
-        <GoalSheet goal={summary.profile.dailyGoalAyat} onClose={() => setGoalOpen(false)} />
+      {settingsOpen && summary ? (
+        <QuranSettingsSheet profile={summary.profile} onClose={() => setSettingsOpen(false)} />
       ) : null}
     </Screen>
   );

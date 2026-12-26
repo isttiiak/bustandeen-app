@@ -40,7 +40,7 @@ export interface HifzWritesState {
   dropped: number;
 }
 
-export type HifzWritesDeps = Omit<QuranWritesDeps, 'resetKhatam'>;
+export type HifzWritesDeps = Omit<QuranWritesDeps, 'resetKhatam' | 'clearSessionDetails'>;
 
 const errorName = (e: unknown) => (e instanceof Error ? e.name : 'unknown');
 

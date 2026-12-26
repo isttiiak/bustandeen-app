@@ -1425,7 +1425,16 @@
     "autoPlayTitle": "Auto-play āyāt",
     "autoPlayDesc": "In the reader, after you press play, each āyah you open is recited by itself, until you pause. The List view goes on down the surah; the Page view recites only the āyah you tap.",
     "autoNextTitle": "Move to the next āyah",
-    "ayahReciterLabel": "Reciter in the reader (āyah by āyah)"
+    "ayahReciterLabel": "Reciter in the reader (āyah by āyah)",
+    "title": "Quran settings",
+    "sessionDetailsTitle": "Keep session details",
+    "sessionDetailsDesc": "Which surahs, āyāt and tafsir you opened in each session, for your own history. Off: only the time and the number of āyāt are kept. Either way it is shown only to you.",
+    "sessionDetailsFail": "Could not save. Please try again.",
+    "clearDetails": "Clear the details of past sessions",
+    "clearDetailsTitle": "Clear session details?",
+    "clearDetailsMsg": "Past sessions will no longer say which surahs, āyāt and tafsir they held. Their times, your āyah counts, streak, goal and khatam stay. This cannot be undone.",
+    "clearDetailsYes": "Yes, clear",
+    "clearDetailsDone": "Session details cleared"
   },
   "shareAyah": {
     "copy": "Copy",

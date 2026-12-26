@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
@@ -14,11 +14,19 @@ import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { TOTAL_AYAT } from '../logic/ayahRanges';
 import { GOAL_PRESETS } from '../logic/khatam';
 import { latinDigits } from '../logic/surahSearch';
+import type { QuranSummary } from '../types';
 import { quranWrites } from '../writesStore';
+import { SessionDetails } from './SessionDetails';
 
-/** The daily goal in āyāt, wholly optional (web `QuranSettings`): saved with its own button, also without a connection.
- *  Mount it when it opens, so it begins with the goal as it is. */
-export function GoalSheet({ goal, onClose }: { goal: number; onClose: () => void }) {
+/** Web `QuranSettings`: the daily goal in āyāt, wholly optional and saved with its own button, and the privacy of the session
+ *  history. Mount it when it opens, so it begins with the goal as it is. */
+export function QuranSettingsSheet({
+  profile: { dailyGoalAyat: goal, sessionDetails },
+  onClose,
+}: {
+  profile: QuranSummary['profile'];
+  onClose: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
   const theme = useTheme();
@@ -51,14 +59,27 @@ export function GoalSheet({ goal, onClose }: { goal: number; onClose: () => void
   return (
     <Sheet
       visible
+      // Only its top drags, so that the rest scrolls.
+      guarded
       onClose={onClose}
-      title={t('quranSettings.goalTitle')}
+      title={t('quranSettings.title')}
       closeLabel={t('app.closeSheet')}
     >
-      <View className="gap-4" style={{ paddingBottom: 8 + keyboard }}>
-        <Text variant="small" tone="muted">
-          {t('quranSettings.goalDesc')}
-        </Text>
+      <ScrollView
+        className="shrink grow-0"
+        contentContainerClassName="gap-4 pb-2"
+        style={{ marginBottom: keyboard }}
+        // With the keyboard open, one tap on "Save goal" saves.
+        keyboardShouldPersistTaps="handled"
+      >
+        <View className="gap-1">
+          <Text weight="semibold" accessibilityRole="header">
+            {t('quranSettings.goalTitle')}
+          </Text>
+          <Text variant="small" tone="muted">
+            {t('quranSettings.goalDesc')}
+          </Text>
+        </View>
         <View className="flex-row flex-wrap gap-x-2 gap-y-5">
           {GOAL_PRESETS.map((n) => (
             <Chip
@@ -99,7 +120,15 @@ export function GoalSheet({ goal, onClose }: { goal: number; onClose: () => void
           onPress={save}
           testID="goal-save"
         />
-      </View>
+        <View className="h-px bg-border" />
+        <SessionDetails
+          on={sessionDetails}
+          onCleared={() => {
+            show(t('quranSettings.clearDetailsDone'), 'success');
+            onClose();
+          }}
+        />
+      </ScrollView>
     </Sheet>
   );
 }

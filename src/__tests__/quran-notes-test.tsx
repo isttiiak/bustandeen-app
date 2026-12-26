@@ -133,6 +133,7 @@ describe('a note on its way', () => {
       queryClient: () => qc,
       clock: () => ({ today: '2026-12-25', timezoneOffset: 360 }),
       resetKhatam: async () => undefined,
+      clearSessionDetails: async () => undefined,
     });
     await writes.start();
     return { writes, box, stop: () => (writes.stop(), qc.clear()), qc };
