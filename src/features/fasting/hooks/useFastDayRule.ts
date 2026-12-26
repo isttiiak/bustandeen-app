@@ -2,7 +2,6 @@ import {
   calcPrayerTimesForDay,
   fastDate,
   fastingDay,
-  ramadanWindow,
   resolveHijriDay,
   type RamadanWindow,
 } from '@bustandeen/core';
@@ -10,25 +9,34 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { readHijriInputs } from '@/features/hijri/logic/inputs';
+import { mayBeEid, openDay, openRamadan, type OpenRamadan } from '@/features/hijri/logic/openDay';
 import { useHijriRev } from '@/features/hijri/store';
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
 import { usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
-import { noonOf } from '@/lib/days';
+import { addDays, noonOf } from '@/lib/days';
 import { prefStore } from '@/lib/prefs';
 
+import { cautionsToConfirm } from '../logic/dayRules';
 import { nextSunnahFast } from '../logic/quick';
 import { ramadanBasis, type RamadanBasis } from '../logic/ramadan';
 
 // What kind of fasting day a date is, for the person's own Hijri settings. The date itself is a fast date (core
 // `fastDate`): after Maghrib the Hijri date has moved on, but the fast is still that date's (Arafah's is not Eid's).
 
-/** The Hijri date and core's rules of a fast date. */
+/** The Hijri date and core's rules of a fast date. `open`: what the end of Ramadan leaves open about it; then the rule is
+ *  only a forecast, and a screen says so instead. No sunnah fast is named on a day that may be Eid in the person's country. */
 export function useFastDayRule(day: string) {
   const rev = useHijriRev();
   return useMemo(
     () => {
-      const { hijri } = resolveHijriDay({ ...readHijriInputs(prefStore), day });
-      return { hijri, rule: fastingDay(hijri, noonOf(day).getDay()) };
+      const inputs = readHijriInputs(prefStore);
+      const { hijri } = resolveHijriDay({ ...inputs, day });
+      const rule = fastingDay(hijri, noonOf(day).getDay());
+      return {
+        hijri,
+        rule: mayBeEid(inputs, day) ? { ...rule, recommended: [] } : rule,
+        open: openDay(inputs, day),
+      };
     },
     // `rev` is the Hijri inputs' version: they are read from storage, outside React.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
@@ -44,7 +52,13 @@ export function useNextSunnahFast(today: string) {
       const inputs = readHijriInputs(prefStore);
       return nextSunnahFast(today, (day) => {
         const { hijri } = resolveHijriDay({ ...inputs, day });
-        return { hijri, rule: fastingDay(hijri, noonOf(day).getDay()) };
+        const rule = fastingDay(hijri, noonOf(day).getDay());
+        // Never a day that may be Eid, nor one whose caution says to join the day before it when that may be Eid.
+        const skip =
+          mayBeEid(inputs, day) ||
+          (cautionsToConfirm(rule, 'voluntary', undefined, undefined).length > 0 &&
+            mayBeEid(inputs, addDays(day, -1)));
+        return { hijri, rule: skip ? { ...rule, recommended: [] } : rule };
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
@@ -52,15 +66,11 @@ export function useNextSunnahFast(today: string) {
   );
 }
 
-/** The current or next Ramadan for the person's settings; not worked out unless it is needed. */
-export function useRamadanWindow(today: string, enabled: boolean): RamadanWindow | null {
+/** The current or next Ramadan for the person's settings, with its possible 30th; not worked out unless it is needed. */
+export function useRamadanWindow(today: string, enabled: boolean): OpenRamadan | null {
   const rev = useHijriRev();
   return useMemo(
-    () => {
-      if (!enabled) return null;
-      const inputs = readHijriInputs(prefStore);
-      return ramadanWindow(today, (day) => resolveHijriDay({ ...inputs, day }).hijri);
-    },
+    () => (enabled ? openRamadan(today, readHijriInputs(prefStore)) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
     [today, enabled, rev]
   );

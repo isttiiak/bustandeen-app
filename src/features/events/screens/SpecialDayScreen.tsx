@@ -3,8 +3,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { useMoonOpen } from '@/features/hijri/store';
 import { useLang } from '@/features/settings/langStore';
-import { digits } from '@/lib/format';
 import { ArchHero } from '@/ui/Art';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -23,7 +23,7 @@ import {
   civil,
   civilLong,
   hijriDay,
-  hijriMonthYear,
+  hijriFull,
   inDays,
   sourceLong,
 } from '../logic/text';
@@ -54,6 +54,7 @@ export function SpecialDayScreen() {
   const today = useToday(link).islamic;
   const { layers } = useCalendarPrefs(link.country);
   const dayOf = useCalendarDays();
+  const moon = useMoonOpen(today);
 
   const header = (
     <View className="flex-row items-center gap-2">
@@ -80,7 +81,15 @@ export function SpecialDayScreen() {
   const special = SPECIAL_DAY_NAMES[id];
   // The day the page was opened for; a link with no day, or a wrong one, shows the next time it falls.
   const asked = link.day && inYearsShown(link.day, today) ? dayOf(link.day) : null;
-  const day = asked && isSpecialOn(asked, id) ? asked : nextDayOf(dayOf, id, today);
+  const day =
+    asked && isSpecialOn(asked, id)
+      ? asked
+      : nextDayOf(dayOf, id, today, (d) => id === 'fast_mon_thu' && moon.noFast(d));
+  const open = day ? moon.openOf(day.ymd) : null;
+  const name =
+    day && id === 'eid_fitr' && moon.expected(day.ymd)
+      ? t('calendar.expectedName', { name: special.name[lang] })
+      : special.name[lang];
   const night = NIGHT_SPECIAL_DAYS.has(id);
   const away = day ? daysBetween(today, day.ymd) : 0;
   const eve = day
@@ -94,7 +103,7 @@ export function SpecialDayScreen() {
       <View
         accessible
         accessibilityRole="header"
-        accessibilityLabel={`${special.name[lang]}, ${special.badge[lang]}`}
+        accessibilityLabel={`${name}, ${special.badge[lang]}`}
       >
         <ArchHero testID="special-day-arch">
           <View className="items-center gap-1 pb-2">
@@ -115,7 +124,7 @@ export function SpecialDayScreen() {
               maxFontSizeMultiplier={1.15}
               className="self-stretch text-center"
             >
-              {special.name[lang]}
+              {name}
             </Text>
             <Text
               variant="lead"
@@ -131,7 +140,7 @@ export function SpecialDayScreen() {
         </ArchHero>
       </View>
 
-      {FASTING_DAYS.has(id) ? (
+      {FASTING_DAYS.has(id) && !(day && moon.noFast(day.ymd)) ? (
         <Button
           label={t('specialDays.trackFast')}
           icon="moon"
@@ -155,7 +164,7 @@ export function SpecialDayScreen() {
                 {k === 'greg'
                   ? civilLong(day.ymd, lang)
                   : k === 'hijri'
-                    ? `${digits(day.hijri.day, lang)} ${hijriMonthYear(day.hijri, lang)}`
+                    ? hijriFull(day.hijri, lang, open)
                     : bengaliDate(day.bengali)}
               </Text>
             ))}
@@ -170,7 +179,7 @@ export function SpecialDayScreen() {
               <Text variant="small" tone="muted" className="pt-2">
                 {night
                   ? t('calendar.nightNote', { eve })
-                  : t('calendar.maghribNote', { date: hijriDay(day.hijri, lang), eve })}
+                  : t('calendar.maghribNote', { date: hijriDay(day.hijri, lang, open), eve })}
               </Text>
             ) : null}
             <Text variant="small" tone="muted">

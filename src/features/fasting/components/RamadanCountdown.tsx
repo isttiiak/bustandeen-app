@@ -19,6 +19,7 @@ import { CardTitle, Medallion, SourcesNote, Star } from './parts';
 export function RamadanCountdown({
   window,
   basis,
+  note = null,
   onFasting,
   onQuran,
   lang,
@@ -26,6 +27,8 @@ export function RamadanCountdown({
   window: RamadanWindow;
   /** What the date rests on, in words. */
   basis: string;
+  /** The day after a possible 30th: it may be Eid. */
+  note?: string | null;
   onFasting: () => void;
   onQuran: () => void;
   lang: Lang;
@@ -34,6 +37,14 @@ export function RamadanCountdown({
   const first = window.days[0]?.date;
   return (
     <>
+      {note ? (
+        <Card className="flex-row items-start gap-3 p-4" testID="ramadan-maybe-eid">
+          <Icon name="moon" size={20} color="gold" />
+          <Text weight="semibold" className="flex-1">
+            {note}
+          </Text>
+        </Card>
+      ) : null}
       <ArchHero testID="ramadan-countdown">
         <View className="items-center gap-1">
           <Medallion icon="moon" tone="gold" />

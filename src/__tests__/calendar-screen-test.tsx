@@ -72,6 +72,24 @@ describe('calendar month page', () => {
       screen.getByLabelText(/16 December 2026.*Victory Day$/).props.accessibilityState
     ).toMatchObject({ selected: true });
   });
+  it('a coming Eid al-Fitr is only expected; one gone by keeps its plain name', async () => {
+    await show({ d: '2027-03-09' });
+    expect(
+      screen.getByLabelText(/9 March 2027, 30 Ramaḍān or 1 Shawwāl.*Eid al-Fiṭr \(expected\)$/)
+    ).toBeTruthy();
+    await screen.unmount();
+    // While today may be Eid, yesterday is not called Eid either; once it is over, the forecast stands.
+    await show({ now: '2027-03-10', d: '2027-03-09' });
+    expect(screen.getByLabelText(/9 March 2027, 30 Ramaḍān or 1 .*\(expected\)$/)).toBeTruthy();
+    expect(screen.getByLabelText(/10 March 2027, 1 or 2 Shawwāl/)).toBeTruthy();
+    await screen.unmount();
+    await show({ now: '2027-03-11', d: '2027-03-09' });
+    expect(screen.queryByLabelText(/9 March 2027.*expected/)).toBeNull();
+    await screen.unmount();
+    await show({ d: '2026-03-20' });
+    expect(screen.getByLabelText(/20 March 2026, 1 Shawwāl.*Eid al-Fiṭr/)).toBeTruthy();
+    expect(screen.queryByLabelText(/20 March 2026.*expected/)).toBeNull();
+  });
   it('falls back to today for a day outside the years shown', async () => {
     await show({ d: '2035-01-01' });
     expect(screen.getByText('November 2026')).toBeTruthy();

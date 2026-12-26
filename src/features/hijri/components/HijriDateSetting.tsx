@@ -120,7 +120,8 @@ export function HijriDateSetting() {
   const { t } = useTranslation();
   const lang = useLang();
   const choice = useHijriChoice();
-  const today = formatHijri(useHijriToday(new Date()).hijri, lang);
+  const { hijri, open } = useHijriToday(new Date());
+  const today = formatHijri(hijri, lang, open);
 
   return (
     <View className="gap-2">

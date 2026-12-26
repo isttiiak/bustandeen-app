@@ -5,6 +5,7 @@ import Svg, { Rect } from 'react-native-svg';
 
 import { useLang } from '@/features/settings/langStore';
 import { translateReference } from '@/lib/reference';
+import type { OpenDay } from '@/features/hijri/logic/openDay';
 import { digits } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
@@ -294,6 +295,10 @@ export function ExcusedFast() {
     </View>
   );
 }
+
+/** What the end of Ramadan leaves open about today, in words: never that it is Eid, nor that it is a day to fast. */
+export const openNote = (t: ReturnType<typeof useTranslation>['t'], open: OpenDay): string =>
+  t(open === 'thirtieth' ? 'ramadan.thirtiethOrEid' : 'ramadan.maybeEid');
 
 const HARAM_TITLE = {
   eid_fitr: 'fastingRules.haram.eidFitrTitle',

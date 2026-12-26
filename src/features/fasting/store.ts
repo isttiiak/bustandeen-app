@@ -2,6 +2,7 @@ import { resolveHijriDay } from '@bustandeen/core';
 import type { QueryClient } from '@tanstack/react-query';
 
 import { readHijriInputs } from '@/features/hijri/logic/inputs';
+import { openDay } from '@/features/hijri/logic/openDay';
 import { prefStore } from '@/lib/prefs';
 import {
   getCacheOwner,
@@ -67,8 +68,15 @@ const errorName = (e: unknown) => (e instanceof Error ? e.name : 'unknown');
 /** The Hijri date of a fast's day under the person's choice, their country's records, then Umm al-Qura. A fast is
  *  kept by day, so its Islamic day is its civil date (the web's `getHijriOffsetSource(ymdNoon(date))`). */
 export function hijriDayOfFast(date: string): HijriDay {
-  const s = resolveHijriDay({ ...readHijriInputs(prefStore), day: date });
-  return { year: s.hijri.year, month: s.hijri.month, day: s.hijri.day, certain: s.certain };
+  const inputs = readHijriInputs(prefStore);
+  const { hijri, certain } = resolveHijriDay({ ...inputs, day: date });
+  return {
+    year: hijri.year,
+    month: hijri.month,
+    day: hijri.day,
+    // Core calls the person's own adjustment certain; a possible 30th is not, or that fast would be refused as Eid.
+    certain: certain && openDay(inputs, date) === null,
+  };
 }
 
 export function createFastingWrites(deps: FastingWritesDeps) {

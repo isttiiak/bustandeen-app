@@ -14,6 +14,7 @@ import { historySpan } from '@/features/fasting/hooks/useFastingReads';
 import { useFastHistory, useFastingWrites } from '@/features/fasting/hooks/useFastingWrites';
 import { historyAsShown } from '@/features/fasting/logic/writes';
 import { readHijriInputs } from '@/features/hijri/logic/inputs';
+import { openDay } from '@/features/hijri/logic/openDay';
 import { useHijriRev } from '@/features/hijri/store';
 import type { StoredPlace } from '@/features/place/logic/places';
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
@@ -27,13 +28,18 @@ import { setReminders } from '@/platform/reminders';
 import { isReminderOff, planFastingReminders, type FastDayFacts } from '../logic/fastingReminders';
 import { useReminderPermissions, useReminderSettings } from '../store';
 
+const TITLE = {
+  known: { suhoor: 'fasting.notifySuhoor', iftar: 'fasting.notifyIftar' },
+  possible30: { suhoor: 'fasting.notifySuhoor30', iftar: 'fasting.notifyIftar30' },
+} as const;
+
 /** What kind of day a fast date is for the person's Hijri settings, and its times at the saved place, worked out
  *  on the phone (rule 6). */
 function factsAt(place: StoredPlace): (day: string) => FastDayFacts {
   const inputs = readHijriInputs(prefStore);
   return (day) => {
     const { hijri } = resolveHijriDay({ ...inputs, day });
-    const { level } = fastingDay(hijri, noonOf(day).getDay());
+    const level = openDay(inputs, day) ?? fastingDay(hijri, noonOf(day).getDay()).level;
     try {
       const { sehri, maghrib } = calcPrayerTimesForDay(place.latitude, place.longitude, day);
       const known = !Number.isNaN(+sehri) && !Number.isNaN(+maghrib);
@@ -114,9 +120,10 @@ export function useFastingReminderSync(): void {
       planned.map((r) => ({
         id: r.id,
         fireAt: r.fireAt,
-        title: t(r.kind === 'suhoor' ? 'fasting.notifySuhoor' : 'fasting.notifyIftar', {
+        title: t(TITLE[r.possible30 ? 'possible30' : 'known'][r.kind], {
           time: digits(formatTime(r.at), lang),
         }),
+        body: r.possible30 && r.kind === 'suhoor' ? t('fasting.notifySuhoor30Body') : undefined,
       })),
       {
         channelName: t('fasting.remindersTitle'),

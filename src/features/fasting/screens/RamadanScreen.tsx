@@ -48,7 +48,7 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { FastingSettingsSheet } from '../components/FastingSettingsSheet';
-import { GuestCard, SourcesNote } from '../components/parts';
+import { GuestCard, openNote, SourcesNote } from '../components/parts';
 import { RamadanArch } from '../components/RamadanArch';
 import {
   LastTen,
@@ -59,7 +59,12 @@ import {
 } from '../components/RamadanCards';
 import { RamadanCountdown } from '../components/RamadanCountdown';
 import { RAMADAN_REFS } from '../content/refs';
-import { useFastTimes, useRamadanBasis, useRamadanWindow } from '../hooks/useFastDayRule';
+import {
+  useFastDayRule,
+  useFastTimes,
+  useRamadanBasis,
+  useRamadanWindow,
+} from '../hooks/useFastDayRule';
 import { useFastingNotices } from '../hooks/useFastingNotices';
 import { useFastingSummary } from '../hooks/useFastingReads';
 import {
@@ -119,6 +124,7 @@ export function RamadanScreen() {
   const night = nightDate(now);
   const prayerDay = salatToday(now);
   const month = useRamadanWindow(today, true)!;
+  const { open } = useFastDayRule(today);
   const moment = ramadanMoment(month, night);
   const live = moment.kind === 'in';
   const basis = useRamadanBasis(month);
@@ -230,6 +236,7 @@ export function RamadanScreen() {
                     : 'ramadan.expectedBasisUmmAlQura'
                 )
           }
+          note={open === 'maybeEid' ? openNote(t, open) : null}
           onFasting={() => router.push('/fasting')}
           onQuran={() => router.push('/quran')}
           lang={lang}
@@ -241,7 +248,10 @@ export function RamadanScreen() {
 
   const { fast, night: nightNo } = moment;
   const eve = fast === 0;
-  const total = month.days.length;
+  // Until Shawwāl is announced the 30th is only possible: its day and its night say so.
+  const onThe30th = open === 'thirtieth';
+  const nightOnly30 = !!month.possible30 && nightNo === 30;
+  const total = month.possible30 && !onThe30th ? 29 : month.days.length;
 
   /** Runs a change for a signed-in person; a guest is told what an account keeps. */
   const save = (message: 'fasting.guestTap' | 'salatTracker.guestTap', change: () => void) =>
@@ -342,9 +352,17 @@ export function RamadanScreen() {
           title={
             eve
               ? t('ramadanSalat.tarawihNight', { night: num(1) })
-              : t('ramadan.dayLabel', { day: num(fast) })
+              : t(onThe30th ? 'ramadan.possibleDay' : 'ramadan.dayLabel', { day: num(fast) })
           }
-          sub={eve ? null : t('ramadan.ofDays', { total: num(total) })}
+          sub={
+            eve
+              ? null
+              : onThe30th
+                ? openNote(t, 'thirtieth')
+                : month.possible30
+                  ? t('ramadan.ofDaysOpen', { a: num(29), b: num(30) })
+                  : t('ramadan.ofDays', { total: num(total) })
+          }
           total={total}
           year={month.hijriYear ?? 0}
           fasted={[...fasts.values()].filter((s) => s === 'completed').length}
@@ -356,6 +374,8 @@ export function RamadanScreen() {
               ? { suhoor: clockText(shownTimes.sehri), iftar: clockText(shownTimes.maghrib), clock }
               : null
           }
+          only30={nightOnly30 && !onThe30th}
+          longTitle={onThe30th}
           askPlace={!place}
           state={
             eve || (excusedToday && discreet)
@@ -369,7 +389,11 @@ export function RamadanScreen() {
                     : 'open'
           }
           waiting={ops.some((o) => o.kind !== 'tarawih' && o.body.date === today)}
-          doneText={t('ramadan.dayFasted', { day: num(fast) })}
+          doneText={
+            open === 'thirtieth'
+              ? t('fasting.mayAllahAccept')
+              : t('ramadan.dayFasted', { day: num(fast) })
+          }
           onSetPlace={() => router.push('/place')}
           onLog={logFast}
           onUnlog={removeFast}
@@ -446,6 +470,7 @@ export function RamadanScreen() {
                 })
           }
           night={nightNo}
+          only30={nightOnly30}
           onMark={mark}
           onTarawih={toggleTarawih}
           onTahajjud={toggleTahajjud}
@@ -461,6 +486,7 @@ export function RamadanScreen() {
       <Block index={4}>
         <RamadanMonth
           days={month.days}
+          possible30={month.possible30}
           today={fast}
           fasts={fasts}
           tarawih={tarawih}

@@ -246,7 +246,12 @@ describe('ḥarām days (Bukhārī 1991, Muslim 1141)', () => {
     for (const id of ['fast-log', 'fast-intend', 'fast-type', 'fast-debt-qada'])
       expect(has(id)).toBe(false);
   };
-  it('Eid al-Fitr 2027-03-09 by Umm al-Qura', async () => {
+  it('Eid al-Fitr 2027-03-09, announced', async () => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'SA');
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([{ country: 'SA', hijriYear: 1448, hijriMonth: 10, startDate: '2027-03-09' }])
+    );
     server.summary = DEBTS;
     at('2027-03-09');
     await open();
@@ -518,6 +523,61 @@ describe("today's intention is counted at Maghrib (Dhaka 2026-12-15, about 17:15
   });
 });
 
+describe('the end of Ramadan, before the moon is announced (Umm al-Qura: 9 March is the 30th or Eid)', () => {
+  const nothingToLog = () => {
+    for (const id of ['fast-haram', 'fast-log', 'fast-intend', 'fast-type', 'fast-debt-qada'])
+      expect(has(id)).toBe(false);
+  };
+  it('the possible 30th: both named, the Ramadan page offered, nothing to log here', async () => {
+    server.summary = DEBTS;
+    at('2027-03-09');
+    await open();
+    expect(screen.getByText(/30th fast or Eid/)).toBeTruthy();
+    expect(screen.getByText('30 Ramaḍān or 1 Shawwāl 1448 AH')).toBeTruthy();
+    expect(has('open-ramadan')).toBe(true);
+    nothingToLog();
+    // Tomorrow may be Eid: no Shawwāl fast is offered for it.
+    await press('fast-day-2027-03-10');
+    expect(has('fast-open-day')).toBe(true);
+    expect(has('recommended-shawwal_six')).toBe(false);
+    nothingToLog();
+  });
+  it('the evening before it speaks of tomorrow, not of today', async () => {
+    at('2027-03-08', 20);
+    await open();
+    await press('fast-day-2027-03-09');
+    expect(screen.getByText(/may also end on the 29th/)).toBeTruthy();
+    expect(screen.queryByText(/^Today is/)).toBeNull();
+    nothingToLog();
+  });
+  it('a day that may have been Eid can be logged once it is over', async () => {
+    at('2027-03-10');
+    await open();
+    expect(screen.getByText(/may be Eid al-Fiṭr/)).toBeTruthy();
+    nothingToLog();
+    await kill();
+    at('2027-03-11');
+    await open();
+    await press('fast-day-2027-03-10');
+    expect(has('fast-log')).toBe(true);
+    expect(has('recommended-shawwal_six')).toBe(false);
+  });
+  it('no moon records: 11 March can be logged, but no sunnah fast is suggested, as it may be Eid here', async () => {
+    at('2027-03-11');
+    await open();
+    expect(has('fast-log')).toBe(true);
+    for (const id of ['recommended-shawwal_six', 'recommended-mon_thu'])
+      expect(has(id)).toBe(false);
+  });
+  it('an intention on a day that may be Eid is not counted by itself at Maghrib', async () => {
+    server.logs.set('2027-03-10', log('2027-03-10', { status: 'intended' }));
+    at('2027-03-10', 20);
+    await open();
+    await sync();
+    expect(server.logs.get('2027-03-10')).toMatchObject({ status: 'intended' });
+  });
+});
+
 describe('a fast logged before the moon was announced', () => {
   it('can be taken off a day that became Eid', async () => {
     prefStore.setString(PREF_KEYS.hijriCountry, 'SA');
@@ -713,7 +773,9 @@ describe.each(['en', 'bn'] as const)('every state has its words (%s)', (lang) =>
     ['ordinary', TUESDAY],
     ['Friday', FRIDAY],
     ['Arafah', '2026-05-26'],
-    ['Eid', '2027-03-09'],
+    ['the 30th or Eid', '2027-03-09'],
+    ['maybe Eid', '2027-03-10'],
+    ['Eid', '2026-05-27'],
     ['Tashrīq', '2026-05-28'],
     ['Ramadan', '2027-02-20'],
     ['before Ramadan', '2027-01-19'],

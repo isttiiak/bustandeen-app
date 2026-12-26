@@ -27,6 +27,7 @@ export interface Reminder {
   id: string;
   fireAt: Date;
   title: string;
+  body?: string;
 }
 
 const CHANNEL = 'fasting-reminders';
@@ -91,7 +92,7 @@ export function setReminders(
     for (const r of reminders) {
       await scheduleNotificationAsync({
         identifier: PREFIX + r.id,
-        content: { title: r.title, sound: true },
+        content: { title: r.title, body: r.body, sound: true },
         trigger: {
           type: SchedulableTriggerInputTypes.DATE,
           date: r.fireAt,

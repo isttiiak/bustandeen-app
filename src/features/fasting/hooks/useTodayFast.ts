@@ -17,7 +17,7 @@ import { useFastDay } from './useFastingWrites';
 export function useTodayFast(now: Date) {
   const signedIn = useAuth().status === 'signed_in';
   const today = fastDate(now);
-  const { hijri, rule } = useFastDayRule(today);
+  const { hijri, rule, open } = useFastDayRule(today);
   const day = useFastDay(today);
   const log: FastingLog | undefined = signedIn ? (day.data ?? undefined) : undefined;
   const running = useRayhanahExcuse(today).running;
@@ -29,12 +29,14 @@ export function useTodayFast(now: Date) {
     today,
     hijri,
     rule,
+    open,
     log,
     excused,
     discreet,
     // Until the day is read a tap could overwrite its log. A failed read (offline) is not waited for.
     reading: signedIn && day.isLoading && day.failureCount === 0 && !log,
-    fasting: isFastingDay(log, rule.level, excused),
+    // The hero's plain suhoor and iftar line is for a day known to be one; the card gives an open day's times.
+    fasting: !open && isFastingDay(log, rule.level, excused),
   };
 }
 

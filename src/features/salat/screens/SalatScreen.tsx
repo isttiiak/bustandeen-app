@@ -10,7 +10,7 @@ import { useAuth } from '@/features/auth/store';
 import { civil } from '@/features/events/logic/text';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { hijriOfDay } from '@/features/hijri/logic/inputs';
-import { useHijriRev, useHijriToday } from '@/features/hijri/store';
+import { useHijriRev, useHijriToday, useMoonOpen } from '@/features/hijri/store';
 import { useSavedPlace } from '@/features/place/store';
 import {
   useDiscreet,
@@ -214,7 +214,10 @@ export function SalatScreen() {
     [selected, isToday, now, place]
   );
   const { data: tahajjud } = useTahajjudNight(night, writes);
-  const ramadan = useHijriToday(now).hijri.month === 9;
+  const hijriToday = useHijriToday(now);
+  // Tarawih is offered on the night of a possible 30th fast too.
+  const ramadan = hijriToday.hijri.month === 9 || hijriToday.open === 'thirtieth';
+  const { openOf } = useMoonOpen(today);
   // The hero's Hijri date follows the person's offset and the moon-sighting records (web `getHijriDate`);
   // reading the version re-renders when either changes.
   useHijriRev();
@@ -498,7 +501,7 @@ export function SalatScreen() {
         <SalatHero
           title={title}
           dateLine={dateLine}
-          hijri={formatHijri(hijriOf(selected), lang)}
+          hijri={formatHijri(hijriOf(selected), lang, openOf(selected))}
           marks={marks}
           prayed={prayed}
           excusedDay={restDay}

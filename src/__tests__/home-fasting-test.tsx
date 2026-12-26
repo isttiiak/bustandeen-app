@@ -237,6 +237,71 @@ describe('a fasting day (the hero line)', () => {
   });
 });
 
+describe('the end of Ramadan, before the moon is announced', () => {
+  const rec = (hijriMonth: number, startDate: string) => ({
+    country: 'BD',
+    hijriYear: 1448,
+    hijriMonth,
+    startDate,
+  });
+  const records = (...r: object[]) => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+    prefStore.setString(PREF_KEYS.moonSighting, JSON.stringify(r));
+  };
+  it('the possible 30th says both, with the times under "if", and never "fasting is ḥarām"', async () => {
+    records(rec(9, '2027-02-09'));
+    at('2027-03-10');
+    await open();
+    expect(text('home-fasting-open-day')).toMatch(/30th fast or Eid.*If Ramadan has 30 days: /);
+    expect(text('home-ramadan')).toBe('Possible day 30');
+    for (const id of ['home-fasting-haram', 'home-fasting-yes', 'hero-line'])
+      expect(has(id)).toBe(false);
+    // Thursday 11 March may be Eid, so it is not offered, nor Friday, whose caution says to join it with Thursday.
+    expect(text('home-next-fast')).toMatch(/^Next sunnah fast: Saturday/);
+    expect(text('home-fasting')).not.toMatch(/Thursday/);
+  });
+  it('the day after offers no fast either', async () => {
+    records(rec(9, '2027-02-09'));
+    server.logs.set('2027-03-11', fastLog('2027-03-11'));
+    at('2027-03-11');
+    await open();
+    expect(text('home-fasting-open-day')).toMatch(/may be Eid al-Fiṭr/);
+    for (const id of ['home-fasting-yes', 'home-open-ramadan', 'hero-line'])
+      expect(has(id)).toBe(false);
+  });
+  it("an own adjustment never brings a suggestion on the country's Eid", async () => {
+    prefStore.setString(PREF_KEYS.hijriOffset, '1');
+    prefStore.setString(PREF_KEYS.hijriManual, '1');
+    at('2027-03-10');
+    for (const all of [[rec(9, '2027-02-09')], [rec(9, '2027-02-09'), rec(10, '2027-03-11')]]) {
+      records(...all);
+      await open();
+      expect(has('home-fasting-yes')).toBe(true);
+      expect(text('home-next-fast')).toMatch(/^Next sunnah fast: Saturday/);
+      await kill();
+    }
+  });
+  it('a white day after Tashrīq is still named: its own virtue needs no day joined to it', async () => {
+    // 21 May 2027 is Friday, 14 Dhul Ḥijjah; 20 May is the last day of Tashrīq.
+    records(rec(12, '2027-05-08'));
+    at('2027-05-20');
+    await open();
+    expect(text('home-next-fast')).toMatch(/^Next sunnah fast: Friday/);
+  });
+  it('once announced: Eid as before, or a Ramadan day', async () => {
+    records(rec(9, '2027-02-09'), rec(10, '2027-03-10'));
+    at('2027-03-10');
+    await open();
+    expect(has('home-fasting-haram')).toBe(true);
+    expect(has('home-fasting-open-day')).toBe(false);
+    await kill();
+    records(rec(9, '2027-02-09'), rec(10, '2027-03-11'));
+    await open();
+    expect(has('hero-line')).toBe(true);
+    expect(has('home-fasting-open-day')).toBe(false);
+  });
+});
+
 describe('Fasting today?', () => {
   it('yes logs an intention of the suggested kind, a second tap clears it', async () => {
     await open();
@@ -310,7 +375,12 @@ describe('Fasting today?', () => {
 });
 
 describe('the kind of day', () => {
-  it('Eid: the ḥarām line and no button', async () => {
+  it('an announced Eid: the ḥarām line and no button', async () => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'SA');
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([{ country: 'SA', hijriYear: 1448, hijriMonth: 10, startDate: '2027-03-09' }])
+    );
     at('2027-03-09');
     await open();
     expect(has('home-fasting-haram')).toBe(true);

@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { formatHijri, openNumbers, ramadanOrShawwal } from '@/features/hijri/logic/format';
+import { useMoonOpen } from '@/features/hijri/store';
 import { useLang } from '@/features/settings/langStore';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -17,8 +19,8 @@ import { TodayRows, UpcomingRows } from '../components/EventRows';
 import { CalendarSettingsSheet } from '../components/CalendarSettingsSheet';
 import { MonthArch } from '../components/MonthArch';
 import { YearLines, type YearLine } from '../components/YearLines';
-import { HIJRI_MONTHS_AR, type SpecialDayId } from '../content/data';
-import { addDays, hijriMonthOf, todayEvents, upcoming } from '../data/source';
+import { HIJRI_ERA, HIJRI_MONTHS_AR, type SpecialDayId } from '../content/data';
+import { addDays, hijriMonthOf, todayEvents, upcoming, withoutFasts } from '../data/source';
 import { useCalendarCountry, useCalendarDays, useMaghribOn } from '../hooks/useCalendar';
 import { useReviewLink } from '../hooks/useReviewLink';
 import { useToday } from '../hooks/useToday';
@@ -95,12 +97,22 @@ export function EventsScreen() {
     />
   );
 
+  const moon = useMoonOpen(ymd);
+  const open = moon.openOf(islamicYmd);
   const day = dayOf(ymd);
   const islamicDay = dayOf(islamicYmd);
-  const events = todayEvents(dayOf, today, filters);
+  const all = todayEvents(dayOf, today, filters);
+  const events = moon.noFast(islamicYmd) ? withoutFasts(all) : all;
   const next = upcoming(dayOf, today, filters).slice(0, SOON);
   const tomorrow = dayOf(addDays(ymd, 1));
   const afterMaghrib = islamicYmd > ymd;
+  // A possible 30th is drawn as the last bead of Ramadan, and named as either day.
+  const maybe30 = open === 'thirtieth';
+  const monthDay = maybe30 ? addDays(islamicYmd, -1) : islamicYmd;
+  const year = `${digits(islamicDay.hijri.year, lang)} ${HIJRI_ERA[lang]}`;
+  const hijriName = maybe30
+    ? `${ramadanOrShawwal(lang)} ${year}`
+    : hijriMonthYear(islamicDay.hijri, lang);
   const lines: Record<YearLine['kind'], YearLine> = {
     greg: {
       kind: 'greg',
@@ -109,8 +121,8 @@ export function EventsScreen() {
     },
     hijri: {
       kind: 'hijri',
-      name: hijriMonthYear(islamicDay.hijri, lang),
-      month: islamicDay.hijri.month,
+      name: hijriName,
+      month: dayOf(monthDay).hijri.month,
     },
     bn: { kind: 'bn', name: bengaliMonthYear(day.bengali), month: day.bengali.month },
   };
@@ -122,11 +134,18 @@ export function EventsScreen() {
       <Block index={0}>
         <MonthArch
           key={`${ymd}|${islamicYmd}`}
-          today={islamicDay.hijri.day}
-          month={hijriOn ? hijriMonthOf(dayOf, islamicYmd, show.islamic) : null}
-          dayNumber={digits(hijriOn ? islamicDay.hijri.day : Number(ymd.slice(8)), lang)}
-          monthYear={hijriOn ? hijriMonthYear(islamicDay.hijri, lang) : lines.greg.name}
-          monthArabic={hijriOn ? (HIJRI_MONTHS_AR[islamicDay.hijri.month - 1] ?? null) : null}
+          today={maybe30 ? 30 : islamicDay.hijri.day}
+          month={hijriOn ? hijriMonthOf(dayOf, monthDay, show.islamic) : null}
+          dayNumber={
+            hijriOn && open
+              ? openNumbers(open, lang)
+              : digits(hijriOn ? islamicDay.hijri.day : Number(ymd.slice(8)), lang)
+          }
+          monthYear={hijriOn ? hijriName : lines.greg.name}
+          dateLabel={hijriOn && open ? formatHijri(islamicDay.hijri, lang, open) : null}
+          monthArabic={
+            hijriOn && !maybe30 ? (HIJRI_MONTHS_AR[islamicDay.hijri.month - 1] ?? null) : null
+          }
           civilDate={hijriOn ? civilLong(ymd, lang) : civil(ymd, lang, { weekday: 'long' })}
           bengali={layers.includes('bn') ? bengaliDate(day.bengali) : null}
           source={hijriOn ? sourceShort(islamicDay, hijriCountry, t, lang) : null}
@@ -135,9 +154,15 @@ export function EventsScreen() {
 
       <Block index={1}>
         <SectionTitle>{t('calendar.today')}</SectionTitle>
+        {open === 'maybeEid' ? (
+          <Card className="flex-row items-start gap-3 p-4" testID="events-maybe-eid">
+            <Icon name="moon" size={20} color="gold" />
+            <Text className="flex-1">{t('ramadan.maybeEid')}</Text>
+          </Card>
+        ) : null}
         {events.length > 0 ? (
-          <TodayRows ymd={islamicYmd} events={events} onOpen={openSpecial} />
-        ) : (
+          <TodayRows ymd={islamicYmd} events={events} moon={moon} onOpen={openSpecial} />
+        ) : open === 'maybeEid' ? null : (
           <Card className="flex-row items-center gap-3 p-4">
             <Icon name="moon" size={20} color="gold" />
             <Text tone="muted" className="flex-1">
@@ -150,7 +175,7 @@ export function EventsScreen() {
       <Block index={2}>
         <SectionTitle>{t('calendar.comingUp')}</SectionTitle>
         {next.length > 0 ? (
-          <UpcomingRows rows={next} onOpen={openCalendar} />
+          <UpcomingRows rows={next} moon={moon} onOpen={openCalendar} />
         ) : (
           <Card className="p-4">
             <Text tone="muted">{t('calendar.nothingSoon')}</Text>
@@ -173,8 +198,8 @@ export function EventsScreen() {
               <View>
                 <Text variant="small" weight="semibold">
                   {afterMaghrib
-                    ? `${t('calendar.changedLabel')}: ${hijriDay(islamicDay.hijri, lang)}`
-                    : `${t('calendar.changesLabel')}: ${hijriDay(tomorrow.hijri, lang)}`}
+                    ? `${t('calendar.changedLabel')}: ${hijriDay(islamicDay.hijri, lang, open)}`
+                    : `${t('calendar.changesLabel')}: ${hijriDay(tomorrow.hijri, lang, moon.openOf(tomorrow.ymd))}`}
                 </Text>
                 <Text variant="small" tone="muted">
                   {maghrib

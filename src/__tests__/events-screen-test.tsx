@@ -54,7 +54,9 @@ describe("Today's tab", () => {
   it('lists several events, and only Islamic days are buttons', async () => {
     await show({ now: '2026-03-20', country: 'BD' });
     const buttons = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
-    expect(buttons).toEqual(expect.arrayContaining([expect.stringMatching(/^Eid al-Fiṭr, /)]));
+    expect(buttons).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^Eid al-Fiṭr \(expected\), /)])
+    );
     expect(buttons.some((l: string) => l.startsWith('Jumatul Bidaa'))).toBe(false);
     expect(screen.getByLabelText(/^Jumatul Bidaa, Government holiday/)).toBeTruthy();
   });
@@ -135,6 +137,59 @@ describe('real dates', () => {
     expect(
       screen.getByLabelText(/^8 Jumādā al-Ūlā 1448 AH, .*Announced in Bangladesh$/)
     ).toBeTruthy();
+  });
+
+  describe('the end of Ramadan', () => {
+    const start = (hijriMonth: number, startDate: string) => ({
+      country: 'BD',
+      hijriYear: 1448,
+      hijriMonth,
+      startDate,
+    });
+    const records = (...r: object[]) =>
+      prefStore.setString(PREF_KEYS.moonSighting, JSON.stringify(r));
+
+    it('Eid is only expected until it is announced, before and on the day', async () => {
+      records(start(9, '2027-02-09'));
+      await show({ now: '2027-03-09' });
+      expect(screen.getByLabelText(/^Eid al-Fiṭr \(expected\), /)).toBeTruthy();
+      expect(screen.getByText('10 Mar · 30 Ramaḍān or 1 Shawwāl')).toBeTruthy();
+      expect(screen.getByText('Date changes: 30 Ramaḍān or 1 Shawwāl')).toBeTruthy();
+      await screen.unmount();
+      await show({ now: '2027-03-10' });
+      expect(screen.getByLabelText(/^Eid al-Fiṭr \(expected\), /)).toBeTruthy();
+      expect(screen.queryByText('Eid al-Fiṭr')).toBeNull();
+      // The large date at the top names both days too, on the screen and to a screen reader.
+      expect(screen.getByText('30 / 1')).toBeTruthy();
+      expect(screen.getAllByText('Ramaḍān or Shawwāl 1448 AH').length).toBeGreaterThan(0);
+      expect(screen.getByLabelText(/^30 Ramaḍān or 1 Shawwāl 1448 AH, /)).toBeTruthy();
+      expect(screen.queryByText(/^1 Shawwāl|^Shawwāl 1448/)).toBeNull();
+    });
+    it('the day after says it may be Eid, and names no Thursday fast', async () => {
+      records(start(9, '2027-02-09'));
+      await show({ now: '2027-03-11' });
+      expect(screen.getByTestId('events-maybe-eid')).toBeTruthy();
+      expect(screen.getByLabelText(/^1 or 2 Shawwāl 1448 AH, /)).toBeTruthy();
+      expect(screen.queryByLabelText(/fast/i)).toBeNull();
+    });
+    it.each([
+      ['no moon records', [], null],
+      ['an own adjustment, Eid announced', [start(9, '2027-02-09'), start(10, '2027-03-11')], 1],
+    ])('%s: no Thursday fast on 11 March', async (_name, all, own) => {
+      records(...all);
+      await act(async () => chooseHijri(own));
+      await show({ now: '2027-03-11' });
+      expect(screen.queryByLabelText(/fast/i)).toBeNull();
+      await screen.unmount();
+      await show({ now: '2027-03-18' });
+      expect(screen.getAllByLabelText(/fast/i).length).toBeGreaterThan(0);
+    });
+    it('announced: plain Eid', async () => {
+      records(start(9, '2027-02-09'), start(10, '2027-03-10'));
+      await show({ now: '2027-03-10' });
+      expect(screen.getByText('Eid al-Fiṭr')).toBeTruthy();
+      expect(screen.queryByText(/expected\)|30 Ramaḍān/)).toBeNull();
+    });
   });
 
   it('moves at once when the person changes their own adjustment', async () => {
