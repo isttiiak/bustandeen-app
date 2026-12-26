@@ -55,6 +55,11 @@ export async function fetchQuranSummary(uid: string, today: string): Promise<Qur
   );
 }
 
+/** Forgets which surahs, āyāt, tafsir and notes the account's sessions held; their times stay. Online only, never queued. */
+export async function clearSessionDetails(uid: string): Promise<void> {
+  await api.request('/quran/session-details', { method: 'DELETE', asUid: uid });
+}
+
 /** Back to the first āyah, with no khatam started; the number completed stays. Online only, never queued. */
 export async function resetKhatam(uid: string): Promise<void> {
   await api.request('/quran/khatam/reset', {

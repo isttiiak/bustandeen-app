@@ -239,6 +239,15 @@ export class QuranSessionRecorder {
   }
 }
 
+/** What is kept with "Keep session details" off: the time and the number of āyāt, as on the server (`saveReadingSession`). */
+export const withoutDetails = (body: QuranSessionBody): QuranSessionBody => ({
+  ...body,
+  surahs: [],
+  parts: [],
+  tafsir: [],
+  notes: [],
+});
+
 const sumSec = (rows: readonly { sec: number }[]) => rows.reduce((sum, r) => sum + r.sec, 0);
 
 function widen(range: [number, number] | null, ayah: number): [number, number] {

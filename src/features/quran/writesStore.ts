@@ -13,7 +13,7 @@ import { appOutbox, queueAccount, subscribeAppOutbox, type OutboxListener } from
 import type { Outbox } from '@/sync/outbox/engine';
 import type { NewOp, OutboxOp } from '@/sync/outbox/repo';
 
-import { resetKhatam } from './api/summary';
+import { clearSessionDetails, resetKhatam } from './api/summary';
 import {
   bookmarkOp,
   khatamStartOp,
@@ -26,6 +26,7 @@ import {
   quranOpOf,
   readOp,
   resumeOp,
+  SESSION_PATH,
   sessionOp,
   summaryAfter,
   type BookmarkVars,
@@ -37,7 +38,7 @@ import {
   type ReadVars,
   type ResumeVars,
 } from './logic/writes';
-import type { QuranSessionBody } from './logic/session';
+import { withoutDetails, type QuranSessionBody } from './logic/session';
 import type { QuranNote, QuranSummary } from './types';
 
 // Quran writes (P6-06), as the fasting writes (P7-04): saved in the outbox first and shown at once, by laying the
@@ -82,6 +83,7 @@ export interface QuranWritesDeps {
   queryClient: () => QueryClient;
   clock: () => Clock;
   resetKhatam: (uid: string) => Promise<void>;
+  clearSessionDetails: (uid: string) => Promise<void>;
 }
 
 /** Kept by the reader itself, not by a tap of the person's. */
@@ -221,9 +223,19 @@ export function createQuranWrites(deps: QuranWritesDeps) {
     void outbox?.flush();
   }
 
-  /** Resolves to the op id, or null for a guest: Quran numbers need an account, as on the website. */
+  /** "Keep session details" was turned off and the server does not know it yet. */
+  const detailsTurnedOff = (o: Outbox, uid: string) =>
+    o
+      .unsentOps(uid, QURAN_DOMAIN)
+      .map(quranOpOf)
+      .some(
+        (op) => op?.kind === 'profile' && 'sessionDetails' in op.body && !op.body.sessionDetails
+      );
+
+  /** Resolves to the op id, or null for a guest: Quran numbers need an account, as on the website. `unlessOff` goes in place of
+   *  `sets`, except while a "Keep session details" just turned off waits. */
   async function queue(
-    build: (uid: string, clock: Clock) => { adds: NewOp } | { sets: KeyedOp },
+    build: (uid: string, clock: Clock) => { adds: NewOp } | { sets: KeyedOp; unlessOff?: KeyedOp },
     rest = false
   ): Promise<string | null> {
     const uid = deps.account();
@@ -231,7 +243,9 @@ export function createQuranWrites(deps: QuranWritesDeps) {
     // Built before the outbox opens: the day is the one at the tap.
     const op = build(uid, deps.clock());
     const o = await start();
-    const id = 'sets' in op ? o.replaceKeyed(op.sets) : o.enqueue(op.adds);
+    let id: string;
+    if ('adds' in op) id = o.enqueue(op.adds);
+    else id = o.replaceKeyed(op.unlessOff && !detailsTurnedOff(o, uid) ? op.unlessOff : op.sets);
     reload();
     if (rest) {
       if (resting) clearTimeout(resting);
@@ -242,6 +256,17 @@ export function createQuranWrites(deps: QuranWritesDeps) {
     return id;
   }
 
+  /** For what cannot be undone, so never queued: sends all that waits first. Throws while something still waits. */
+  async function sendAll(): Promise<{ uid: string; o: Outbox }> {
+    const uid = deps.account();
+    if (!uid) throw new ApiError({ kind: 'signed_out' });
+    const o = await start();
+    o.retryNow(uid);
+    await o.flush();
+    if (o.unsent(uid, QURAN_DOMAIN) > 0) throw new ApiError({ kind: 'network' });
+    return { uid, o };
+  }
+
   return {
     start,
 
@@ -249,9 +274,13 @@ export function createQuranWrites(deps: QuranWritesDeps) {
     readAyat: (vars: ReadVars, day?: string) =>
       queue((uid, clock) => ({ adds: readOp(uid, vars, day ? { ...clock, today: day } : clock) })),
 
-    /** The reading time so far. */
+    /** The reading time so far. The server leaves the details out once it knows they are off; until then the phone does, or
+     *  turning them on again before a connection would send what was read while they were off. */
     saveSession: (body: QuranSessionBody) =>
-      queue((uid, clock) => ({ sets: sessionOp(uid, body, clock) })),
+      queue((uid, clock) => ({
+        sets: sessionOp(uid, withoutDetails(body), clock),
+        unlessOff: sessionOp(uid, body, clock),
+      })),
 
     /** Where a surah was left (āyah 0: nowhere). Never fails: the phone keeps its own copy. */
     setResume: (vars: ResumeVars) =>
@@ -298,12 +327,7 @@ export function createQuranWrites(deps: QuranWritesDeps) {
      * sent before it, or reading from before the reset would count towards the new khatam. Throws when it did not happen.
      */
     async resetKhatam(): Promise<void> {
-      const uid = deps.account();
-      if (!uid) throw new ApiError({ kind: 'signed_out' });
-      const o = await start();
-      o.retryNow(uid);
-      await o.flush();
-      if (o.unsent(uid, QURAN_DOMAIN) > 0) throw new ApiError({ kind: 'network' });
+      const { uid } = await sendAll();
       await deps.resetKhatam(uid);
       changeCopies(uid, (s) => ({
         ...s,
@@ -311,6 +335,19 @@ export function createQuranWrites(deps: QuranWritesDeps) {
         khatamAhead: [],
       }));
       readAgain(uid);
+    },
+
+    /**
+     * Forgets what past sessions held. The caller has asked the person first. Needs a connection and is never queued: a session
+     * that waits is sent before it, or it would arrive afterwards with its details. Throws when it did not happen.
+     */
+    async clearSessionDetails(): Promise<void> {
+      const { uid, o } = await sendAll();
+      await deps.clearSessionDetails(uid);
+      // Sessions the server refused stay on the phone with what they held.
+      for (const { path, key } of o.refusedOps(uid, QURAN_DOMAIN)) {
+        if (path === SESSION_PATH && key) o.forgetRefused(uid, QURAN_DOMAIN, key);
+      }
     },
 
     /** Leaving the reader, or the app: the place does not wait for the reading to rest. */
@@ -356,6 +393,7 @@ export function quranWrites(): QuranWrites {
     queryClient: appQueryClient,
     clock: () => ({ today: counterDay(new Date()), timezoneOffset: getUserTimezoneOffset() }),
     resetKhatam,
+    clearSessionDetails,
   });
   return shared;
 }
