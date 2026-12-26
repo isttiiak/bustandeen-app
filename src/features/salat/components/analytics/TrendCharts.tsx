@@ -15,6 +15,7 @@ import Svg, {
 import { civil } from '@/features/events/logic/text';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
+import { banglaFont } from '@/theme/fonts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Card } from '@/ui/Card';
 import { Text } from '@/ui/Text';
@@ -114,9 +115,10 @@ export function KazaDebtChart({
               {model.ticks.map((tk) => (
                 <SvgText
                   key={`t${tk.y}`}
-                  x={24}
+                  x={27}
                   y={tk.y + 4}
                   fontSize={10}
+                  {...banglaFont(lang)}
                   textAnchor="end"
                   fill={theme.color('ink')}
                   fillOpacity={0.7}
@@ -156,6 +158,7 @@ export function KazaDebtChart({
                     x={i === model.groups.length - 1 ? width - 8 : g.cx}
                     y={HEIGHT - 8}
                     fontSize={10}
+                    {...banglaFont(lang)}
                     textAnchor={i === model.groups.length - 1 ? 'end' : 'middle'}
                     fill={theme.color('ink')}
                     fillOpacity={0.7}
@@ -254,9 +257,10 @@ export function MosqueTrendChart({
                 />,
                 <SvgText
                   key={`t${tk.value}`}
-                  x={24}
+                  x={27}
                   y={tk.y + 4}
                   fontSize={10}
+                  {...banglaFont(lang)}
                   textAnchor="end"
                   fill={theme.color('ink')}
                   fillOpacity={0.7}
@@ -308,6 +312,7 @@ export function MosqueTrendChart({
                     x={model.pts[i]!.x}
                     y={HEIGHT - 8}
                     fontSize={10}
+                    {...banglaFont(lang)}
                     textAnchor={i === rows.length - 1 ? 'end' : i === 0 ? 'start' : 'middle'}
                     fill={theme.color('ink')}
                     fillOpacity={0.7}

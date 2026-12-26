@@ -10,6 +10,7 @@ import { Switch } from '@/ui/Inputs';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
+import { banglaFont } from '@/theme/fonts';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { chipsShown } from '../logic/calendar';
@@ -170,7 +171,7 @@ export function KazaDebtCard({
                     accessibilityLabel={`${names[id]}, ${t('salatTracker.kazaDebtSetCount')}`}
                     accessibilityHint={t('salatTracker.kazaDebtOwed', { count: digits(n, lang) })}
                     selectionColor={theme.color('gold')}
-                    style={{ fontSize: 16, fontVariant: ['tabular-nums'] }}
+                    style={{ fontSize: 16, fontVariant: ['tabular-nums'], ...banglaFont(lang) }}
                     className={`min-h-[48px] w-20 rounded-control border px-2 text-center font-bold ${n > 0 ? 'border-gold/50 text-gold' : 'border-border text-ink'} bg-surface/50`}
                   />
                 </View>

@@ -53,7 +53,7 @@ describe('Text', () => {
     expect(screen.getByText('আশূরা').props.children).toBe('আশূরা');
   });
 
-  it('sets text with Bangla letters in Hind Siliguri with the taller line height', async () => {
+  it('sets text with Bangla letters in Noto Sans Bengali with the taller line height', async () => {
     await render(<Text>আজই আপনার যাত্রা</Text>);
     const s = style(screen.getByText('আজই আপনার যাত্রা'));
     expect(s.fontFamily).toBe(fonts.bangla);

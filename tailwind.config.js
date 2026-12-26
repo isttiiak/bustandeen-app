@@ -48,7 +48,7 @@ module.exports = {
       fontFamily: {
         display: ['El Messiri'],
         body: ['Plus Jakarta Sans'],
-        bangla: ['Hind Siliguri'],
+        bangla: ['Noto Sans Bengali'],
       },
       borderRadius: { card: '20px', control: '12px' },
       // NativeWind's rem is 14, so `h-12` is 42 dp, not 48. Tap targets use `tap` (48 dp, doc 06

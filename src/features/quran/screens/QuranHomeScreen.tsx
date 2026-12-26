@@ -196,10 +196,16 @@ function Today({
           color="data-good"
           label={`${n} ${under}`}
         >
-          <Text variant="h1" tone="hero" tight tabular>
+          <Text variant="h1" tone="hero" tight tabular className="text-center">
             {n}
           </Text>
-          <Text variant="caption" tone="hero" tight className="opacity-80">
+          <Text
+            variant="caption"
+            tone="hero"
+            tight
+            maxFontSizeMultiplier={1.15}
+            className="text-center opacity-80"
+          >
             {/* The words are too long for the ring at large text: they are in its label. */}
             {goal > 0 ? `/ ${digits(goal, lang)}` : under}
           </Text>

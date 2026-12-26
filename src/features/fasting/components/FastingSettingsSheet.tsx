@@ -9,6 +9,7 @@ import { FastingReminderSettings } from '@/features/notifications/components/Fas
 import { useLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
+import { banglaFont } from '@/theme/fonts';
 import { Button, IconButton } from '@/ui/Button';
 import { Switch } from '@/ui/Inputs';
 import { Sheet } from '@/ui/Overlays';
@@ -106,7 +107,7 @@ function QadaOwed({ owed, done }: { owed: number; done: number }) {
           selectTextOnFocus
           accessibilityLabel={t('fasting.qadaOwedTitle')}
           className="min-h-tap flex-1 rounded-control border border-border bg-surface/50 px-3 text-center text-ink"
-          style={{ fontSize: 18 }}
+          style={{ fontSize: 18, ...banglaFont(lang) }}
           testID="qada-input"
         />
         <IconButton

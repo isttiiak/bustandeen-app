@@ -1,6 +1,8 @@
 import { useState, type Ref } from 'react';
+import { useTranslation } from 'react-i18next';
 import { TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
+import { banglaFont } from '@/theme/fonts';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { PressableScale } from './PressableScale';
@@ -28,6 +30,7 @@ export function TextField({
   ...rest
 }: TextFieldProps) {
   const theme = useTheme();
+  const { i18n } = useTranslation();
   const [shown, setShown] = useState(false);
   const toggle = (shown ? hideLabel : showLabel) ?? '';
   return (
@@ -60,7 +63,7 @@ export function TextField({
         selectionColor={theme.color('emerald')}
         {...rest}
         secureTextEntry={!!secret && !shown}
-        style={{ fontSize: 16 }}
+        style={{ fontSize: 16, ...banglaFont(i18n.language) }}
         className={`min-h-tap rounded-control border bg-surface/50 px-3 text-ink ${error ? 'border-danger' : 'border-border'}`}
       />
       {error ? (

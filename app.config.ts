@@ -112,12 +112,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         android: {
           fonts: [
             {
-              fontFamily: 'Hind Siliguri',
+              fontFamily: 'Noto Sans Bengali',
               fontDefinitions: [
-                { path: './assets/fonts/HindSiliguri-Regular.ttf', weight: 400 },
-                { path: './assets/fonts/HindSiliguri-Medium.ttf', weight: 500 },
-                { path: './assets/fonts/HindSiliguri-SemiBold.ttf', weight: 600 },
-                { path: './assets/fonts/HindSiliguri-Bold.ttf', weight: 700 },
+                { path: './assets/fonts/NotoSansBengali-Regular.ttf', weight: 400 },
+                { path: './assets/fonts/NotoSansBengali-Medium.ttf', weight: 500 },
+                { path: './assets/fonts/NotoSansBengali-SemiBold.ttf', weight: 600 },
+                { path: './assets/fonts/NotoSansBengali-Bold.ttf', weight: 700 },
               ],
             },
             {
@@ -141,10 +141,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         },
         ios: {
           fonts: [
-            './assets/fonts/HindSiliguri-Regular.ttf',
-            './assets/fonts/HindSiliguri-Medium.ttf',
-            './assets/fonts/HindSiliguri-SemiBold.ttf',
-            './assets/fonts/HindSiliguri-Bold.ttf',
+            './assets/fonts/NotoSansBengali-Regular.ttf',
+            './assets/fonts/NotoSansBengali-Medium.ttf',
+            './assets/fonts/NotoSansBengali-SemiBold.ttf',
+            './assets/fonts/NotoSansBengali-Bold.ttf',
             './assets/fonts/PlusJakartaSans-Variable.ttf',
             './assets/fonts/ElMessiri-Variable.ttf',
             './assets/fonts/ScheherazadeNew-Regular.ttf',

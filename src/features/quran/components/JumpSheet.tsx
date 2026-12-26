@@ -4,6 +4,7 @@ import { TextInput, View } from 'react-native';
 
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
+import { banglaFont } from '@/theme/fonts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Sheet } from '@/ui/Overlays';
@@ -67,7 +68,7 @@ export function JumpSheet({
             selectionColor={theme.color('emerald')}
             onSubmitEditing={jump}
             className="min-h-tap flex-1 rounded-control border border-border bg-surface/50 px-3 text-ink"
-            style={{ fontSize: 16 }}
+            style={{ fontSize: 16, ...banglaFont(i18n.language) }}
             testID="jump-field"
           />
           <Button label={t('app.quran.goTo')} onPress={jump} testID="jump-go" />

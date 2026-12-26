@@ -10,7 +10,7 @@ import { fonts } from '@/theme/fonts';
 
 // The one text component (docs/06-UI-DESIGN.md section 3). Variants follow the type scale
 // 12, 14, 16, 18, 20, 24, 30, 36 sp. Latin text uses El Messiri (headings) or Plus Jakarta Sans;
-// text containing Bangla uses Hind Siliguri, so a Bangla line never falls back to the system font.
+// text containing Bangla uses Noto Sans Bengali, so a Bangla line never falls back to the system font.
 
 export const textVariants = [
   'display',
@@ -178,7 +178,7 @@ export function Text({
     fontWeight: weightValue[weight ?? spec.weight],
     ...(tabular ? { fontVariant: ['tabular-nums'] } : null),
     // Bangla text may shrink to its content only with the trailing slack of `withBanglaSlack`
-    // (Android measures Hind Siliguri narrower than it draws it; doc 06 section 3).
+    // (found on Android 16 with the earlier Bangla font, Android 10 does not do it; doc 06 section 3).
     ...(bangla ? { flexShrink: 1 } : null),
   };
 

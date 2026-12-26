@@ -4,7 +4,7 @@ import { Text as RNText, View, type TextProps } from 'react-native';
 
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
-import { fonts } from '@/theme/fonts';
+import { banglaFont, fonts } from '@/theme/fonts';
 import { Text } from '@/ui/Text';
 
 import { onScreen, splitLastWord } from '../logic/readerText';
@@ -67,7 +67,8 @@ function AyahNumber({ n, counted }: { n: number; counted: boolean }) {
         tabular
         script="latin"
         maxFontSizeMultiplier={1.1}
-        style={{ fontSize: 11, lineHeight: 15 }}
+        // `script` keeps the Bangla slack out of the ring, so the digits need their font from here.
+        style={{ fontSize: 11, lineHeight: 15, ...banglaFont(i18n.language) }}
       >
         {digits(n, i18n.language as Lang)}
       </Text>
