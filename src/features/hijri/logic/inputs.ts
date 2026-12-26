@@ -8,7 +8,13 @@ import {
 
 import { PREF_KEYS, type PrefStore } from '@/lib/prefs';
 
-import { isDisputedEid, parseAnswers, withAnswers, type PersonInputs } from './answers';
+import {
+  isDisputedEid,
+  mayBeUnansweredEid,
+  parseAnswers,
+  withAnswers,
+  type PersonInputs,
+} from './answers';
 
 // The Hijri date's inputs on this phone, under the website's keys and rules (web `utils/islamicCalendar.ts`,
 // T4.1). In this order the first that applies wins: the person's own -2 to +2, then their country's
@@ -68,11 +74,13 @@ export function readHijriInputs(store: PrefStore): PersonInputs {
   );
 }
 
-/** Whether a day is announced as one on which nobody fasts, beside an answer that says otherwise (`isDisputedEid`). */
-export function readDisputedEid(store: PrefStore): (day: string) => boolean {
+/** Whether a day may be one on which nobody fasts although the person's dates say otherwise: announced so beside an answer
+ *  that does not fit (`isDisputedEid`), or not answered yet (`mayBeUnansweredEid`). */
+export function readUnsettledEid(store: PrefStore): (day: string) => boolean {
   const stored = readStoredInputs(store);
   const answers = parseAnswers(store.getString(PREF_KEYS.hijriAnswers));
-  return (day) => isDisputedEid(stored, answers, day);
+  const inputs = withAnswers(stored, answers);
+  return (day) => isDisputedEid(stored, answers, day) || mayBeUnansweredEid(inputs, day);
 }
 
 /** Stores one input (null removes it); true only when the stored value changed. */

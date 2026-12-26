@@ -17,6 +17,7 @@ import { fetchMoonSighting } from './api/moonSighting';
 import {
   answerableOn,
   answersFor,
+  comingQuestions,
   differenceOn,
   followAnnouncement,
   keepAnswers,
@@ -170,6 +171,13 @@ const recordsRead = () => prefStore.getString(PREF_KEYS.moonSighting) !== undefi
 const startOn = (day: string): OpenStart | null =>
   recordsRead() ? openStart(readStoredInputs(prefStore), readAnswers(), day) : null;
 
+/** Whether the person wants to be asked about every month, not only Ramadan and the two Eids. This phone only. */
+const readEveryMonth = () => prefStore.getString(PREF_KEYS.hijriEveryMonth) === '1';
+export function chooseEveryMonth(on: boolean): void {
+  if (writeHijriInput(prefStore, PREF_KEYS.hijriEveryMonth, on ? '1' : null)) bump();
+}
+export const useEveryMonth = (): boolean => useSyncExternalStore(subscribe, readEveryMonth);
+
 /** The month put off with "Not known yet", until the app is opened again. */
 let later: string | null = null;
 function askLater(key: string | null): void {
@@ -191,6 +199,20 @@ export const answerMonth = (m: MonthRef, start: string): void =>
 export function removeAnswers(): void {
   const mine = answersFor(readStoredInputs(prefStore).country, readAnswers());
   writeAnswers(readAnswers().filter((a) => !mine.some((m) => m.country === a.country)));
+}
+
+/** What Home will ask at the beginning of each month from now on, for the evening reminder: the question, and the civil
+ *  day on whose evening the first of its two dates can begin. Nothing answered, closed, or not asked of this person, nor
+ *  while Home would show a difference to choose between instead. */
+export function readComingQuestions(now: Date): { evening: string; question: Question }[] {
+  if (!recordsRead()) return [];
+  const closed = prefStore.getString(PREF_KEYS.hijriAskClosed);
+  const stored = readStoredInputs(prefStore);
+  const answers = readAnswers();
+  return comingQuestions(stored, answers, islamicDay(now), readEveryMonth()).filter(
+    ({ evening, question }) =>
+      monthKey(question.month) !== closed && !differenceOn(stored, answers, addDays(evening, 1))
+  );
 }
 
 /** An entered announcement differs from the answer: follow it, or keep the answer and do not ask again. */
@@ -220,7 +242,10 @@ export function useHijriQuestion(now: Date): {
       const stored = readStoredInputs(prefStore);
       const answers = readAnswers();
       const difference = differenceOn(stored, answers, day);
-      const q = !difference && recordsRead() ? questionOn(stored, answers, day, today) : null;
+      const q =
+        !difference && recordsRead()
+          ? questionOn(stored, answers, day, today, readEveryMonth())
+          : null;
       const key = q && monthKey(q.month);
       const hidden = key === later || key === prefStore.getString(PREF_KEYS.hijriAskClosed);
       return { question: hidden ? null : q, difference, country: stored.country };
@@ -246,7 +271,8 @@ export function useHijriAnswers(now: Date): {
       const active = answersFor(stored.country, answers).length > 0;
       if (!stored.country || !(active || (recordsRead() && isAsked(stored, answers, day))))
         return null;
-      return { country: stored.country, active, months: answerableOn(stored, answers, day) };
+      const months = answerableOn(stored, answers, day, readEveryMonth());
+      return { country: stored.country, active, months };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
     [day, r]

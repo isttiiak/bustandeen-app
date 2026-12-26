@@ -9,7 +9,7 @@ import {
 
 import { addDays } from '@/lib/days';
 
-import { isOwnRecord, type PersonInputs } from './answers';
+import { isOwnRecord, mayBeUnansweredEid, type PersonInputs } from './answers';
 
 // Ramadan has 29 or 30 days, and which one is known only when Shawwāl is announced, on the evening of the 29th fast.
 // Until this phone has read that announcement, core shows a forecast. This file only says which days that forecast
@@ -50,11 +50,12 @@ export function openDay(inputs: HijriInputs, day: string): OpenDay | null {
  *  - a day the country's announcements leave open, or fix as one on which fasting is ḥarām;
  *  - where the country has no record at all, or only the person's answer from before this Ramadan, one day more: its
  *    Ramadan may have begun a day after Umm al-Qura's;
+ *  - a day that may be Eid because they answered for an earlier month only (`mayBeUnansweredEid`);
  *  - a day the entered announcements call Eid, also where the person's answer says otherwise.
  * It only withholds a suggestion. The date shown and what may be logged stay the person's own.
  */
 export function mayBeEid({ announced, ...inputs }: PersonInputs, day: string): boolean {
-  if (openDay(inputs, day)) return true;
+  if (openDay(inputs, day) || mayBeUnansweredEid({ ...inputs, announced }, day)) return true;
   if (announced) {
     const entered = { ...inputs, records: announced };
     const it = resolveHijriDay({ ...entered, day });

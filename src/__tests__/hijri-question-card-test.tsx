@@ -9,7 +9,7 @@ import {
   readHijriChoice,
   readStoredInputs,
 } from '@/features/hijri/logic/inputs';
-import { chooseHijri, resetHijriSyncForTests } from '@/features/hijri/store';
+import { chooseEveryMonth, chooseHijri, resetHijriSyncForTests } from '@/features/hijri/store';
 import { clearPlace, savePlace } from '@/features/place/store';
 import { setLang } from '@/features/settings/langStore';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
@@ -77,6 +77,7 @@ afterEach(() => {
     PREF_KEYS.hijriManual,
     PREF_KEYS.hijriAnswers,
     PREF_KEYS.hijriAskClosed,
+    PREF_KEYS.hijriEveryMonth,
   ])
     prefStore.remove(k);
 });
@@ -96,6 +97,23 @@ it('asks from Maghrib on the 29th; the answer moves the dates and is sent nowher
   expect(on('2027-02-08')).toBe('30/8');
   expect(on('2027-02-09')).toBe('1/9');
   expect(mockRequest).not.toHaveBeenCalled();
+});
+
+it('an ordinary month is asked about only when chosen, by its own name', async () => {
+  await show('2027-01-08', 18);
+  expect(card()).toBeNull();
+  await act(async () => chooseEveryMonth(true));
+  expect(card()).toHaveTextContent(/When does Sha'bān begin where you are\?/);
+  await press('Sunday 10 January');
+  expect(
+    screen.getByText("Saved. Sha'bān begins on Sunday 10 January in your app.")
+  ).toBeOnTheScreen();
+  expect(on('2027-01-09')).toBe('30/7');
+  expect(on('2027-01-10')).toBe('1/8');
+  await screen.unmount();
+  announce([8, '2027-01-09']);
+  await show('2027-01-12');
+  expect(screen.getByTestId('home-hijri-difference')).toHaveTextContent(/Two dates for Sha'bān/);
 });
 
 it('Another date shows the rest, and Back returns', async () => {

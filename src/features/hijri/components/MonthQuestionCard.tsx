@@ -12,8 +12,8 @@ import { Sheet, useToast } from '@/ui/Overlays';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
-import { monthKey, type AskedMonth, type Difference, type Question } from '../logic/answers';
-import { answerDate, MONTH_TEXT, questionTitle } from '../logic/askText';
+import { monthKey, type Difference, type Question } from '../logic/answers';
+import { answerDate, askedName, questionTitle, savedText, twoDatesTitle } from '../logic/askText';
 import { countryNameIn } from '../logic/format';
 import {
   answerMonth,
@@ -52,7 +52,7 @@ export function MonthQuestionCard({ now }: { now: Date }) {
           closeLabel={t('common.close')}
         >
           <ScrollView style={{ maxHeight: height * 0.7 }}>
-            <HijriDateSetting />
+            <HijriDateSetting onLeave={() => setSetting(false)} />
           </ScrollView>
         </Sheet>
       ) : null}
@@ -83,14 +83,14 @@ function QuestionCard({
   const answer = (start: string) => {
     answerMonth(month, start);
     const date = answerDate(month.month, start, lang, t);
-    toast.show(t(MONTH_TEXT[month.month].saved, { date }), 'success');
+    toast.show(savedText(month.month, date, lang, t), 'success');
   };
   return (
     <Card className="gap-3 p-4" testID="home-hijri-question">
       <View className="flex-row items-start gap-3">
         <Icon name="calendar" size={22} color="gold" />
         <View className="flex-1 gap-1">
-          <Text weight="semibold">{questionTitle(question, t)}</Text>
+          <Text weight="semibold">{questionTitle(question, lang, t)}</Text>
           <Text variant="small" tone="muted">
             {t('hijriAsk.follow')}
           </Text>
@@ -154,16 +154,18 @@ function DifferenceCard({ difference, country }: { difference: Difference; count
   const { month, announced, own, others } = difference;
   const same = own.month.month === month.month;
   // Dates for one month need no name in each line; an Eid that does not fit the first fast does.
-  const dateOf = (m: AskedMonth, start: string) => {
+  const dateOf = (m: number, start: string) => {
     const date = answerDate(m, start, lang, t);
-    return same ? date : `${t(MONTH_TEXT[m].name)}, ${date}`;
+    return same ? date : `${askedName(m, lang, t)}, ${date}`;
   };
   return (
     <Card className="gap-3 p-4" testID="home-hijri-difference">
       <View className="flex-row items-start gap-3">
         <Icon name="calendar" size={22} color="gold" />
         <View className="flex-1 gap-1">
-          <Text weight="semibold">{t(same ? MONTH_TEXT[month.month].two : 'hijriAsk.noFit')}</Text>
+          <Text weight="semibold">
+            {same ? twoDatesTitle(month.month, lang, t) : t('hijriAsk.noFit')}
+          </Text>
           <Text variant="small">
             {t('hijriAsk.announced', {
               country: countryNameIn(country, lang),
@@ -175,7 +177,7 @@ function DifferenceCard({ difference, country }: { difference: Difference; count
           </Text>
           {others.map((m) => (
             <Text key={m} variant="small">
-              {t('hijriAsk.alsoRemoves', { month: t(MONTH_TEXT[m].name) })}
+              {t('hijriAsk.alsoRemoves', { month: askedName(m, lang, t) })}
             </Text>
           ))}
           <Text variant="small" tone="muted">

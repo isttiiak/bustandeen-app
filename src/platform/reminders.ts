@@ -30,9 +30,13 @@ export interface Reminder {
   body?: string;
 }
 
-const CHANNEL = 'fasting-reminders';
-/** Ids of the reminders this file owns. */
-const PREFIX = 'fasting:';
+/** Each kind of reminder has its own Android channel, which the person can turn off by itself, and its own ids, so
+ *  setting one kind never touches another. */
+const GROUPS = {
+  fasting: { channel: 'fasting-reminders', prefix: 'fasting:' },
+  month: { channel: 'month-reminders', prefix: 'month:' },
+} as const;
+export type ReminderGroup = keyof typeof GROUPS;
 
 // Also shown while the app is open; without a handler the library drops them then.
 setNotificationHandler({
@@ -56,8 +60,8 @@ export async function reminderPermissions(): Promise<ReminderPermissions> {
 }
 
 /** The phone's own question; only from the person turning a reminder on. Android 13+ asks only once a channel exists. */
-export async function askNotifications(channelName: string): Promise<void> {
-  await ensureChannel(channelName);
+export async function askNotifications(group: ReminderGroup, channelName: string): Promise<void> {
+  await ensureChannel(group, channelName);
   await requestPermissionsAsync();
 }
 
@@ -66,37 +70,39 @@ export async function askExactAlarms(): Promise<void> {
   await requestExactAlarmPermissionsAsync();
 }
 
-const ensureChannel = (name: string) =>
-  setNotificationChannelAsync(CHANNEL, { name, importance: AndroidImportance.HIGH });
+const ensureChannel = (group: ReminderGroup, name: string) =>
+  setNotificationChannelAsync(GROUPS[group].channel, { name, importance: AndroidImportance.HIGH });
 
 let last: Promise<void> = Promise.resolve();
 
 /**
- * Makes the waiting reminders exactly these. One change at a time, so two quick ones cannot mix. All are set again even
+ * Makes the waiting reminders of a group exactly these. One change at a time, so two quick ones cannot mix. All are set again even
  * when unchanged: one set before the exact-alarm permission stays inexact until then. `keep`: the person's fasts could
  * not be read, so a reminder that is not in the list is left alone where this says so.
  */
 export function setReminders(
+  group: ReminderGroup,
   reminders: readonly Reminder[],
   { channelName, keep }: { channelName: string; keep?: (id: string) => boolean }
 ): Promise<void> {
+  const { channel, prefix } = GROUPS[group];
   const run = last.then(async () => {
-    const wanted = new Set(reminders.map((r) => PREFIX + r.id));
+    const wanted = new Set(reminders.map((r) => prefix + r.id));
     for (const { identifier } of await getAllScheduledNotificationsAsync()) {
-      if (!identifier.startsWith(PREFIX) || wanted.has(identifier)) continue;
-      if (keep?.(identifier.slice(PREFIX.length))) continue;
+      if (!identifier.startsWith(prefix) || wanted.has(identifier)) continue;
+      if (keep?.(identifier.slice(prefix.length))) continue;
       await cancelScheduledNotificationAsync(identifier);
     }
     if (reminders.length === 0) return;
-    await ensureChannel(channelName);
+    await ensureChannel(group, channelName);
     for (const r of reminders) {
       await scheduleNotificationAsync({
-        identifier: PREFIX + r.id,
+        identifier: prefix + r.id,
         content: { title: r.title, body: r.body, sound: true },
         trigger: {
           type: SchedulableTriggerInputTypes.DATE,
           date: r.fireAt,
-          channelId: CHANNEL,
+          channelId: channel,
         },
       });
     }

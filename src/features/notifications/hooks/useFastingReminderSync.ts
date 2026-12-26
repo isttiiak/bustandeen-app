@@ -13,7 +13,7 @@ import { useAuth } from '@/features/auth/store';
 import { historySpan } from '@/features/fasting/hooks/useFastingReads';
 import { useFastHistory, useFastingWrites } from '@/features/fasting/hooks/useFastingWrites';
 import { historyAsShown } from '@/features/fasting/logic/writes';
-import { readDisputedEid, readHijriInputs } from '@/features/hijri/logic/inputs';
+import { readHijriInputs, readUnsettledEid } from '@/features/hijri/logic/inputs';
 import { openDay } from '@/features/hijri/logic/openDay';
 import { useHijriRev } from '@/features/hijri/store';
 import type { StoredPlace } from '@/features/place/logic/places';
@@ -37,13 +37,13 @@ const TITLE = {
  *  on the phone (rule 6). */
 function factsAt(place: StoredPlace): (day: string) => FastDayFacts {
   const inputs = readHijriInputs(prefStore);
-  const disputed = readDisputedEid(prefStore);
+  const unsettled = readUnsettledEid(prefStore);
   return (day) => {
     const { hijri } = resolveHijriDay({ ...inputs, day });
     const level =
       openDay(inputs, day) ??
-      // Announced as Eid beside an answer that says otherwise, not chosen yet: nothing asks for a fast.
-      (disputed(day) ? 'maybeEid' : fastingDay(hijri, noonOf(day).getDay()).level);
+      // May be Eid although the person's dates say otherwise: nothing asks for a fast.
+      (unsettled(day) ? 'maybeEid' : fastingDay(hijri, noonOf(day).getDay()).level);
     try {
       const { sehri, maghrib } = calcPrayerTimesForDay(place.latitude, place.longitude, day);
       const known = !Number.isNaN(+sehri) && !Number.isNaN(+maghrib);
@@ -121,6 +121,7 @@ export function useFastingReminderSync(): void {
           })
         : [];
     setReminders(
+      'fasting',
       planned.map((r) => ({
         id: r.id,
         fireAt: r.fireAt,

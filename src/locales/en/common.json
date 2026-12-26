@@ -649,7 +649,18 @@
     "add": "Add",
     "remove": "Remove my answers",
     "noFit": "The announcement does not fit your answer",
-    "alsoRemoves": "Using the announcement also removes your answer for {{month}}."
+    "alsoRemoves": "Using the announcement also removes your answer for {{month}}.",
+    "month": "When does {{month}} begin where you are?",
+    "monthPast": "Which day did {{month}} begin where you are?",
+    "savedMonth": "Saved. {{month}} begins on {{date}} in your app.",
+    "twoMonth": "Two dates for {{month}}",
+    "every": "Ask me every month",
+    "everyDetail": "Not only for Ramadan and the two Eids.",
+    "remind": "Remind me in the evening",
+    "remindDetail": "One reminder, an hour after Maghrib, on the evening the new month may begin. Not if you have already answered.",
+    "remindPlace": "Set your location, so the app knows when Maghrib is.",
+    "remindBody": "When you know, tell the app. Your dates follow your answer.",
+    "remindChannel": "Hijri date reminder"
   },
   "proto": {
     "prototype": "Design prototype: sample data, nothing is saved",

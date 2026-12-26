@@ -9,6 +9,7 @@ import { useAuthStart } from '@/features/auth/store';
 import { ErrorScreen } from '@/features/errors/ErrorScreen';
 import { installErrorHooks, useTrackRoute } from '@/features/errors/reporting';
 import { FastingReminders } from '@/features/notifications/hooks/useFastingReminderSync';
+import { MonthReminders } from '@/features/notifications/hooks/useMonthReminderSync';
 import { startPrayerPlace } from '@/features/place/store';
 import { I18nProvider } from '@/features/settings/I18nProvider';
 import { usePrefsSync } from '@/features/settings/prefsSync';
@@ -50,6 +51,7 @@ export default function RootLayout() {
             <ToastProvider>
               <MotionPreference />
               <FastingReminders />
+              <MonthReminders />
               <Stack
                 screenOptions={{
                   headerShown: false,

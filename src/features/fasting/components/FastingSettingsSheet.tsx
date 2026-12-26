@@ -50,7 +50,7 @@ export function FastingSettingsSheet({
           <Text weight="bold" accessibilityRole="header">
             {t('settings.hijriSection')}
           </Text>
-          <HijriDateSetting />
+          <HijriDateSetting onLeave={onClose} />
         </View>
         <FastingReminderSettings onLeave={onClose} />
         {/* A new key when the server's count changes, so the draft starts from it. */}

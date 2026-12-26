@@ -6,7 +6,6 @@ import { useSavedPlace } from '@/features/place/store';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { askExactAlarms, askNotifications } from '@/platform/reminders';
-import { Button } from '@/ui/Button';
 import { Switch } from '@/ui/Inputs';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
@@ -15,20 +14,10 @@ import { INEXACT_LEAD, SUHOOR_LEADS } from '../logic/fastingReminders';
 import {
   chooseIftarReminder,
   chooseSuhoorReminder,
-  refreshReminderPermissions,
   useReminderPermissions,
   useReminderSettings,
 } from '../store';
-
-/** Runs a permission question, then reads what the phone allows now. */
-async function ask(question: () => Promise<void>): Promise<void> {
-  try {
-    await question();
-  } catch (e) {
-    console.error('Permission not asked', e instanceof Error ? e.name : 'unknown');
-  }
-  await refreshReminderPermissions();
-}
+import { askPhone, ReminderNotice } from './ReminderNotice';
 
 /**
  * Suhoor and iftar reminders in Fasting settings (P7-10; the choices as approved in P7-05). Turning one on is when the
@@ -45,7 +34,7 @@ export function FastingReminderSettings({ onLeave }: { onLeave: () => void }) {
 
   const askIfNeeded = () => {
     if (allowed?.notifications !== 'granted') {
-      void ask(() => askNotifications(t('fasting.remindersTitle')));
+      void askPhone(() => askNotifications('fasting', t('fasting.remindersTitle')));
     }
   };
 
@@ -110,7 +99,7 @@ export function FastingReminderSettings({ onLeave }: { onLeave: () => void }) {
         />
       </View>
       {!on ? null : !place ? (
-        <Notice
+        <ReminderNotice
           text={t('ramadan.setLocationPrompt')}
           action={t('home.setLocationShort')}
           onPress={() => {
@@ -120,7 +109,7 @@ export function FastingReminderSettings({ onLeave }: { onLeave: () => void }) {
           testID="remind-place"
         />
       ) : allowed && allowed.notifications !== 'granted' ? (
-        <Notice
+        <ReminderNotice
           text={t('fasting.remindersBlocked')}
           action={t('fasting.remindersAllow')}
           onPress={() =>
@@ -129,38 +118,17 @@ export function FastingReminderSettings({ onLeave }: { onLeave: () => void }) {
           testID="remind-blocked"
         />
       ) : allowed && !allowed.exact ? (
-        <Notice
+        <ReminderNotice
           text={
             suhoor > 0
               ? `${t('fasting.remindersLate')} ${t('fasting.remindersLateSuhoor', { n: digits(INEXACT_LEAD, lang) })}`
               : t('fasting.remindersLate')
           }
           action={t('fasting.remindersExact')}
-          onPress={() => void ask(askExactAlarms)}
+          onPress={() => void askPhone(askExactAlarms)}
           testID="remind-late"
         />
       ) : null}
-    </View>
-  );
-}
-
-function Notice({
-  text,
-  action,
-  onPress,
-  testID,
-}: {
-  text: string;
-  action: string;
-  onPress: () => void;
-  testID: string;
-}) {
-  return (
-    <View className="gap-2.5 rounded-control border border-border bg-surface/50 p-3">
-      <Text variant="small" accessibilityLiveRegion="polite">
-        {text}
-      </Text>
-      <Button label={action} variant="secondary" onPress={onPress} fill testID={testID} />
     </View>
   );
 }
