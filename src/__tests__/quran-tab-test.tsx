@@ -10,11 +10,13 @@ import KhatamRoute from '@/app/quran/khatam';
 import ListenRoute from '@/app/quran/listen';
 import ReadRoute from '@/app/quran/read/[surah]';
 import SavedRoute from '@/app/quran/saved';
+import SpecialRoute from '@/app/quran/special';
 import SurahsRoute from '@/app/quran/surahs';
 import { isReachable, REACH_WAIT_MS } from '@/features/quran/api/reachable';
 import { useQuranToday } from '@/features/quran/hooks/useQuranToday';
 import { GUEST_SUMMARY } from '@/features/quran/logic/khatam';
 import { QURAN_SITE } from '@/features/quran/logic/site';
+import { partFrom } from '@/features/quran/screens/SpecialScreen';
 import { spotFrom } from '@/features/quran/useQuranNav';
 import { setLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api/errors';
@@ -212,8 +214,8 @@ test('iOS answers when the page is closed: the numbers are read again then', asy
 });
 
 test.each([
-  ['en', 'Also on the website, opens bustandeen.com, Special surahs'],
-  ['bn', 'ওয়েবসাইটে আরও আছে, bustandeen.com খুলবে, বিশেষ সূরা'],
+  ['en', 'Also on the website, opens bustandeen.com, Your reading numbers'],
+  ['bn', 'ওয়েবসাইটে আরও আছে, bustandeen.com খুলবে, আপনার পড়ার পরিসংখ্যান'],
 ] as const)('%s: a screen reader hears that the link opens the website', async (lang, start) => {
   setLang(lang);
   await open();
@@ -225,6 +227,7 @@ describe('the ways from the tab', () => {
     ['quran-browse', '/quran/surahs'],
     ['quran-listen-open', '/quran/listen'],
     ['quran-saved-open', '/quran/saved'],
+    ['quran-special-open', '/quran/special'],
     ['quran-hifz-open', '/quran/hifz'],
     ['quran-khatam', '/quran/khatam'],
   ])('%s opens %s in the app, also for a guest without a connection', async (id, path) => {
@@ -252,6 +255,7 @@ describe('each address has its screen, for a guest without a connection', () => 
   it.each([
     ['surahs', SurahsRoute],
     ['saved', SavedRoute],
+    ['special', SpecialRoute],
     ['hifz', HifzRoute],
     ['listen', ListenRoute],
     ['khatam', KhatamRoute],
@@ -276,6 +280,21 @@ describe('each address has its screen, for a guest without a connection', () => 
     await open(ReadRoute);
     expect(screen.queryByTestId('reader-place')).toBeNull();
     expect(screen.getByLabelText('Back')).toBeTruthy();
+  });
+
+  it('the duas are opened by their own address, and from the empty list of saved ones', async () => {
+    mockParams = { part: 'duas' };
+    await open(SpecialRoute);
+    expect(screen.getByTestId('special-dua-yunus')).toBeTruthy();
+    expect(partFrom('nothing')).toBe('surahs');
+    await screen.unmount();
+    await open(SavedRoute);
+    await fireEvent.press(screen.getByLabelText('Duas'));
+    await press('saved-browse');
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/quran/special',
+      params: { part: 'duas' },
+    });
   });
 
   it('a wrong start is left out', () => {

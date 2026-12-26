@@ -64,6 +64,7 @@ const summary = (profile: Partial<QuranSummary['profile']>, rest: Partial<QuranS
 const go = {
   onBrowse: jest.fn(),
   onSaved: jest.fn(),
+  onSpecial: jest.fn(),
   onHifz: jest.fn(),
   onListen: jest.fn(),
   onOpen: jest.fn(),

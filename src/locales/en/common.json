@@ -45,7 +45,7 @@
       "hifzSub": "Memorise and review",
       "failed": "The website could not be opened. Please try again.",
       "opens": "{{name}}, opens bustandeen.com",
-      "moreSub": "Special surahs, āyah bundles, duas and your reading numbers"
+      "moreSub": "Your reading numbers"
     },
     "location": "Dhaka (sample)",
     "themeSystem": "System",
@@ -259,6 +259,12 @@
         "wifi": "Waiting for Wi-Fi. Downloads go on when you are connected to it.",
         "full": "This phone is almost full. Make some space, then continue."
       }
+    },
+    "quranSpecial": {
+      "title": "Surahs and duas",
+      "sub": "Special surahs, āyah bundles and duas from the Quran",
+      "noneHint": "Tap the bookmark on any duʿā from the Quran to keep it here.",
+      "removeMsg": "It stays in the Duas list. Only your saved tag is removed."
     }
   },
   "home": {
@@ -1457,7 +1463,9 @@
     "khatamPct": "{{pct}}% complete",
     "ofGoal": "of {{goal}} goal",
     "pickSurah": "Pick a surah to read",
-    "todaysReading": "Today's reading"
+    "todaysReading": "Today's reading",
+    "saveDuaAriaLabel": "Save dua: {{title}}",
+    "removeDuaAriaLabel": "Remove dua: {{title}}"
   },
   "quranKhatam": {
     "ayahOfTotal": "ayah {{ayah}} of {{total}}",
@@ -1525,7 +1533,11 @@
     "removeAyahTitle": "Remove this saved āyah?",
     "removeAyahMsg": "Surah {{surah}}, āyah {{ayah}} will be removed from your saved list.",
     "yesRemove": "Yes, remove",
-    "limitReached": "You have 500 saved, which is the most. Remove one to save another."
+    "limitReached": "You have 500 saved, which is the most. Remove one to save another.",
+    "tabDuas": "Duas",
+    "noDuasYet": "No saved duʿās yet",
+    "browseDuas": "Browse duas →",
+    "removeDuaTitle": "Remove this saved duʿā?"
   },
   "hifz": {
     "title": "Hifz Tracker",

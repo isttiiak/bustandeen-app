@@ -7,6 +7,7 @@ export default function QuranTab() {
     <QuranHomeScreen
       onBrowse={go.surahs}
       onSaved={go.saved}
+      onSpecial={go.special}
       onHifz={go.hifz}
       onListen={go.listen}
       onOpen={go.open}

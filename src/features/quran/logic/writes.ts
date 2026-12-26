@@ -1,3 +1,4 @@
+import { QURAN_DUAS } from '@/content/quran/special';
 import { getSurah } from '@/content/quran/text';
 import type { NewOp, OutboxOp } from '@/sync/outbox/repo';
 
@@ -13,6 +14,7 @@ export const READ_PATH = '/quran/read-ayat';
 export const RESUME_PATH = '/quran/resume';
 export const PROFILE_PATH = '/quran/profile';
 export const BOOKMARK_PATH = '/quran/bookmark';
+export const DUA_PATH = '/quran/dua-bookmark';
 export const NOTES_PATH = '/quran/notes';
 export const KHATAM_START_PATH = '/quran/khatam/start';
 export const SESSION_PATH = '/quran/session';
@@ -50,6 +52,12 @@ export interface BookmarkVars {
   saved: boolean;
 }
 
+export interface DuaVars {
+  duaId: string;
+  /** The state wanted, as for an āyah. */
+  saved: boolean;
+}
+
 export interface NoteVars {
   surah: number;
   ayah: number;
@@ -64,6 +72,7 @@ export type QuranOp =
   | { kind: 'resume'; body: ResumeVars }
   | { kind: 'profile'; body: ProfileVars }
   | { kind: 'bookmark'; body: BookmarkVars }
+  | { kind: 'dua'; body: DuaVars }
   | { kind: 'note'; body: NoteVars & { at: string } }
   | { kind: 'khatam'; body: { at: string } }
   | { kind: 'session'; body: QuranSessionBody };
@@ -137,6 +146,11 @@ export function bookmarkOp(uid: string, vars: BookmarkVars, clock: Clock): Keyed
   };
 }
 
+export function duaOp(uid: string, vars: DuaVars, clock: Clock): KeyedOp {
+  if (!QURAN_DUAS.some((d) => d.id === vars.duaId)) throw new Error('A dua that does not exist');
+  return { ...opOf(uid, 'POST', DUA_PATH, vars, clock), key: `quran:dua:${vars.duaId}` };
+}
+
 export const NOTE_MAX = 4000;
 export const noteOpKey = ({ surah, ayah }: { surah: number; ayah: number }) =>
   `quran:note:${surah}:${ayah}`;
@@ -169,6 +183,7 @@ const KINDS: Record<string, QuranOp['kind']> = {
   [RESUME_PATH]: 'resume',
   [PROFILE_PATH]: 'profile',
   [BOOKMARK_PATH]: 'bookmark',
+  [DUA_PATH]: 'dua',
   [NOTES_PATH]: 'note',
   [KHATAM_START_PATH]: 'khatam',
   [SESSION_PATH]: 'session',
@@ -265,6 +280,13 @@ export function summaryAfter(s: QuranSummary, day: string, op: QuranOp): QuranSu
           ? [{ surah, ayah }, ...s.bookmarks]
           : s.bookmarks.filter((b) => b.surah !== surah || b.ayah !== ayah),
       };
+    }
+    case 'dua': {
+      const { duaId, saved } = op.body;
+      const now = s.profile.savedDuas ?? [];
+      if (now.includes(duaId) === saved || (saved && now.length >= SAVED_MAX)) return s;
+      const savedDuas = saved ? [...now, duaId] : now.filter((id) => id !== duaId);
+      return { ...s, profile: { ...s.profile, savedDuas } };
     }
     case 'khatam': {
       const khatamStartedAt = s.profile.khatamStartedAt ?? op.body.at;

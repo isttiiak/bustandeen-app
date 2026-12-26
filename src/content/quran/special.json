@@ -1,0 +1,242 @@
+{
+  "webCommit": "8fa6382d48d34f5cfc84e77c36ea612658327a21",
+  "path": "frontend/src/utils/quranMeta.ts",
+  "surahs": [
+    {
+      "surah": 67,
+      "note": {
+        "en": "Thirty verses that intercede for their reciter until he is forgiven.",
+        "bn": "ত্রিশটি আয়াত যা তেলাওয়াতকারীর জন্য সুপারিশ করে, যতক্ষণ না তাকে ক্ষমা করা হয়।"
+      },
+      "ref": { "text": "Tirmidhī 2891 (ḥasan)", "url": "https://sunnah.com/tirmidhi:2891" }
+    },
+    {
+      "surah": 18,
+      "note": {
+        "en": "Its first ten verses are a protection from the Dajjāl; beloved on Fridays.",
+        "bn": "এর প্রথম দশ আয়াত দাজ্জাল থেকে সুরক্ষা; জুমার দিন প্রিয় তেলাওয়াত।"
+      },
+      "ref": { "text": "Muslim 809", "url": "https://sunnah.com/muslim:809" }
+    },
+    {
+      "surah": 2,
+      "note": {
+        "en": "Shayṭān flees the home in which Sūrat al-Baqarah is recited.",
+        "bn": "যে ঘরে সূরা আল-বাকারা তেলাওয়াত করা হয়, শয়তান সেই ঘর থেকে পালিয়ে যায়।"
+      },
+      "ref": { "text": "Muslim 780", "url": "https://sunnah.com/muslim:780" }
+    },
+    {
+      "surah": 36,
+      "note": {
+        "en": "A beloved recitation for reflection on revelation and resurrection.",
+        "bn": "প্রত্যাদেশ ও পুনরুত্থান নিয়ে চিন্তার জন্য একটি প্রিয় তেলাওয়াত।"
+      }
+    },
+    {
+      "surah": 55,
+      "note": {
+        "en": "\"Which of the favours of your Lord will you deny?\" — the surah of gratitude.",
+        "bn": "\"তোমরা তোমাদের রবের কোন কোন নিয়ামত অস্বীকার করবে?\" — কৃতজ্ঞতার সূরা।"
+      }
+    },
+    {
+      "surah": 56,
+      "note": {
+        "en": "A vivid journey through the Day when ranks are decided.",
+        "bn": "যেদিন মর্যাদা নির্ধারিত হবে, সেই দিনের এক প্রাণবন্ত যাত্রা।"
+      }
+    },
+    {
+      "surah": 32,
+      "note": {
+        "en": "The Prophet ﷺ would not sleep until he recited it with al-Mulk.",
+        "bn": "নবী ﷺ আল-মুলকের সাথে এটি তেলাওয়াত না করে ঘুমাতেন না।"
+      },
+      "ref": {
+        "text": "Tirmidhī 2892 (ṣaḥīḥ: al-Albānī; ḍaʿīf: Darussalam)",
+        "url": "https://sunnah.com/tirmidhi:2892"
+      }
+    }
+  ],
+  "bundles": [
+    {
+      "id": "ayatul-kursi",
+      "surah": 2,
+      "from": 255,
+      "to": 255,
+      "title": { "en": "Āyatul Kursī", "bn": "আয়াতুল কুরসি" },
+      "virtue": {
+        "en": "The greatest āyah in the Book of Allah; recited at night, a guardian remains with you.",
+        "bn": "আল্লাহর কিতাবের সর্বশ্রেষ্ঠ আয়াত; রাতে তেলাওয়াত করলে একজন রক্ষক তোমার সাথে থাকে।"
+      },
+      "ref": { "text": "Muslim 810 · Bukhārī 2311", "url": "https://sunnah.com/muslim:810" }
+    },
+    {
+      "id": "baqarah-end",
+      "surah": 2,
+      "from": 285,
+      "to": 286,
+      "title": { "en": "Last verses of al-Baqarah", "bn": "সূরা আল-বাকারার শেষ আয়াতদ্বয়" },
+      "virtue": {
+        "en": "Whoever recites the last two verses of al-Baqarah at night — they suffice him.",
+        "bn": "যে ব্যক্তি রাতে সূরা আল-বাকারার শেষ দুই আয়াত তেলাওয়াত করে — তা তার জন্য যথেষ্ট হয়ে যায়।"
+      },
+      "ref": { "text": "Bukhārī 5009", "url": "https://sunnah.com/bukhari:5009" }
+    },
+    {
+      "id": "kahf-ten",
+      "surah": 18,
+      "from": 1,
+      "to": 10,
+      "title": { "en": "First ten of al-Kahf", "bn": "সূরা আল-কাহফের প্রথম দশ আয়াত" },
+      "virtue": {
+        "en": "Memorised, they are a protection from the Dajjāl.",
+        "bn": "মুখস্থ করলে তা দাজ্জাল থেকে সুরক্ষা।"
+      },
+      "ref": { "text": "Muslim 809", "url": "https://sunnah.com/muslim:809" }
+    },
+    {
+      "id": "hashr-end",
+      "surah": 59,
+      "from": 22,
+      "to": 24,
+      "title": { "en": "Last three of al-Ḥashr", "bn": "সূরা আল-হাশরের শেষ তিন আয়াত" },
+      "virtue": {
+        "en": "The names of Allah gathered. The narration on reciting them morning and evening is weak.",
+        "bn": "আল্লাহর নামসমূহ একত্রিত। সকাল ও সন্ধ্যায় তেলাওয়াতের বর্ণনাটি দুর্বল।"
+      },
+      "ref": { "text": "Tirmidhī 2922 (ḍaʿīf)", "url": "https://sunnah.com/tirmidhi:2922" }
+    }
+  ],
+  "duas": [
+    {
+      "id": "dua-both-worlds",
+      "surah": 2,
+      "from": 201,
+      "to": 201,
+      "title": { "en": "Good in this world & the next", "bn": "দুনিয়া ও আখিরাতে কল্যাণ" }
+    },
+    {
+      "id": "dua-steadfast",
+      "surah": 3,
+      "from": 8,
+      "to": 8,
+      "title": {
+        "en": "Keep my heart firm after guidance",
+        "bn": "হিদায়াতের পর আমার হৃদয়কে অবিচল রাখুন"
+      }
+    },
+    {
+      "id": "dua-forgive-us",
+      "surah": 7,
+      "from": 23,
+      "to": 23,
+      "title": { "en": "The duʿā of Ādam — forgive us", "bn": "আদম (আ)-এর দু'আ — আমাদের ক্ষমা করুন" }
+    },
+    {
+      "id": "dua-salat-descendants",
+      "surah": 14,
+      "from": 40,
+      "to": 41,
+      "title": { "en": "Make me steadfast in prayer", "bn": "আমাকে সালাতে অবিচল রাখুন" }
+    },
+    {
+      "id": "dua-mercy-affair",
+      "surah": 18,
+      "from": 10,
+      "to": 10,
+      "title": {
+        "en": "The cave companions — mercy & guidance",
+        "bn": "গুহাবাসীরা — রহমত ও হিদায়াত"
+      }
+    },
+    {
+      "id": "dua-musa",
+      "surah": 20,
+      "from": 25,
+      "to": 28,
+      "title": {
+        "en": "Mūsā — expand my chest, ease my task",
+        "bn": "মূসা (আ) — আমার বক্ষ প্রশস্ত করুন, আমার কাজ সহজ করুন"
+      }
+    },
+    {
+      "id": "dua-knowledge",
+      "surah": 20,
+      "from": 114,
+      "to": 114,
+      "title": {
+        "en": "Rabbi zidnī ʿilmā — increase me in knowledge",
+        "bn": "রাব্বি যিদনী ইলমা — আমার জ্ঞান বৃদ্ধি করুন"
+      }
+    },
+    {
+      "id": "dua-yunus",
+      "surah": 21,
+      "from": 87,
+      "to": 87,
+      "title": {
+        "en": "Yūnus in the darkness — lā ilāha illā anta",
+        "bn": "অন্ধকারে ইউনুস (আ) — লা ইলাহা ইল্লা আনতা"
+      }
+    },
+    {
+      "id": "dua-refuge-shayatin",
+      "surah": 23,
+      "from": 97,
+      "to": 98,
+      "title": { "en": "Refuge from the whispers of devils", "bn": "শয়তানের কুমন্ত্রণা থেকে আশ্রয়" }
+    },
+    {
+      "id": "dua-forgive-mercy",
+      "surah": 23,
+      "from": 118,
+      "to": 118,
+      "title": {
+        "en": "Forgive and have mercy — the best of the merciful",
+        "bn": "ক্ষমা করুন ও রহম করুন — শ্রেষ্ঠ দয়ালু"
+      }
+    },
+    {
+      "id": "dua-coolness-eyes",
+      "surah": 25,
+      "from": 74,
+      "to": 74,
+      "title": {
+        "en": "Spouses & children — coolness of eyes",
+        "bn": "স্ত্রী ও সন্তান — চোখের শীতলতা"
+      }
+    },
+    {
+      "id": "dua-musa-need",
+      "surah": 28,
+      "from": 24,
+      "to": 24,
+      "title": {
+        "en": "Mūsā — I am in need of whatever good You send",
+        "bn": "মূসা (আ) — আপনি যে কল্যাণ পাঠান, আমি তার মুখাপেক্ষী"
+      }
+    },
+    {
+      "id": "dua-offspring",
+      "surah": 3,
+      "from": 38,
+      "to": 38,
+      "title": {
+        "en": "Zakariyyā — grant me pure offspring",
+        "bn": "যাকারিয়া (আ) — আমাকে পবিত্র সন্তান দান করুন"
+      }
+    },
+    {
+      "id": "dua-patience-firmness",
+      "surah": 2,
+      "from": 250,
+      "to": 250,
+      "title": {
+        "en": "Pour patience upon us, make our feet firm",
+        "bn": "আমাদের উপর ধৈর্য ঢেলে দিন, আমাদের পা স্থির রাখুন"
+      }
+    }
+  ]
+}
