@@ -48,6 +48,7 @@ import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
 import { useTodayFast } from '@/features/fasting/hooks/useTodayFast';
 import { useFastingOnHome } from '@/features/home/sections';
 import { useQuranSummary } from '@/features/quran/hooks/useQuranSummary';
+import { AutoOfferCard } from '@/features/hijri/components/AutoOfferCard';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
 import { UpdateNotice } from '@/features/update/components/UpdateNotice';
@@ -243,6 +244,8 @@ function HomeBody() {
           onUpdate={() => router.push('/prayer-times?settings=1')}
         />
       ) : null}
+
+      <AutoOfferCard now={now} />
 
       <Block index={1}>
         {day && info ? (
