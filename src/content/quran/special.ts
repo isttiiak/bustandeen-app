@@ -33,7 +33,11 @@ export interface AyahBundle extends Passage {
   ref: SpecialRef;
 }
 
-export type QuranDua = Passage;
+export interface QuranDua extends Passage {
+  /** Who made this dua and when, or what is reported of it. */
+  story: InBoth;
+  ref: SpecialRef;
+}
 
 export const SPECIAL_SURAHS: readonly SpecialSurah[] = data.surahs;
 export const AYAH_BUNDLES: readonly AyahBundle[] = data.bundles;

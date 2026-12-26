@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, useWindowDimensions, View } from 'react-native';
 
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
@@ -12,7 +12,7 @@ import { Text } from '@/ui/Text';
 
 import type { RecitePhase } from '../logic/ayahRecitation';
 
-/** Recite, save, note and copy: the same in the same order in every view (web `AyahActions`). `row` has words under the icons
+/** Recite, save, note, copy and tafsir: the same in the same order in every view (web `AyahActions`). `row` has words under the icons
  *  (one āyah, and the bar of a picked āyah); without it they are the quiet icons under an āyah of the list. */
 export function AyahActions({
   surah,
@@ -23,6 +23,7 @@ export function AyahActions({
   onSave,
   onNote,
   onCopy,
+  onTafsir,
   reciting = null,
   onRecite,
 }: {
@@ -34,12 +35,15 @@ export function AyahActions({
   onSave: (surah: number, ayah: number, saved: boolean) => void;
   onNote: (surah: number, ayah: number) => void;
   onCopy: (surah: number, ayah: number) => void;
+  onTafsir: (surah: number, ayah: number) => void;
   /** This āyah is being recited. */
   reciting?: RecitePhase | null;
   /** Left out where nothing is recited. */
   onRecite?: (surah: number, ayah: number) => void;
 }) {
   const theme = useTheme();
+  // Five words no longer fit side by side.
+  const large = useWindowDimensions().fontScale > 1.3;
   const { t, i18n } = useTranslation();
   const of = t('quranReader.ayahN', { n: digits(ayah, i18n.language as Lang) });
   const actions: {
@@ -88,15 +92,22 @@ export function AyahActions({
       label: t('shareAyah.copy'),
       act: () => onCopy(surah, ayah),
     },
+    {
+      id: 'tafsir',
+      icon: 'book',
+      word: t('app.quranTexts.tafsir.title'),
+      label: t('app.quranTexts.tafsir.read'),
+      act: () => onTafsir(surah, ayah),
+    },
   ];
   return (
-    <View className={row ? 'flex-row gap-1 self-stretch' : 'flex-row'}>
+    <View className={row ? `flex-row self-stretch ${large ? 'flex-wrap' : ''}` : 'flex-row'}>
       {actions.map((a) =>
         row ? (
           <PressableScale
             key={a.id}
-            containerClassName="flex-1"
-            className="min-h-[52px] items-center justify-center gap-1 rounded-control px-1 py-1"
+            containerClassName={large ? 'basis-1/3' : 'flex-1'}
+            className="min-h-[52px] items-center justify-center gap-1 rounded-control py-1"
             onPress={a.act}
             accessibilityRole="button"
             accessibilityLabel={`${a.label}, ${of}`}
@@ -110,10 +121,12 @@ export function AyahActions({
             )}
             <Text
               tight
+              // The whole column: a word that does not fit breaks in its middle.
+              fullWidth
               variant="caption"
               weight="semibold"
               tone={a.tone ?? 'muted'}
-              className="text-center"
+              className="self-stretch text-center"
             >
               {a.word}
             </Text>

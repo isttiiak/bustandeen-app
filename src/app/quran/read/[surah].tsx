@@ -5,10 +5,10 @@ import { spotFrom, useQuranNav } from '@/features/quran/useQuranNav';
 
 export default function ReadRoute() {
   const go = useQuranNav();
-  const params = useLocalSearchParams<{ surah: string; start?: string }>();
+  const params = useLocalSearchParams<{ surah: string; start?: string; dua?: string }>();
   return (
     <ReaderScreen
-      key={`${params.surah}:${params.start ?? ''}`}
+      key={`${params.surah}:${params.start ?? ''}:${params.dua ?? ''}`}
       spot={spotFrom(params)}
       onBack={go.back}
     />

@@ -146,7 +146,7 @@ async function phone(init: Record<string, string> = {}) {
 describe('which settings', () => {
   it('are all on the website list', () => {
     expect(SYNCED_KEYS.filter((k) => !WEB_KEYS.includes(k))).toEqual([]);
-    expect(new Set(SYNCED_KEYS).size).toBe(28);
+    expect(new Set(SYNCED_KEYS).size).toBe(32);
   });
 
   it.each([

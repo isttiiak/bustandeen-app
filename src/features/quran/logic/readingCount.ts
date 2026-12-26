@@ -44,6 +44,11 @@ export interface CountNumbers {
   khatam?: { currentAyah: number; ahead: readonly number[] };
 }
 
+/** An āyah whose tafsir is open. */
+export interface Studied extends AyahSpot {
+  text?: { edition: number; chars: number };
+}
+
 export interface ReadingStatus {
   /** Read and counted, but not yet in the account's numbers. */
   pending: number;
@@ -81,6 +86,8 @@ export function createReadingCount(deps: ReadingCountDeps) {
   let screen: (AyahSpot & { words: number }) | null = null;
   /** The person's note on this āyah is open. */
   let writing: AyahSpot | null = null;
+  /** The tafsir sheet is open on this āyah; with the text it shows, once there is one. */
+  let studying: Studied | null = null;
   let wordsShown = 0;
   let touchedAt = deps.now();
   let tickedAt = deps.now();
@@ -186,9 +193,14 @@ export function createReadingCount(deps: ReadingCountDeps) {
     const now = deps.now();
     const sec = Math.min((now - tickedAt) / 1000, goesOn ? MAX_RECITED_SEC : MAX_TICK_SEC);
     tickedAt = now;
-    const on = writing ?? screen;
+    const on = writing ?? studying ?? screen;
+    const tafsir = writing ? undefined : studying?.text;
     const still = stillnessAllowedMs(
-      writing ? { writing: true } : { words: wordsShown || (screen?.words ?? 0) }
+      writing
+        ? { writing: true }
+        : tafsir
+          ? { tafsirChars: tafsir.chars }
+          : { words: wordsShown || (screen?.words ?? 0) }
     );
     // Listening to it is time with the Quran, also with the phone locked (web).
     const active = on !== null && (recitedAt !== null || (inFront && now - touchedAt <= still));
@@ -196,7 +208,14 @@ export function createReadingCount(deps: ReadingCountDeps) {
     if (now - day.at > DAY_CHECK_MS) day = { is: deps.today(), at: now };
     if (day.is !== session.sessionDay) todaySec = 0;
     save(session.rollover(now - sec * 1000, day.is).finished);
-    session.addTime({ surah: on.surah, ayah: on.ayah, sec, until: now, note: writing !== null });
+    session.addTime({
+      surah: on.surah,
+      ayah: on.ayah,
+      sec,
+      until: now,
+      note: writing !== null,
+      tafsirEdition: tafsir?.edition,
+    });
     todaySec += sec;
     setStatus({ activeSec: Math.floor(todaySec), paused: false });
   }
@@ -279,6 +298,11 @@ export function createReadingCount(deps: ReadingCountDeps) {
     /** The note on this āyah was opened; null: closed. Its time is the note's, never its text. */
     write(spot: AyahSpot | null): void {
       writing = spot;
+      touchedAt = deps.now();
+    },
+    /** The tafsir of this āyah was opened, or its text has come; null: closed. */
+    study(on: Studied | null): void {
+      studying = on;
       touchedAt = deps.now();
     },
     /** All words in sight in a scrolling view; 0 in the others. */

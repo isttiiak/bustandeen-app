@@ -10,6 +10,7 @@ import { Text } from '@/ui/Text';
 import { nameOf } from '../logic/names';
 import { MeaningCredit } from './MeaningCredit';
 import { TanzilCredit } from './TanzilCredit';
+import { TranslitCredit } from './Transliteration';
 
 /** The end of what is laid out (web `SurahEnd`): in List, on to the next surah or the one before; Page, which flows on by
  *  itself, ends only with the Quran. */
@@ -19,6 +20,7 @@ export function SurahEnd({
   inOrder = false,
   whole,
   editions,
+  translit = false,
   onSurah,
   onFinish,
 }: {
@@ -31,6 +33,8 @@ export function SurahEnd({
   whole: boolean;
   /** The translations shown above. */
   editions: readonly EditionKey[];
+  /** With the transliteration above. */
+  translit?: boolean;
   onSurah: (surah: number) => void;
   onFinish: () => void;
 }) {
@@ -76,6 +80,7 @@ export function SurahEnd({
       <View>
         <TanzilCredit />
         <MeaningCredit editions={editions} />
+        {translit ? <TranslitCredit /> : null}
       </View>
     </View>
   );

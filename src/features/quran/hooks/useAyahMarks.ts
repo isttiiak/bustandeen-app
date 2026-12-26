@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useCacheOwner } from '@/lib/query';
 import { useToast } from '@/ui/Overlays';
 
-import { noteOpKey, SAVED_MAX } from '../logic/writes';
+import { GUEST_SUMMARY } from '../logic/khatam';
+import { noteOpKey, SAVED_MAX, summaryAsShown } from '../logic/writes';
 import { quranWrites, type Dropped } from '../writesStore';
 import { useQuranNotes } from './useQuranNotes';
 import { useQuranSummary, useQuranWrites } from './useQuranSummary';
@@ -17,13 +18,21 @@ export function useAyahMarks() {
   const { t } = useTranslation();
   const { show } = useToast();
   const router = useRouter();
-  const signedIn = useCacheOwner() !== null;
+  const owner = useCacheOwner();
+  const signedIn = owner !== null;
   const { data } = useQuranSummary();
+  const writes = useQuranWrites();
+  // Before the account's numbers ever loaded, what is saved on this phone still shows its mark (as with the duas).
+  const ops = writes.owner === owner ? writes.ops : undefined;
   const { byAyah } = useQuranNotes();
-  const bookmarks = data?.bookmarks;
   const saved = useMemo(
-    () => new Set((bookmarks ?? []).map((b) => markKey(b.surah, b.ayah))),
-    [bookmarks]
+    () =>
+      new Set(
+        (data ?? summaryAsShown(GUEST_SUMMARY, '', ops ?? [])).bookmarks.map((b) =>
+          markKey(b.surah, b.ayah)
+        )
+      ),
+    [data, ops]
   );
   const full = saved.size >= SAVED_MAX;
 

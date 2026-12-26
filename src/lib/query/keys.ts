@@ -4,8 +4,9 @@ import type { QueryKey } from '@tanstack/react-query';
 // `[uid, domain, ...parts]`, for example `[uid, 'salat', 'log', '2026-12-07']`. Two accounts never share
 // an entry, and a sign-out can drop exactly one account's data.
 
-/** Domains whose answers stay in memory only and are never written to the phone (CLAUDE.md rule 7). */
-export const MEMORY_ONLY_DOMAINS: readonly string[] = ['cycle'];
+/** Domains whose answers stay in memory only and are never written to the phone: Rayhanah (CLAUDE.md rule 7), and Quran
+ *  Foundation's texts, whose terms allow no copy on the phone. */
+export const MEMORY_ONLY_DOMAINS: readonly string[] = ['cycle', 'tafsir', 'transliteration'];
 
 /** The owner part of a guest's key: such a query is disabled and never saved. */
 export const NO_OWNER = '';

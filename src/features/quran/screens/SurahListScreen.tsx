@@ -19,7 +19,8 @@ import { surahName } from '../logic/names';
 import { searchSurahs } from '../logic/surahSearch';
 
 /** A surah to open, at an āyah when one was chosen; without one the reader offers the place it was left at. */
-export type OpenAt = { surah: number; ayah?: number };
+/** `dua`: opened from this dua of the Quran (its id), whose story the reader then tells. */
+export type OpenAt = { surah: number; ayah?: number; dua?: string };
 export type OpenSpot = (at: OpenAt) => void;
 
 /** Every surah, and every juz, of the Quran (web `pages/QuranBrowse.tsx`; the juz list is the app's own). */

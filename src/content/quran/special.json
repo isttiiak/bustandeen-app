@@ -1,5 +1,5 @@
 {
-  "webCommit": "8fa6382d48d34f5cfc84e77c36ea612658327a21",
+  "webCommit": "dcb0773aa415e27a2ffa9ede8c731fc33748fc1a",
   "path": "frontend/src/utils/quranMeta.ts",
   "surahs": [
     {
@@ -115,7 +115,12 @@
       "surah": 2,
       "from": 201,
       "to": 201,
-      "title": { "en": "Good in this world & the next", "bn": "দুনিয়া ও আখিরাতে কল্যাণ" }
+      "title": { "en": "Good in this world & the next", "bn": "দুনিয়া ও আখিরাতে কল্যাণ" },
+      "story": {
+        "en": "Anas (ra) said this \"Rabbanā ātinā…\" was the supplication the Prophet ﷺ made MOST often — one line that gathers both worlds and protection from the Fire.",
+        "bn": "আনাস (রা) বলেছেন, \"রব্বানা আতিনা…\" ছিল নবী ﷺ-এর সবচেয়ে বেশি পঠিত দু'আ — একটি লাইনে দুই জাহানের কল্যাণ ও জাহান্নাম থেকে সুরক্ষা একত্রিত।"
+      },
+      "ref": { "text": "Bukhārī 6389", "url": "https://sunnah.com/bukhari:6389" }
     },
     {
       "id": "dua-steadfast",
@@ -125,21 +130,36 @@
       "title": {
         "en": "Keep my heart firm after guidance",
         "bn": "হিদায়াতের পর আমার হৃদয়কে অবিচল রাখুন"
-      }
+      },
+      "story": {
+        "en": "The duʿā of those firm in knowledge (ar-rāsikhūna fil-ʿilm) — asking Allah not to let the heart swerve after He has guided it. The Prophet ﷺ often said \"O Turner of the hearts, keep my heart firm upon Your religion\", the same meaning.",
+        "bn": "জ্ঞানে দৃঢ়প্রতিষ্ঠিতদের (আর-রাসিখূনা ফিল-ইলম) দু'আ — আল্লাহর কাছে প্রার্থনা যেন হিদায়াতের পর হৃদয় বিচ্যুত না হয়। নবী ﷺ প্রায়ই একই অর্থে বলতেন, \"হে অন্তরসমূহের পরিবর্তনকারী, আমার অন্তরকে তোমার দ্বীনের উপর দৃঢ় রাখো\"।"
+      },
+      "ref": { "text": "Quran 3:7-8 · cf. Tirmidhī 2140", "url": "https://quran.com/3/8" }
     },
     {
       "id": "dua-forgive-us",
       "surah": 7,
       "from": 23,
       "to": 23,
-      "title": { "en": "The duʿā of Ādam — forgive us", "bn": "আদম (আ)-এর দু'আ — আমাদের ক্ষমা করুন" }
+      "title": { "en": "The duʿā of Ādam — forgive us", "bn": "আদম (আ)-এর দু'আ — আমাদের ক্ষমা করুন" },
+      "story": {
+        "en": "The very first istighfār of mankind: the words Ādam and Ḥawwā said after the slip in the Garden — and with them Allah turned to them in mercy (2:37).",
+        "bn": "মানবজাতির সর্বপ্রথম ইস্তিগফার: জান্নাতে ভুলের পর আদম ও হাওয়া যে কথা বলেছিলেন — আর এর মাধ্যমেই আল্লাহ তাদের প্রতি করুণাসহকারে ফিরে আসেন (২:৩৭)।"
+      },
+      "ref": { "text": "Quran 7:23 · 2:37", "url": "https://quran.com/7/23" }
     },
     {
       "id": "dua-salat-descendants",
       "surah": 14,
       "from": 40,
       "to": 41,
-      "title": { "en": "Make me steadfast in prayer", "bn": "আমাকে সালাতে অবিচল রাখুন" }
+      "title": { "en": "Make me steadfast in prayer", "bn": "আমাকে সালাতে অবিচল রাখুন" },
+      "story": {
+        "en": "Ibrāhīm (as), in old age after being granted Ismāʿīl and Isḥāq, asks that he AND his descendants remain establishers of salat — a duʿā for generations you will never meet.",
+        "bn": "ইবরাহীম (আ), বার্ধক্যে ইসমাঈল ও ইসহাক লাভের পর, প্রার্থনা করেন যেন তিনি ও তাঁর বংশধররা সালাত কায়েমকারী থাকেন — এমন প্রজন্মের জন্য দু'আ যাদের সাথে তোমার কখনো দেখা হবে না।"
+      },
+      "ref": { "text": "Quran 14:35-41", "url": "https://quran.com/14/40" }
     },
     {
       "id": "dua-mercy-affair",
@@ -149,7 +169,12 @@
       "title": {
         "en": "The cave companions — mercy & guidance",
         "bn": "গুহাবাসীরা — রহমত ও হিদায়াত"
-      }
+      },
+      "story": {
+        "en": "Said by the young believers of the Cave as they fled a tyrant with nothing but their faith — Allah answered with a miracle that lasted three centuries.",
+        "bn": "গুহার তরুণ মুমিনরা যখন শুধু ঈমান সম্বল করে এক অত্যাচারীর কাছ থেকে পালিয়েছিলেন তখন এই দু'আ বলেছিলেন — আল্লাহ তিন শতাব্দী স্থায়ী এক মুজিজা দিয়ে সাড়া দিয়েছিলেন।"
+      },
+      "ref": { "text": "Quran 18:9-26", "url": "https://quran.com/18/10" }
     },
     {
       "id": "dua-musa",
@@ -159,7 +184,12 @@
       "title": {
         "en": "Mūsā — expand my chest, ease my task",
         "bn": "মূসা (আ) — আমার বক্ষ প্রশস্ত করুন, আমার কাজ সহজ করুন"
-      }
+      },
+      "story": {
+        "en": "Mūsā (as) said this when commanded to face Firʿawn — the duʿā before any daunting task, speech or confrontation.",
+        "bn": "ফিরআউনের মুখোমুখি হওয়ার নির্দেশ পেয়ে মূসা (আ) এই দু'আ বলেছিলেন — যেকোনো কঠিন কাজ, বক্তৃতা বা মুখোমুখি হওয়ার আগের দু'আ।"
+      },
+      "ref": { "text": "Quran 20:24-36", "url": "https://quran.com/20/25" }
     },
     {
       "id": "dua-knowledge",
@@ -169,7 +199,12 @@
       "title": {
         "en": "Rabbi zidnī ʿilmā — increase me in knowledge",
         "bn": "রাব্বি যিদনী ইলমা — আমার জ্ঞান বৃদ্ধি করুন"
-      }
+      },
+      "story": {
+        "en": "The one thing Allah commanded His Prophet ﷺ to ask for MORE of — knowledge. Three words for every student, before every lesson.",
+        "bn": "একমাত্র যে বিষয়ে আল্লাহ তাঁর নবী ﷺ-কে আরও বেশি চাইতে নির্দেশ দিয়েছেন — তা হলো জ্ঞান। প্রতিটি শিক্ষার্থীর জন্য, প্রতিটি পাঠের আগে তিনটি শব্দ।"
+      },
+      "ref": { "text": "Quran 20:114", "url": "https://quran.com/20/114" }
     },
     {
       "id": "dua-yunus",
@@ -179,14 +214,24 @@
       "title": {
         "en": "Yūnus in the darkness — lā ilāha illā anta",
         "bn": "অন্ধকারে ইউনুস (আ) — লা ইলাহা ইল্লা আনতা"
-      }
+      },
+      "story": {
+        "en": "The call of Dhun-Nūn (Yūnus) from inside the whale. The Prophet ﷺ said: no Muslim ever supplicates with it for anything except that Allah answers him.",
+        "bn": "মাছের পেট থেকে যুন-নূন (ইউনুস)-এর আহ্বান। নবী ﷺ বলেছেন: কোনো মুসলিম যখনই এটি দিয়ে দু'আ করে, আল্লাহ তার উত্তর দেন।"
+      },
+      "ref": { "text": "Tirmidhī 3505 (ṣaḥīḥ)", "url": "https://sunnah.com/tirmidhi:3505" }
     },
     {
       "id": "dua-refuge-shayatin",
       "surah": 23,
       "from": 97,
       "to": 98,
-      "title": { "en": "Refuge from the whispers of devils", "bn": "শয়তানের কুমন্ত্রণা থেকে আশ্রয়" }
+      "title": { "en": "Refuge from the whispers of devils", "bn": "শয়তানের কুমন্ত্রণা থেকে আশ্রয়" },
+      "story": {
+        "en": "Allah taught His Prophet ﷺ these exact words of refuge — from the devils' whispers and even from their presence.",
+        "bn": "আল্লাহ তাঁর নবী ﷺ-কে আশ্রয় প্রার্থনার এই সঠিক শব্দগুলো শিখিয়েছেন — শয়তানদের কুমন্ত্রণা এবং এমনকি তাদের উপস্থিতি থেকেও।"
+      },
+      "ref": { "text": "Quran 23:97-98", "url": "https://quran.com/23/97" }
     },
     {
       "id": "dua-forgive-mercy",
@@ -196,7 +241,12 @@
       "title": {
         "en": "Forgive and have mercy — the best of the merciful",
         "bn": "ক্ষমা করুন ও রহম করুন — শ্রেষ্ঠ দয়ালু"
-      }
+      },
+      "story": {
+        "en": "The closing āyah of Sūrat al-Muʾminūn — the Quran ends the sūrah of the successful believers with this simple plea.",
+        "bn": "সূরা আল-মুমিনূনের সমাপনী আয়াত — কুরআন সফল মুমিনদের সূরাটি এই সাধারণ আকুতি দিয়ে শেষ করে।"
+      },
+      "ref": { "text": "Quran 23:118", "url": "https://quran.com/23/118" }
     },
     {
       "id": "dua-coolness-eyes",
@@ -206,7 +256,12 @@
       "title": {
         "en": "Spouses & children — coolness of eyes",
         "bn": "স্ত্রী ও সন্তান — চোখের শীতলতা"
-      }
+      },
+      "story": {
+        "en": "One of the marks of ʿIbād ar-Raḥmān — the servants of the Most Merciful (25:63-77) — asking that one's own family become the delight of the eyes and that one lead the righteous.",
+        "bn": "ইবাদুর রহমান — পরম দয়াময়ের বান্দাদের (২৫:৬৩-৭৭) বৈশিষ্ট্যগুলোর একটি — নিজের পরিবার যেন চোখের প্রশান্তি হয় এবং নিজে যেন সৎকর্মশীলদের নেতৃত্বে থাকে, তার প্রার্থনা।"
+      },
+      "ref": { "text": "Quran 25:63-77", "url": "https://quran.com/25/74" }
     },
     {
       "id": "dua-musa-need",
@@ -216,7 +271,12 @@
       "title": {
         "en": "Mūsā — I am in need of whatever good You send",
         "bn": "মূসা (আ) — আপনি যে কল্যাণ পাঠান, আমি তার মুখাপেক্ষী"
-      }
+      },
+      "story": {
+        "en": "Mūsā (as) — alone, penniless, a fugitive in Madyan — watered the two women's flock, then turned to the shade and said this. Provision, shelter, work and marriage followed within the same page.",
+        "bn": "মূসা (আ) — একা, নিঃস্ব, মাদইয়ানে পলাতক — দুই নারীর পশুপালকে পানি পান করিয়ে ছায়ায় ফিরে এই কথা বলেছিলেন। রিযিক, আশ্রয়, কাজ ও বিবাহ একই ঘটনার মধ্যে এসেছিল।"
+      },
+      "ref": { "text": "Quran 28:22-28", "url": "https://quran.com/28/24" }
     },
     {
       "id": "dua-offspring",
@@ -226,7 +286,12 @@
       "title": {
         "en": "Zakariyyā — grant me pure offspring",
         "bn": "যাকারিয়া (আ) — আমাকে পবিত্র সন্তান দান করুন"
-      }
+      },
+      "story": {
+        "en": "Zakariyyā (as), moved by seeing Allah provide for Maryam, asked for a good child despite old age — and the angels gave him the glad tidings of Yaḥyā while he stood in prayer.",
+        "bn": "যাকারিয়া (আ), আল্লাহ মারইয়ামের জন্য যেভাবে রিযিকের ব্যবস্থা করেছেন তা দেখে অনুপ্রাণিত হয়ে বার্ধক্য সত্ত্বেও একটি সৎ সন্তান কামনা করেন — এবং তিনি সালাতে দাঁড়িয়ে থাকা অবস্থাতেই ফেরেশতারা তাকে ইয়াহইয়ার সুসংবাদ দেন।"
+      },
+      "ref": { "text": "Quran 3:37-39", "url": "https://quran.com/3/38" }
     },
     {
       "id": "dua-patience-firmness",
@@ -236,7 +301,12 @@
       "title": {
         "en": "Pour patience upon us, make our feet firm",
         "bn": "আমাদের উপর ধৈর্য ঢেলে দিন, আমাদের পা স্থির রাখুন"
-      }
+      },
+      "story": {
+        "en": "Said by Ṭālūt's small band of believers as they faced Jālūt's army — the duʿā of standing firm when outnumbered.",
+        "bn": "তালূতের ক্ষুদ্র মুমিন বাহিনী জালূতের সেনাবাহিনীর মুখোমুখি হয়ে এই দু'আ বলেছিল — সংখ্যায় কম হলেও অবিচল থাকার দু'আ।"
+      },
+      "ref": { "text": "Quran 2:249-251", "url": "https://quran.com/2/250" }
     }
   ]
 }

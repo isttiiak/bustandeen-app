@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { QuranDua } from '@/content/quran/special';
 import { getSurah, loadSurah, type AyahSpot } from '@/content/quran/text';
 import type { EditionKey } from '@/content/quran/translations';
 import { digits } from '@/lib/format';
@@ -17,8 +18,10 @@ import type { Recitation } from '../hooks/useRecitation';
 import { ArabicText } from './ArabicText';
 import { AyahActions } from './AyahActions';
 import { AyahMeaning } from './AyahMeaning';
+import { DuaStory } from './DuaStory';
 import { MeaningCredit } from './MeaningCredit';
 import { TanzilCredit } from './TanzilCredit';
+import { TranslitCredit, TranslitLine } from './Transliteration';
 
 /** One āyah at a time, with Previous and Next (web `ReaderAyahPane`). The two stay at the bottom of the screen. */
 export function OneAyah({
@@ -29,6 +32,9 @@ export function OneAyah({
   inOrder = false,
   marks,
   onNote,
+  onTafsir,
+  translit,
+  dua,
   recitation,
   onNext,
   onPrevious,
@@ -42,6 +48,11 @@ export function OneAyah({
   inOrder?: boolean;
   marks: ReturnType<typeof useAyahMarks>;
   onNote: (surah: number, ayah: number) => void;
+  onTafsir: (surah: number, ayah: number) => void;
+  /** The transliteration of the surah, when it is on and here. */
+  translit?: readonly string[];
+  /** Opened from this dua: its story stands under its āyāt. */
+  dua?: QuranDua;
   recitation: Recitation;
   /** On past this āyah; from the last one, past the surah. */
   onNext: () => void;
@@ -100,6 +111,7 @@ export function OneAyah({
         >
           {onScreen(text)}
         </ArabicText>
+        <TranslitLine centered text={translit?.[ayah - 1]} />
         <AyahMeaning centered surah={surah} ayah={ayah} editions={editions} size={meaningSize} />
         <AyahActions
           row
@@ -110,9 +122,13 @@ export function OneAyah({
           onSave={marks.save}
           onNote={onNote}
           onCopy={copy}
+          onTafsir={onTafsir}
           reciting={reciting?.surah === surah && reciting.ayah === ayah ? reciting.phase : null}
           onRecite={recitation.onRecite}
         />
+        {dua && dua.surah === surah && dua.from <= ayah && ayah <= dua.to ? (
+          <DuaStory dua={dua} />
+        ) : null}
         {atEnd && !inOrder && surah > 1 ? (
           <View className="flex-row justify-center">
             <Button
@@ -126,6 +142,7 @@ export function OneAyah({
         <View>
           <TanzilCredit />
           <MeaningCredit editions={editions} />
+          {translit ? <TranslitCredit /> : null}
         </View>
       </ScrollView>
       <View

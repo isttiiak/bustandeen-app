@@ -1,4 +1,4 @@
-// Port of web `utils/quranSession.ts`, unchanged. Tafsir and notes are filled from P6-09 and P6-12 on.
+// Port of web `utils/quranSession.ts`, unchanged.
 
 /**
  * One Quran session as it is being read or heard: how long, which surahs and

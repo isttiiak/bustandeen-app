@@ -265,6 +265,33 @@
       "sub": "Special surahs, āyah bundles and duas from the Quran",
       "noneHint": "Tap the bookmark on any duʿā from the Quran to keep it here.",
       "removeMsg": "It stays in the Duas list. Only your saved tag is removed."
+    },
+    "quranTexts": {
+      "tafsir": {
+        "title": "Tafsir",
+        "read": "Read tafsir",
+        "edition": "Tafsir edition",
+        "english": "English",
+        "bangla": "Bangla",
+        "source": "{{author}} · Quran Foundation (Quran.com)",
+        "covers": "This text explains āyāt {{from}} to {{to}}.",
+        "none": "There is no text for this āyah in this edition. You can choose another edition.",
+        "offline": "You need an internet connection to read tafsir.",
+        "failed": "The tafsir could not be loaded.",
+        "again": "Try again",
+        "cut": "This is not the whole text. Read all of it on quran.com.",
+        "loading": "Loading the tafsir",
+        "size": "Tafsir text size"
+      },
+      "translit": {
+        "title": "Transliteration, word by word",
+        "desc": "Latin letters under the Arabic, in One āyah and List. Needs a connection. It is only an aid: for the exact sounds, follow the Arabic and a reciter.",
+        "size": "Transliteration size",
+        "source": "Word-by-word transliteration in Latin letters: Quran Foundation (Quran.com)",
+        "offline": "You need an internet connection to see the transliteration.",
+        "failed": "The transliteration could not be loaded."
+      },
+      "whyDua": "Why this duʿā"
     }
   },
   "home": {

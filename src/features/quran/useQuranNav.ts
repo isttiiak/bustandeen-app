@@ -19,10 +19,14 @@ export function useQuranNav() {
       listen: () => router.push('/quran/listen'),
       khatam: () => router.push('/quran/khatam'),
       readKhatam: () => router.push('/quran/khatam-read'),
-      open: ({ surah, ayah }: OpenAt) =>
+      open: ({ surah, ayah, dua }: OpenAt) =>
         router.push({
           pathname: '/quran/read/[surah]',
-          params: { surah: String(surah), ...(ayah ? { start: String(ayah) } : {}) },
+          params: {
+            surah: String(surah),
+            ...(ayah ? { start: String(ayah) } : {}),
+            ...(dua ? { dua } : {}),
+          },
         }),
     }),
     [router]
@@ -32,10 +36,11 @@ export function useQuranNav() {
 const WHOLE = /^\d+$/;
 
 /** What an address asks for. A surah that does not exist is said so by the reader; a wrong start is left out. */
-export function spotFrom(params: { surah?: string; start?: string }): OpenAt {
-  const { surah = '', start = '' } = params;
+export function spotFrom(params: { surah?: string; start?: string; dua?: string }): OpenAt {
+  const { surah = '', start = '', dua } = params;
   return {
     surah: WHOLE.test(surah) ? Number(surah) : 0,
     ...(WHOLE.test(start) ? { ayah: Number(start) } : {}),
+    ...(dua ? { dua } : {}),
   };
 }
