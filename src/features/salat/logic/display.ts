@@ -1,4 +1,4 @@
-import type { PrayerEntry, PrayerStatus } from '../types';
+import type { PrayerEntry, PrayerLocation, PrayerStatus } from '../types';
 import { normaliseStatus } from './status';
 
 // What one prayer row shows, from the server's entry and where the day stands (the website's SalatTracker and
@@ -57,6 +57,17 @@ export function rowKind(entry: PrayerEntry | undefined, ctx: RowContext): RowKin
   if (ctx.isToday) return 'open';
   if (ctx.isPastDay && ctx.counting && !ctx.firstDayOpen) return 'owedUnlogged';
   return 'notLogged';
+}
+
+/** A Done that "Auto-mark prayers" set, not the person (web `autoDone`): it says so until they mark it themselves. */
+export function isAutoDone(entry: PrayerEntry | undefined, kind: RowKind): boolean {
+  return kind === 'done' && entry?.auto === true;
+}
+
+/** Where a prayer was prayed (web `SalatPrayerDetails` `place`): an automatic mark without a place claims none; the
+ *  person's own reads as home. */
+export function shownPlace(entry: PrayerEntry | undefined): PrayerLocation | undefined {
+  return entry?.location ?? (entry?.auto ? undefined : 'home');
 }
 
 /** The Done / Kaza / Miss button shown pressed for a row, if any. Never Kaza for an unlogged prayer. */

@@ -1,6 +1,6 @@
 import { loadZoneLookup } from '@bustandeen/core';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { applyServerProfile } from '@/features/auth/profile';
 import { clearPlace, savePlace } from '@/features/place/store';
@@ -70,7 +70,9 @@ const dhaka = (day: string, h: number, m = 0) =>
 
 type Sent = { method: string; path: string; body: Record<string, unknown> };
 let server: {
-  prayers: Record<string, { status: string }>;
+  prayers: Record<string, { status: string; auto?: boolean; location?: string }>;
+  debt: Record<string, unknown>;
+  autoMark: Record<string, unknown> | undefined;
   week: { date: string; completed: number; total: number }[];
   cycle: unknown;
   discreet: boolean;
@@ -86,6 +88,8 @@ function respond(
   }
   if (path === '/salat')
     return { log: { date: opts.query?.date, prayers: server.prayers, nafl: { completed: false } } };
+  if (path === '/salat/debt') return server.debt;
+  if (path === '/salat/auto-mark') return { autoMark: server.autoMark, checkIn: null };
   if (path.startsWith('/salat/analytics'))
     return { last7Days: server.week, calendarData: server.week, perPrayer: {} };
   if (path === '/cycle/summary') return server.cycle;
@@ -140,7 +144,15 @@ afterAll(() => {
 });
 beforeEach(async () => {
   Object.assign(mockAuth, { status: 'signed_in', verified: true, user: { uid: 'u1' } });
-  server = { prayers: {}, week: [], cycle: {}, discreet: false, sent: [] };
+  server = {
+    prayers: {},
+    week: [],
+    cycle: {},
+    discreet: false,
+    sent: [],
+    debt: {},
+    autoMark: undefined,
+  };
   applyServerProfile('u1', { gender: 'female' } as never);
   mockRunner = null;
   mockPush.mockClear();
@@ -247,4 +259,65 @@ it('a partly excused today leaves out the excused prayers whose time has not com
   const her = { whole: new Set<string>(), today: '2026-12-24', begun: 2, waiting: 3 };
   expect(shownCount('2026-12-24', 5, her)).toBe(2);
   expect(shownCount('2026-12-23', 5, her)).toBe(5);
+});
+
+describe('"Auto-mark prayers" (turned on at the website)', () => {
+  const NONE = { fajr: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 };
+  beforeEach(() => {
+    server.debt = { owed: NONE, totalOwed: 0, since: '2026-12-01', counting: true };
+  });
+
+  it('a prayer it marked says so, with its place only when there is one', async () => {
+    server.prayers = {
+      fajr: { status: 'completed', auto: true },
+      dhuhr: { status: 'completed', auto: true, location: 'mosque' },
+      asr: { status: 'completed', location: 'mosque' },
+    };
+    mockParams = { date: '2026-12-22' };
+    await open();
+    expect(screen.getByText('Marked automatically')).toBeTruthy();
+    expect(screen.getByText('Marked automatically · At Mosque')).toBeTruthy();
+    expect(has('auto-marked-asr')).toBe(false);
+    expect(said('mark-fajr-completed')).toBe('Done, Fajr, Marked automatically');
+    expect(said('mark-asr-completed')).toBe('Done, Asr');
+  });
+
+  it('a day that waits for the check-in is not owed and not offered as kaza; the day before is', async () => {
+    server.autoMark = { on: true, due: '2026-12-22', checkInDue: true };
+    server.week = [day('2026-12-21', 0), day('2026-12-22', 0), day('2026-12-23', 0)];
+    mockParams = { date: '2026-12-22' };
+    await open();
+    expect(screen.getAllByText('Not logged').length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByLabelText(/^Kaza Debt, /));
+    expect(has('kaza-jump-2026-12-21')).toBe(true);
+    expect(has('kaza-jump-2026-12-22')).toBe(false);
+    expect(has('kaza-jump-2026-12-23')).toBe(false);
+  });
+
+  it.each([false, true])(
+    'her excused prayers never carry the label (discreet: %s)',
+    async (discreet) => {
+      herDays();
+      server.discreet = discreet;
+      server.prayers = { fajr: { status: 'completed', auto: true } };
+      mockParams = { date: '2026-12-19' };
+      await open();
+      expect(screen.queryByText(/Marked automatically/)).toBeNull();
+      if (discreet) expect(said('prayer-fajr')).toBe('Fajr, Done');
+    }
+  );
+
+  it('dates left when it was turned off are worded apart from the day-start switch', async () => {
+    server.debt = {
+      ...server.debt,
+      confirmDates: ['2026-12-10', '2026-12-21'],
+      autoHeld: ['2026-12-21'],
+    };
+    await open();
+    expect(within(screen.getByTestId('confirm-days')).getByText(/With the Hijri day/)).toBeTruthy();
+    const auto = within(screen.getByTestId('confirm-days-auto'));
+    expect(auto.getByText(/when you turned off auto-mark/)).toBeTruthy();
+    expect(auto.getByTestId('confirm-day-2026-12-21')).toBeTruthy();
+    expect(auto.queryByTestId('confirm-day-2026-12-10')).toBeNull();
+  });
 });

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { loadZoneLookup, setDayStartModeLocal } from '@bustandeen/core';
 
 import { clearPlace, savePlace } from '@/features/place/store';
-import { fetchSalatDebt, fetchSalatLog } from '@/features/salat/api/salat';
+import { fetchAutoMark, fetchSalatDebt, fetchSalatLog } from '@/features/salat/api/salat';
 import { useSalatDebt, useSalatLog } from '@/features/salat/hooks/useSalatReads';
 import {
   prayersDue,
@@ -210,5 +210,24 @@ describe('every salat read sends the sweep day', () => {
         expect(/salatDayQuery\(|salatWindow\(/.test(fn)).toBe(true);
       }
     }
+  });
+});
+
+describe('the auto-mark read', () => {
+  it('sends the day parameters and keeps only what the app shows', async () => {
+    request.mockResolvedValue({
+      ok: true,
+      autoMark: { on: true, due: '2026-12-20', checkInDue: true, every: 3, rev: 1, handled: null },
+      checkIn: { due: '2026-12-20', days: [] },
+    });
+    expect(await fetchAutoMark('A', dhakaAt(16))).toEqual({
+      on: true,
+      due: '2026-12-20',
+      checkInDue: true,
+    });
+    expect(request).toHaveBeenCalledWith('/salat/auto-mark', {
+      query: { today: '2026-12-21', begun: '3' },
+      asUid: 'A',
+    });
   });
 });

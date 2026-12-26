@@ -51,7 +51,7 @@ import {
   useSalatDebtCounting,
   useSalatDebtEdit,
 } from '../hooks/useSalatDebtEdit';
-import { useSalatAnalytics, useSalatDebt } from '../hooks/useSalatReads';
+import { useAutoMark, useSalatAnalytics, useSalatDebt } from '../hooks/useSalatReads';
 import { useSalatDayLog, useSalatWrites, useTahajjudNight } from '../hooks/useSalatWrites';
 import { canOpenDay, countsByDate, isRealDate, missedDays, shiftMonth } from '../logic/calendar';
 import { planDebtEdit, readNoteSeen, showCountingNote } from '../logic/debt';
@@ -76,7 +76,7 @@ import {
   type RakatOverrides,
 } from '../logic/nafl';
 import { salatOpenDay, salatToday } from '../logic/salatDay';
-import { firstDayOpen, isCounting, isPastDay } from '../logic/status';
+import { confirmGroups, firstDayOpen, isCounting, isPastDay, waitingFrom } from '../logic/status';
 import { tahajjudNight } from '../logic/tahajjud';
 import {
   dayClock,
@@ -191,6 +191,8 @@ export function SalatScreen() {
   const { ops, dropped } = useSalatWrites(writes);
   const { data: log, isLoading, isError } = useSalatDayLog(selected, writes);
   const { data: debt } = useSalatDebt();
+  // Dates that wait for an auto-mark check-in are neither done nor missed (web `waits`).
+  const waitsFrom = waitingFrom(useAutoMark().data);
   // The week strip and calendar dots (web `useSalatAnalytics(7, today)`): the last 7 and 90 prayer dates.
   const { data: week } = useSalatAnalytics(7, now);
   const counts = useMemo(() => countsByDate(week?.calendarData), [week]);
@@ -231,7 +233,7 @@ export function SalatScreen() {
     }
   }, [dropped, toast, t, writes]);
 
-  const pastDay = isPastDay(selected, salatOpenDay(now), debt);
+  const pastDay = isPastDay(selected, salatOpenDay(now), debt, waitsFrom);
   const counting = isCounting(debt);
 
   const kinds = Object.fromEntries(
@@ -513,17 +515,21 @@ export function SalatScreen() {
         />
       </Block>
 
-      {signedIn ? (
-        <ConfirmDays
-          dates={debt?.confirmDates ?? []}
-          selected={selected}
-          label={(d) => civil(d, lang, { weekday: 'long', day: 'numeric', month: 'short' })}
-          onPick={(d) => {
-            setSelected(d);
-            setExpanded(null);
-          }}
-        />
-      ) : null}
+      {signedIn
+        ? confirmGroups(debt).map(({ reason, dates }) => (
+            <ConfirmDays
+              key={reason}
+              reason={reason}
+              dates={dates}
+              selected={selected}
+              label={(d) => civil(d, lang, { weekday: 'long', day: 'numeric', month: 'short' })}
+              onPick={(d) => {
+                setSelected(d);
+                setExpanded(null);
+              }}
+            />
+          ))
+        : null}
 
       {signedIn ? (
         <WeekStrip
@@ -699,7 +705,7 @@ export function SalatScreen() {
             countingBusy={setCounting.isPending}
             onOpenSettings={() => setSettingsOpen(true)}
             onCommit={onDebtCommit}
-            missed={missedDays(counts, salatOpenDay(now), excusedDates)}
+            missed={missedDays(counts, salatOpenDay(now), excusedDates, waitsFrom)}
             dayLabel={dayName}
             onPickDay={pick}
             lang={lang}
