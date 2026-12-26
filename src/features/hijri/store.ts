@@ -21,6 +21,7 @@ import {
   readHijriInputs,
   writeHijriInput,
 } from './logic/inputs';
+import { autoOffer, type AutoOffer } from './logic/autoOffer';
 import { isAnnounced, mayBeEid, openDay, type OpenDay } from './logic/openDay';
 
 // Keeps the Hijri date's inputs current and redraws the screens that show it when one changes (the website's
@@ -92,21 +93,45 @@ export function useHijriChoice(): number | null {
 
 /** What Automatic gives on the Islamic day, whichever option is chosen now: the stored country and core's answer
  *  with no offset of the person's own (web `HijriAutoOption`). */
-export function useHijriAutomatic(now: Date): { country: string | null; auto: HijriDaySource } {
+export function useHijriAutomatic(now: Date): {
+  country: string | null;
+  auto: HijriDaySource;
+  /** The announced month has not begun yet. */
+  ahead: boolean;
+} {
   const day = islamicDay(now);
   const r = useHijriRev();
   return useMemo(
     () => {
       const inputs = readHijriInputs(prefStore);
-      return {
-        country: inputs.country,
-        auto: resolveHijriDay({ ...inputs, manual: false, userOffset: 0, day }),
-      };
+      const auto = resolveHijriDay({ ...inputs, manual: false, userOffset: 0, day });
+      return { country: inputs.country, auto, ahead: !!auto.record && auto.record.startDate > day };
     },
     // `r` is the inputs' version: they are read from storage, outside React.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
     [day, r]
   );
+}
+
+/** Whether to offer Automatic again to a person on their own setting (`autoOffer`), and whether Home shows it now. */
+export function useAutoOffer(now: Date): (AutoOffer & { onHome: boolean }) | null {
+  const day = islamicDay(now);
+  const r = useHijriRev();
+  return useMemo(
+    () => {
+      const offer = autoOffer(readHijriInputs(prefStore), day);
+      if (!offer) return null;
+      const closed = prefStore.getString(PREF_KEYS.hijriOfferClosed);
+      return { ...offer, onHome: offer.homeMonth !== null && offer.homeMonth !== closed };
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
+    [day, r]
+  );
+}
+
+/** The cross on Home's offer: not shown again for that month. */
+export function closeAutoOffer(month: string): void {
+  if (writeHijriInput(prefStore, PREF_KEYS.hijriOfferClosed, month)) bump();
 }
 
 /** As the website's query: a committee announces in the evening, so look again when the app returns, at most

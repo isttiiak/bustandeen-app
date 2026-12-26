@@ -1,15 +1,23 @@
 import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 
+import { HIJRI_MONTHS } from '@/features/events/content/data';
 import { civil } from '@/features/events/logic/text';
 import { useLang } from '@/features/settings/langStore';
+import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Option } from '@/ui/Inputs';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
 import { countryNameIn, formatHijri } from '../logic/format';
-import { chooseHijri, useHijriAutomatic, useHijriChoice, useHijriToday } from '../store';
+import {
+  chooseHijri,
+  useAutoOffer,
+  useHijriAutomatic,
+  useHijriChoice,
+  useHijriToday,
+} from '../store';
 
 // The Hijri date choice (web `components/settings/HijriDateSetting.tsx`, T4.1): Automatic (the country's
 // moon-sighting records) or the person's own -2 to +2 (D42). One setting with two doors, as on the website: the
@@ -34,7 +42,7 @@ function AutoDetail({ active }: { active: boolean }) {
   const { t } = useTranslation();
   const lang = useLang();
   // The Islamic day, as the date the screens show (the website uses the tracking day here; rule 5).
-  const { country: code, auto } = useHijriAutomatic(new Date());
+  const { country: code, auto, ahead } = useHijriAutomatic(new Date());
   const shift =
     auto.offset <= -2
       ? t('settings.hijriShiftBehind2')
@@ -49,8 +57,9 @@ function AutoDetail({ active }: { active: boolean }) {
   const detail = !country
     ? t('settings.hijriAutoNoCountry')
     : auto.record
-      ? t('settings.hijriAutoRecord', {
+      ? t(ahead ? 'settings.hijriAutoRecordAhead' : 'settings.hijriAutoRecord', {
           country,
+          month: HIJRI_MONTHS[auto.record.hijriMonth - 1]?.[lang] ?? '',
           date: civil(auto.record.startDate, lang, {
             day: 'numeric',
             month: 'short',
@@ -121,6 +130,7 @@ export function HijriDateSetting() {
   const lang = useLang();
   const choice = useHijriChoice();
   const { hijri, open } = useHijriToday(new Date());
+  const offer = useAutoOffer(new Date());
   const today = formatHijri(hijri, lang, open);
 
   return (
@@ -139,6 +149,20 @@ export function HijriDateSetting() {
           ))}
         </View>
       </View>
+      {offer ? (
+        <View className="gap-2" testID="hijri-offer">
+          <Text variant="small">
+            {t('settings.hijriOffer', { country: countryNameIn(offer.country, lang) })}
+          </Text>
+          <Button
+            variant="secondary"
+            label={t('settings.hijriOfferUse')}
+            onPress={() => chooseHijri(null)}
+            fill
+            testID="hijri-offer-use"
+          />
+        </View>
+      ) : null}
       <Text variant="small" tone="gold" weight="semibold" testID="hijri-today">
         {`${t('settings.hijriToday')} ${today ?? '-'}`}
         <Text variant="small" tone="muted" weight="regular">

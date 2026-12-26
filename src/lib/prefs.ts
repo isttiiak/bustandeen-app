@@ -117,6 +117,8 @@ export const PREF_KEYS = {
    *  hint was closed. */
   appConfig: 'device_app_config',
   updateHintClosed: 'device_update_hint_closed',
+  /** App-only, this phone: the Hijri month ("1448-10") whose offer to go back to Automatic was closed on Home. */
+  hijriOfferClosed: 'device_hijri_offer_closed',
 } as const;
 
 /** The small part of the key-value store the preference code needs; a fake in unit tests. */

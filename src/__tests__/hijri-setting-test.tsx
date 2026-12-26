@@ -166,7 +166,7 @@ describe('the setting', () => {
     await render(<HijriDateSetting />);
     expect(
       screen.getByText(
-        "Following Bangladesh's moon sighting since 11 Dec 2026: one day after Umm al-Qura."
+        "Follows Bangladesh's moon announcements by itself. Rajab began there on 11 Dec 2026, one day after Umm al-Qura."
       )
     ).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: /^Automatic/ })).toBeSelected();
@@ -174,6 +174,13 @@ describe('the setting', () => {
       screen.getByRole('link', { name: 'Announcement: moonsighting.example.org' })
     ).toBeOnTheScreen();
     expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 11 Rajab 1448 AH/);
+  });
+
+  it('a month announced for tomorrow has not begun yet', async () => {
+    withRecord();
+    jest.setSystemTime(new Date(Date.UTC(2026, 11, 10, 7)));
+    await render(<HijriDateSetting />);
+    expect(screen.getByText(/Rajab begins there on 11 Dec 2026/)).toBeOnTheScreen();
   });
 
   it('says when there is no announcement, or no country', async () => {
@@ -200,6 +207,24 @@ describe('the setting', () => {
     await fireEvent.press(screen.getByRole('radio', { name: 'Umm al-Qura' }));
     expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 12 Rajab 1448 AH/);
     expect(prefStore.getString(PREF_KEYS.hijriManual)).toBe('1');
+  });
+
+  it('an own setting is told it does not follow announcements, and can go back', async () => {
+    withRecord();
+    await render(<HijriDateSetting />);
+    expect(screen.queryByTestId('hijri-offer')).toBeNull();
+    await fireEvent.press(screen.getByRole('radio', { name: '−1 day' }));
+    expect(screen.getByText(/may differ from Bangladesh's announcements/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Use Automatic' }));
+    expect(screen.getByRole('radio', { name: /^Automatic/ })).toBeSelected();
+    expect(screen.queryByTestId('hijri-offer')).toBeNull();
+  });
+
+  it('without announcements in the country nothing is offered', async () => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+    await render(<HijriDateSetting />);
+    await fireEvent.press(screen.getByRole('radio', { name: '−1 day' }));
+    expect(screen.queryByTestId('hijri-offer')).toBeNull();
   });
 
   it('goes two days either way, and sends it to the profile (D42)', async () => {
