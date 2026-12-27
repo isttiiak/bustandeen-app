@@ -240,12 +240,19 @@ export function isJumuah(
   date: string,
   prayer: PrayerId,
   female: boolean,
-  entry?: { qasr?: boolean }
+  entry?: Partial<PrayerEntry>
 ): boolean {
   return (
-    prayer === 'dhuhr' &&
-    !female &&
-    entry?.qasr !== true &&
-    new Date(`${date}T12:00:00`).getDay() === 5
+    isBrothersFriday(date, prayer, female) && entry?.qasr !== true && !autoMarkedAsDhuhr(entry)
   );
 }
+
+/** A Friday Dhuhr where Jumu'ah is due unless he travels: the server saves any mark of his own as at the mosque. */
+export function isBrothersFriday(date: string, prayer: PrayerId, female: boolean): boolean {
+  return prayer === 'dhuhr' && !female && new Date(`${date}T12:00:00`).getDay() === 5;
+}
+
+/** "Auto-mark prayers" saves Jumu'ah as at the mosque, so another place, or none, is a traveller's Dhuhr. One whose
+ *  chosen place is the mosque cannot be told apart from Jumu'ah here. */
+const autoMarkedAsDhuhr = (e?: Partial<PrayerEntry>): boolean =>
+  e?.auto === true && normaliseStatus(e.status) === 'completed' && e.location !== 'mosque';

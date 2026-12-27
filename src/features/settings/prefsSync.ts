@@ -10,6 +10,7 @@ import { asApp, PREF_KEYS, prefStore, subscribePrefs } from '@/lib/prefs';
 import { uiPrefs } from '@/lib/uiPrefs';
 import { appOutbox, queueAccount, syncAccount } from '@/sync/appOutbox';
 import { createPrefsSync, type PrefsSync } from '@/sync/prefsSync';
+import { answerSettingsFresh } from '@/sync/settingsFresh';
 import { showSavedTheme } from '@/theme/ThemeProvider';
 
 import { fetchPrefs } from './api/prefs';
@@ -44,11 +45,15 @@ function prefsSync(): PrefsSync {
     account: syncAccount,
     fetch: fetchPrefs,
     now: () => Date.now(),
+    inFront: () => AppState.currentState !== 'background',
     asApp,
     onChanged: show,
   });
   return shared;
 }
+
+// At load, not at mount: the first screens read before the root's effects run.
+answerSettingsFresh((uid) => prefsSync().fresh(uid));
 
 /** Puts a change of a moment ago in the outbox now, so the sign-out dialog counts it. */
 export const queueSettingsNow = (): Promise<void> => prefsSync().queueNow();
@@ -61,6 +66,7 @@ export function usePrefsSync(): void {
     const stopAuth = authStore().subscribe(sync.onAuth);
     sync.onAuth();
     const app = AppState.addEventListener('change', (state) => {
+      if (state === 'background') sync.onLeave();
       if (state === 'active') sync.onReturn();
       else void sync.queueNow();
     });

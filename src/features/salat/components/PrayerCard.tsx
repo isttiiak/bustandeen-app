@@ -181,6 +181,8 @@ export interface PrayerCardProps {
   fixed?: boolean;
   /** Discreet mode: no prayer says it was marked automatically, because her excused ones could not (a hint). */
   discreet?: boolean;
+  /** "Auto-mark prayers" will mark this open prayer then, already formatted. Never in discreet mode (a hint). */
+  marksAt?: string;
   timing?: PrayerTiming;
   /** Today's window, already formatted. */
   start?: string;
@@ -188,6 +190,9 @@ export interface PrayerCardProps {
   /** Isha only: its final end, the next Fajr (web "window until"). */
   ishaFinal?: string;
   jumuah: boolean;
+  /** A brother's Friday Dhuhr: the server saves any place he picks as the mosque, so none is offered. When it is not
+   *  Jumu'ah (marked while travelling) a tick would turn it into that too, so there are no details at all. */
+  placeFixed?: boolean;
   /** A sister's Friday Dhuhr (web `sisterFriday`): a hint that she may choose At Mosque. */
   sisterFriday?: boolean;
   /** The mark waits in the outbox (offline). */
@@ -210,7 +215,8 @@ export function PrayerCard(p: PrayerCardProps) {
   const reduce = useReduceMotion();
   const { kind, timing } = p;
   const pressed = pressedStatus(kind);
-  const overdue = isOverdue(kind, timing);
+  // A traveller's Dhuhr that may still be joined is not late: it is marked later (web `isOverdue`).
+  const overdue = isOverdue(kind, timing) && (!p.marksAt || p.id === 'isha');
   const current = kind === 'open' && timing === 'current';
   const auto = kind === 'autoMiss';
   const autoDone = !p.discreet && isAutoDone(p.entry, kind);
@@ -338,6 +344,16 @@ export function PrayerCard(p: PrayerCardProps) {
                 </Text>
               </View>
             ) : null}
+            {p.marksAt ? (
+              <View className="flex-row items-center gap-1.5" testID={`will-mark-${p.id}`}>
+                <Icon name="clock" size={16} color="gold" />
+                <Text variant="small" tone="gold" className="flex-1">
+                  {t(p.id === 'isha' ? 'autoMark.willMarkFajr' : 'autoMark.willMark', {
+                    time: p.marksAt,
+                  })}
+                </Text>
+              </View>
+            ) : null}
             {p.jumuah ? (
               <Text variant="small" tone="emerald">
                 {t('salatTracker.jumuahReplacesDhuhr')}
@@ -420,7 +436,7 @@ export function PrayerCard(p: PrayerCardProps) {
       </View>
 
       {/* Details drawer */}
-      {hasDetails(kind) ? (
+      {hasDetails(kind) && !(kind === 'done' && p.placeFixed && !p.jumuah) ? (
         <>
           {p.expanded ? (
             <Animated.View
@@ -444,7 +460,7 @@ export function PrayerCard(p: PrayerCardProps) {
                   </Text>
                 </View>
               ) : null}
-              {kind === 'done' && !p.jumuah ? (
+              {kind === 'done' && !p.placeFixed ? (
                 <>
                   <Text variant="small" tone="muted" weight="semibold">
                     {t('salatTracker.whereLabel')}

@@ -1004,7 +1004,9 @@
     "fail": "Could not save tahajjud. Please try again."
   },
   "autoMark": {
-    "marked": "Marked automatically"
+    "marked": "Marked automatically",
+    "willMark": "Will be marked at {{time}}",
+    "willMarkFajr": "Will be marked at Fajr, {{time}}"
   },
   "confirmDays": {
     "autoBody": "These prayers were waiting for your answer when you turned off auto-mark. None of them was counted as missed. Open each day and mark what you prayed.",

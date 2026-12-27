@@ -52,6 +52,7 @@ async function phone(init: Record<string, string> = {}) {
     uid: null as string | null | undefined,
     verified: true,
     online: true,
+    front: true,
     now: NOW,
     server: {} as PrefsMap,
     puts: [] as PrefsMap[],
@@ -88,6 +89,7 @@ async function phone(init: Record<string, string> = {}) {
         return { ...s.server };
       },
       now: () => s.now,
+      inFront: () => s.front,
       asApp: (fn) => {
         by = 'app';
         fn();
@@ -132,6 +134,11 @@ async function phone(init: Record<string, string> = {}) {
       await sync.queueNow();
       await settle();
     },
+    leave() {
+      s.front = false;
+      sync.onLeave();
+    },
+    fresh: (uid: string) => sync.fresh(uid),
     /** The app is killed and opened again. */
     restart() {
       sync.stop();
@@ -146,7 +153,7 @@ async function phone(init: Record<string, string> = {}) {
 describe('which settings', () => {
   it('are all on the website list', () => {
     expect(SYNCED_KEYS.filter((k) => !WEB_KEYS.includes(k))).toEqual([]);
-    expect(new Set(SYNCED_KEYS).size).toBe(32);
+    expect(new Set(SYNCED_KEYS).size).toBe(33);
   });
 
   it.each([
@@ -170,7 +177,9 @@ describe('which settings', () => {
       [PREF_KEYS.placeLookup]: { v: 'osm', t: 5 },
     };
     await p.signIn('a');
-    expect([...p.data.keys()].sort()).toEqual([PREF_KEYS.prefsTs, PREF_KEYS.prefsUid].sort());
+    expect([...p.data.keys()].sort()).toEqual(
+      [PREF_KEYS.prefsTs, PREF_KEYS.prefsUid, PREF_KEYS.musafir].sort()
+    );
   });
 });
 
@@ -182,7 +191,7 @@ describe('merging', () => {
     p.server = { [LANG]: { v: 'en', t: 50 } };
     await p.signIn('a');
     expect(p.data.get(LANG)).toBe('en');
-    expect(p.shown).toEqual([[LANG]]);
+    expect(p.shown).toEqual([[LANG, PREF_KEYS.musafir]]);
     expect(p.puts).toEqual([{ [VIB]: { v: '0', t: 1 } }]);
   });
 
@@ -317,6 +326,72 @@ describe('offline and app kill', () => {
 });
 
 describe('return to the app', () => {
+  it('a read that depends on a setting waits for one changed meanwhile', async () => {
+    const p = await phone();
+    await p.signIn('a');
+    expect(await p.fresh('a')).toBe(true);
+    // Left and back within the 30 seconds, and the school chosen on the website in between.
+    p.leave();
+    p.server = { [METHOD]: { v: 'Karachi', t: 50 } };
+    p.now += 5_000;
+    p.front = true;
+    expect(await p.fresh('a')).toBe(true);
+    expect(p.data.get(METHOD)).toBe('Karachi');
+    // On screen for long: asked again.
+    p.server = { [METHOD]: { v: 'Egyptian', t: 60 } };
+    p.now += 50_000;
+    await p.fresh('a');
+    expect(p.data.get(METHOD)).toBe('Karachi');
+    p.now += 10_000;
+    await p.fresh('a');
+    expect(p.data.get(METHOD)).toBe('Egyptian');
+  });
+
+  it('a read made in the background does not count for the return', async () => {
+    const p = await phone();
+    await p.signIn('a');
+    p.leave();
+    expect(await p.fresh('a')).toBe(false);
+    await p.pull(); // another sync in the background
+    p.server = { [METHOD]: { v: 'Karachi', t: 50 } };
+    p.front = true;
+    p.now += 5_000;
+    expect(await p.fresh('a')).toBe(true);
+    expect(p.data.get(METHOD)).toBe('Karachi');
+  });
+
+  it('at a cold start it waits until the server has confirmed the sign-in', async () => {
+    const p = await phone();
+    p.verified = false;
+    p.server = { [METHOD]: { v: 'Karachi', t: 50 } };
+    await p.signIn('a');
+    const asked = p.fresh('a');
+    expect(p.data.get(METHOD)).toBeUndefined();
+    p.verified = true;
+    await p.signIn('a');
+    expect(await asked).toBe(true);
+    expect(p.data.get(METHOD)).toBe('Karachi');
+    // Signed out while it waited: no.
+    p.verified = false;
+    const again = p.fresh('a');
+    await p.signOut();
+    expect(await again).toBe(false);
+  });
+
+  it('they are not called fresh when that failed, or for another account', async () => {
+    const p = await phone();
+    p.online = false;
+    await p.signIn('a');
+    expect(await p.fresh('a')).toBe(false);
+    p.online = true;
+    expect(await p.fresh('b')).toBe(false);
+    expect(await p.fresh('a')).toBe(true);
+    p.leave();
+    p.front = true;
+    p.online = false;
+    expect(await p.fresh('a')).toBe(false);
+  });
+
   it('asks again at most every 30 seconds', async () => {
     const p = await phone();
     await p.signIn('a');
@@ -388,6 +463,33 @@ describe('two accounts on one phone', () => {
     await p.signIn('b');
     await run;
     expect(p.data.get(LANG)).toBeUndefined();
+    expect(p.puts).toEqual([]);
+  });
+
+  it('a journey is kept without where and how long, leaves at sign-out, and is never sent', async () => {
+    const M = PREF_KEYS.musafir;
+    const saved = () => JSON.parse(p.data.get(M) ?? 'null') as unknown;
+    const p = await phone();
+    // None yet: said as such, so it differs from settings that were not read.
+    await p.signIn('a');
+    expect(saved()).toEqual({ active: false });
+    const trip = { active: true, startedAt: '2026-12-13', startAfter: 'asr', school: 'hanafi' };
+    p.server = {
+      [M]: { v: JSON.stringify({ ...trip, destination: 'Chattogram', plannedStay: 4 }), t: 50 },
+    };
+    await p.pull();
+    expect(saved()).toEqual(trip);
+    p.server[M] = { v: JSON.stringify({ active: false }), t: 60 };
+    await p.pull();
+    expect(saved()).toEqual({ active: false });
+    await p.signOut();
+    expect(p.data.get(M)).toBeUndefined();
+    await p.signIn('a');
+    expect(saved()).toEqual({ active: false });
+    p.server[M] = { v: 'not json', t: 70 };
+    await p.pull();
+    expect(saved()).toEqual({ active: false });
+    await p.push();
     expect(p.puts).toEqual([]);
   });
 

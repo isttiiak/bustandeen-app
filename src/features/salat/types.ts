@@ -83,6 +83,10 @@ export interface AutoMark {
   /** The date of the next check-in; prayers from it on wait for the answer. */
   due: string | null;
   checkInDue: boolean;
+  /** Changes whenever the server marked something or took it back. Absent in an answer an older app saved. */
+  rev?: number;
+  /** Prayers of the running date that will not be marked (again). */
+  handled?: { date: string; ids: PrayerId[] } | null;
 }
 
 /** One day's count in the analytics reply: the five that are Done, Kaza or excused. */

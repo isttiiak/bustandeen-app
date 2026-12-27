@@ -15,6 +15,7 @@ export const SYNCED_KEYS = [
   PREF_KEYS.zikrHidden,
   PREF_KEYS.lang,
   PREF_KEYS.discreetMode,
+  PREF_KEYS.musafir,
   PREF_KEYS.homeSectionsOff,
   PREF_KEYS.tasbihBreakdown,
   PREF_KEYS.salatAutoCount,
@@ -44,7 +45,22 @@ export const SYNCED_KEYS = [
 
 const SYNCED: ReadonlySet<string> = new Set(SYNCED_KEYS);
 /** Chosen on the website only: taken, never sent. */
-const TAKE_ONLY: ReadonlySet<string> = new Set([PREF_KEYS.discreetMode]);
+const TAKE_ONLY: ReadonlySet<string> = new Set([PREF_KEYS.discreetMode, PREF_KEYS.musafir]);
+
+/** The journey as this phone keeps it: only what "Auto-mark prayers" needs, never where the person is going or for how
+ *  long. Always an entry, so that no journey is known apart from settings not read yet. */
+function journeyOf(entry: PrefEntry | undefined): PrefEntry {
+  let v: Record<string, unknown> = { active: false };
+  try {
+    const p = JSON.parse(entry?.v ?? 'null') as Record<string, unknown> | null;
+    if (p?.active === true) {
+      v = { active: true, startedAt: p.startedAt, startAfter: p.startAfter, school: p.school };
+    }
+  } catch {
+    // Not readable: no journey, as on the website.
+  }
+  return { v: JSON.stringify(v), t: Math.max(entry?.t ?? 0, UNSTAMPED) };
+}
 
 export interface PrefEntry {
   v: string;
@@ -58,6 +74,10 @@ const UNSTAMPED = 1;
 const PUSH_DELAY_MS = 1200;
 /** On return to the app, as the website on focus. */
 const AGAIN_MS = 30_000;
+/** Older than this, a read that depends on a setting asks for them again (`fresh`). */
+const FRESH_MS = 60_000;
+/** How long such a read waits for the server to confirm the sign-in (a cold start). */
+const CONFIRM_MS = 4000;
 /** The server refuses a longer value. */
 export const MAX_VALUE = 4000;
 /** Whose settings these were, once that account is deleted: the next account still starts from its own. */
@@ -72,6 +92,8 @@ export interface PrefsSyncDeps {
   account: () => string | null;
   fetch: (uid: string) => Promise<PrefsMap>;
   now: () => number;
+  /** The app is on screen: its settings cannot change on this phone's browser meanwhile. */
+  inFront: () => boolean;
   /** Runs `fn` as the app, not the person (`asApp`). */
   asApp: (fn: () => void) => void;
   /** These settings have other values now: show them. */
@@ -83,6 +105,8 @@ export function createPrefsSync(deps: PrefsSyncDeps) {
   const dirty = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let last: { uid: string; at: number } | null = null;
+  /** The app was left since the settings were last asked for: they may have changed on the website. */
+  let away = false;
   let running: { uid: string; run: Promise<void> } | null = null;
 
   const readTs = (): Record<string, number> => {
@@ -173,9 +197,13 @@ export function createPrefsSync(deps: PrefsSyncDeps) {
   /** Reads the account's settings; per setting the newer side wins, and what is newer here is sent. */
   async function merge(uid: string): Promise<void> {
     let server: PrefsMap;
+    // One read in the background says nothing about what is changed until the return.
+    if (deps.inFront()) away = false;
     try {
-      server = await deps.fetch(uid);
+      const all = await deps.fetch(uid);
+      server = { ...all, [PREF_KEYS.musafir]: journeyOf(all[PREF_KEYS.musafir]) };
     } catch {
+      last = null; // not fresh any more, whatever was read before
       return; // offline or refused: the phone's settings stand, the next return to the app tries again
     }
     if (deps.account() !== uid) return;
@@ -232,11 +260,43 @@ export function createPrefsSync(deps: PrefsSyncDeps) {
     return mine.run;
   }
 
+  const isFresh = (uid: string) =>
+    !away && last?.uid === uid && Math.abs(deps.now() - last.at) < FRESH_MS;
+
+  /** The account is confirmed, or becomes so in a moment. */
+  const waiters: (() => void)[] = [];
+  async function isConfirmed(uid: string): Promise<boolean> {
+    if (deps.account() !== uid && deps.signedIn() === uid) {
+      await new Promise<void>((done) => {
+        const timer = setTimeout(done, CONFIRM_MS);
+        waiters.push(() => {
+          clearTimeout(timer);
+          done();
+        });
+      });
+    }
+    return deps.account() === uid;
+  }
+
+  /** The settings of `uid` as they are now, read first when they may be old. False when that did not work. */
+  async function fresh(uid: string): Promise<boolean> {
+    if (!deps.inFront() || !(await isConfirmed(uid))) return false;
+    if (isFresh(uid)) return true;
+    adopt(uid);
+    await sync();
+    return deps.account() === uid && isFresh(uid);
+  }
+
   let confirmed: string | null = null;
   return {
     changed,
     queueNow,
     sync,
+    fresh,
+    /** The app was left. */
+    onLeave(): void {
+      away = true;
+    },
     /** The sign-in changed. */
     onAuth(): void {
       const uid = deps.signedIn();
@@ -244,12 +304,13 @@ export function createPrefsSync(deps: PrefsSyncDeps) {
       if (uid) adopt(uid);
       else {
         dirty.clear();
-        // It says something about her, so it leaves with the account (also when the session ended on its own).
-        deps.asApp(() => store.remove(PREF_KEYS.discreetMode));
+        // They say something about the person, so they leave with the account (also when the session ended on its own).
+        deps.asApp(() => TAKE_ONLY.forEach((k) => store.remove(k)));
       }
       const now = deps.account();
       if (now && now !== confirmed) void sync();
       confirmed = now;
+      if (now || !uid) waiters.splice(0).forEach((done) => done());
     },
     /** Back in front: what changed on the website shows, at most every 30 s. */
     onReturn(): void {

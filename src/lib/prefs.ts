@@ -111,6 +111,9 @@ export const PREF_KEYS = {
   calcMethod: 'bustandeen_calc_method',
   /** Web key, set on the website only: '1' hides her days on a shared phone. Leaves with the account. */
   discreetMode: 'bustandeen_discreet_mode',
+  /** Web key, set on the website only: the journey going on, JSON, without its destination and length
+   *  (`prefsSync.ts`). Leaves with the account. */
+  musafir: 'bustandeen_musafir',
   /** Settings sync, this phone (web names): when each synced setting was last changed, JSON `{ key: ms }`, and the
    *  account they belong to. */
   prefsTs: 'bustandeen_prefs_ts',
@@ -211,6 +214,8 @@ export function forgetAccountPrefs(uid: string, store: PrefStore = prefStore): v
   }
   // Whether she hides her days says something about her; the next sign-in brings it back.
   asApp(() => store.remove(PREF_KEYS.discreetMode));
+  // So is a journey.
+  asApp(() => store.remove(PREF_KEYS.musafir));
   // What the account read is not the next person's to see. The last place also comes back at sign-in.
   asApp(() => {
     store.remove(PREF_KEYS.quranLast);
