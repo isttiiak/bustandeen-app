@@ -10,6 +10,7 @@ import { SalatAnalyticsScreen } from '@/features/salat/screens/SalatAnalyticsScr
 import { SalatScreen } from '@/features/salat/screens/SalatScreen';
 import { resetSalatWritesForTests } from '@/features/salat/store';
 import { setLang } from '@/features/settings/langStore';
+import { ApiError } from '@/lib/api/errors';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { queryClient, setCacheOwner } from '@/lib/query';
 import { resetAppOutboxForTests } from '@/sync/appOutbox';
@@ -355,8 +356,8 @@ describe('"Auto-mark prayers" (turned on at the website)', () => {
       server.autoMark = ON;
       answerSettingsFresh(async () => true);
     });
-    afterEach(() => {
-      prefStore.remove(PREF_KEYS.musafir);
+    afterEach(async () => {
+      await act(async () => prefStore.remove(PREF_KEYS.musafir));
       answerSettingsFresh(async () => false);
     });
 
@@ -449,6 +450,63 @@ describe('"Auto-mark prayers" (turned on at the website)', () => {
       await settle();
       const log = api.request.mock.calls.find((c) => c[0] === '/salat');
       expect(log?.[1].query.closed).toBe('fajr,dhuhr');
+    });
+  });
+
+  describe('a journey is on', () => {
+    const journey = (more = {}) =>
+      prefStore.setString(
+        PREF_KEYS.musafir,
+        JSON.stringify({ active: true, startedAt: '2026-12-22', school: 'majority', ...more })
+      );
+    beforeEach(() => prefStore.setString(PREF_KEYS.prefsUid, 'u1'));
+    afterEach(async () => act(async () => prefStore.remove(PREF_KEYS.musafir)));
+
+    it('says its day and where to end it, and goes when it ends', async () => {
+      journey();
+      await open(); // 24 December
+      const card = within(screen.getByTestId('journey'));
+      expect(card.getByText('Musafir · day 3')).toBeTruthy();
+      expect(card.getByText(/end it there when you are home/)).toBeTruthy();
+      await act(async () => prefStore.setString(PREF_KEYS.musafir, '{"active":false}'));
+      expect(has('journey')).toBe(false);
+    });
+
+    it.each([
+      ['2026-12-23', 'Musafir · day 2'],
+      ['2026-12-22', 'Musafir · day 1'],
+      ['2026-12-21', null],
+    ])('on the past day %s: %s', async (date, text) => {
+      journey();
+      mockParams = { date };
+      await open();
+      expect(screen.queryByText(/^Musafir/)?.props.children ?? null).toBe(text);
+    });
+
+    it.each([
+      ['still at home, before the last prayer there', 'asr', 13, false],
+      ['on its way, once that prayer has begun', 'dhuhr', 13, true],
+      ['from tomorrow only', 'isha', 20, false],
+    ])('the day of setting out: %s', async (_name, startAfter, hour, shown) => {
+      journey({ startedAt: '2026-12-24', startAfter });
+      at('2026-12-24', hour);
+      await open();
+      expect(has('journey')).toBe(shown);
+    });
+
+    it('shows the same in discreet mode, and without a connection', async () => {
+      journey();
+      server.discreet = true;
+      api.request.mockRejectedValue(new ApiError({ kind: 'network' }));
+      await open();
+      expect(screen.getByText('Musafir · day 3')).toBeTruthy();
+    });
+
+    it("another account's journey is not shown", async () => {
+      journey();
+      prefStore.setString(PREF_KEYS.prefsUid, 'u2');
+      await open();
+      expect(has('journey')).toBe(false);
     });
   });
 

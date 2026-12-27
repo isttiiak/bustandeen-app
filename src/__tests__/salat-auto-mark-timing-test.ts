@@ -9,7 +9,7 @@ import {
   salatToday,
   salatWindow,
 } from '@/features/salat/logic/salatDay';
-import { parseTrip, savedTrip, type Trip } from '@/features/salat/logic/trip';
+import { journeyDayOn, parseTrip, savedTrip, type Trip } from '@/features/salat/logic/trip';
 import { api } from '@/lib/api';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { answerSettingsFresh } from '@/sync/settingsFresh';
@@ -200,5 +200,28 @@ describe('what is sent', () => {
     prefStore.setString(PREF_KEYS.musafir, journey());
     expect(savedTrip('A')).toMatchObject({ startedAt: '2026-12-13' });
     expect(savedTrip('B')).toBeNull();
+  });
+});
+
+describe('which day of the journey a date is', () => {
+  // Set out on 13 December; the times are the evening's of that prayer date.
+  const starts = () => times('2026-12-13');
+  const night = new Date('2026-12-14T01:00:00+06:00');
+  it.each<
+    [string, string | undefined, string, 'night' | 'noon' | 'no place' | 'past', number | null]
+  >([
+    ['the day before', undefined, '2026-12-12', 'past', null],
+    ['the whole day', undefined, '2026-12-13', 'noon', 1],
+    ['after Asr, at noon', 'asr', '2026-12-13', 'noon', null],
+    ['after Asr, past midnight', 'asr', '2026-12-13', 'night', 1],
+    ['after Asr, without a place', 'asr', '2026-12-13', 'no place', 1],
+    ['after Asr, seen later as a past day', 'asr', '2026-12-13', 'past', 1],
+    ['after Isha, past midnight', 'isha', '2026-12-13', 'night', null],
+    ['after Isha, the next date', 'isha', '2026-12-14', 'noon', 2],
+    ['across the new year', undefined, '2027-01-01', 'past', 20],
+  ])('%s', (_name, startAfter, date, when, day) => {
+    const at = when === 'night' ? night : new Date(`${date}T12:30:00+06:00`);
+    const now = when === 'past' ? undefined : { at, starts: when === 'no place' ? {} : starts() };
+    expect(journeyDayOn(trip(startAfter ? { startAfter } : {}), date, now)).toBe(day);
   });
 });

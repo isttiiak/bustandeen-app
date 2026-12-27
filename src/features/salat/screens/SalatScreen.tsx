@@ -39,6 +39,7 @@ import { Text } from '@/ui/Text';
 
 import { ConfirmDays } from '../components/ConfirmDays';
 import { ExcusedDayCard } from '../components/ExcusedDayCard';
+import { JourneyCard } from '../components/JourneyCard';
 import { KazaDebtCard } from '../components/KazaDebtCard';
 import { MonthCalendar } from '../components/MonthCalendar';
 import { NaflCard } from '../components/NaflCard';
@@ -57,6 +58,7 @@ import {
 import { useAutoMarkFollow } from '../hooks/useAutoMarkFollow';
 import { useAutoMark, useSalatAnalytics, useSalatDebt } from '../hooks/useSalatReads';
 import { useSalatDayLog, useSalatWrites, useTahajjudNight } from '../hooks/useSalatWrites';
+import { useTrip } from '../hooks/useTrip';
 import { canOpenDay, countsByDate, isRealDate, missedDays, shiftMonth } from '../logic/calendar';
 import { planDebtEdit, readNoteSeen, showCountingNote } from '../logic/debt';
 import {
@@ -95,6 +97,7 @@ import {
   prayerTiming,
 } from '../logic/tracker';
 import type { UpdatePrayerVars } from '../logic/writes';
+import { journeyDayOn } from '../logic/trip';
 import { salatWrites } from '../store';
 import { PRAYER_IDS, type NaflType, type PrayerId } from '../types';
 
@@ -221,6 +224,12 @@ export function SalatScreen() {
   );
   const flowers = discreet ? NO_DATES : excusedDates.whole;
   const clock = useMemo(() => dayClock(selected, now, place), [selected, now, place]);
+  // The journey says nothing about her days, so it shows the same on them and in discreet mode (web).
+  const journeyDay = journeyDayOn(
+    useTrip(),
+    selected,
+    isToday ? { at: now, starts: clock?.starts ?? {} } : undefined
+  );
   // Tahajjud by night (rule 5): the night of the date on screen, or tonight's from Isha to Fajr.
   const { night, tonight } = useMemo(
     () => tahajjudNight(selected, isToday, now),
@@ -546,6 +555,8 @@ export function SalatScreen() {
             />
           ))
         : null}
+
+      {signedIn && journeyDay ? <JourneyCard day={journeyDay} lang={lang} /> : null}
 
       {signedIn ? (
         <WeekStrip
