@@ -1,5 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render as plainRender, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render as plainRender,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { Linking } from 'react-native';
 
@@ -269,8 +275,10 @@ describe('the transliteration', () => {
     const before = screen.getByTestId('reader-list');
     expect(screen.queryByText('made-up line 1')).toBeNull();
     await act(async () => come({ ayat: lines(4) }));
-    await act(async () => void (await new Promise((d) => setTimeout(d, 120))));
-    lines(4).forEach((l) => expect(screen.getByText(l)).toBeTruthy());
+    // However long a busy machine takes to show it: a fixed wait failed in CI.
+    await waitFor(() => lines(4).forEach((l) => expect(screen.getByText(l)).toBeTruthy()), {
+      timeout: 4000,
+    });
     expect(screen.getByTestId('reader-list')).toBe(before);
   });
 
