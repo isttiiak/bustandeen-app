@@ -89,7 +89,7 @@ function placeDay(lat, lng, ymd, compute) {
  * Foundation), from the same table as the static pages, so the app and
  * bustandeen.com show the same minute. */
 function placeAdjustments(lat, lng, method) {
-    return (0, countryDefaults_js_1.countryTimeAdjustments)((0, prayerSettings_js_1.countryAt)(lat, lng), method);
+    return (0, countryDefaults_js_1.countryTimeAdjustments)((0, prayerSettings_js_1.timetableCountryAt)(lat, lng), method);
 }
 function methodParams(method, adjustments) {
     // Read per call (not cached) so a settings change takes effect on the next

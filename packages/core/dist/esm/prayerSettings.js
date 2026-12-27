@@ -3,6 +3,7 @@
 // storage comes from the host (CoreEnv.kv) under the web's key names, so the setting syncs between web and app.
 import { FALLBACK_PRAYER_DEFAULTS, countryFromTimeZone, deviceCountry, prayerDefaultsForCountry, } from './countryDefaults.js';
 import { coreEnv } from './env.js';
+import { nearBangladeshBorder } from './bangladeshBorder.js';
 import { placeZone, readSavedPlace } from './placeClock.js';
 const ASR_KEY = 'bustandeen_asr_madhab';
 /** The worldwide fallback (adhan's default). The actual default for someone
@@ -125,6 +126,13 @@ export function regionCountry() {
 export function countryAt(lat, lng) {
     const zone = placeZone(lat, lng);
     return zone ? countryFromTimeZone(zone) : deviceCountry();
+}
+/** The country whose timetable minutes (countryTimeAdjustments) apply at a place: its own, but Bangladesh within
+ * 500 m of its border, on both sides and on any phone. Which side a place is on is not certain there, and the
+ * minutes are the careful answer for a fast: suhoor ends 3 minutes earlier, iftar is 3 minutes later (owner,
+ * 2026-12-27). */
+export function timetableCountryAt(lat, lng) {
+    return nearBangladeshBorder(lat, lng) ? 'BD' : countryAt(lat, lng);
 }
 const DEFAULTS_MIGRATED_FLAG = 'bustandeen_prayer_defaults_v1';
 const SUGGEST_KEY = 'bustandeen_prayer_defaults_suggest';

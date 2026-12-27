@@ -5,7 +5,7 @@ import * as adhan from 'adhan';
 import { applyTimeAdjustments, countryTimeAdjustments, sehriEnd, } from './countryDefaults.js';
 import { coreEnv } from './env.js';
 import { addDaysYmd, foreignPlaceZone, placeYmd } from './placeClock.js';
-import { countryAt, getAsrMadhab, getCalcMethod, } from './prayerSettings.js';
+import { getAsrMadhab, getCalcMethod, timetableCountryAt, } from './prayerSettings.js';
 export const PRAYER_META = [
     { id: 'fajr', name: 'Fajr', icon: '🌅', isTrackable: true },
     { id: 'sunrise', name: 'Sunrise', icon: '🌄', isTrackable: false },
@@ -40,7 +40,7 @@ function placeDay(lat, lng, ymd, compute) {
  * Foundation), from the same table as the static pages, so the app and
  * bustandeen.com show the same minute. */
 function placeAdjustments(lat, lng, method) {
-    return countryTimeAdjustments(countryAt(lat, lng), method);
+    return countryTimeAdjustments(timetableCountryAt(lat, lng), method);
 }
 function methodParams(method, adjustments) {
     // Read per call (not cached) so a settings change takes effect on the next
