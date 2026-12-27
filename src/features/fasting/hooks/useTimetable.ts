@@ -1,4 +1,10 @@
-import { calcPrayerTimesForDay, CALC_METHODS, getCalcMethod } from '@bustandeen/core';
+import {
+  calcPrayerTimesForDay,
+  CALC_METHODS,
+  countryAt,
+  countryTimeAdjustments,
+  getCalcMethod,
+} from '@bustandeen/core';
 import { useMemo } from 'react';
 
 import { readHijriInputs, readUnsettledEid } from '@/features/hijri/logic/inputs';
@@ -62,6 +68,24 @@ export function useMethodName(): string {
     },
     // Named, so the React Compiler does not keep the first answer: core reads the method from storage.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+    [place, version, rev]
+  );
+}
+
+/** The minutes core keeps a Bangladeshi timetable on the safe side: before Fajr, and after sunset. Null for a place or a
+ *  method they do not apply to. Only Bangladesh: elsewhere the times are matched to a timetable in other ways. */
+export function useSafetyMinutes(): { suhoor: number; iftar: number } | null {
+  const place = useSavedPlace();
+  const version = usePlaceVersion();
+  const rev = usePrayerSettingsRev();
+  return useMemo(
+    () => {
+      const country = place && countryAt(place.latitude, place.longitude);
+      if (country !== 'BD') return null;
+      const { sehri = 0, maghrib = 0 } = countryTimeAdjustments(country, getCalcMethod()) ?? {};
+      return sehri < 0 && maghrib > 0 ? { suhoor: -sehri, iftar: maghrib } : null;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
     [place, version, rev]
   );
 }

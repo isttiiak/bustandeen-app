@@ -1295,6 +1295,7 @@
     "timetableExpected": "Expected dates",
     "timetableMayBeEid": "This day may be Eid instead. Follow your local moon announcement.",
     "timetableMethod": "Method: {{method}}. A printed local timetable may differ by a few minutes.",
+    "timetableSafetyBd": "In Bangladesh, suhoor here ends {{suhoor}} minutes before Fajr, and iftar is {{iftar}} minutes after sunset, as a precaution.",
     "timetableNeedsPlace": "Suhoor and iftar are worked out for your own place, on this phone. Set your location to see the month.",
     "timetableNoSun": "On a day marked with a dash the sun does not rise or set here, so there is no time to show. Ask your local mosque."
   },

@@ -15,7 +15,7 @@ import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
 import { useStartMayChange } from '../hooks/useFastDayRule';
-import { useMethodName, useTimetable } from '../hooks/useTimetable';
+import { useMethodName, useSafetyMinutes, useTimetable } from '../hooks/useTimetable';
 import type { RamadanBasis } from '../logic/ramadan';
 import {
   datesKnown,
@@ -302,6 +302,7 @@ export function RamadanTimetable({
 }) {
   const { t } = useTranslation();
   const method = useMethodName();
+  const safety = useSafetyMinutes();
   const tens = useMemo(() => timetableTens(month, today), [month, today]);
   const restsOn = basisText(t, basis, lang, useStartMayChange(month, today));
   return (
@@ -335,6 +336,14 @@ export function RamadanTimetable({
           <Text variant="caption" tone="muted" testID="timetable-method">
             {t('ramadan.timetableMethod', { method })}
           </Text>
+          {safety ? (
+            <Text variant="caption" tone="muted" testID="timetable-safety">
+              {t('ramadan.timetableSafetyBd', {
+                suhoor: digits(safety.suhoor, lang),
+                iftar: digits(safety.iftar, lang),
+              })}
+            </Text>
+          ) : null}
         </>
       ) : (
         <>
