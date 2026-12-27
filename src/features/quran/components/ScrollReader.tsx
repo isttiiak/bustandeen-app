@@ -68,6 +68,10 @@ const VIEWABLE = { itemVisiblePercentThreshold: 0 } as const;
 /** Never keep the text hidden longer than this while looking for the place to open at. */
 const LAND_MS = 5000;
 const STEP_MS = 50;
+/** List: this many rows above the āyah may be on the screen with it, near the end of a surah. */
+const NEAR_ROWS = 8;
+/** The list drops the rows it needed on the way within this, once the view is at its āyah. */
+const DROP_MS = 500;
 /** The view moves by itself this long after it was sent to an āyah: that is not the reader scrolling. */
 const OWN_MOVE_MS = 900;
 /** Rows that grew are drawn anew within this: the āyah being read is held in its place meanwhile. */
@@ -171,6 +175,8 @@ export function ScrollReader({
   const first = blocks.findIndex((b) => b.surah === start.surah && start.ayah <= b.to);
   const target = blocks[first];
   const batch = page && !perAyah ? 2 : 6;
+  /** List: the rows before this one are drawn without their buttons. */
+  const [bareTo, setBareTo] = useState(page ? 0 : first);
 
   /** How far the āyah the view opens at is from the top of the text area; null while that is not known. */
   const toStart = useCallback((): number | null => {
@@ -196,6 +202,8 @@ export function ScrollReader({
     const land = () => {
       going.current = false;
       setLanded(true);
+      // The rows further up are still there for a moment: with their buttons they would use up the memory after all.
+      setBareTo((to) => Math.min(to, Math.max(0, first - NEAR_ROWS)));
     };
     let before: number | null = null;
     let stuck = 0;
@@ -218,6 +226,12 @@ export function ScrollReader({
       clearTimeout(limit);
     };
   }, [toStart, first]);
+
+  useEffect(() => {
+    if (!landed) return;
+    const dropped = setTimeout(() => setBareTo(0), DROP_MS);
+    return () => clearTimeout(dropped);
+  }, [landed]);
 
   /** Where a row stands on the screen; null while it is not drawn. */
   const topOf = useCallback((key: string): number | null => {
@@ -461,6 +475,7 @@ export function ScrollReader({
             meaningSize={meaningSize}
             editions={editions}
             next={index > 0}
+            bare={index < bareTo}
             counted={!page && read.ayat.has(ayahIndex(item.surah, item.from))}
             picked={
               picked?.surah === item.surah && picked.ayah >= item.from && picked.ayah <= item.to
@@ -606,6 +621,7 @@ const Row = memo(function Row({
   meaningSize,
   editions,
   next,
+  bare,
   counted,
   picked,
   reciting,
@@ -630,6 +646,9 @@ const Row = memo(function Row({
   editions: readonly EditionKey[];
   /** Not the first surah on the page. */
   next: boolean;
+  /** List: drawn only for its height, on the way to the āyah the view opens at. Its buttons are left out: those of a long
+   *  surah's rows all at once can use up a small phone's memory. */
+  bare: boolean;
   counted: boolean;
   picked: number | null;
   /** The āyah of this row being recited. */
@@ -687,29 +706,34 @@ const Row = memo(function Row({
               <TranslitLine text={translit} />
               <AyahMeaning surah={surah} ayah={from} editions={editions} size={meaningSize} />
             </View>
-            <View className="-ms-3 flex-row items-center">
-              <AyahActions
-                surah={surah}
-                ayah={from}
-                saved={saved}
-                noted={noted}
-                onSave={onSave}
-                onNote={onNote}
-                onCopy={onCopy}
-                onTafsir={onTafsir}
-                reciting={phase}
-                onRecite={onRecite}
-              />
-              {counted ? (
-                <View
-                  accessible
-                  accessibilityLabel={`${t('quranReader.counted')}, ${t('quranReader.ayahN', { n })}`}
-                  testID={`counted-${surah}:${from}`}
-                >
-                  <Icon name="check" size={16} color="emerald" />
-                </View>
-              ) : null}
-            </View>
+            {bare ? (
+              // As tall as the buttons, so nothing moves when they come.
+              <View className="h-tap" testID={`bare-${surah}:${from}`} />
+            ) : (
+              <View className="-ms-3 flex-row items-center">
+                <AyahActions
+                  surah={surah}
+                  ayah={from}
+                  saved={saved}
+                  noted={noted}
+                  onSave={onSave}
+                  onNote={onNote}
+                  onCopy={onCopy}
+                  onTafsir={onTafsir}
+                  reciting={phase}
+                  onRecite={onRecite}
+                />
+                {counted ? (
+                  <View
+                    accessible
+                    accessibilityLabel={`${t('quranReader.counted')}, ${t('quranReader.ayahN', { n })}`}
+                    testID={`counted-${surah}:${from}`}
+                  >
+                    <Icon name="check" size={16} color="emerald" />
+                  </View>
+                ) : null}
+              </View>
+            )}
             {dua ? (
               <View className="pb-4 pt-1">
                 <DuaStory dua={dua} />
