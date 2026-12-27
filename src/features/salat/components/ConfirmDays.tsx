@@ -5,16 +5,19 @@ import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
 /**
- * For someone who used the Hijri day before web v5.196.0 (the website's SalatConfirmDays): the dates around the
- * change, which are not counted as missed, to open and confirm. Gone once none of their prayers is open.
+ * Dates that are not counted as missed, to open and confirm (the website's SalatConfirmDays): the two around the
+ * change for someone who used the Hijri day before web v5.196.0 (`switch`), or those that waited for a check-in when
+ * auto-mark was turned off (`auto`). Gone once none of their prayers is open.
  */
 export function ConfirmDays({
+  reason,
   dates,
   selected,
   label,
   onPick,
 }: {
-  /** The debt's `confirmDates`. */
+  reason: 'switch' | 'auto';
+  /** The debt's `confirmDates` for this reason. */
   dates: readonly string[];
   selected: string;
   /** "Wednesday, 25 Nov", already formatted. */
@@ -26,13 +29,13 @@ export function ConfirmDays({
   return (
     <View
       className="gap-2 rounded-card border border-gold/40 bg-deep px-4 py-3"
-      testID="confirm-days"
+      testID={reason === 'auto' ? 'confirm-days-auto' : 'confirm-days'}
     >
       <Text weight="bold" accessibilityRole="header">
         {t('confirmDays.title')}
       </Text>
       <Text variant="small" tone="muted">
-        {t('confirmDays.body')}
+        {t(reason === 'auto' ? 'confirmDays.autoBody' : 'confirmDays.body')}
       </Text>
       <View className="flex-row flex-wrap gap-2">
         {dates.map((d) => {

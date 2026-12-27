@@ -12,7 +12,7 @@ import {
   shiftMonth,
 } from '@/features/salat/logic/calendar';
 import { rowKind } from '@/features/salat/logic/display';
-import { isPastDay } from '@/features/salat/logic/status';
+import { confirmGroups, isPastDay, waitingFrom } from '@/features/salat/logic/status';
 import { api } from '@/lib/api';
 
 // P4-11: the week strip, month calendar, quick-mark dates and confirm days (web `SalatWeekStrip`,
@@ -116,6 +116,12 @@ describe('quick-mark kaza dates', () => {
     expect(missedDays(counts, '2026-12-21', { whole: new Set(), known: false })).toEqual([]);
   });
 
+  it('a day that waits for an auto-mark check-in is not offered; the days before it are', () => {
+    const none = { whole: new Set<string>(), known: true };
+    expect(missedDays(counts, '2026-12-21', none, '2026-12-19')).toEqual(['2026-12-18']);
+    expect(missedDays(counts, '2026-12-21', none, null)).toHaveLength(3);
+  });
+
   it('one row of five, three rows when opened', () => {
     expect(chipsShown(3, false)).toEqual({ visible: 3, hasMore: false });
     expect(chipsShown(12, false)).toEqual({ visible: 5, hasMore: true });
@@ -141,6 +147,55 @@ describe('confirm days (web readsMissed)', () => {
   it('a past day is one before the open day', () => {
     expect(isPastDay('2026-12-20', '2026-12-21', undefined)).toBe(true);
     expect(isPastDay('2026-12-21', '2026-12-21', undefined)).toBe(false);
+  });
+});
+
+describe('dates that wait for an auto-mark check-in (web `waits`)', () => {
+  const auto = { on: true, due: '2026-12-18', checkInDue: true };
+  const kind = (date: string, mark: Parameters<typeof waitingFrom>[0], openDay = '2026-12-21') =>
+    rowKind(
+      { status: 'pending' },
+      {
+        isToday: false,
+        isPastDay: isPastDay(date, openDay, undefined, waitingFrom(mark)),
+        counting: true,
+      }
+    );
+
+  it('from the check-in date on they are neutral; the day before still reads as owed', () => {
+    expect(kind('2026-12-17', auto)).toBe('owedUnlogged');
+    expect(kind('2026-12-18', auto)).toBe('notLogged');
+    expect(kind('2026-12-20', auto)).toBe('notLogged');
+  });
+
+  it('an answer saved before the check-in date still holds later, offline', () => {
+    const saved = { ...auto, checkInDue: false }; // read on the 17th, shown on the 19th
+    expect(kind('2026-12-18', saved, '2026-12-19')).toBe('notLogged');
+    expect(kind('2026-12-17', saved, '2026-12-19')).toBe('owedUnlogged');
+  });
+
+  it('nothing waits with auto-mark off or not read yet', () => {
+    expect(kind('2026-12-20', { on: false, due: null, checkInDue: false })).toBe('owedUnlogged');
+    expect(kind('2026-12-20', undefined)).toBe('owedUnlogged');
+  });
+});
+
+describe('dates to confirm, by reason', () => {
+  it('those auto-mark left are split from those of the day-start switch', () => {
+    const debt = {
+      confirmDates: ['2026-12-10', '2026-12-19'],
+      autoHeld: ['2026-12-19', '2026-12-20'],
+    };
+    expect(confirmGroups(debt)).toEqual([
+      { reason: 'switch', dates: ['2026-12-10'] },
+      // 20 December is held but has nothing open, so the server does not ask about it.
+      { reason: 'auto', dates: ['2026-12-19'] },
+    ]);
+  });
+
+  it('an older server sends no autoHeld: all belong to the switch', () => {
+    expect(confirmGroups({ confirmDates: ['2026-12-10'] })[0]?.dates).toEqual(['2026-12-10']);
+    expect(confirmGroups(undefined).flatMap((g) => g.dates)).toEqual([]);
   });
 });
 

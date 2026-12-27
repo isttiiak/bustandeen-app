@@ -986,7 +986,11 @@
     "more": "Two rak'ahs more",
     "fail": "Could not save tahajjud. Please try again."
   },
+  "autoMark": {
+    "marked": "Marked automatically"
+  },
   "confirmDays": {
+    "autoBody": "These prayers were waiting for your answer when you turned off auto-mark. None of them was counted as missed. Open each day and mark what you prayed.",
     "title": "Please check these prayers",
     "body": "With the Hijri day, some prayers used to be kept under the date before. Each prayer now has its own date. Nothing on these dates was counted as missed. Open each one and mark what you prayed."
   },

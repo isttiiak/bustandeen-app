@@ -11,7 +11,7 @@ import type {
 } from '../logic/analyticsCharts';
 import { salatDayQuery, salatOpenDay, salatToday, salatWindow } from '../logic/salatDay';
 import type { TahajjudState } from '../logic/writes';
-import type { PrayerId, SalatAnalytics, SalatDebt, SalatLog } from '../types';
+import type { AutoMark, PrayerId, SalatAnalytics, SalatDebt, SalatLog } from '../types';
 
 // Salat reads. Each one runs the server's missed-prayer sweep, so each sends the day parameters of the
 // moment it is sent (`salatDayQuery`): a later day here would mark prayers missed early (doc 04 section 6).
@@ -37,6 +37,20 @@ export async function fetchSalatDebt(uid: string, now = new Date()): Promise<Sal
   });
   const { ok: _ok, ...debt } = res;
   return debt;
+}
+
+/** "Auto-mark prayers" (`GET /api/salat/auto-mark`, web `useSalatAuto`). Only what the app shows is kept: the
+ *  check-in itself is answered on the website. */
+export async function fetchAutoMark(uid: string, now = new Date()): Promise<AutoMark> {
+  const { autoMark } = await api.request<{ autoMark?: AutoMark }>('/salat/auto-mark', {
+    query: salatDayQuery(now),
+    asUid: uid,
+  });
+  return {
+    on: autoMark?.on ?? false,
+    due: autoMark?.due ?? null,
+    checkInDue: autoMark?.checkInDue ?? false,
+  };
 }
 
 /** Sets one prayer's owed count exactly (`PATCH /api/salat/debt/set`), dated the prayer date. Online only: an
