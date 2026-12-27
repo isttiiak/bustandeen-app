@@ -51,6 +51,9 @@ export interface FastingSummary {
     vows: FastingVow[];
   };
   qadaCompleted: number;
+  /** The dates of the make-up fasts kept since the list of missed dates begins (`logic/fastsToMakeUp.ts`). Absent from an
+   *  older server or an older copy on the phone. */
+  qadaDates?: string[];
   kaffarah: { completed: number; currentRun: number; runStale: boolean };
   stats: {
     total: number;

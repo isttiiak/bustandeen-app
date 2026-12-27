@@ -229,6 +229,26 @@ describe('her days', () => {
     for (const d of ['18', '19', '23']) expect(hint(`week-day-2026-12-${d}`)).toBe('Excused');
     expect(hint('week-day-2026-12-21')).toBe('4 of 5 prayed');
   });
+  it('past the longest days it asks for her last excused day; after that day the prayers are open', async () => {
+    const cycle = (lastExcusedDay: string | null, ...days: string[]) => ({
+      active: { startDate: '2026-12-10', beyondMax: true, lastExcusedDay },
+      logs: [{ startDate: '2026-12-10' }],
+      excusedDays: all(...days),
+      fastEpisodes: [{ from: '2026-12-10', to: lastExcusedDay }],
+    });
+    server.cycle = cycle(null, '2026-12-23', '2026-12-24');
+    server.week = [day('2026-12-23', 0), day('2026-12-24', 0)];
+    await open();
+    expect(has('excused-day')).toBe(true);
+    expect(has('last-day-ask')).toBe(true);
+    await screen.unmount();
+    forget();
+    server.cycle = cycle('2026-12-23', '2026-12-23');
+    await open();
+    expect(has('excused-day')).toBe(false);
+    expect(has('prayer-fajr')).toBe(true);
+    expect(hint('week-day-2026-12-23')).toBe('Excused');
+  });
   it('a day of a finished episode is excused, never missed', async () => {
     herDays();
     mockParams = { date: '2026-12-19' };

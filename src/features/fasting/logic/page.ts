@@ -3,6 +3,7 @@ import type { RamadanWindow } from '@bustandeen/core';
 import { addDays } from '@/lib/days';
 
 import type { FastingLog, FastingSummary } from '../types';
+import type { FastsToMakeUp } from './fastsToMakeUp';
 import { historyAsShown, type FastingOp } from './writes';
 
 // What the Fasting page works out from its reads (web `pages/FastingTracker.tsx`). Pure: the screen passes the time.
@@ -23,11 +24,15 @@ export function logsByDate(
   return Object.fromEntries((shown ?? []).map((l) => [l.date, l]));
 }
 
-export const qadaRemaining = (s: FastingSummary | undefined): number =>
-  Math.max(0, (s?.profile.qadaOwed ?? 0) - (s?.qadaCompleted ?? 0));
-
 export type Debt =
-  | { id: string; category: 'qada' | 'kaffarah'; done: number; target: number }
+  | {
+      id: string;
+      category: 'qada' | 'kaffarah';
+      done: number;
+      target: number;
+      /** The numbers are not all here yet: none is shown. */
+      unknown?: boolean;
+    }
   | {
       id: string;
       category: 'nadhr';
@@ -35,15 +40,27 @@ export type Debt =
       title: string;
       done: number;
       target: number;
+      unknown?: undefined;
     };
 
-/** What the person owes, as the server counts it: qada, a running kaffarah, then their vows. */
-export function debtsOf(s: FastingSummary | undefined): Debt[] {
+/** What the person owes: the fasts to make up, a running kaffarah, then their vows. */
+export function debtsOf(
+  s: FastingSummary | undefined,
+  fasts: Pick<FastsToMakeUp, 'owed' | 'left'> & { known: boolean }
+): Debt[] {
   if (!s) return [];
-  const { qadaOwed, kaffarah, vows } = s.profile;
+  const { kaffarah, vows } = s.profile;
   return [
-    ...(qadaOwed > 0
-      ? [{ id: 'qada', category: 'qada' as const, done: s.qadaCompleted, target: qadaOwed }]
+    ...(fasts.owed > 0
+      ? [
+          {
+            id: 'qada',
+            category: 'qada' as const,
+            done: fasts.owed - fasts.left,
+            target: fasts.owed,
+            unknown: !fasts.known,
+          },
+        ]
       : []),
     ...(kaffarah.active
       ? [

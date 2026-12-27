@@ -15,6 +15,7 @@ import { Switch } from '@/ui/Inputs';
 import { Sheet } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
 
+import type { ShownFasts } from '../hooks/useFastsToMakeUp';
 import { useQadaOwedEdit } from '../hooks/useQadaOwedEdit';
 import { MAX_QADA, parseOwed } from '../logic/page';
 
@@ -26,12 +27,12 @@ import { MAX_QADA, parseOwed } from '../logic/page';
 export function FastingSettingsSheet({
   visible,
   onClose,
-  qada,
+  fasts,
 }: {
   visible: boolean;
   onClose: () => void;
-  /** The server's counts; null for a guest or before they are read. */
-  qada: { owed: number; done: number } | null;
+  /** The fasts to make up; null for a guest or before the entered number is read. */
+  fasts: ShownFasts | null;
 }) {
   const { t } = useTranslation();
   const onHome = useFastingOnHome();
@@ -55,7 +56,7 @@ export function FastingSettingsSheet({
         </View>
         <FastingReminderSettings onLeave={onClose} />
         {/* A new key when the server's count changes, so the draft starts from it. */}
-        {qada ? <QadaOwed key={qada.owed} {...qada} /> : null}
+        {fasts ? <QadaOwed key={fasts.entered} fasts={fasts} /> : null}
         <View className="flex-row items-center gap-3">
           <Text weight="semibold" className="min-w-0 flex-1">
             {t('fasting.onHome')}
@@ -72,25 +73,36 @@ export function FastingSettingsSheet({
   );
 }
 
-function QadaOwed({ owed, done }: { owed: number; done: number }) {
+/** Edits the entered number only. Her days of Ramadan are added by themselves and never belong in it. */
+function QadaOwed({ fasts }: { fasts: ShownFasts }) {
   const { t } = useTranslation();
   const lang = useLang();
   const edit = useQadaOwedEdit();
+  const owed = fasts.entered;
   const [typed, setTyped] = useState(() => digits(owed, lang));
   const value = parseOwed(typed);
   const step = (by: 1 | -1) => setTyped(digits((value ?? owed) + by, lang));
   const offline =
     edit.error instanceof ApiError &&
     (edit.error.kind === 'network' || edit.error.kind === 'timeout');
-  const left = Math.max(0, (value ?? owed) - done);
+  const all = fasts.withEntered(value ?? owed);
+  const count = (n: number) => (fasts.known ? digits(n, lang) : '-');
   return (
     <View className="gap-2.5" testID="qada-owed">
       <Text weight="bold" accessibilityRole="header">
         {t('fasting.qadaOwedTitle')}
       </Text>
       <Text variant="small" tone="muted">
-        {t('fasting.qadaOwedDetail', { done: digits(done, lang), left: digits(left, lang) })}
+        {t('fasting.qadaOwedDetail', { done: count(all.owed - all.left), left: count(all.left) })}
       </Text>
+      {fasts.fromPeriods > 0 ? (
+        <Text variant="small" testID="qada-from-periods">
+          {t('fasting.qadaFromPeriods', {
+            count: fasts.fromPeriods,
+            n: digits(fasts.fromPeriods, lang),
+          })}
+        </Text>
+      ) : null}
       <View className="flex-row items-center gap-3">
         <IconButton
           icon="minus"

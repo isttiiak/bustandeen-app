@@ -1,5 +1,5 @@
 import { readExcuse } from '@/features/rayhanah/api/excused';
-import { isFastExcused } from '@/features/rayhanah/logic/fastExcuse';
+import { isFastExcused, restsFromFast, runningExcuses } from '@/features/rayhanah/logic/fastExcuse';
 import { isPersistable, MEMORY_ONLY_DOMAINS, ownedKey } from '@/lib/query';
 
 // P7-04: the fast dates her days excuse (web `useRamadanPage.ts` `isExcused`). Only day spans are kept from her
@@ -81,6 +81,54 @@ describe('isFastExcused', () => {
 
   it('no summary (a brother, or not read yet) excuses nothing', () => {
     expect(isFastExcused(undefined, '2027-02-20', '2027-02-20')).toBe(false);
+  });
+});
+
+describe('her last excused day and the day it began (web `rayhanahState.test.ts`)', () => {
+  const START = '2027-02-10';
+  const running = (over: Record<string, unknown> = {}, active: Record<string, unknown> = {}) =>
+    readExcuse(
+      summary({
+        active: { startDate: START, beyondMax: false, lastExcusedDay: null, ...active },
+        logs: [{ startDate: START, endDate: null }],
+        fastEpisodes: [{ from: START, to: null }],
+        ...over,
+      })
+    );
+
+  it('opens the days after her last excused day, and only those', () => {
+    const e = running(
+      { fastEpisodes: [{ from: START, to: '2027-02-19' }] },
+      { beyondMax: true, lastExcusedDay: '2027-02-19' }
+    );
+    expect(
+      ['2027-02-09', START, '2027-02-19', '2027-02-20'].map((d) => runningExcuses(e, d))
+    ).toEqual([false, true, true, false]);
+    expect(restsFromFast(e, '2027-02-19')).toBe(true);
+    expect(restsFromFast(e, '2027-02-20')).toBe(false);
+    expect(isFastExcused(e, '2027-02-20', '2027-02-22')).toBe(false);
+    expect(e.asksLastDay).toBe(false);
+  });
+
+  it('the fast of the day it began after Maghrib stays hers', () => {
+    const e = running({ fastEpisodes: [{ from: '2027-02-11', to: null }] });
+    expect(runningExcuses(e, START)).toBe(true);
+    expect(restsFromFast(e, START)).toBe(false);
+    expect(isFastExcused(e, START, '2027-02-12')).toBe(false);
+    expect(restsFromFast(e, '2027-02-11')).toBe(true);
+    // Tomorrow too, while it goes on.
+    expect(restsFromFast(e, '2027-02-14')).toBe(true);
+  });
+
+  it('asks past the longest days only until she chose, and never for an older server', () => {
+    expect(running({}, { beyondMax: true }).asksLastDay).toBe(true);
+    expect(running().asksLastDay).toBe(false);
+    expect(running({}, { beyondMax: true, lastExcusedDay: undefined }).asksLastDay).toBe(false);
+  });
+
+  it('malformed rows of the list are dropped, never read as a period with no end', () => {
+    const e = running({ fastEpisodes: [{ from: START, to: 'soon' }, { from: 1, to: null }, null] });
+    expect(e.fastEpisodes).toEqual([]);
   });
 });
 

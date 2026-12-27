@@ -69,6 +69,7 @@ import {
 } from '../hooks/useFastDayRule';
 import { useFastingNotices } from '../hooks/useFastingNotices';
 import { useFastingSummary } from '../hooks/useFastingReads';
+import { useFastsToMakeUp } from '../hooks/useFastsToMakeUp';
 import {
   useFastDay,
   useFastHistory,
@@ -134,6 +135,7 @@ export function RamadanScreen() {
 
   // The fasts and nights, with the person's unsent taps over the server's copy.
   const { data: summary } = useFastingSummary(now);
+  const makeUp = useFastsToMakeUp(now);
   const { ops } = useFastingWrites();
   const history = useFastHistory(90, live, now);
   const day = useFastDay(today);
@@ -213,9 +215,7 @@ export function RamadanScreen() {
     <FastingSettingsSheet
       visible={settings}
       onClose={() => setSettings(false)}
-      qada={
-        signedIn && summary ? { owed: summary.profile.qadaOwed, done: summary.qadaCompleted } : null
-      }
+      fasts={signedIn && summary ? makeUp : null}
     />
   );
 

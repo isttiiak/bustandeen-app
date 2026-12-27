@@ -11,7 +11,7 @@ import { formatHijri } from '@/features/hijri/logic/format';
 import { useMoonOpen } from '@/features/hijri/store';
 import {
   useDiscreet,
-  useExcuseKnown,
+  useExcuseReadSince,
   useFastExcused,
   useRayhanahExcuse,
 } from '@/features/rayhanah/hooks/useRayhanahExcuse';
@@ -65,6 +65,7 @@ import {
 } from '../hooks/useFastDayRule';
 import { useFastingNotices } from '../hooks/useFastingNotices';
 import { useFastingSummary } from '../hooks/useFastingReads';
+import { useFastsToMakeUp } from '../hooks/useFastsToMakeUp';
 import { useFastDay, useFastHistory, useFastingWrites } from '../hooks/useFastingWrites';
 import {
   canComplete,
@@ -73,7 +74,6 @@ import {
   logsByDate,
   openDebts,
   qadaNoticeDays,
-  qadaRemaining,
   type Debt,
 } from '../logic/page';
 import { fastingWrites } from '../store';
@@ -153,21 +153,23 @@ export function FastingScreen() {
   // so a fast kept there can still be seen and removed.
   const excusedPast = useFastExcused(now);
   const discreet = useDiscreet();
-  const running = useRayhanahExcuse(selected).running;
-  const excused = signedIn && (running || (!log && excusedPast(selected)));
-  const excuseKnown = useExcuseKnown();
+  const her = useRayhanahExcuse(selected);
+  const excused = signedIn && (her.fast || (!log && excusedPast(selected)));
+  const { read: herDaysRead, again: readHerDays } = useExcuseReadSince(times?.maghrib);
   const future = selected > today;
 
-  const qadaLeft = signedIn ? qadaRemaining(summary) : 0;
+  const fasts = useFastsToMakeUp(now);
+  // Not known yet: no number, never a smaller one.
+  const qadaLeft = signedIn && fasts.known ? fasts.left : 0;
   const soon = qadaNoticeDays(useRamadanWindow(today, qadaLeft > 0), qadaLeft);
-  const debts = signedIn ? debtsOf(summary) : [];
+  const debts = signedIn ? debtsOf(summary, fasts) : [];
   const capsules = openDebts(debts);
   const kaffarah = signedIn && summary?.profile.kaffarah.active ? summary.kaffarah : null;
   const vows = debts.filter((d) => d.category === 'nadhr');
 
   // Today's intention is counted once Maghrib has passed (web `FastingTracker`). Once for a day, and never on a day
-  // that is hers (the day it ends too) or ḥarām, or before her days are known. The log must have been read after Maghrib:
-  // an older copy may miss that it was broken or removed on another device. Offline it waits,
+  // that is hers (the day it ends too) or ḥarām, or before her days are known. The log and her days must have been read after Maghrib:
+  // an older copy may miss that it was broken or removed, or a period noted, on another device. Offline it waits,
   // and "I completed it!" is offered.
   const counted = useRef<string | null>(null);
   const kept =
@@ -178,11 +180,16 @@ export function FastingScreen() {
   useEffect(() => {
     if (readAgain) void refetch();
   }, [readAgain, refetch]);
+  const readHers = !!kept && !herDaysRead;
+  useEffect(() => {
+    if (readHers) readHerDays();
+  }, [readHers, readHerDays]);
   const toCount =
     fresh &&
     signedIn &&
-    excuseKnown &&
-    !running &&
+    herDaysRead &&
+    !her.running &&
+    !her.prayers.length &&
     !excusedPast(selected) &&
     rule.level !== 'haram' &&
     !open
@@ -400,7 +407,7 @@ export function FastingScreen() {
           </Text>
         </ArchHero>
       ) : excused ? (
-        <ExcusedFast />
+        <ExcusedFast ask={her.fast} />
       ) : (
         <Block index={0}>
           <ArchHero testID="fasting-arch">
@@ -435,7 +442,7 @@ export function FastingScreen() {
                     const x = typeOf(c);
                     const label = debtName(c);
                     const on = !log && sameType(type, x);
-                    const text = `${num(c.done)}/${num(c.target)} · ${left(c)}`;
+                    const text = c.unknown ? '-' : `${num(c.done)}/${num(c.target)} · ${left(c)}`;
                     return (
                       <PressableScale
                         key={c.id}
@@ -720,8 +727,12 @@ export function FastingScreen() {
 
       <View className="flex-row gap-2">
         <StatTile value={stat(stats?.thisMonth)} label={t('fasting.thisMonth')} tone="emerald" />
-        {signedIn && (summary?.profile.qadaOwed ?? 0) > 0 ? (
-          <StatTile value={num(qadaLeft)} label={t('fasting.qadaLeft')} tone="gold" />
+        {signedIn && fasts.owed > 0 ? (
+          <StatTile
+            value={fasts.known ? num(qadaLeft) : '-'}
+            label={t('fasting.qadaLeft')}
+            tone="gold"
+          />
         ) : (
           <StatTile value={stat(stats?.last30)} label={t('fasting.last30d')} tone="info" />
         )}
@@ -785,11 +796,7 @@ export function FastingScreen() {
       <FastingSettingsSheet
         visible={settings}
         onClose={() => setSettings(false)}
-        qada={
-          signedIn && summary
-            ? { owed: summary.profile.qadaOwed, done: summary.qadaCompleted }
-            : null
-        }
+        fasts={signedIn && summary ? fasts : null}
       />
       <FastTypeSheet
         visible={typeOpen}

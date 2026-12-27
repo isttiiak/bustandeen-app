@@ -1,6 +1,7 @@
 import { loadZoneLookup, type RamadanWindow } from '@bustandeen/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 
 import { applyServerProfile } from '@/features/auth/profile';
 import { cautionsToConfirm } from '@/features/fasting/logic/dayRules';
@@ -12,7 +13,6 @@ import {
   openDebts,
   parseOwed,
   qadaNoticeDays,
-  qadaRemaining,
 } from '@/features/fasting/logic/page';
 import { FastingScreen } from '@/features/fasting/screens/FastingScreen';
 import { fastingWrites, resetFastingWritesForTests } from '@/features/fasting/store';
@@ -57,6 +57,10 @@ const mockAuth: { status: string; verified: boolean; user: { uid: string } | nul
 jest.mock('@/features/auth/store', () => ({
   useAuth: () => mockAuth,
   authStore: () => ({ get: () => mockAuth, subscribe: () => () => true }),
+}));
+const mockBrowser = jest.fn(async (_url: string, _options?: object) => ({ type: 'cancel' }));
+jest.mock('expo-web-browser', () => ({
+  openBrowserAsync: (url: string, options?: object) => mockBrowser(url, options),
 }));
 const mockPush = jest.fn();
 const mockRouter = {
@@ -151,6 +155,14 @@ function respond(
   return {};
 }
 
+/** Her own setting for a shared phone, from the website. */
+const discreetOn = () =>
+  api.request.mockImplementation(async (path: string, opts) =>
+    path === '/user/prefs'
+      ? { ok: true, prefs: { [PREF_KEYS.discreetMode]: { v: '1', t: 1 } } }
+      : respond(path, opts)
+  );
+
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
 async function open() {
   await render(
@@ -232,6 +244,7 @@ beforeEach(async () => {
     PREF_KEYS.profile,
   ])
     prefStore.remove(k);
+  applyServerProfile('u1', { gender: 'male' });
   setLang('en');
   savePlace(DHAKA);
   await loadZoneLookup();
@@ -508,6 +521,48 @@ describe("today's intention is counted at Maghrib (Dhaka 2026-12-15, about 17:15
     await press('fast-complete');
     expect(puts()).toMatchObject([{ status: 'completed' }]);
   });
+  it('a copy of her days read before Maghrib is not trusted: a period noted since takes the fast', async () => {
+    applyServerProfile('u1', { gender: 'female' });
+    server.cycle = { active: null, logs: [], excusedDays: [], fastEpisodes: [] };
+    intend();
+    at(TUESDAY, 14, 0);
+    await open();
+    await screen.unmount();
+    // On the website, in the afternoon. The log answers before her days do.
+    server.cycle = {
+      active: { startDate: TUESDAY, beyondMax: false, lastExcusedDay: null },
+      logs: [{ startDate: TUESDAY }],
+      excusedDays: [{ date: TUESDAY, excused: ['asr', 'maghrib', 'isha'] }],
+      fastEpisodes: [{ from: TUESDAY, to: null }],
+    };
+    api.request.mockImplementation(async (path: string, opts) => {
+      if (path === '/cycle/summary') await new Promise((r) => setTimeout(r, 60));
+      return respond(path, opts);
+    });
+    at(TUESDAY, 18, 0);
+    await open();
+    expect(puts()).toEqual([]);
+    await act(async () => void (await new Promise((r) => setTimeout(r, 100))));
+    expect(has('excused-fast')).toBe(true);
+    expect(puts()).toEqual([]);
+  });
+  it.each([
+    ['not on her last excused day', TUESDAY, 0],
+    ['but on the day after it', '2026-12-14', 1],
+  ])('%s', async (_, lastExcusedDay, sent) => {
+    applyServerProfile('u1', { gender: 'female' });
+    server.cycle = {
+      active: { startDate: '2026-12-02', beyondMax: true, lastExcusedDay },
+      logs: [{ startDate: '2026-12-02' }],
+      excusedDays: [],
+      fastEpisodes: [{ from: '2026-12-02', to: lastExcusedDay }],
+    };
+    intend();
+    at(TUESDAY, 18, 0);
+    await open();
+    await settle();
+    expect(puts()).toHaveLength(sent);
+  });
   it('never on her days, and not before they are known', async () => {
     applyServerProfile('u1', { gender: 'female' });
     server.cycle = {
@@ -674,6 +729,181 @@ describe('her Rayhanah days', () => {
     await press('fast-day-2026-12-11');
     expect(has('fast-remove')).toBe(true);
   });
+  it('after her last excused day a fast is open again, although the period goes on', async () => {
+    server.cycle = {
+      active: { startDate: '2026-12-02', beyondMax: true, lastExcusedDay: '2026-12-13' },
+      logs: [{ startDate: '2026-12-02' }],
+      fastEpisodes: [{ from: '2026-12-02', to: '2026-12-13' }],
+    };
+    await open();
+    expect(has('excused-fast')).toBe(false);
+    expect(has('fast-log')).toBe(true);
+    await press('fast-day-2026-12-13');
+    expect(has('excused-fast')).toBe(true);
+    expect(has('last-day-ask')).toBe(false);
+  });
+  it('a period that began after Maghrib leaves that day its fast, which is not counted by itself', async () => {
+    server.cycle = {
+      active: { startDate: TUESDAY, beyondMax: false, lastExcusedDay: null },
+      logs: [{ startDate: TUESDAY }],
+      excusedDays: [{ date: TUESDAY, excused: ['isha'] }],
+      fastEpisodes: [{ from: '2026-12-16', to: null }],
+    };
+    server.logs.set(TUESDAY, log(TUESDAY, { status: 'intended' }));
+    at(TUESDAY, 20);
+    await open();
+    expect(has('excused-fast')).toBe(false);
+    expect(puts()).toEqual([]);
+    await press('fast-complete');
+    expect(puts()).toMatchObject([{ status: 'completed' }]);
+  });
+
+  describe('past the longest days, before she chose', () => {
+    beforeEach(() => {
+      mockBrowser.mockClear();
+      server.cycle = {
+        active: { startDate: '2026-12-02', beyondMax: true, lastExcusedDay: null },
+        logs: [{ startDate: '2026-12-02' }],
+        fastEpisodes: [{ from: '2026-12-02', to: null }],
+      };
+    });
+    it('the rest card asks, opens her page, and reads her days again on the way back', async () => {
+      await open();
+      expect(screen.getByText('Which was your last excused day? Tap to answer.')).toBeTruthy();
+      const reads = () => api.request.mock.calls.filter(([p]) => p === '/cycle/summary').length;
+      const before = reads();
+      await press('last-day-ask');
+      // Left out of Android's recent apps, and nothing about her in the address.
+      expect(mockBrowser).toHaveBeenCalledWith('https://bustandeen.com/cycle', {
+        useProxyActivity: false,
+      });
+      expect(reads()).toBeGreaterThan(before);
+    });
+    it('on Android every return reads her days again, also after a first look at the app', async () => {
+      const listen = AppState.addEventListener as jest.Mock;
+      listen.mockClear();
+      mockBrowser.mockResolvedValueOnce({ type: 'opened' });
+      await open();
+      await press('last-day-ask');
+      const reads = () => api.request.mock.calls.filter(([p]) => p === '/cycle/summary').length;
+      for (let i = 0; i < 2; i++) {
+        const before = reads();
+        await act(async () => listen.mock.calls.forEach(([, l]) => l('active')));
+        await settle();
+        expect(reads()).toBeGreaterThan(before);
+      }
+    });
+    it('never in discreet mode', async () => {
+      discreetOn();
+      await open();
+      expect(has('fasting-plain')).toBe(true);
+      expect(has('last-day-ask')).toBe(false);
+    });
+  });
+});
+
+describe('her fasts to make up: the entered number and her days of Ramadan (web `fastsToMakeUp`)', () => {
+  const madeUp = [1, 2, 3, 4, 5].map((n) => `2027-04-0${n}`);
+  beforeEach(() => {
+    applyServerProfile('u1', { gender: 'female' });
+    // Ramadan 1448 is 8 February to 8 March by Umm al-Qura: seven of its days.
+    server.cycle = {
+      active: null,
+      logs: [],
+      fastEpisodes: [{ from: '2027-02-15', to: '2027-02-21' }],
+    };
+    server.summary = summaryOf({
+      profile: { qadaOwed: 3, kaffarah: { active: false, targetDays: 60 }, vows: [] },
+      qadaCompleted: 5,
+      qadaDates: madeUp,
+    });
+    at('2027-04-10');
+  });
+  const capsule = () =>
+    screen.getByTestId('fast-debt-qada', { includeHiddenElements: true }).props.accessibilityLabel;
+
+  it('3 entered, 7 from her periods, 5 made up: 5 left', async () => {
+    await open();
+    expect(capsule()).toBe('Qaḍā, 5/10 · 5 left');
+    await press('fasting-settings-open');
+    expect(screen.getByText('5 made up, 5 left')).toBeTruthy();
+    expect(screen.getByText(/Those 7 are added by themselves/)).toBeTruthy();
+    // Only the number she entered is edited.
+    expect(screen.getByTestId('qada-input').props.value).toBe('3');
+    await press('qada-more');
+    expect(screen.getByText('5 made up, 6 left')).toBeTruthy();
+    await press('qada-save');
+    expect(server.sent.map((r) => r.body)).toEqual([{ qadaOwed: 4 }]);
+  });
+  it('without an entered number her days alone are shown', async () => {
+    server.summary = summaryOf();
+    await open();
+    expect(capsule()).toBe('Qaḍā, 0/7 · 7 left');
+  });
+  it.each([
+    ['before the profile is on the phone', () => prefStore.remove(PREF_KEYS.profile)],
+    [
+      'when her discreet setting cannot be read',
+      () =>
+        api.request.mockImplementation(async (path: string, opts) => {
+          if (path === '/user/prefs') throw new ApiError({ kind: 'network' });
+          return respond(path, opts);
+        }),
+    ],
+  ])('%s no number is shown', async (_, arrange) => {
+    arrange();
+    await open();
+    expect(capsule()).toBe('Qaḍā, -');
+  });
+  // Ramadan is 8 February to 8 March by Umm al-Qura; -1 moves both ends a day later, -2 two days.
+  it.each([
+    ['first', { from: '2027-02-05', to: '2027-02-10' }, [3, 2, 1]],
+    ['last', { from: '2027-03-04', to: '2027-03-12' }, [5, 6, 7]],
+  ])('a period over the %s day follows her own Hijri choice, at once', async (_, ep, left) => {
+    server.cycle = { active: null, logs: [], fastEpisodes: [ep] };
+    server.summary = summaryOf();
+    await open();
+    expect(capsule()).toBe(`Qaḍā, 0/${left[0]} · ${left[0]} left`);
+    for (const days of [1, 2]) {
+      await act(async () => chooseHijri(-days));
+      await settle();
+      expect(capsule()).toBe(`Qaḍā, 0/${left[days]} · ${left[days]} left`);
+    }
+  });
+  it('until her days are read no number is shown, never a smaller one', async () => {
+    api.request.mockImplementation(async (path: string, opts) => {
+      if (path === '/cycle/summary') throw new ApiError({ kind: 'network' });
+      return respond(path, opts);
+    });
+    await open();
+    expect(capsule()).toBe('Qaḍā, -');
+    expect(screen.queryByText(/\d left/)).toBeNull();
+    await press('fasting-settings-open');
+    expect(screen.getByText('- made up, - left')).toBeTruthy();
+  });
+  it('discreet mode leaves out a running period and never names her days', async () => {
+    discreetOn();
+    server.cycle = {
+      active: { startDate: '2027-02-15', beyondMax: false, lastExcusedDay: null },
+      logs: [{ startDate: '2027-02-15' }],
+      fastEpisodes: [{ from: '2027-02-15', to: null }],
+    };
+    server.summary = summaryOf({
+      profile: { qadaOwed: 3, kaffarah: { active: false, targetDays: 60 }, vows: [] },
+    });
+    at('2027-02-17');
+    await open();
+    await press('fasting-settings-open');
+    expect(screen.getByText('0 made up, 3 left')).toBeTruthy();
+    expect(has('qada-from-periods')).toBe(false);
+    expect(screen.queryByText(/rayhanah/i)).toBeNull();
+  });
+  it("a brother's number is the entered one, whatever the server sends", async () => {
+    applyServerProfile('u1', { gender: 'male' });
+    server.summary.profile.qadaOwed = 8;
+    await open();
+    expect(capsule()).toBe('Qaḍā, 5/8 · 3 left');
+  });
 });
 
 describe('what is owed', () => {
@@ -760,15 +990,21 @@ describe('page rules', () => {
     expect(qadaNoticeDays(w(10), 0)).toBeNull();
     expect(qadaNoticeDays(w(10, true), 2)).toBeNull();
   });
-  it('more made up than owed is none left', () => {
-    expect(qadaRemaining({ ...DEBTS, qadaCompleted: 9 })).toBe(0);
-    expect(openDebts(debtsOf(DEBTS)).map((d) => d.id)).toEqual([
+  it('what is owed, kept vows left out; no make-up fasts, no row for them', () => {
+    const none = { owed: 0, left: 0, known: true };
+    expect(openDebts(debtsOf(DEBTS, { owed: 6, left: 4, known: true })).map((d) => d.id)).toEqual([
       'qada',
       'kaffarah',
       'vow-v1',
       'vow-v2',
     ]);
-    expect(debtsOf(undefined)).toEqual([]);
+    expect(debtsOf(DEBTS, { owed: 6, left: 4, known: true })[0]).toMatchObject({
+      done: 2,
+      target: 6,
+      unknown: false,
+    });
+    expect(debtsOf(DEBTS, none).map((d) => d.id)).not.toContain('qada');
+    expect(debtsOf(undefined, none)).toEqual([]);
   });
   it('the history wins over the recent logs, and unsent taps over both', () => {
     const op = { id: 'x', kind: 'clear' as const, body: { date: '2026-12-13' } };
