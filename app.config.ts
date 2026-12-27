@@ -130,11 +130,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
               path: './assets/fonts/ElMessiri-Variable.ttf',
               fontDefinitions: [{ weight: 400 }, { weight: 500 }, { weight: 600 }, { weight: 700 }],
             },
-            // Quran text: one weight, never synthesised bold.
+            // All Arabic: one weight, never synthesised bold.
             {
-              fontFamily: 'Scheherazade New',
+              fontFamily: 'Bustandeen Naskh',
               fontDefinitions: [
-                { path: './assets/fonts/ScheherazadeNew-Regular.ttf', weight: 400 },
+                { path: './assets/fonts/BustandeenNaskh-Regular.ttf', weight: 400 },
               ],
             },
           ],
@@ -147,7 +147,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
             './assets/fonts/NotoSansBengali-Bold.ttf',
             './assets/fonts/PlusJakartaSans-Variable.ttf',
             './assets/fonts/ElMessiri-Variable.ttf',
-            './assets/fonts/ScheherazadeNew-Regular.ttf',
+            './assets/fonts/BustandeenNaskh-Regular.ttf',
           ],
         },
       },

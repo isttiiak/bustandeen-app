@@ -128,10 +128,9 @@ export function SpecialDayScreen() {
             </Text>
             <Text
               variant="lead"
-              display
               tone="hero"
               className="self-stretch text-center"
-              style={{ writingDirection: 'rtl', lineHeight: 34 }}
+              style={{ writingDirection: 'rtl' }}
               accessibilityLanguage="ar"
             >
               {special.arabic}

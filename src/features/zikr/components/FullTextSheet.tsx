@@ -30,7 +30,7 @@ export function FullTextSheet({
               variant="h2"
               weight="regular"
               className="text-center"
-              style={{ writingDirection: 'rtl', lineHeight: 48, fontSize: 28 }}
+              style={{ writingDirection: 'rtl', fontSize: 28 }}
               accessibilityLanguage="ar"
               testID="zikr-full-arabic"
             >

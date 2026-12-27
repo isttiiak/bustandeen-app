@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Linking, Text as RNText, View } from 'react-native';
+import { ActivityIndicator, Linking, View } from 'react-native';
 
 import { getSurah, SURAHS } from '@/content/quran/text';
 import { useAccountGender } from '@/features/auth/profile';
@@ -9,7 +9,6 @@ import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { useCacheOwner } from '@/lib/query';
 import { translateReference } from '@/lib/reference';
-import { fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/ThemeProvider';
 import { ArchHero } from '@/ui/Art';
 import { IconButton } from '@/ui/Button';
@@ -70,14 +69,14 @@ export function ListenScreen({ onBack }: { onBack: () => void }) {
 
       <ArchHero testID="listen-player">
         <View className="items-center gap-3">
-          <RNText
+          <Text
+            tone="heroGold"
             maxFontSizeMultiplier={1.5}
             accessibilityLanguage="ar"
-            className="text-hero-gold"
-            style={{ fontFamily: fonts.quran, fontSize: 34, lineHeight: 64 }}
+            style={{ fontSize: 34 }}
           >
             {surah.arabic}
-          </RNText>
+          </Text>
           <View className="self-stretch">
             <Text variant="h2" tone="hero" fullWidth className="self-stretch text-center">
               {name}
