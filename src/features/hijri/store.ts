@@ -397,6 +397,13 @@ export function useMoonOpen(today: string) {
 }
 export type MoonOpen = ReturnType<typeof useMoonOpen>;
 
+/** The person's own choice and answers leave the phone with a deleted account; the date is Automatic again. The phone keeps
+ *  one set of answers, whoever gave them. */
+export function forgetHijriChoice(): void {
+  const keys = [PREF_KEYS.hijriOffset, PREF_KEYS.hijriManual, PREF_KEYS.hijriAnswers];
+  if (keys.filter((k) => writeHijriInput(prefStore, k, null)).length) bump();
+}
+
 /** For tests: forget the last fetch time. */
 export function resetHijriSyncForTests(): void {
   lastFetch = 0;

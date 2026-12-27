@@ -8,7 +8,9 @@ import { deleteAccount, type DeleteOutcome, type Proof } from '../logic/deleteAc
 export const removeAccount = (
   backend: AuthBackend,
   uid: string,
-  proof: Proof
+  proof: Proof,
+  /** The account is gone from the server: from now on nothing it still answers is kept (the auth store). */
+  onGone: () => void
 ): Promise<DeleteOutcome> =>
   deleteAccount(
     {
@@ -23,7 +25,10 @@ export const removeAccount = (
       freshToken: () => backend.session(true),
       alone: (work) =>
         api.alone((request) => work(() => request('/user/me', { method: 'DELETE', asUid: uid }))),
-      wipePhone: wipeAccount,
+      wipePhone: (gone) => {
+        onGone();
+        return wipeAccount(gone);
+      },
       signOut: () => backend.signOut(),
     },
     uid,

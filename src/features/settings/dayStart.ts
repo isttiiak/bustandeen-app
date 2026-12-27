@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 
 import '@/platform/coreEnv';
 import { salatToday } from '@/features/salat/logic/salatDay';
+import { prefStore } from '@/lib/prefs';
 import { appOutbox, beforeSending, queueAccount } from '@/sync/appOutbox';
 
 // When the counter day starts: zikr, Quran, adhkar, hifz (web `SettingsDayStartSection`, P2-14 part A). Not one of the
@@ -27,6 +28,16 @@ export function subscribeDayStart(listener: () => void): () => void {
 function apply(mode: DayStartMode): void {
   if (getDayStartMode() === mode) return;
   setDayStartModeLocal(mode);
+  listeners.forEach((l) => l());
+}
+
+/** Core's key. */
+const KEY = 'bustandeen_day_start_mode';
+
+/** The choice leaves the phone with a deleted account: core's default again. */
+export function forgetDayStart(): void {
+  if (prefStore.getString(KEY) === undefined) return;
+  prefStore.remove(KEY);
   listeners.forEach((l) => l());
 }
 
