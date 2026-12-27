@@ -74,6 +74,13 @@ export function readHijriInputs(store: PrefStore): PersonInputs {
   );
 }
 
+/** Whether a day is announced as Eid or Tashrīq beside the person's answer, and they have not chosen (`isDisputedEid`). */
+export function readDisputedEid(store: PrefStore): (day: string) => boolean {
+  const stored = readStoredInputs(store);
+  const answers = parseAnswers(store.getString(PREF_KEYS.hijriAnswers));
+  return (day) => isDisputedEid(stored, answers, day);
+}
+
 /** Whether a day may be one on which nobody fasts although the person's dates say otherwise: announced so beside an answer
  *  that does not fit (`isDisputedEid`), or not answered yet (`mayBeUnansweredEid`). */
 export function readUnsettledEid(store: PrefStore): (day: string) => boolean {

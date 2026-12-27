@@ -5,7 +5,8 @@ import {
   type MoonSightingRecord,
 } from '@bustandeen/core';
 
-import { mayBeEid, openDay, openRamadan } from '@/features/hijri/logic/openDay';
+import { earlyEid, withAnswers } from '@/features/hijri/logic/answers';
+import { mayBeEid, noFastSuggested, openDay, openRamadan } from '@/features/hijri/logic/openDay';
 import { addDays } from '@/lib/days';
 
 // The end of Ramadan before and after its announcement. Umm al-Qura's Ramadan 1448 is 2027-02-08 to 2027-03-08, 29 days;
@@ -110,6 +111,60 @@ describe('days with no sunnah fast suggested', () => {
   });
   it('an ordinary week is untouched', () => {
     expect(none(inputs([RAJAB, RAMADAN], 1), '2027-03-15', 7)).toEqual([]);
+  });
+});
+
+describe('Eid where the month began a day before Umm al-Qura', () => {
+  const early = (i: HijriInputs, year = '2027') =>
+    Array.from({ length: 365 }, (_, k) => addDays(`${year}-01-01`, k))
+      .map((d) => [d, earlyEid(i, d)])
+      .filter(([, e]) => e);
+  const BOTH = [
+    ['2027-03-08', 'fitr'], // Umm al-Qura's 29th fast
+    ['2027-05-15', 'adha'], // Umm al-Qura's Arafah
+  ];
+  const ADHA = BOTH.slice(1);
+  const answered = (month: number, start: string) =>
+    withAnswers({ ...inputs([]), country: 'GB' }, [{ country: 'GB', year: 1448, month, start }]);
+
+  it('one day for each Eid of the year, without records, answers or a country', () => {
+    expect(early(inputs([]))).toEqual(BOTH);
+    expect(early({ ...inputs([]), country: null })).toEqual(BOTH);
+    expect(early(inputs([], -1))).toEqual(BOTH);
+  });
+  it('a 30-day Ramadan in Umm al-Qura: its 29th fast too, and the 30th stays as it was', () => {
+    // Umm al-Qura's Ramadan 1447: 18 February to 19 March 2026.
+    expect(early(inputs([]), '2026')[0]).toEqual(['2026-03-18', 'fitr']);
+    expect(openDay(inputs([]), '2026-03-19')).toBe('thirtieth');
+  });
+  it('none once the month, or the Eid itself, is announced; a record of another country settles nothing', () => {
+    // Bangladesh's Ramadan began a day late, so its Dhul Ḥijjah, three months on, cannot begin a day early.
+    expect(early(inputs([RAMADAN]))).toEqual([]);
+    expect(early(inputs([EID_10]))).toEqual([]);
+    expect(early(inputs([RAMADAN, rec(12, '2027-05-08')]))).toEqual([]);
+    expect(early({ ...inputs([RAMADAN]), country: 'GB' })).toEqual(BOTH);
+  });
+  it('a record with an impossible date settles nothing', () => {
+    expect(early(inputs([rec(12, '2027-05-20')]))).toEqual(BOTH);
+  });
+  it('none once the person answered for it, or answered so that it cannot be', () => {
+    expect(early(answered(9, '2027-02-08'))).toEqual(ADHA);
+    // Shaʿbān from 10 January has 29 days at least, so Ramadan is not before 8 February.
+    expect(early(answered(8, '2027-01-10'))).toEqual(ADHA);
+    // From 9 January it can begin on the 7th.
+    expect(early(answered(8, '2027-01-09'))).toEqual(BOTH);
+  });
+  it('no fast is suggested then, and the day itself is still called what it was', () => {
+    const none = inputs([]);
+    expect(noFastSuggested(none, '2027-05-15')).toBe(true);
+    expect(noFastSuggested(none, '2027-05-14')).toBe(false);
+    expect(mayBeEid(none, '2027-05-15')).toBe(false);
+    expect(openDay(none, '2027-03-08')).toBeNull();
+    // Announced: Arafah is suggested again.
+    const known = inputs([rec(12, '2027-05-07')]);
+    expect(noFastSuggested(known, '2027-05-15')).toBe(false);
+    // Bangladesh, a day behind and not announced yet: its own Arafah stays suggested.
+    expect(noFastSuggested(inputs([RAJAB, RAMADAN]), '2027-05-16')).toBe(false);
   });
 });
 

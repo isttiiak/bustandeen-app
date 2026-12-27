@@ -9,7 +9,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { readHijriInputs } from '@/features/hijri/logic/inputs';
-import { mayBeEid, openDay, openRamadan, type OpenRamadan } from '@/features/hijri/logic/openDay';
+import {
+  noFastSuggested,
+  openDay,
+  openRamadan,
+  type OpenRamadan,
+} from '@/features/hijri/logic/openDay';
 import { useHijriRev } from '@/features/hijri/store';
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
 import { usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
@@ -34,7 +39,9 @@ export function useFastDayRule(day: string) {
       const rule = fastingDay(hijri, noonOf(day).getDay());
       return {
         hijri,
-        rule: mayBeEid(inputs, day) ? { ...rule, recommended: [] } : rule,
+        rule: noFastSuggested(inputs, day) ? { ...rule, recommended: [] } : rule,
+        /** Core's own rule: what the day is by the person's date, for the cautions asked before a fast is logged. */
+        named: rule,
         open: openDay(inputs, day),
       };
     },
@@ -53,11 +60,11 @@ export function useNextSunnahFast(today: string) {
       return nextSunnahFast(today, (day) => {
         const { hijri } = resolveHijriDay({ ...inputs, day });
         const rule = fastingDay(hijri, noonOf(day).getDay());
-        // Never a day that may be Eid, nor one whose caution says to join the day before it when that may be Eid.
+        // Never a day that may be Eid, nor one whose caution says to join a day beside it when that may be Eid.
         const skip =
-          mayBeEid(inputs, day) ||
+          noFastSuggested(inputs, day) ||
           (cautionsToConfirm(rule, 'voluntary', undefined, undefined).length > 0 &&
-            mayBeEid(inputs, addDays(day, -1)));
+            [-1, 1].some((n) => noFastSuggested(inputs, addDays(day, n))));
         return { hijri, rule: skip ? { ...rule, recommended: [] } : rule };
       });
     },

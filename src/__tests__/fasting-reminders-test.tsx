@@ -223,6 +223,18 @@ describe('the plan', () => {
     expect(isReminderOff(id, both, () => 'ramadan', broken)).toBe(true);
   });
 
+  it('keeps a waiting "if" reminder when the server cannot be read, unless the fast was broken here', () => {
+    const off = (changed: 'removed' | 'broken') =>
+      isReminderOff(
+        '2027-03-08-suhoor',
+        { suhoor: 30, iftar: true },
+        () => 'fastOrEid',
+        new Map([['2027-03-08', changed]])
+      );
+    expect(off('removed')).toBe(false);
+    expect(off('broken')).toBe(true);
+  });
+
   it('without exact alarms sets suhoor at least 90 minutes before (D43)', () => {
     expect(suhoorLead(30, true)).toBe(30);
     expect(suhoorLead(30, false)).toBe(90);
@@ -319,6 +331,87 @@ describe('on the phone', () => {
     await render(app());
     await settle();
     expect(ids()).toEqual(day29);
+  });
+
+  it('the 29th fast says "if" while Ramadan may have begun a day before Umm al-Qura, and is plain once it is known', async () => {
+    at(dhaka('2027-03-07', 20));
+    chooseSuhoorReminder(30);
+    chooseIftarReminder(true);
+    prefStore.setString(PREF_KEYS.hijriCountry, 'GB');
+    prefStore.setString(PREF_KEYS.moonSighting, '[]');
+    const { unmount } = await render(app());
+    await settle();
+    expect(waiting('2027-03-08-suhoor')?.content).toMatchObject({
+      title: 'If today is a fast, suhoor ends at 04:56 AM',
+      body: 'Today may be Eid instead. Check the moon announcement first.',
+    });
+    expect(waiting('2027-03-08-iftar')?.content.title).toBe(
+      'If today is a fast, iftar: Maghrib at 06:07 PM'
+    );
+    expect(waiting('2027-03-09-suhoor')?.content.title).toMatch(/^If Ramadan has 30 days/);
+    await act(async () => setLang('bn'));
+    await settle();
+    expect(waiting('2027-03-08-suhoor')?.content.title).toMatch(/^আজ রোজা হলে সাহরির শেষ সময়/);
+    expect(waiting('2027-03-08-iftar')?.content.title).toMatch(/^আজ রোজা হলে ইফতার/);
+    await unmount();
+    setLang('en');
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([{ ...record(9, '2027-02-08'), country: 'GB' }])
+    );
+    await render(app());
+    await settle();
+    expect(waiting('2027-03-08-suhoor')?.content.title).toBe('Suhoor ends at 04:56 AM');
+    expect(waiting('2027-03-08-suhoor')?.content.body).toBeUndefined();
+  });
+
+  it('the 29th fast says "if" also for a person who answered for the month before only', async () => {
+    at(dhaka('2027-03-07', 20));
+    chooseSuhoorReminder(30);
+    prefStore.setString(PREF_KEYS.hijriCountry, 'GB');
+    prefStore.setString(PREF_KEYS.moonSighting, '[]');
+    // Shaʿbān on Umm al-Qura's date: Ramadan may begin on 7 or 8 February.
+    prefStore.setString(
+      PREF_KEYS.hijriAnswers,
+      JSON.stringify([{ country: 'GB', year: 1448, month: 8, start: '2027-01-09' }])
+    );
+    const { unmount } = await render(app());
+    await settle();
+    expect(waiting('2027-03-08-suhoor')?.content.title).toMatch(/^If today is a fast/);
+    await unmount();
+    // Eid announced for that day, against an answer for Ramadan: still none until they choose.
+    prefStore.setString(
+      PREF_KEYS.hijriAnswers,
+      JSON.stringify([{ country: 'GB', year: 1448, month: 9, start: '2027-02-08' }])
+    );
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([{ ...record(10, '2027-03-08'), country: 'GB' }])
+    );
+    await render(app());
+    await settle();
+    expect(ids()).not.toContain('2027-03-08-suhoor');
+    prefStore.remove(PREF_KEYS.hijriAnswers);
+  });
+
+  it('none on Arafah while it may be Eid, even for a logged fast, and both once Dhul Hijjah is known', async () => {
+    at(dhaka('2027-05-14', 20));
+    chooseSuhoorReminder(30);
+    chooseIftarReminder(true);
+    logs = [log('2027-05-15', 'intended')];
+    prefStore.setString(PREF_KEYS.hijriCountry, 'GB');
+    prefStore.setString(PREF_KEYS.moonSighting, '[]');
+    const { unmount } = await render(app());
+    await settle();
+    expect(ids()).toEqual([]);
+    await unmount();
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([{ ...record(12, '2027-05-07'), country: 'GB' }])
+    );
+    await render(app());
+    await settle();
+    expect(ids()).toEqual(['2027-05-15-iftar', '2027-05-15-suhoor']);
   });
 
   it('an Eid announced beside an answer that says otherwise: silent until the person chooses', async () => {

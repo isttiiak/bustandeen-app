@@ -44,7 +44,7 @@ import {
   writeHijriInput,
 } from './logic/inputs';
 import { autoOffer, type AutoOffer } from './logic/autoOffer';
-import { isAnnounced, mayBeEid, openDay, type OpenDay } from './logic/openDay';
+import { isAnnounced, noFastSuggested, openDay, type OpenDay } from './logic/openDay';
 
 // Keeps the Hijri date's inputs current and redraws the screens that show it when one changes (the website's
 // `MoonSightingSync` and `HIJRI_INPUTS_EVENT`).
@@ -380,8 +380,8 @@ export function useMoonOpen(today: string) {
          *  `today`: a later year's first day stays the calendar's plain date. */
         namedOf: (day: string): OpenDate | null =>
           openOf(day) ?? (day < from || day > addDays(today, 1) ? null : startOn(day)),
-        /** Whether no sunnah fast is named on this day (`mayBeEid`). */
-        noFast: (day: string): boolean => mayBeEid(inputs, day),
+        /** Whether no sunnah fast is named on this day. */
+        noFast: (day: string): boolean => noFastSuggested(inputs, day),
         /** Whether an Eid on this day is only expected. */
         expected: (day: string): boolean => day >= from && !isAnnounced(inputs, day),
       };

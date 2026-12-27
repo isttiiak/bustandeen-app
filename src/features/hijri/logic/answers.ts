@@ -414,13 +414,9 @@ export function followAnnouncement(
   );
 }
 
-/** Whether this day may be Eid or Tashrīq where the person is, although their dates say otherwise: they answered for an
- *  earlier month, but not for Ramaḍān and Shawwāl, or not for Dhul Ḥijjah, and it may have begun a day sooner than those
- *  dates expect. By the two likely dates, as everywhere else. `inputs`: with their answers in them. */
-export function mayBeUnansweredEid(inputs: PersonInputs, day: string): boolean {
-  // `announced` is there once the person has answered. An answer that agrees with an announcement is that record.
-  if (!inputs.announced) return false;
-  const known = inputs.records
+/** The starts the person's country is known to have: announced, or answered. `inputs`: with their answers in them. */
+const knownStarts = (inputs: HijriInputs): Answer[] =>
+  inputs.records
     .filter((r) => r.country === inputs.country && recordShift(r) !== null)
     .map((r) => ({
       country: r.country,
@@ -428,6 +424,33 @@ export function mayBeUnansweredEid(inputs: PersonInputs, day: string): boolean {
       month: r.hijriMonth,
       start: r.startDate,
     }));
+
+/**
+ * The one day sooner that Eid can be than the days counted elsewhere: its month may have begun a day before Umm
+ * al-Qura's. Rare, so it is told apart: by Umm al-Qura it is the 29th fast (`fitr`) or ʿArafah (`adha`). Null once the
+ * month is known, or when a known month leaves no room for it. `inputs`: with the person's answers in them.
+ */
+export function earlyEid(inputs: PersonInputs, day: string): 'fitr' | 'adha' | null {
+  const { year, month, day: n } = ummAlQura(day);
+  const fitr = month === 9 && n === 29;
+  if (!fitr && !(month === 12 && n === 9)) return null;
+  // A record with an impossible date is not counted, as core does not use it either.
+  const known = knownStarts(inputs);
+  const isKnown = (m: number) => known.some((a) => a.year === year && a.month === m);
+  if (isKnown(month) || (fitr && isKnown(10))) return null;
+  const first = addDays(day, 1 - n);
+  const { likely, others } = startsOf({ year, month }, first, known);
+  if (![...likely, ...others].includes(addDays(first, -1))) return null;
+  return fitr ? 'fitr' : 'adha';
+}
+
+/** Whether this day may be Eid or Tashrīq where the person is, although their dates say otherwise: they answered for an
+ *  earlier month, but not for Ramaḍān and Shawwāl, or not for Dhul Ḥijjah, and it may have begun a day sooner than those
+ *  dates expect. By the two likely dates, as everywhere else. `inputs`: with their answers in them. */
+export function mayBeUnansweredEid(inputs: PersonInputs, day: string): boolean {
+  // `announced` is there once the person has answered. An answer that agrees with an announcement is that record.
+  if (!inputs.announced) return false;
+  const known = knownStarts(inputs);
   const h = ummAlQura(day);
   const isKnown = (month: number) => !!announcedStart(inputs, { year: h.year, month });
   const thisFirst = addDays(day, 1 - h.day);

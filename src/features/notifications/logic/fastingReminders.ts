@@ -24,8 +24,9 @@ export interface ReminderSettings {
   iftar: boolean;
 }
 
-/** Core's kinds of day, and the two that the end of Ramadan leaves open (hijri `openDay`). */
-export type ReminderLevel = FastingDay['level'] | OpenDay;
+/** Core's kinds of day, the two that the end of Ramadan leaves open (hijri `openDay`), and `fastOrEid`: a Ramadan day
+ *  that is Eid where the month began a day before Umm al-Qura's (hijri `earlyEid`). */
+export type ReminderLevel = FastingDay['level'] | OpenDay | 'fastOrEid';
 
 export interface FastDayFacts {
   /** What kind of day it is for the person's own Hijri settings. */
@@ -42,12 +43,16 @@ export interface PlannedReminder {
   /** The time its text names: suhoor's end, or Maghrib. */
   at: Date;
   /** The day may be Eid: its text says "if", and asks nobody to fast. */
-  possible30: boolean;
+  onlyIf: 'thirtieth' | 'fastOrEid' | null;
 }
 
 /** Minutes before suhoor's end that the reminder is set for. */
 export const suhoorLead = (chosen: number, exact: boolean): number =>
   exact ? chosen : Math.max(chosen, INEXACT_LEAD);
+
+const onlyIfOf = (level: ReminderLevel): PlannedReminder['onlyIf'] =>
+  level === 'thirtieth' || level === 'fastOrEid' ? level : null;
+const isRamadan = (level: ReminderLevel) => level === 'ramadan' || onlyIfOf(level) !== null;
 
 /** Whether a waiting reminder is known to be wrong although the server's fasts could not be read: its kind is off, its
  *  day is ḥarām, or the fast of its day was removed or broken on this phone. */
@@ -62,7 +67,7 @@ export function isReminderOff(
   const level = levelOf(day);
   if (level === 'haram' || level === 'maybeEid' || changed.get(day) === 'broken') return true;
   // A Ramadan day whose log was removed is still a day to fast.
-  return level !== 'ramadan' && level !== 'thirtieth' && changed.has(day);
+  return !isRamadan(level) && changed.has(day);
 }
 
 /** The reminders still to come, from today's fast date on: Ramadan days with the possible 30th, and days with a logged
@@ -91,20 +96,21 @@ export function planFastingReminders({
     kind: PlannedReminder['kind'],
     at: Date,
     minutesBefore: number,
-    possible30: boolean
+    onlyIf: PlannedReminder['onlyIf']
   ) => {
     const fireAt = new Date(at.getTime() - minutesBefore * 60_000);
-    if (fireAt > now) out.push({ id: `${day}-${kind}`, kind, fireAt, at, possible30 });
+    if (fireAt > now) out.push({ id: `${day}-${kind}`, kind, fireAt, at, onlyIf });
   };
   for (let i = 0; i < HORIZON_DAYS; i += 1) {
     const day = addDays(today, i);
     const { level, times } = factsOf(day);
     if (!times || level === 'maybeEid') continue;
-    const possible30 = level === 'thirtieth';
-    if (!isFastingDay(byDate.get(day), possible30 ? 'ramadan' : level, false)) continue;
+    const onlyIf = onlyIfOf(level);
+    const kind = level === 'thirtieth' || level === 'fastOrEid' ? 'ramadan' : level;
+    if (!isFastingDay(byDate.get(day), kind, false)) continue;
     if (settings.suhoor)
-      add(day, 'suhoor', times.sehri, suhoorLead(settings.suhoor, exact), possible30);
-    if (settings.iftar) add(day, 'iftar', times.maghrib, 0, possible30);
+      add(day, 'suhoor', times.sehri, suhoorLead(settings.suhoor, exact), onlyIf);
+    if (settings.iftar) add(day, 'iftar', times.maghrib, 0, onlyIf);
   }
   return out;
 }

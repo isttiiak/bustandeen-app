@@ -1219,7 +1219,16 @@
     "buildQuranHabit": "Build your Quran habit",
     "nightOfDecree": "The Night of Decree",
     "expectedBasisOwn": "By your answer.",
-    "expectedBasisOwnForecast": "Worked out from your last answer. The start may still change by a day."
+    "expectedBasisOwnForecast": "Worked out from your last answer. The start may still change by a day.",
+    "timetableTitle": "Ramadan timetable",
+    "timetableTen": "Fasts {{from}} to {{to}}",
+    "timetableFast": "Fast",
+    "timetableDate": "Date",
+    "timetableExpected": "Expected dates",
+    "timetableMayBeEid": "This day may be Eid instead. Follow your local moon announcement.",
+    "timetableMethod": "Method: {{method}}. A printed local timetable may differ by a few minutes.",
+    "timetableNeedsPlace": "Suhoor and iftar are worked out for your own place, on this phone. Set your location to see the month.",
+    "timetableNoSun": "On a day marked with a dash the sun does not rise or set here, so there is no time to show. Ask your local mosque."
   },
   "fasting": {
     "alreadyLogged": "This day is already logged. Remove it with the bin button to change its type.",
@@ -1292,6 +1301,8 @@
     "notifySuhoor30": "If Ramadan has 30 days, suhoor ends at {{time}}",
     "notifySuhoor30Body": "Today may be Eid instead. Check the moon announcement first.",
     "notifyIftar30": "If today is the 30th fast, iftar: Maghrib at {{time}}",
+    "notifySuhoorIf": "If today is a fast, suhoor ends at {{time}}",
+    "notifyIftarIf": "If today is a fast, iftar: Maghrib at {{time}}",
     "remindersBlocked": "Notifications are turned off for Bustandeen on this phone, so reminders cannot be shown.",
     "remindersAllow": "Allow notifications",
     "remindersLate": "Your phone may show reminders up to an hour late until you allow alarms and reminders.",
