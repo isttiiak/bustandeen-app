@@ -299,6 +299,13 @@ describe('ḥarām days (Bukhārī 1991, Muslim 1141)', () => {
 });
 
 describe('the caution before a voluntary fast', () => {
+  it('Arafah on a Saturday that may be Eid: not suggested, and no warning about a lone Saturday', async () => {
+    at('2027-05-15');
+    await open();
+    expect(has('recommended-arafah')).toBe(false);
+    await press('fast-log');
+    expect(has('fast-caution')).toBe(false);
+  });
   it('a Friday alone asks, and logs on yes', async () => {
     at(FRIDAY);
     await open();

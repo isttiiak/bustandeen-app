@@ -1297,6 +1297,8 @@
     "notifySuhoor30": "If Ramadan has 30 days, suhoor ends at {{time}}",
     "notifySuhoor30Body": "Today may be Eid instead. Check the moon announcement first.",
     "notifyIftar30": "If today is the 30th fast, iftar: Maghrib at {{time}}",
+    "notifySuhoorIf": "If today is a fast, suhoor ends at {{time}}",
+    "notifyIftarIf": "If today is a fast, iftar: Maghrib at {{time}}",
     "remindersBlocked": "Notifications are turned off for Bustandeen on this phone, so reminders cannot be shown.",
     "remindersAllow": "Allow notifications",
     "remindersLate": "Your phone may show reminders up to an hour late until you allow alarms and reminders.",

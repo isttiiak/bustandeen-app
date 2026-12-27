@@ -125,7 +125,7 @@ export function FastingScreen() {
   const [ask, setAsk] = useState<{ cautions: FastCautionId[]; status: FastingStatus } | null>(null);
 
   const num = (n: number | string) => digits(n, lang);
-  const { hijri, rule, open: unsettled } = useFastDayRule(selected);
+  const { hijri, rule, named, open: unsettled } = useFastDayRule(selected);
   const { namedOf } = useMoonOpen(today);
   // A day that may have been Eid can be logged once it is over, as before: by then the person knows.
   const open = unsettled === 'maybeEid' && selected < today ? null : unsettled;
@@ -295,7 +295,7 @@ export function FastingScreen() {
     if (!signedIn) return toast.show(t('fasting.guestTap'));
     if (rule.level !== 'normal' || open) return;
     const cautions = cautionsToConfirm(
-      rule,
+      named,
       type.category,
       logs[addDays(selected, -1)]?.status,
       logs[addDays(selected, 1)]?.status
