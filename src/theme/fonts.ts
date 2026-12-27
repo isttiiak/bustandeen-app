@@ -7,8 +7,9 @@ export const fonts = {
   body: 'Plus Jakarta Sans',
   /** Bangla text. */
   bangla: 'Noto Sans Bengali',
-  /** Quran text (web `naskh`). */
-  quran: 'Scheherazade New',
+  /** All Arabic: the Quran, duas, names and single words. Noto Naskh Arabic with the website's correction of how a tanwin before a
+   *  small meem is drawn (assets/fonts/LICENSES/SOURCES.md). One weight: bold would be faked. */
+  arabic: 'Bustandeen Naskh',
 } as const;
 
 /**

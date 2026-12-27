@@ -10,7 +10,7 @@ import { fonts } from '@/theme/fonts';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Dialog, Sheet, useToast } from '@/ui/Overlays';
-import { Text } from '@/ui/Text';
+import { isArabic, Text } from '@/ui/Text';
 
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { useQuranNotes } from '../hooks/useQuranNotes';
@@ -162,7 +162,11 @@ export function NoteSheet({
               style={{
                 fontSize: 16,
                 lineHeight: 26,
-                fontFamily: lang === 'bn' ? fonts.bangla : fonts.body,
+                fontFamily: isArabic(text)
+                  ? fonts.arabic
+                  : lang === 'bn'
+                    ? fonts.bangla
+                    : fonts.body,
                 minHeight: 96,
                 height: height * 0.24,
               }}

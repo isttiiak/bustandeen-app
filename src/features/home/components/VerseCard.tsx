@@ -28,7 +28,7 @@ export function VerseCard({ verse, lang }: { verse: Verse; lang: Lang }) {
         variant="h2"
         weight="regular"
         className="text-center"
-        style={{ writingDirection: 'rtl', lineHeight: 44, fontSize: 24 }}
+        style={{ writingDirection: 'rtl', fontSize: 24 }}
         accessibilityLanguage="ar"
       >
         {verse.arabic}

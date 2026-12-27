@@ -188,10 +188,9 @@ export function MonthArch(p: MonthArchProps) {
               {p.monthArabic ? (
                 <Text
                   variant="lead"
-                  display
                   tone="hero"
                   className="self-stretch text-center"
-                  style={{ writingDirection: 'rtl', lineHeight: 32 }}
+                  style={{ writingDirection: 'rtl' }}
                   accessibilityLanguage="ar"
                 >
                   {p.monthArabic}

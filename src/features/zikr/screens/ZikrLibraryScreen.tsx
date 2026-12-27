@@ -109,7 +109,7 @@ export function ZikrLibraryScreen() {
                 variant="h2"
                 weight="regular"
                 className="self-stretch text-center"
-                style={{ writingDirection: 'rtl', lineHeight: 40, fontSize: 24 }}
+                style={{ writingDirection: 'rtl', fontSize: 24 }}
                 accessibilityLanguage="ar"
               >
                 {item.shortArabic ?? item.arabic}

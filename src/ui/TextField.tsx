@@ -2,11 +2,11 @@ import { useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
-import { banglaFont } from '@/theme/fonts';
+import { banglaFont, fonts } from '@/theme/fonts';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { PressableScale } from './PressableScale';
-import { Text } from './Text';
+import { isArabic, Text } from './Text';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style' | 'className'> {
   label: string;
@@ -63,7 +63,11 @@ export function TextField({
         selectionColor={theme.color('emerald')}
         {...rest}
         secureTextEntry={!!secret && !shown}
-        style={{ fontSize: 16, ...banglaFont(i18n.language) }}
+        style={{
+          fontSize: 16,
+          ...banglaFont(i18n.language),
+          ...(isArabic(rest.value) ? { fontFamily: fonts.arabic } : null),
+        }}
         className={`min-h-tap rounded-control border bg-surface/50 px-3 text-ink ${error ? 'border-danger' : 'border-border'}`}
       />
       {error ? (
