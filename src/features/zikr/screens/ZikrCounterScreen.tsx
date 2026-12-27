@@ -267,7 +267,7 @@ export function ZikrCounterScreen() {
                   // Side room keeps the first line inside the arch's curve, which clips (a long line wrapped
                   // past it at 411 dp).
                   className="self-stretch px-6 text-center"
-                  style={{ writingDirection: 'rtl', lineHeight: 44, fontSize: 28 }}
+                  style={{ writingDirection: 'rtl', fontSize: 28 }}
                   accessibilityLanguage="ar"
                   numberOfLines={ARCH_LINES.arabic}
                   onTextLayout={onLayoutOf(zikr.arabic ?? '', ARCH_LINES.arabic)}

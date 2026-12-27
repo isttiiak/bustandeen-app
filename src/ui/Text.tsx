@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import {
   StyleSheet,
   Text as RNText,
@@ -11,6 +11,7 @@ import { fonts } from '@/theme/fonts';
 // The one text component (docs/06-UI-DESIGN.md section 3). Variants follow the type scale
 // 12, 14, 16, 18, 20, 24, 30, 36 sp. Latin text uses El Messiri (headings) or Plus Jakarta Sans;
 // text containing Bangla uses Noto Sans Bengali, so a Bangla line never falls back to the system font.
+// Arabic uses Bustandeen Naskh: the whole text when it is Arabic, or only the Arabic words of a mixed line.
 
 export const textVariants = [
   'display',
@@ -63,6 +64,9 @@ export const variantSpecs: Record<TextVariant, VariantSpec> = {
 
 export const BANGLA_LINE_RATIO = 1.65;
 export const BANGLA_TIGHT_RATIO = 1.35;
+/** Fully vowelled Arabic outside the reader needs up to 1.84 x its size; a name without vowel signs 1.2. */
+export const ARABIC_LINE_RATIO = 1.9;
+export const ARABIC_TIGHT_RATIO = 1.5;
 
 // Literal class names so Tailwind can see them. `muted` and `faint` are the ink opacity steps of
 // doc 06 section 1 (70 and 50). `faint` reaches only about 3:1 (2.9:1 on the light hero), so it is for decoration and
@@ -101,6 +105,44 @@ export function containsBangla(children: unknown): boolean {
   if (Array.isArray(children)) return children.some(containsBangla);
   return false;
 }
+
+// The blocks Arabic is written in, with the honorifics (U+FDFA is the salawat).
+const AR = '\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF\\uFB50-\\uFDFF\\uFE70-\\uFEFC';
+const ARABIC = new RegExp(`[${AR}]`);
+/** Arabic words standing together, with the spaces and joiners between them. */
+const ARABIC_RUN = new RegExp(`([${AR}](?:[${AR}\\s\\u200C-\\u200F]*[${AR}])?)`);
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+
+/** True when Arabic is the only script in the text. Punctuation does not count. */
+export function isArabic(children: unknown): boolean {
+  const text = Array.isArray(children) ? children.join('') : children;
+  if (typeof text !== 'string' || !ARABIC.test(text)) return false;
+  if (Array.isArray(children) && children.some((c) => typeof c === 'object' && c)) return false;
+  return !text.split(ARABIC_RUN).some((part, i) => i % 2 === 0 && LETTER_OR_DIGIT.test(part));
+}
+
+/** The Arabic words of a mixed line in their own font: the line's font has no Arabic, and the phone's own would draw them. */
+function withArabicRuns(children: ReactNode): ReactNode {
+  if (Array.isArray(children))
+    return children.some((c) => typeof c === 'string' && ARABIC.test(c))
+      ? Children.map(children, withArabicRuns)
+      : children;
+  if (typeof children !== 'string' || !ARABIC.test(children)) return children;
+  return children.split(ARABIC_RUN).map((part, i) =>
+    i % 2 === 0 ? (
+      part
+    ) : (
+      <RNText key={i} style={arabicRun}>
+        {part}
+      </RNText>
+    )
+  );
+}
+const arabicRun: TextStyle = {
+  fontFamily: fonts.arabic,
+  fontWeight: '400',
+  fontStyle: 'normal',
+};
 
 // Transliteration letters (ā, ḥ, ṣ and the like). El Messiri has none of them, so a heading that uses one
 // would borrow a heavier letter from the system font in the middle of a word.
@@ -160,22 +202,28 @@ export function Text({
   ...rest
 }: TextProps) {
   const spec = variantSpecs[variant];
-  const bangla = (script ?? (containsBangla(children) ? 'bangla' : 'latin')) === 'bangla';
+  const arabic = isArabic(children);
+  const bangla =
+    !arabic && (script ?? (containsBangla(children) ? 'bangla' : 'latin')) === 'bangla';
+  const own = StyleSheet.flatten(style);
 
-  const centered =
-    !!className?.includes('text-center') || StyleSheet.flatten(style)?.textAlign === 'center';
+  const centered = !!className?.includes('text-center') || own?.textAlign === 'center';
 
   const base: TextStyle = {
-    fontFamily: bangla
-      ? fonts.bangla
-      : (spec.heading || display) && !containsTransliteration(children)
-        ? fonts.display
-        : fonts.body,
+    fontFamily: arabic
+      ? fonts.arabic
+      : bangla
+        ? fonts.bangla
+        : (spec.heading || display) && !containsTransliteration(children)
+          ? fonts.display
+          : fonts.body,
     fontSize: spec.size,
-    lineHeight: bangla
-      ? Math.round(spec.size * (tight ? BANGLA_TIGHT_RATIO : BANGLA_LINE_RATIO))
-      : spec.line,
-    fontWeight: weightValue[weight ?? spec.weight],
+    lineHeight: arabic
+      ? Math.round((own?.fontSize ?? spec.size) * (tight ? ARABIC_TIGHT_RATIO : ARABIC_LINE_RATIO))
+      : bangla
+        ? Math.round(spec.size * (tight ? BANGLA_TIGHT_RATIO : BANGLA_LINE_RATIO))
+        : spec.line,
+    fontWeight: arabic ? '400' : weightValue[weight ?? spec.weight],
     ...(tabular ? { fontVariant: ['tabular-nums'] } : null),
     // Bangla text may shrink to its content only with the trailing slack of `withBanglaSlack`
     // (found on Android 16 with the earlier Bangla font, Android 10 does not do it; doc 06 section 3).
@@ -190,7 +238,9 @@ export function Text({
       style={[base, style]}
       {...rest}
     >
-      {bangla && !fullWidth ? withBanglaSlack(children, centered) : children}
+      {arabic
+        ? children
+        : withArabicRuns(bangla && !fullWidth ? withBanglaSlack(children, centered) : children)}
     </RNText>
   );
 }

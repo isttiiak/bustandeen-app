@@ -195,7 +195,8 @@ export function Timeline({
                 <Text variant="small" weight="bold" tone={forbidden ? 'danger' : 'emerald'}>
                   {open ? `${label} · ${t('prayerTimes.nowBadge')}` : label}
                 </Text>
-                <Text variant="caption" tone="muted" numberOfLines={1}>
+                {/* A one-line Arabic name keeps the row as tall as the others. */}
+                <Text variant="caption" tone="muted" numberOfLines={1} tight={e.kind === 'nafl'}>
                   {e.kind === 'nafl' ? NAFL_WORDS[e.id].arabic : t(words.note)}
                 </Text>
               </View>

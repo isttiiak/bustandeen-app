@@ -15,6 +15,12 @@ import { onScreen, splitLastWord } from '../logic/readerText';
 /** Large system text enlarges the Arabic too, on top of the size chosen in the reader. */
 const MAX_SCALE = 1.5;
 
+/** Room above and below the words, in sizes, given back as margin. Android cuts a text at its own box, and the marks of a
+ * word such as ءَأَٰلِهَتُنَا (43:58) stand higher than the line. */
+const MARK_ROOM = 0.3;
+/** The Page view's lines hold the highest word by themselves; room there would take taps meant for the next stretch. */
+const PAGE_LINE = 2.25;
+
 /** Arabic text, right to left. */
 export function ArabicText({
   children,
@@ -28,18 +34,21 @@ export function ArabicText({
   line?: number;
   align?: 'right' | 'center';
 } & Pick<TextProps, 'accessibilityLabel' | 'numberOfLines' | 'onTextLayout' | 'testID'>) {
+  const room = line >= PAGE_LINE ? 0 : Math.round(size * MARK_ROOM);
   return (
     <RNText
       maxFontSizeMultiplier={MAX_SCALE}
       accessibilityLanguage="ar"
       className="text-reader-text"
       style={{
-        fontFamily: fonts.quran,
+        fontFamily: fonts.arabic,
         fontSize: size,
         lineHeight: Math.round(size * line),
         fontWeight: '400',
         writingDirection: 'rtl',
         textAlign: align,
+        paddingVertical: room,
+        marginVertical: -room,
       }}
       {...rest}
     >
@@ -126,7 +135,7 @@ export const PageText = memo(function PageText({
   return (
     <ArabicText
       size={size}
-      line={2.25}
+      line={PAGE_LINE}
       onTextLayout={onTextLayout}
       accessibilityLabel={
         ayahs.length === 1 ? `${ayahs[0]} ${digits(from, i18n.language as Lang)}` : undefined

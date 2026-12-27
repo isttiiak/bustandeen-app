@@ -169,7 +169,11 @@ describe('in the reader', () => {
     expect(button).toHaveTextContent('Footnotes: 2');
     expect(screen.queryByTestId(`notes-text-${EN}-1:1`)).toBeNull();
     await fireEvent.press(button);
-    expect(screen.getByTestId(`notes-text-${EN}-1:1`).props.children).toBe(notes);
+    // The salawat (U+FDFA) stands in it as a piece of its own, in the Arabic font.
+    const pieces = [screen.getByTestId(`notes-text-${EN}-1:1`).props.children].flat() as (
+      string | { props: { children: string } }
+    )[];
+    expect(pieces.map((p) => (typeof p === 'string' ? p : p.props.children)).join('')).toBe(notes);
     await fireEvent.press(button);
     expect(screen.queryByTestId(`notes-text-${EN}-1:1`)).toBeNull();
   });
