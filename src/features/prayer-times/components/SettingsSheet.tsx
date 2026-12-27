@@ -2,7 +2,6 @@ import {
   ASR_MADHABS,
   CALC_METHODS,
   countryAt,
-  countryName,
   countryTimeAdjustments,
   dismissPrayerDefaultsSuggestion,
   getAsrMadhab,
@@ -19,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import { useWindowDimensions, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
+import { countryNameIn } from '@/features/hijri/logic/format';
 import { PlacePicker } from '@/features/place/components/PlacePicker';
 import { useSavedPlace } from '@/features/place/store';
 import { useLang } from '@/features/settings/langStore';
@@ -58,12 +58,12 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
   const country = regionCountry();
   const region = regionPrayerDefaults();
   const usual = country
-    ? t('salatSettings.usualIn', { country: countryName(country, lang) })
+    ? t('salatSettings.usualIn', { country: countryNameIn(country, lang) })
     : null;
   // Where the place's country default is matched to its official timetable, say so.
   const placeCountry = place ? countryAt(place.latitude, place.longitude) : null;
   const calibration = countryTimeAdjustments(placeCountry, method);
-  const placeCountryName = placeCountry ? countryName(placeCountry, lang) : '';
+  const placeCountryName = placeCountry ? countryNameIn(placeCountry, lang) : '';
   const calibrationNote = !calibration
     ? null
     : calibration.iftarOnly

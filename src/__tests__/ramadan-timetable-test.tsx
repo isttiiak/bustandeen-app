@@ -152,6 +152,29 @@ describe('what the dates rest on', () => {
     expect(has('timetable-expected')).toBe(true);
     expect(screen.getByText(/may still change by a day/)).toBeTruthy();
   });
+  it.each([
+    ['on its first day', '2027-02-09T13:00:00+06:00', true],
+    ['from the second fast', '2027-02-10T00:05:00+06:00', false],
+    ['in the middle of the month', '2027-02-24T13:00:00+06:00', false],
+  ])('never announced: whether the start may still change, %s', async (_name, at, mayChange) => {
+    records(RAJAB);
+    await open(at);
+    expect(label(1)).toMatch(/9 February/);
+    expect(has('timetable-expected')).toBe(true);
+    expect(screen.getByText(/^Based on the latest moon sighting in Bangladesh\./)).toBeTruthy();
+    expect(screen.queryByText(/may still change by a day/) !== null).toBe(mayChange);
+  });
+  it.each([
+    ['2027-01-20T12:00:00Z', true],
+    ['2027-02-24T12:00:00Z', false],
+  ])("worked out from the person's earlier answer, at %s", async (at, mayChange) => {
+    savePlace(LONDON);
+    prefStore.setString(PREF_KEYS.hijriCountry, 'GB');
+    answers({ country: 'GB', year: 1448, month: 8, start: '2027-01-10' });
+    await open(at);
+    expect(screen.getByText(/^Worked out from your last answer\./)).toBeTruthy();
+    expect(screen.queryByText(/may still change by a day/) !== null).toBe(mayChange);
+  });
   it('Ramadan announced: no longer expected', async () => {
     records(RAJAB, RAMADAN);
     await open('2027-02-08T21:00:00+06:00');

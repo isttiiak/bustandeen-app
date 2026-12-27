@@ -1284,6 +1284,8 @@
     "nightOfDecree": "The Night of Decree",
     "expectedBasisOwn": "By your answer.",
     "expectedBasisOwnForecast": "Worked out from your last answer. The start may still change by a day.",
+    "expectedBasisForecastBegun": "Based on the latest moon sighting in {{country}}.",
+    "expectedBasisOwnForecastBegun": "Worked out from your last answer.",
     "timetableTitle": "Ramadan timetable",
     "timetableTen": "Fasts {{from}} to {{to}}",
     "timetableFast": "Fast",
