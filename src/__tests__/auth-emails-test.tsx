@@ -234,7 +234,7 @@ describe('an email not confirmed yet', () => {
     t.refresh.mockResolvedValue({ ...unconfirmed, emailVerified: true });
     await fireEvent.press(screen.getByTestId('verify-check'));
     await waitFor(() => expect(t.store.get()).toMatchObject({ status: 'signed_in' }));
-    expect(t.verify).toHaveBeenCalledWith('u1');
+    expect(t.verify).toHaveBeenCalledWith('u1', expect.any(Function));
   });
 
   it('looks again instead of sending when the server says it is confirmed already', async () => {

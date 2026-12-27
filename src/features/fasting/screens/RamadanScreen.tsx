@@ -236,7 +236,7 @@ export function RamadanScreen() {
         {header}
         <RamadanCountdown
           window={month}
-          basis={basisText(t, basis, lang)}
+          basis={basisText(t, basis, lang, true)}
           // While today may still be Eid or a fast, next year's table would only confuse.
           timetable={open === 'maybeEid' ? null : timetable}
           note={open === 'maybeEid' ? openNote(t, open) : null}

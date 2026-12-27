@@ -146,7 +146,7 @@ describe('the profile copy', () => {
   });
 
   it('takes the server copy at sign-in, unless a newer choice is still on its way', async () => {
-    await syncHijriFromServer('u1', { hijriOffset: 1, hijriManual: true });
+    await syncHijriFromServer('u1', { hijriOffset: 1, hijriManual: true }, () => true);
     expect(readHijriChoice(prefStore)).toBe(1);
 
     signIn();
@@ -155,7 +155,7 @@ describe('the profile copy', () => {
     chooseHijri(-1);
     await settle();
     expect((await appOutbox()).unsent('u1', HIJRI_DOMAIN)).toBe(1);
-    await syncHijriFromServer('u1', { hijriOffset: 1, hijriManual: true });
+    await syncHijriFromServer('u1', { hijriOffset: 1, hijriManual: true }, () => true);
     expect(readHijriChoice(prefStore)).toBe(-1);
   });
 });
@@ -242,7 +242,7 @@ describe('the setting', () => {
   });
 
   it('shows a two-day choice made on the website as selected', async () => {
-    await syncHijriFromServer('u1', { hijriOffset: -2, hijriManual: true });
+    await syncHijriFromServer('u1', { hijriOffset: -2, hijriManual: true }, () => true);
     await render(<HijriDateSetting />);
     expect(screen.getByRole('radio', { name: '−2 days' })).toBeSelected();
     expect(screen.getByRole('radio', { name: /^Automatic/ })).not.toBeSelected();

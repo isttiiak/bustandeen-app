@@ -14,6 +14,7 @@ import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
+import { useStartMayChange } from '../hooks/useFastDayRule';
 import { useMethodName, useTimetable } from '../hooks/useTimetable';
 import type { RamadanBasis } from '../logic/ramadan';
 import {
@@ -302,7 +303,7 @@ export function RamadanTimetable({
   const { t } = useTranslation();
   const method = useMethodName();
   const tens = useMemo(() => timetableTens(month, today), [month, today]);
-  const restsOn = basisText(t, basis, lang);
+  const restsOn = basisText(t, basis, lang, useStartMayChange(month, today));
   return (
     <Card className="gap-3 p-3" testID="ramadan-timetable">
       <CardTitle mark={<Icon name="clock" size={20} color="gold" />}>

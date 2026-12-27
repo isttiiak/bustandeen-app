@@ -310,14 +310,21 @@ const BASIS = {
   announced: 'ramadan.expectedBasisAnnounced',
   forecast: 'ramadan.expectedBasisForecast',
 } as const;
+/** Once the start can no longer change: the same, without saying that it may. */
+const BASIS_BEGUN = {
+  ...BASIS,
+  ownForecast: 'ramadan.expectedBasisOwnForecastBegun',
+  forecast: 'ramadan.expectedBasisForecastBegun',
+} as const;
 
-/** What Ramadan's first day rests on, in words. */
+/** What Ramadan's first day rests on, in words. `mayChange`: its start is still open (`useStartMayChange`). */
 export const basisText = (
   t: ReturnType<typeof useTranslation>['t'],
   basis: RamadanBasis,
-  lang: 'en' | 'bn'
+  lang: 'en' | 'bn',
+  mayChange: boolean
 ): string =>
-  t(BASIS[basis.kind], {
+  t((mayChange ? BASIS : BASIS_BEGUN)[basis.kind], {
     country: 'country' in basis ? countryNameIn(basis.country, lang) : '',
   });
 

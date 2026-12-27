@@ -1284,6 +1284,8 @@
     "nightOfDecree": "ক্বদরের রাত",
     "expectedBasisOwn": "আপনার উত্তর অনুযায়ী।",
     "expectedBasisOwnForecast": "আপনার সর্বশেষ উত্তর থেকে হিসাব করা। শুরুর তারিখ এখনও এক দিন বদলাতে পারে।",
+    "expectedBasisForecastBegun": "সর্বশেষ চাঁদ দেখা অনুযায়ী ({{country}})।",
+    "expectedBasisOwnForecastBegun": "আপনার সর্বশেষ উত্তর থেকে হিসাব করা।",
     "timetableTitle": "রমজানের সময়সূচি",
     "timetableTen": "রোজা {{from}} থেকে {{to}}",
     "timetableFast": "রোজা",

@@ -15,7 +15,7 @@ import {
   openRamadan,
   type OpenRamadan,
 } from '@/features/hijri/logic/openDay';
-import { useHijriRev } from '@/features/hijri/store';
+import { useHijriRev, useMoonOpen } from '@/features/hijri/store';
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
 import { usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
 import { addDays, noonOf } from '@/lib/days';
@@ -23,7 +23,7 @@ import { prefStore } from '@/lib/prefs';
 
 import { cautionsToConfirm } from '../logic/dayRules';
 import { nextSunnahFast } from '../logic/quick';
-import { ramadanBasis, type RamadanBasis } from '../logic/ramadan';
+import { ramadanBasis, startMayChange, type RamadanBasis } from '../logic/ramadan';
 
 // What kind of fasting day a date is, for the person's own Hijri settings. The date itself is a fast date (core
 // `fastDate`): after Maghrib the Hijri date has moved on, but the fast is still that date's (Arafah's is not Eid's).
@@ -96,6 +96,12 @@ export function useRamadanBasis(w: RamadanWindow | null): RamadanBasis {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- as above
     [first, year, rev]
   );
+}
+
+/** Whether the start of a Ramadan that nobody announced may still change (`startMayChange`). */
+export function useStartMayChange(w: RamadanWindow, today: string): boolean {
+  const { namedOf } = useMoonOpen(today);
+  return startMayChange(w.days[0]?.date ?? today, today, namedOf(today));
 }
 
 /** Suhoor's end, Fajr and Maghrib of a fast date at the saved place; null without one or where the sun gives no times.

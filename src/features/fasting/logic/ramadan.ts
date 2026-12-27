@@ -73,6 +73,11 @@ export function ramadanBasis(source: HijriDaySource, hijriYear: number): Ramadan
   return { kind: announced ? 'announced' : 'forecast', country: r.country };
 }
 
+/** Whether Ramadan's expected start may still move by a day: until its first day is over, and as long as the date itself
+ *  is written as one of two (`openStart`). `today`: core `fastDate`. */
+export const startMayChange = (first: string, today: string, openDate: string | null): boolean =>
+  today <= first || openDate === 'thirtiethShaban' || openDate === 'firstRamadan';
+
 /** Giving and helping (approved in P7-05); saved once the server keeps it. */
 export const GIVING = ['gaveCharity', 'helpedSomeone', 'sharedIftar'] as const;
 export type Giving = (typeof GIVING)[number];

@@ -1,7 +1,6 @@
 import {
   acceptPrayerDefaultsSuggestion,
   CALC_METHODS,
-  countryName,
   dismissPrayerDefaultsSuggestion,
   getPrayerDefaultsSuggestion,
   type AsrMadhab,
@@ -10,6 +9,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { countryNameIn } from '@/features/hijri/logic/format';
 import { useLang } from '@/features/settings/langStore';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -29,7 +29,7 @@ export function DefaultsSuggestion() {
   const [suggestion, setSuggestion] = useState(getPrayerDefaultsSuggestion);
   if (!suggestion) return null;
 
-  const country = countryName(suggestion.countryCode, lang);
+  const country = countryNameIn(suggestion.countryCode, lang);
   const methodLabel = (id: string) => CALC_METHODS.find((m) => m.id === id)?.label ?? id;
   const asrLabel = (a: AsrMadhab) =>
     a === 'hanafi' ? t('prayerTimes.defaults.asrHanafi') : t('prayerTimes.defaults.asrStandard');

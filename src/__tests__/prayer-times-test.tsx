@@ -16,6 +16,8 @@ import { Linking } from 'react-native';
 import { buildHomeDay } from '@/features/home/schedule';
 import { setProto } from '@/features/home/proto';
 import { clearPlace, savePlace } from '@/features/place/store';
+import { DefaultsSuggestion } from '@/features/prayer-times/components/DefaultsSuggestion';
+import { SettingsSheet } from '@/features/prayer-times/components/SettingsSheet';
 import { clockState, formatCountdown, nextFast } from '@/features/prayer-times/logic/clock';
 import { entryKey } from '@/features/prayer-times/logic/timeline';
 import { PrayerTimesScreen } from '@/features/prayer-times/screens/PrayerTimesScreen';
@@ -369,6 +371,33 @@ describe('Prayer Times screen', () => {
     mockParams = { settings: '1' };
     await renderPage();
     expect(screen.queryByTestId('calc-method-matched')).toBeTruthy();
+  });
+
+  it('names the country also where the phone has no country names (Hermes)', async () => {
+    const names = jest.spyOn(Intl, 'DisplayNames').mockImplementation(() => {
+      throw new Error('not on Hermes');
+    });
+    savePlace(DHAKA);
+    prefStore.setString(PREF_KEYS.calcMethod, 'MuslimWorldLeague');
+    prefStore.setString('bustandeen_prayer_defaults_suggest', '1');
+    try {
+      await render(<DefaultsSuggestion />);
+      expect(screen.getAllByText(/Bangladesh/).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/\bBD\b/)).toBeNull();
+      await screen.unmount();
+
+      prefStore.setString(PREF_KEYS.calcMethod, 'Karachi');
+      await render(
+        <ToastProvider>
+          <SettingsSheet visible onClose={() => undefined} />
+        </ToastProvider>
+      );
+      expect(screen.getByText(/^In Bangladesh, these times are matched/)).toBeOnTheScreen();
+      expect(screen.queryByText(/\bBD\b/)).toBeNull();
+    } finally {
+      names.mockRestore();
+      prefStore.remove('bustandeen_prayer_defaults_suggest');
+    }
   });
 
   it("a place on another zone: the place's clock and its label", async () => {
