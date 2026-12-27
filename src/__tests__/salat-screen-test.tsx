@@ -307,6 +307,15 @@ describe('"Auto-mark prayers" (turned on at the website)', () => {
     }
   );
 
+  it('in discreet mode no prayer says it was marked automatically', async () => {
+    server.discreet = true;
+    server.prayers = { fajr: { status: 'completed', auto: true } };
+    mockParams = { date: '2026-12-22' };
+    await open();
+    expect(screen.queryByText(/Marked automatically/)).toBeNull();
+    expect(said('mark-fajr-completed')).toBe('Done, Fajr');
+  });
+
   it('dates left when it was turned off are worded apart from the day-start switch', async () => {
     server.debt = {
       ...server.debt,

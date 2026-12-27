@@ -610,6 +610,7 @@ export function SalatScreen() {
                 entry={entry}
                 kind={kinds[id]}
                 fixed={discreet && excuse.prayers.includes(id) && kinds[id] === 'done'}
+                discreet={discreet}
                 timing={timing}
                 start={isToday ? clockText(clock?.starts[id]) : undefined}
                 end={isToday ? clockText(clock?.ends[id]) : undefined}

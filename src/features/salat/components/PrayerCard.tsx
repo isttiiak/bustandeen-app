@@ -177,6 +177,8 @@ export interface PrayerCardProps {
   kind: RowKind;
   /** Drawn as done with nothing to change: an excused prayer in discreet mode. */
   fixed?: boolean;
+  /** Discreet mode: no prayer says it was marked automatically, because her excused ones could not (a hint). */
+  discreet?: boolean;
   timing?: PrayerTiming;
   /** Today's window, already formatted. */
   start?: string;
@@ -209,7 +211,7 @@ export function PrayerCard(p: PrayerCardProps) {
   const overdue = isOverdue(kind, timing);
   const current = kind === 'open' && timing === 'current';
   const auto = kind === 'autoMiss';
-  const autoDone = isAutoDone(p.entry, kind);
+  const autoDone = !p.discreet && isAutoDone(p.entry, kind);
   const place = shownPlace(p.entry);
   const placeName = LOCATIONS.find((l) => l.value === p.entry.location)?.label;
 
