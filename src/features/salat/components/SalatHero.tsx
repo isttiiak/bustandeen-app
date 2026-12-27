@@ -55,7 +55,7 @@ export function SalatHero({
   hijri,
   marks,
   prayed,
-  excusedDay,
+  hideMarks,
   canGoPrev,
   canGoNext,
   onPrev,
@@ -67,7 +67,8 @@ export function SalatHero({
   hijri: string | null;
   marks: HeroMark[];
   prayed: number;
-  excusedDay: boolean;
+  /** Her whole Rayhanah day, or a past day before her days are known. */
+  hideMarks: boolean;
   canGoPrev: boolean;
   canGoNext: boolean;
   onPrev: () => void;
@@ -111,7 +112,7 @@ export function SalatHero({
         />
       </View>
 
-      {excusedDay ? null : (
+      {hideMarks ? null : (
         <View className="mt-4 border-t border-hero-ink/15 pt-4">
           <View className="flex-row justify-between">
             {marks.map((m) => (

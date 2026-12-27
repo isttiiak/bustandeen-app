@@ -13,7 +13,16 @@ import { prayerShare } from '../../logic/analytics';
 import { PRAYER_IDS, type SalatAnalytics } from '../../types';
 
 /** One card per prayer: how many were prayed, the counts and the streaks (the website's SalatPerPrayerCards). */
-export function PerPrayerCards({ data, lang }: { data: SalatAnalytics; lang: Lang }) {
+export function PerPrayerCards({
+  data,
+  discreet,
+  lang,
+}: {
+  data: SalatAnalytics;
+  /** Discreet mode: no "23/24 days", which would tell how many were left out. */
+  discreet: boolean;
+  lang: Lang;
+}) {
   const { t } = useTranslation();
   const n = (v: number) => digits(v, lang);
   const stat = (icon: IconName, color: ColorName, text: string, wide = false) => (
@@ -42,9 +51,11 @@ export function PerPrayerCards({ data, lang }: { data: SalatAnalytics; lang: Lan
                 {`${n(pct)}%`}
               </Text>
             </View>
-            <Text variant="caption" tone="muted">
-              {t('salatAnalytics.prayedFormula', { done: n(done), total: n(data.totalDays) })}
-            </Text>
+            {discreet ? null : (
+              <Text variant="caption" tone="muted">
+                {t('salatAnalytics.prayedFormula', { done: n(done), total: n(data.totalDays) })}
+              </Text>
+            )}
             <View className="h-1.5 overflow-hidden rounded-full bg-ink/10">
               <View className="h-full rounded-full bg-data-good" style={{ width: `${pct}%` }} />
             </View>

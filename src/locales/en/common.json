@@ -266,6 +266,13 @@
       "noneHint": "Tap the bookmark on any duʿā from the Quran to keep it here.",
       "removeMsg": "It stays in the Duas list. Only your saved tag is removed."
     },
+    "salat": {
+      "countsFromStart": "Analytics count only from when you started tracking or last reset.",
+      "dayNeedsConnection": "Connect to the internet to see this day.",
+      "nothingToChange": "Nothing to change for this prayer.",
+      "closePrayer": "Close {{prayer}}",
+      "completionFormula": "Completion rate = (on-time + kaza) ÷ total possible prayers ="
+    },
     "quranTexts": {
       "tafsir": {
         "title": "Tafsir",

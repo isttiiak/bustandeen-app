@@ -16,6 +16,8 @@ export function AnalyticsSummary({
   days,
   owed,
   sister,
+  excused,
+  discreet,
   lang,
 }: {
   data: SalatAnalytics;
@@ -23,6 +25,10 @@ export function AnalyticsSummary({
   /** The kaza debt now (`/salat/debt`), not of the window, as on the website. */
   owed: number;
   sister: boolean;
+  /** Her excused days in the window; null while they are not known. */
+  excused: number | null;
+  /** Discreet mode: no number of days, which would tell how many were left out. */
+  discreet: boolean;
   lang: Lang;
 }) {
   const { t } = useTranslation();
@@ -53,21 +59,23 @@ export function AnalyticsSummary({
     { label: t('salatAnalytics.jamat'), count: data.jamaatCount, dot: 'bg-info' },
   ];
   const notes = [
-    `${t('salatAnalytics.completionFormula', { days: n(data.totalDays) })} ${n(data.completionRate)}%`,
+    `${discreet ? t('app.salat.completionFormula') : t('salatAnalytics.completionFormula', { days: n(data.totalDays) })} ${n(data.completionRate)}%`,
     t('salatAnalytics.missedNote'),
     t('salatAnalytics.mosqueJamatNote'),
   ];
 
   return (
     <View className="gap-3" testID="analytics-summary">
-      {showResetNote(data, days) ? (
+      {showResetNote(data, days, excused) ? (
         <View className="flex-row items-center gap-3 rounded-control border border-emerald/20 bg-emerald/10 px-4 py-3">
           <Icon name="refresh" size={20} color="emerald" />
           <Text variant="small" tone="muted" className="flex-1">
-            {t('salatAnalytics.resetNote', {
-              actual: n(data.totalDays),
-              requested: n(data.periodDays),
-            })}
+            {discreet
+              ? t('app.salat.countsFromStart')
+              : t('salatAnalytics.resetNote', {
+                  actual: n(data.totalDays),
+                  requested: n(data.periodDays),
+                })}
           </Text>
         </View>
       ) : null}
@@ -92,12 +100,14 @@ export function AnalyticsSummary({
           <Text weight="bold" accessibilityRole="header">
             {t('salatAnalytics.overallBreakdown')}
           </Text>
-          <Text variant="caption" tone="muted">
-            {t('salatAnalytics.totalSummary', {
-              days: n(data.totalDays),
-              total: n(data.totalPossiblePrayers),
-            })}
-          </Text>
+          {discreet ? null : (
+            <Text variant="caption" tone="muted">
+              {t('salatAnalytics.totalSummary', {
+                days: n(data.totalDays),
+                total: n(data.totalPossiblePrayers),
+              })}
+            </Text>
+          )}
         </View>
         <View
           className="h-4 flex-row overflow-hidden rounded-full bg-ink/10"

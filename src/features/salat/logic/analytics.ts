@@ -1,3 +1,5 @@
+import { addDays } from '@/lib/days';
+
 import type { SalatAnalytics, SalatPrayerStats } from '../types';
 
 // The Salat analytics screen (web `useSalatAnalyticsPage`, `SalatAnalyticsSummary`, `SalatPerPrayerCards`,
@@ -46,11 +48,23 @@ export function analyticsWindow(
 export const monthOpen = (year: number, month: number, today: string): boolean =>
   `${year}-${String(month).padStart(2, '0')}` <= today.slice(0, 7);
 
-/** The "showing N of M days" note: a start or reset shortened the window (not for "All time"). */
+/** How many of her wholly excused days are in the window of `days` prayer dates ending on `until`: the server leaves
+ *  them out of `totalDays`. */
+export function excusedInWindow(
+  whole: ReadonlySet<string>,
+  window: { days: number; until: string }
+): number {
+  const from = addDays(window.until, 1 - window.days);
+  return [...whole].filter((d) => d >= from && d <= window.until).length;
+}
+
+/** The "showing N of M days" note: a start or reset shortened the window (not for "All time"). Her excused days did not
+ *  (web v5.206.0). `excused`: how many are in the window, or null while her days are not known: no note then. */
 export const showResetNote = (
   data: Pick<SalatAnalytics, 'totalDays' | 'periodDays'>,
-  days: number
-) => data.totalDays < data.periodDays && days !== ALL_TIME_DAYS;
+  days: number,
+  excused: number | null = 0
+) => excused !== null && data.totalDays + excused < data.periodDays && days !== ALL_TIME_DAYS;
 
 /** Jumu'ah attendance in percent, or null: none for a sister (not obligatory for women, Sunan Abū Dāwūd
  *  1067, as the website) or with no Friday in the window. */

@@ -30,6 +30,7 @@ export function JourneyView({
   loading,
   resets,
   resetsLoading,
+  discreet,
   lang,
   onInfo,
 }: {
@@ -37,6 +38,8 @@ export function JourneyView({
   loading: boolean;
   resets: StatsResets | undefined;
   resetsLoading: boolean;
+  /** Discreet mode: no number of days beside the dates, which would tell how many were left out. */
+  discreet: boolean;
   lang: Lang;
   onInfo: (topic: InfoTopic) => void;
 }) {
@@ -105,9 +108,11 @@ export function JourneyView({
                       >
                         {`${n(phase.completionRate)}%`}
                       </Text>
-                      <Text variant="caption" tone="muted">
-                        {t('salatAnalytics.journeyDays', { n: n(phase.days) })}
-                      </Text>
+                      {discreet ? null : (
+                        <Text variant="caption" tone="muted">
+                          {t('salatAnalytics.journeyDays', { n: n(phase.days) })}
+                        </Text>
+                      )}
                     </View>
                   </View>
                   <View

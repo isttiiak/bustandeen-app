@@ -6,7 +6,11 @@ import { AppState, View } from 'react-native';
 import { useAccountGender } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
 import { civil } from '@/features/events/logic/text';
-import { useExcusedDates, useShownDone } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import {
+  useDiscreet,
+  useExcusedDates,
+  useShownDone,
+} from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useLang } from '@/features/settings/langStore';
 import { IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -39,7 +43,7 @@ import {
   useSalatDebt,
   useStatsResets,
 } from '../hooks/useSalatReads';
-import { analyticsWindow, monthOf, type MonthSel } from '../logic/analytics';
+import { analyticsWindow, excusedInWindow, monthOf, type MonthSel } from '../logic/analytics';
 import { hasDebtMoves } from '../logic/analyticsCharts';
 import { salatToday } from '../logic/salatDay';
 
@@ -83,6 +87,10 @@ export function SalatAnalyticsScreen() {
   const journey = useJourney(now);
   const excusedDates = useExcusedDates();
   const shownDone = useShownDone(now);
+  const discreet = useDiscreet();
+  const excused = excusedDates.known
+    ? excusedInWindow(excusedDates.whole, { days: span.days, until: span.until ?? today })
+    : null;
   const resets = useStatsResets();
   const since = resets.data?.salat?.date ?? null;
   const dayLabels = DAY_KEYS.map((k) => t(`salatAnalytics.${k}`));
@@ -183,9 +191,11 @@ export function SalatAnalyticsScreen() {
                     days={days}
                     owed={debt?.totalOwed ?? 0}
                     sister={sister}
+                    excused={excused}
+                    discreet={discreet}
                     lang={lang}
                   />
-                  <PerPrayerCards data={data} lang={lang} />
+                  <PerPrayerCards data={data} discreet={discreet} lang={lang} />
                   <WeekdayCard data={data} dayLabels={dayLabels} lang={lang} onInfo={setInfo} />
                   <HowPrayedCard data={data} lang={lang} onInfo={setInfo} />
                   <MissedReasonsCard data={data} lang={lang} />
@@ -197,19 +207,22 @@ export function SalatAnalyticsScreen() {
                   {data.weeklyMosqueTrend.length > 0 ? (
                     <MosqueTrendChart rows={data.weeklyMosqueTrend} lang={lang} onInfo={setInfo} />
                   ) : null}
-                  <PrayerHeatmap
-                    // An excused day is drawn as a full one, as on the website: a blank week would say it (rule 7).
-                    days={data.calendarData.map((d) => ({
-                      ...d,
-                      completed: shownDone(d.date, d.completed),
-                      logged: d.logged || excusedDates.whole.has(d.date),
-                    }))}
-                    today={today}
-                    dayLabels={dayLabels}
-                    lang={lang}
-                    onInfo={setInfo}
-                    onOpenDay={openDay}
-                  />
+                  {/* Until her days are known an excused week would be blank, which says it. */}
+                  {excusedDates.known ? (
+                    <PrayerHeatmap
+                      // An excused day is drawn as a full one, as on the website: a blank week would say it (rule 7).
+                      days={data.calendarData.map((d) => ({
+                        ...d,
+                        completed: shownDone(d.date, d.completed),
+                        logged: d.logged || excusedDates.whole.has(d.date),
+                      }))}
+                      today={today}
+                      dayLabels={dayLabels}
+                      lang={lang}
+                      onInfo={setInfo}
+                      onOpenDay={openDay}
+                    />
+                  ) : null}
                 </>
               ) : null}
             </>
@@ -219,6 +232,7 @@ export function SalatAnalyticsScreen() {
               loading={journey.isLoading}
               resets={resets.data}
               resetsLoading={resets.isLoading}
+              discreet={discreet}
               lang={lang}
               onInfo={setInfo}
             />

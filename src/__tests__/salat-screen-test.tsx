@@ -6,6 +6,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { applyServerProfile } from '@/features/auth/profile';
 import { clearPlace, savePlace } from '@/features/place/store';
 import { shownCount } from '@/features/rayhanah/logic/discreet';
+import { SalatAnalyticsScreen } from '@/features/salat/screens/SalatAnalyticsScreen';
 import { SalatScreen } from '@/features/salat/screens/SalatScreen';
 import { resetSalatWritesForTests } from '@/features/salat/store';
 import { setLang } from '@/features/settings/langStore';
@@ -88,6 +89,10 @@ let server: {
   autoMark: Record<string, unknown> | undefined;
   week: { date: string; completed: number; total: number }[];
   cycle: unknown;
+  /** Her days cannot be read: no connection. */
+  cycleDown?: boolean;
+  stats?: Record<string, unknown>;
+  journey?: unknown[];
   discreet: boolean;
   sent: Sent[];
 };
@@ -103,9 +108,13 @@ function respond(
     return { log: { date: opts.query?.date, prayers: server.prayers, nafl: { completed: false } } };
   if (path === '/salat/debt') return server.debt;
   if (path === '/salat/auto-mark') return { autoMark: server.autoMark, checkIn: null };
+  if (path === '/salat/journey') return { phases: server.journey ?? [] };
   if (path.startsWith('/salat/analytics'))
-    return { last7Days: server.week, calendarData: server.week, perPrayer: {} };
-  if (path === '/cycle/summary') return server.cycle;
+    return server.stats ?? { last7Days: server.week, calendarData: server.week, perPrayer: {} };
+  if (path === '/cycle/summary') {
+    if (server.cycleDown) throw new Error('offline');
+    return server.cycle;
+  }
   if (path === '/user/prefs')
     return { prefs: { bustandeen_discreet_mode: { v: server.discreet ? '1' : '0', t: 1 } } };
   return {};
@@ -113,11 +122,11 @@ function respond(
 
 const appState: ((s: AppStateStatus) => void)[] = [];
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
-async function open() {
+async function open(Page: () => React.JSX.Element = SalatScreen) {
   await render(
     <QueryClientProvider client={queryClient()}>
       <ToastProvider>
-        <SalatScreen />
+        <Page />
       </ToastProvider>
     </QueryClientProvider>
   );
@@ -331,6 +340,8 @@ describe('"Auto-mark prayers" (turned on at the website)', () => {
     server.prayers = { fajr: { status: 'completed', auto: true } };
     mockParams = { date: '2026-12-22' };
     await open();
+    expect(said('prayer-fajr')).toBe('Fajr, Done');
+    await fireEvent.press(screen.getByTestId('prayer-fajr'));
     expect(screen.queryByText(/Marked automatically/)).toBeNull();
     expect(said('mark-fajr-completed')).toBe('Done, Fajr');
   });
@@ -529,5 +540,219 @@ describe('parity rows of P4-14', () => {
     await open();
     expect(has('excused-day')).toBe(true);
     expect(has('salat-legend-toggle')).toBe(false);
+  });
+});
+
+describe('discreet mode: every Done prayer is the same short row (owner, 2026-12-27)', () => {
+  beforeEach(() => {
+    server.discreet = true;
+    server.cycle = {
+      active: null,
+      logs: [{ startDate: '2026-12-18', endDate: '2026-12-22' }],
+      partialDays: [{ date: '2026-12-22', excused: ['fajr', 'dhuhr'] }],
+      excusedDays: [{ date: '2026-12-22', excused: ['fajr', 'dhuhr'] }],
+    };
+    server.prayers = {
+      asr: { status: 'completed', location: 'mosque', tasbeeh: true },
+      maghrib: { status: 'kaza' },
+    };
+    mockParams = { date: '2026-12-22' };
+  });
+
+  it('one she prayed and an excused one read and look the same until a tap', async () => {
+    await open();
+    const drawn = (id: string, name: string) =>
+      JSON.stringify(screen.getByTestId(`prayer-${id}`).toJSON())
+        .replaceAll(name, 'X')
+        .replaceAll(`prayer-${id}`, 'x');
+    expect(said('prayer-asr')).toBe('Asr, Done');
+    expect(drawn('asr', 'Asr')).toBe(drawn('fajr', 'Fajr'));
+    // Kaza and an unmarked prayer keep their buttons.
+    expect(has('mark-maghrib-kaza')).toBe(true);
+    expect(has('mark-isha-completed')).toBe(true);
+  });
+
+  it('a tap opens her own prayer to change it, and says an excused one has nothing to change', async () => {
+    await open();
+    await fireEvent.press(screen.getByTestId('prayer-asr'));
+    await fireEvent.press(screen.getByTestId('mark-asr-kaza'));
+    await settle();
+    expect(server.sent[0]?.body).toMatchObject({ prayer: 'asr', status: 'kaza' });
+
+    await fireEvent.press(screen.getByTestId('prayer-fajr'));
+    expect(has('mark-fajr-completed')).toBe(false);
+    expect(said('prayer-fajr')).toBe('Fajr, Done, Nothing to change for this prayer.');
+    expect(screen.queryByText(/excused|rayhanah/i)).toBeNull();
+    expect(server.sent).toHaveLength(1);
+  });
+
+  it('a prayer she marks Done stays open, and folds with its own button', async () => {
+    await open();
+    server.prayers = { ...server.prayers, isha: { status: 'completed' } };
+    await fireEvent.press(screen.getByTestId('mark-isha-completed'));
+    await settle();
+    expect(has('mark-isha-completed')).toBe(true);
+    await fireEvent.press(screen.getByTestId('close-isha'));
+    expect(said('prayer-isha')).toBe('Isha, Done');
+    expect(has('mark-isha-completed')).toBe(false);
+  });
+
+  it('outside discreet mode a Done prayer keeps its card', async () => {
+    server.discreet = false;
+    await open();
+    expect(has('mark-asr-completed')).toBe(true);
+  });
+});
+
+describe('her days cannot be read', () => {
+  beforeEach(() => {
+    herDays();
+    server.cycleDown = true;
+  });
+  const failed = () => act(async () => void (await new Promise((r) => setTimeout(r, 50))));
+  const noRetry = () => queryClient().setDefaultOptions({ queries: { retry: false } });
+  const before = queryClient().getDefaultOptions();
+  afterEach(() => queryClient().setDefaultOptions(before));
+
+  it('a past day asks for a connection: never "Not logged", no buttons', async () => {
+    noRetry();
+    mockParams = { date: '2026-12-19' };
+    await open();
+    await failed();
+    expect(has('day-waits')).toBe(true);
+    expect(screen.getByText('Connect to the internet to see this day.')).toBeTruthy();
+    expect(screen.queryAllByLabelText(/Not logged/)).toHaveLength(0);
+    expect(screen.queryByText('Not logged')).toBeNull();
+    expect(has('mark-fajr-completed')).toBe(false);
+    expect(hint('week-day-2026-12-19')).toBeUndefined();
+    // Back online: the day as it is.
+    server.cycleDown = false;
+    await fireEvent.press(screen.getByLabelText('Retry'));
+    await settle();
+    expect(has('day-waits')).toBe(false);
+  });
+
+  it('after Fajr, offline: the day before keeps the answer read that day', async () => {
+    noRetry();
+    server.cycleDown = false;
+    at('2026-12-21', 22);
+    server.cycle = {
+      active: null,
+      logs: [{ startDate: '2026-12-18', endDate: '2026-12-19' }],
+      partialDays: [],
+      excusedDays: all('2026-12-18', '2026-12-19'),
+    };
+    await open();
+    await screen.unmount();
+    server.cycleDown = true;
+    at('2026-12-22', 7);
+    mockParams = { date: '2026-12-21' };
+    await open();
+    await failed();
+    expect(has('day-waits')).toBe(false);
+    expect(has('mark-isha-completed')).toBe(true);
+  });
+
+  it('today stays hers to mark', async () => {
+    noRetry();
+    await open();
+    await failed();
+    expect(has('day-waits')).toBe(false);
+    expect(has('mark-fajr-completed')).toBe(true);
+  });
+
+  it('a brother never waits for it', async () => {
+    noRetry();
+    applyServerProfile('u1', { gender: 'male' } as never);
+    mockParams = { date: '2026-12-19' };
+    await open();
+    expect(has('day-waits')).toBe(false);
+    expect(has('mark-fajr-completed')).toBe(true);
+  });
+});
+
+describe('the statistics when days are excused', () => {
+  const one = {
+    completed: 4,
+    kaza: 0,
+    missed: 1,
+    mosque: 0,
+    tasbeeh: 0,
+    currentStreak: 1,
+    bestStreak: 2,
+  };
+  // December so far has 24 days; five of them are hers.
+  const stats = (totalDays: number) => ({
+    periodDays: 24,
+    totalDays,
+    totalPossiblePrayers: totalDays * 5,
+    prayedTotal: 20,
+    completedCount: 20,
+    kazaCount: 0,
+    missedCount: 5,
+    completionRate: 80,
+    currentStreak: 1,
+    bestStreak: 2,
+    fridayCount: 0,
+    jumuahAttendedCount: 0,
+    debtRepaidCount: 0,
+    perPrayer: Object.fromEntries(FIVE.map((id) => [id, one])),
+    last7Days: [],
+    calendarData: server.week,
+    weeklyMosqueTrend: [],
+    byWeekday: [],
+    missedReasons: {},
+  });
+  beforeEach(() => {
+    herDays();
+    server.stats = stats(19);
+    server.journey = [
+      {
+        index: 0,
+        from: '2026-12-01',
+        to: null,
+        days: 19,
+        done: 20,
+        missed: 5,
+        kaza: 0,
+        completionRate: 80,
+        resetNote: null,
+      },
+    ];
+  });
+
+  it('they are not "days before you started tracking" (web v5.206.0)', async () => {
+    await open(SalatAnalyticsScreen);
+    expect(has('prayer-heatmap')).toBe(true);
+    expect(screen.queryByText(/Showing/)).toBeNull();
+    expect(screen.getAllByText('4/19 days prayed')).toHaveLength(5);
+  });
+
+  it('a start or reset is still named', async () => {
+    server.stats = stats(10);
+    await open(SalatAnalyticsScreen);
+    expect(screen.getByText(/^Showing 10 of 24 days/)).toBeTruthy();
+  });
+
+  it('discreet: no number of days anywhere', async () => {
+    server.discreet = true;
+    server.stats = stats(10);
+    await open(SalatAnalyticsScreen);
+    expect(screen.getByText(/^Analytics count only from/)).toBeTruthy();
+    expect(screen.getByText(/total possible prayers = 80%/)).toBeTruthy();
+    expect(screen.queryByText(/10 of|over 10|\/10 |10 days/)).toBeNull();
+    await fireEvent.press(screen.getByText('Journey'));
+    await settle();
+    expect(has('phase-0')).toBe(true);
+    expect(screen.queryByText(/19 days/)).toBeNull();
+  });
+
+  it('before her days are known nothing blames her start, and the calendar waits', async () => {
+    server.cycleDown = true;
+    await open(SalatAnalyticsScreen);
+    expect(has('per-prayer')).toBe(true);
+    expect(has('prayer-heatmap')).toBe(false);
+    expect(screen.queryByText(/Showing|Analytics count only/)).toBeNull();
+    expect(screen.queryByText(/19 days/)).toBeNull();
   });
 });
