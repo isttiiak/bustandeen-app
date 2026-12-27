@@ -932,7 +932,8 @@
     "storedOnPhoneNamed": "{{name}}, শুধু এই ফোনে সংরক্ষিত",
     "notSet": "সেট করা নেই",
     "saved": "{{name}}-এর জন্য নামাযের সময় সেট হয়েছে",
-    "credit": "শহরের নাম: GeoNames (CC BY 4.0)।"
+    "credit": "শহরের নাম: GeoNames (CC BY 4.0)।",
+    "borderCredit": "বাংলাদেশের সীমান্তরেখা: © OpenStreetMap অবদানকারীরা, Open Database License (ODbL)-এর অধীনে।"
   },
   "prayerTimeSettings": {
     "title": "নামাযের সময়ের সেটিংস",

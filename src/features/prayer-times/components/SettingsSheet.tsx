@@ -1,7 +1,6 @@
 import {
   ASR_MADHABS,
   CALC_METHODS,
-  countryAt,
   countryTimeAdjustments,
   dismissPrayerDefaultsSuggestion,
   getAsrMadhab,
@@ -10,6 +9,7 @@ import {
   regionPrayerDefaults,
   setAsrMadhab,
   setCalcMethod,
+  timetableCountryAt,
   type AsrMadhab,
   type CalculationMethodId,
 } from '@bustandeen/core';
@@ -60,8 +60,9 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
   const usual = country
     ? t('salatSettings.usualIn', { country: countryNameIn(country, lang) })
     : null;
-  // Where the place's country default is matched to its official timetable, say so.
-  const placeCountry = place ? countryAt(place.latitude, place.longitude) : null;
+  // Where the place's country default is matched to its official timetable, say so. The country core's times take
+  // their minutes from: Bangladesh within 500 m of its border, on both sides.
+  const placeCountry = place ? timetableCountryAt(place.latitude, place.longitude) : null;
   const calibration = countryTimeAdjustments(placeCountry, method);
   const placeCountryName = placeCountry ? countryNameIn(placeCountry, lang) : '';
   const calibrationNote = !calibration
