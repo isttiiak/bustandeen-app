@@ -29,4 +29,4 @@ export { addDaysYmd, deviceYmd, deviceZone, dismissZoneMismatch, foreignPlaceZon
 export type { SavedPlace } from './placeClock.js';
 export { getUserTimezoneOffset } from './timezone.js';
 /** Core's own version (package.json), not the website's. */
-export declare const CORE_VERSION = "0.17.0";
+export declare const CORE_VERSION = "0.18.0";

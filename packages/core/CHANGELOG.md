@@ -3,6 +3,22 @@
 Core has its own version. A change in a rule's result is at least a minor version and is listed under
 "Rule changes" with its source.
 
+## 0.18.0
+
+### Rule changes
+
+- Within 500 m of the border of Bangladesh, on both sides and on any phone, the default method and ʿAṣr school
+  (`regionPrayerDefaults`, and so `getCalcMethod` and `getAsrMadhab` with nothing saved) are Bangladesh's: Karachi and
+  Ḥanafī (owner, 2026-12-28). At the Myanmar border they were the worldwide default on a phone that is not on
+  Bangladesh's zone, and since the minutes of 0.17.0 only go with Karachi, suhoor ended 3 minutes later than on a
+  phone from Bangladesh. Who had the worldwide default there now gets: suhoor 3 minutes earlier, Fajr and iftar
+  the same, Dhuhr 4 minutes earlier, ʿIshāʾ 0 to 10 minutes later, ʿAṣr 45 to 81 minutes later (all of 2027, at two
+  points). A saved choice always wins. Nothing changes at the Indian border, where both are the same already, or further
+  away. `regionCountry` and `countryAt`, and so the Hijri date, are unchanged.
+
+A client that starts a setup screen from `getCalcMethod()` or `getAsrMadhab()` must read them after the place is saved,
+not when the screen opens, or it saves the phone's country's default as the person's choice.
+
 ## 0.17.0
 
 ### Rule changes
