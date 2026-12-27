@@ -3,6 +3,23 @@
 Core has its own version. A change in a rule's result is at least a minor version and is listed under
 "Rule changes" with its source.
 
+## 0.17.0
+
+### Rule changes
+
+- The zone of a place near the border of Bangladesh (`placeZone`, and so its clock, day, country, calculation defaults
+  and suhoor and iftar minutes) comes from an outline of Bangladesh when the host's map answers `Asia/Dhaka`,
+  `Asia/Kolkata` or `Asia/Yangon` there. The map was wrong up to 59 km inside Bangladesh, and up to 27 km outside. Within
+  500 m of the line the phone's own zone decides, when it is one of the two countries' (owner, 2026-12-27). The minutes
+  themselves are unchanged. Source of the border: OpenStreetMap (ODbL 1.0, `bangladeshBorder.generated.ts`).
+- Within the same 500 m, on both sides and on any phone, Bangladesh's minutes for suhoor and iftar apply (owner,
+  2026-12-27): the side is not certain there, and they are the careful answer for a fast. New: `timetableCountryAt(lat,
+lng)`, the country to give `countryTimeAdjustments`. A client that called it with `countryAt` must switch, or its notes
+  and timetables differ from the prayer times.
+- A saved zone (`bustandeen_place_zone`) is corrected in the same way when it is read. Nothing has to be cleared.
+
+A client that ships this version must credit OpenStreetMap, with a link to https://www.openstreetmap.org/copyright.
+
 ## 0.16.0
 
 ### Added

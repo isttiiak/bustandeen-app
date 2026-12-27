@@ -48,6 +48,11 @@ export declare function regionCountry(): string | null;
  * national timetable calibration in the website's utils/prayerTimes.ts, so a known zone
  * outside the table never borrows the phone's country. */
 export declare function countryAt(lat: number, lng: number): string | null;
+/** The country whose timetable minutes (countryTimeAdjustments) apply at a place: its own, but Bangladesh within
+ * 500 m of its border, on both sides and on any phone. Which side a place is on is not certain there, and the
+ * minutes are the careful answer for a fast: suhoor ends 3 minutes earlier, iftar is 3 minutes later (owner,
+ * 2026-12-27). */
+export declare function timetableCountryAt(lat: number, lng: number): string | null;
 /**
  * Runs once per device, before the first render (the website: main.tsx).
  *

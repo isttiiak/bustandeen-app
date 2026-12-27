@@ -9,6 +9,7 @@ import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
+import { BorderCredit } from '../components/BorderCredit';
 import { PlacePicker } from '../components/PlacePicker';
 import { useRenameRawPlace } from '../hooks/usePlacePicker';
 import { clearPlace, useSavedPlace } from '../store';
@@ -67,6 +68,7 @@ export function PlaceScreen() {
       <Text variant="caption" tone="faint">
         {t('place.credit')}
       </Text>
+      <BorderCredit />
     </Screen>
   );
 }

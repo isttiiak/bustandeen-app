@@ -11,12 +11,14 @@ exports.setCalcMethod = setCalcMethod;
 exports.regionPrayerDefaults = regionPrayerDefaults;
 exports.regionCountry = regionCountry;
 exports.countryAt = countryAt;
+exports.timetableCountryAt = timetableCountryAt;
 exports.migratePrayerDefaultsOnce = migratePrayerDefaultsOnce;
 exports.getPrayerDefaultsSuggestion = getPrayerDefaultsSuggestion;
 exports.acceptPrayerDefaultsSuggestion = acceptPrayerDefaultsSuggestion;
 exports.dismissPrayerDefaultsSuggestion = dismissPrayerDefaultsSuggestion;
 const countryDefaults_js_1 = require("./countryDefaults.js");
 const env_js_1 = require("./env.js");
+const bangladeshBorder_js_1 = require("./bangladeshBorder.js");
 const placeClock_js_1 = require("./placeClock.js");
 const ASR_KEY = 'bustandeen_asr_madhab';
 /** The worldwide fallback (adhan's default). The actual default for someone
@@ -139,6 +141,13 @@ function regionCountry() {
 function countryAt(lat, lng) {
     const zone = (0, placeClock_js_1.placeZone)(lat, lng);
     return zone ? (0, countryDefaults_js_1.countryFromTimeZone)(zone) : (0, countryDefaults_js_1.deviceCountry)();
+}
+/** The country whose timetable minutes (countryTimeAdjustments) apply at a place: its own, but Bangladesh within
+ * 500 m of its border, on both sides and on any phone. Which side a place is on is not certain there, and the
+ * minutes are the careful answer for a fast: suhoor ends 3 minutes earlier, iftar is 3 minutes later (owner,
+ * 2026-12-27). */
+function timetableCountryAt(lat, lng) {
+    return (0, bangladeshBorder_js_1.nearBangladeshBorder)(lat, lng) ? 'BD' : countryAt(lat, lng);
 }
 const DEFAULTS_MIGRATED_FLAG = 'bustandeen_prayer_defaults_v1';
 const SUGGEST_KEY = 'bustandeen_prayer_defaults_suggest';

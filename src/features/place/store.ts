@@ -1,6 +1,12 @@
 import { useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
-import { loadZoneLookup, migratePrayerDefaultsOnce, readSavedPlace } from '@bustandeen/core';
+import {
+  deviceZone,
+  loadZoneLookup,
+  migratePrayerDefaultsOnce,
+  readSavedPlace,
+} from '@bustandeen/core';
 
 import '@/platform/coreEnv';
 import { asApp, PREF_KEYS, prefStore } from '@/lib/prefs';
@@ -15,7 +21,7 @@ export type PlaceLookup = 'device' | 'osm';
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
-// Bumped when the zone map has loaded, so screens read the place's zone again.
+// Bumped when the zone map has loaded or the phone's own zone has changed, so screens read the place's zone again.
 let version = 0;
 let cached: { raw: string | undefined; place: StoredPlace | null } = {
   raw: undefined,
@@ -80,10 +86,30 @@ export function setPlaceLookup(mode: PlaceLookup): void {
   prefStore.setString(PREF_KEYS.placeLookup, mode);
 }
 
+const phoneZone = () => `${deviceZone()} ${new Date().getTimezoneOffset()}`;
+
+/** Within 500 m of Bangladesh's border the phone's zone decides the clock (core 0.17.0), and it can change while a page
+ *  is open or reminders wait: looked at on return to the app and once a minute. */
+function watchPhoneZone(): void {
+  let known = phoneZone();
+  const look = () => {
+    const zone = phoneZone();
+    if (zone === known) return;
+    known = zone;
+    version += 1;
+    emit();
+  };
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') look();
+  });
+  setInterval(look, 60_000);
+}
+
 let started = false;
 /**
  * App start, as the website's main.tsx: keep the prayer defaults of someone who already had a place
- * (`migratePrayerDefaultsOnce`, TIME-03 P1-05), then load the zone map when a place is saved.
+ * (`migratePrayerDefaultsOnce`, TIME-03 P1-05), then load the zone map when a place is saved. From then on the
+ * phone's own zone is watched.
  */
 export function startPrayerPlace(): void {
   if (started) return;
@@ -94,4 +120,5 @@ export function startPrayerPlace(): void {
     // A storage problem must not stop the app from starting; core falls back to the country defaults.
   }
   if (readSavedPlace()) zoneMapThenEmit();
+  watchPhoneZone();
 }

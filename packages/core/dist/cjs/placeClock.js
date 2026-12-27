@@ -12,6 +12,7 @@
 // a place within 3 h of the phone's own offset is taken to share the phone's
 // zone (civil time runs up to ~3 h from solar time: Spain, western China, DST),
 // anything further gets the offset of its longitude (15° ≈ 1 h).
+// The map is coarse: near the border of Bangladesh its answer is corrected (bangladeshBorder.ts).
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.loadZoneLookup = loadZoneLookup;
 exports.resetZoneLookupForTests = resetZoneLookupForTests;
@@ -33,6 +34,7 @@ exports.deviceZone = deviceZone;
 exports.placeShortName = placeShortName;
 exports.zoneMismatch = zoneMismatch;
 exports.dismissZoneMismatch = dismissZoneMismatch;
+const bangladeshBorder_js_1 = require("./bangladeshBorder.js");
 const env_js_1 = require("./env.js");
 let lookup = null;
 let loading = null;
@@ -109,7 +111,7 @@ function placeZone(lat, lng) {
     const kv = (0, env_js_1.coreEnv)().kv;
     if (lookup) {
         try {
-            const zone = lookup(lat, lng);
+            const zone = (0, bangladeshBorder_js_1.correctBorderZone)(lookup(lat, lng), lat, lng, deviceZone);
             if (offsetFormat(zone)) {
                 if (cachedZone(lat, lng) !== zone) {
                     try {
@@ -126,8 +128,9 @@ function placeZone(lat, lng) {
             /* invalid coordinates: estimate below */
         }
     }
+    // Corrected too: a device can still hold a wrong answer saved before core 0.17.0.
     const cached = cachedZone(lat, lng);
-    return cached && offsetFormat(cached) ? cached : null;
+    return cached && offsetFormat(cached) ? (0, bangladeshBorder_js_1.correctBorderZone)(cached, lat, lng, deviceZone) : null;
 }
 /** Largest gap between a zone's civil offset and its longitude's solar offset. */
 const MAX_SAME_ZONE_DRIFT_MIN = 180;

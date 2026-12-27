@@ -932,7 +932,8 @@
     "storedOnPhoneNamed": "{{name}}, stored only on this phone",
     "notSet": "Not set",
     "saved": "Prayer times set for {{name}}",
-    "credit": "City names: GeoNames (CC BY 4.0)."
+    "credit": "City names: GeoNames (CC BY 4.0).",
+    "borderCredit": "The border of Bangladesh: © OpenStreetMap contributors, under the Open Database License (ODbL)."
   },
   "prayerTimeSettings": {
     "title": "Prayer time settings",

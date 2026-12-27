@@ -1,9 +1,9 @@
 import {
   calcPrayerTimesForDay,
   CALC_METHODS,
-  countryAt,
   countryTimeAdjustments,
   getCalcMethod,
+  timetableCountryAt,
 } from '@bustandeen/core';
 import { useMemo } from 'react';
 
@@ -73,14 +73,15 @@ export function useMethodName(): string {
 }
 
 /** The minutes core keeps a Bangladeshi timetable on the safe side: before Fajr, and after sunset. Null for a place or a
- *  method they do not apply to. Only Bangladesh: elsewhere the times are matched to a timetable in other ways. */
+ *  method they do not apply to. Only Bangladesh, and within 500 m of its border on both sides, as in core's times:
+ *  elsewhere the times are matched to a timetable in other ways. */
 export function useSafetyMinutes(): { suhoor: number; iftar: number } | null {
   const place = useSavedPlace();
   const version = usePlaceVersion();
   const rev = usePrayerSettingsRev();
   return useMemo(
     () => {
-      const country = place && countryAt(place.latitude, place.longitude);
+      const country = place && timetableCountryAt(place.latitude, place.longitude);
       if (country !== 'BD') return null;
       const { sehri = 0, maghrib = 0 } = countryTimeAdjustments(country, getCalcMethod()) ?? {};
       return sehri < 0 && maghrib > 0 ? { suhoor: -sehri, iftar: maghrib } : null;
