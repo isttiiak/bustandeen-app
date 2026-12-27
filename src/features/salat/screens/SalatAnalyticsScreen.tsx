@@ -196,7 +196,11 @@ export function SalatAnalyticsScreen() {
                     lang={lang}
                   />
                   <PerPrayerCards data={data} discreet={discreet} lang={lang} />
-                  <WeekdayCard data={data} dayLabels={dayLabels} lang={lang} onInfo={setInfo} />
+                  {/* Discreet mode, which is also on until her days are known: on a short period an excused weekday
+                      would read "-" here, and an excused date "0 of 0 prayers" in the mosque trend. */}
+                  {discreet ? null : (
+                    <WeekdayCard data={data} dayLabels={dayLabels} lang={lang} onInfo={setInfo} />
+                  )}
                   <HowPrayedCard data={data} lang={lang} onInfo={setInfo} />
                   <MissedReasonsCard data={data} lang={lang} />
                   {hasDebtMoves(debtHistory) ? (
@@ -204,7 +208,7 @@ export function SalatAnalyticsScreen() {
                   ) : null}
                   <KazaInsightsCard insights={insights} lang={lang} onInfo={setInfo} />
                   <BounceBackCard bounce={bounce} lang={lang} onInfo={setInfo} />
-                  {data.weeklyMosqueTrend.length > 0 ? (
+                  {!discreet && data.weeklyMosqueTrend.length > 0 ? (
                     <MosqueTrendChart rows={data.weeklyMosqueTrend} lang={lang} onInfo={setInfo} />
                   ) : null}
                   {/* Until her days are known an excused week would be blank, which says it. */}
