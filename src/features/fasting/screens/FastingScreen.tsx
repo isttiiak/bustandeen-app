@@ -1,5 +1,5 @@
 import { fastDate, formatTime, type FastCautionId } from '@bustandeen/core';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -118,7 +118,9 @@ export function FastingScreen() {
   const { now, selected, setSelected } = useFastClock();
   const today = fastDate(now);
   const tomorrow = addDays(today, 1);
-  const [settings, setSettings] = useState(false);
+  // `/fasting?settings=1` opens them, from the prayer reminders page.
+  const params = useLocalSearchParams<{ settings?: string }>();
+  const [settings, setSettings] = useState(params.settings === '1');
   const [typeOpen, setTypeOpen] = useState(false);
   const [month, setMonth] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ day: string; type: FastType } | null>(null);

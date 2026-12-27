@@ -6,6 +6,7 @@ import { View } from 'react-native';
 
 import { useNow } from '@/features/home/hooks';
 import { applySim, useProto } from '@/features/home/proto';
+import { PrayerRemindersRow } from '@/features/notifications/components/PrayerRemindersRow';
 import { PlacePicker } from '@/features/place/components/PlacePicker';
 import { useRenameRawPlace } from '@/features/place/hooks/usePlacePicker';
 import { useLang } from '@/features/settings/langStore';
@@ -29,7 +30,7 @@ import { usePrayerDay } from '../hooks/usePrayerDay';
 /**
  * The Prayer Times page (F-20, website `pages/PrayerTimes.tsx`), opened from Home's "Prayer times" card. In the
  * website's order: the toolbar (place, settings), the "usual times" card, the arch with the live clock, the day's
- * timeline and the sources. `/prayer-times?settings=1` opens the settings sheet. The compass button opens the Qibla
+ * timeline, the way to the prayer reminders and the sources. `/prayer-times?settings=1` opens the settings sheet. The compass button opens the Qibla
  * screen (F-22). Musafir mode (F-26) is its own task, so its settings row waits for it.
  */
 export function PrayerTimesScreen() {
@@ -132,6 +133,7 @@ export function PrayerTimesScreen() {
             expanded={expanded}
             onToggle={(key) => setExpanded((k) => (k === key ? null : key))}
           />
+          <PrayerRemindersRow testID="pt-reminders" />
           <Sources open={sourcesOpen} onToggle={() => setSourcesOpen((o) => !o)} />
         </>
       ) : null}

@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Default priority 0, above the library's own receiver (-1), so its events come here. Setting reminders again after a
+         restart or an update stays with the library's receiver: those actions are left out, or it would run twice. -->
+    <receiver
+      android:name=".BustanNotificationsService"
+      android:enabled="true"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="expo.modules.notifications.NOTIFICATION_EVENT" />
+        <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

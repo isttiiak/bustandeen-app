@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.bustandeen'
+version = '1.0.0'
+
+android {
+  namespace "com.bustandeen.reminders"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+// Expo ships this library ready built, so there is no Gradle project to name: the version is the installed one's.
+def notifications = new groovy.json.JsonSlurper().parse(new File(["node", "--print",
+  "require.resolve('expo-notifications/package.json')"].execute(null, rootDir).text.trim()))
+
+dependencies {
+  implementation "host.exp.exponent:expo.modules.notifications:${notifications.version}"
+  implementation 'androidx.core:core:1.17.0'
+}

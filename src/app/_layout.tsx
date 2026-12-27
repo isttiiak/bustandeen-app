@@ -10,6 +10,7 @@ import { ErrorScreen } from '@/features/errors/ErrorScreen';
 import { installErrorHooks, useTrackRoute } from '@/features/errors/reporting';
 import { FastingReminders } from '@/features/notifications/hooks/useFastingReminderSync';
 import { MonthReminders } from '@/features/notifications/hooks/useMonthReminderSync';
+import { PrayerReminders } from '@/features/notifications/hooks/usePrayerReminderSync';
 import { startPrayerPlace } from '@/features/place/store';
 import { I18nProvider } from '@/features/settings/I18nProvider';
 import { usePrefsSync } from '@/features/settings/prefsSync';
@@ -52,6 +53,7 @@ export default function RootLayout() {
               <MotionPreference />
               <FastingReminders />
               <MonthReminders />
+              <PrayerReminders />
               <Stack
                 screenOptions={{
                   headerShown: false,
