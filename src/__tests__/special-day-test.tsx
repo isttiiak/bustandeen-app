@@ -6,6 +6,7 @@ import { isSpecialOn, nextDayOf } from '@/features/events/data/source';
 import { SpecialDayScreen } from '@/features/events/screens/SpecialDayScreen';
 import { calendarStore } from '@/features/events/store';
 import { setLang } from '@/features/settings/langStore';
+import { PREF_KEYS, prefStore } from '@/lib/prefs';
 
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()),
@@ -39,6 +40,8 @@ const IDS = Object.keys(SPECIAL_DAY_NAMES) as SpecialDayId[];
 beforeEach(async () => {
   mockCanGoBack = true;
   jest.clearAllMocks();
+  prefStore.remove(PREF_KEYS.moonSighting);
+  prefStore.remove(PREF_KEYS.hijriCountry);
   await act(async () => setLang('en'));
 });
 
@@ -59,13 +62,23 @@ describe('special-day page', () => {
   });
 
   it('a day of fasting opens the Fasting page, and no other day does', async () => {
-    const offered: string[] = [];
-    for (const id of IDS) {
-      await show({ id });
-      if (screen.queryByTestId('track-fast')) offered.push(id);
-      await screen.unmount();
-    }
-    expect(offered.sort()).toEqual(
+    const offeredNow = async () => {
+      const offered: string[] = [];
+      for (const id of IDS) {
+        await show({ id });
+        if (screen.queryByTestId('track-fast')) offered.push(id);
+        await screen.unmount();
+      }
+      return offered.sort();
+    };
+    // Arafah's date may be Eid until Dhul Ḥijjah is known.
+    expect(await offeredNow()).not.toContain('arafah');
+    prefStore.setString(PREF_KEYS.hijriCountry, 'GB');
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([{ country: 'GB', hijriYear: 1448, hijriMonth: 12, startDate: '2027-05-07' }])
+    );
+    expect(await offeredNow()).toEqual(
       ['arafah', 'ashura', 'ayyam_al_bid', 'dhul_hijjah_first10', 'fast_mon_thu'].sort()
     );
     await show({ id: 'arafah' });

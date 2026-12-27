@@ -16,6 +16,8 @@ import { PressableScale } from '@/ui/PressableScale';
 import { Text, type TextTone } from '@/ui/Text';
 
 import type { FastRef } from '../content/refs';
+import { countryNameIn } from '@/features/hijri/logic/format';
+import type { RamadanBasis } from '../logic/ramadan';
 
 /** One plain line naming the source of a ruling the person is asked about (a ḥarām day, a caution). No tag, no link. */
 export function SourceLine({ r, onHero }: { r: FastRef; onHero?: boolean }) {
@@ -299,6 +301,25 @@ export function ExcusedFast() {
 /** What the end of Ramadan leaves open about today, in words: never that it is Eid, nor that it is a day to fast. */
 export const openNote = (t: ReturnType<typeof useTranslation>['t'], open: OpenDay): string =>
   t(open === 'thirtieth' ? 'ramadan.thirtiethOrEid' : 'ramadan.maybeEid');
+
+const BASIS = {
+  manual: 'ramadan.expectedBasisManual',
+  ummAlQura: 'ramadan.expectedBasisUmmAlQura',
+  own: 'ramadan.expectedBasisOwn',
+  ownForecast: 'ramadan.expectedBasisOwnForecast',
+  announced: 'ramadan.expectedBasisAnnounced',
+  forecast: 'ramadan.expectedBasisForecast',
+} as const;
+
+/** What Ramadan's first day rests on, in words. */
+export const basisText = (
+  t: ReturnType<typeof useTranslation>['t'],
+  basis: RamadanBasis,
+  lang: 'en' | 'bn'
+): string =>
+  t(BASIS[basis.kind], {
+    country: 'country' in basis ? countryNameIn(basis.country, lang) : '',
+  });
 
 const HARAM_TITLE = {
   eid_fitr: 'fastingRules.haram.eidFitrTitle',

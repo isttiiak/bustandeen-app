@@ -345,6 +345,37 @@ describe('which day it is', () => {
   });
 });
 
+describe('the month timetable (P7-19)', () => {
+  it("is not next year's while today may still be Eid", async () => {
+    at('2027-03-10');
+    await open();
+    expect(has('ramadan-maybe-eid')).toBe(true);
+    expect(has('ramadan-timetable')).toBe(false);
+  });
+  const today = () =>
+    screen.getByLabelText(/^Fast \d+, .*Today/).props.accessibilityLabel as string;
+  it("is on the page in Ramadan, at today's fast, with the arch's own times", async () => {
+    at('2027-02-20');
+    await open();
+    expect(today()).toMatch(/^Fast 13,/);
+    const [suhoor, iftar] = /Suhoor ends (.+ AM), Iftar (.+ PM)/.exec(today())!.slice(1);
+    // The arch and the row: the same minute.
+    expect(screen.getAllByText(suhoor!).length).toBeGreaterThan(1);
+    expect(screen.getAllByText(iftar!).length).toBeGreaterThan(1);
+  });
+  it('is on the page before Ramadan too, and leads to the place page without one', async () => {
+    at('2027-01-20');
+    await open();
+    expect(has('ramadan-countdown')).toBe(true);
+    expect(has('timetable-1')).toBe(true);
+    await kill();
+    clearPlace();
+    await open();
+    await press('timetable-set-place');
+    expect(mockPush).toHaveBeenCalledWith('/place');
+  });
+});
+
 describe('the possible 30th fast', () => {
   const rec = (hijriMonth: number, startDate: string) => ({
     country: 'BD',

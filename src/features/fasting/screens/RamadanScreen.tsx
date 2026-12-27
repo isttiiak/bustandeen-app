@@ -1,4 +1,4 @@
-import { countryName, fastDate, formatTime, nightDate, placeToday } from '@bustandeen/core';
+import { fastDate, formatTime, nightDate, placeToday } from '@bustandeen/core';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import Animated from 'react-native-reanimated';
 
 import { useAccountGender } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
+import { usePlaceLabel } from '@/features/home/hooks';
 import { useSavedPlace } from '@/features/place/store';
 import { useQuranToday } from '@/features/quran/hooks/useQuranToday';
 import {
@@ -48,7 +49,7 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { FastingSettingsSheet } from '../components/FastingSettingsSheet';
-import { GuestCard, openNote, SourcesNote } from '../components/parts';
+import { basisText, GuestCard, openNote, SourcesNote } from '../components/parts';
 import { RamadanArch } from '../components/RamadanArch';
 import {
   LastTen,
@@ -58,6 +59,7 @@ import {
   type SalatRow,
 } from '../components/RamadanCards';
 import { RamadanCountdown } from '../components/RamadanCountdown';
+import { RamadanTimetable } from '../components/Timetable';
 import { RAMADAN_REFS } from '../content/refs';
 import {
   useFastDayRule,
@@ -98,14 +100,6 @@ function Block({
   );
 }
 
-/** What Ramadan's first day rests on, where no announcement was entered. */
-const BASIS = {
-  manual: 'ramadan.expectedBasisManual',
-  ummAlQura: 'ramadan.expectedBasisUmmAlQura',
-  own: 'ramadan.expectedBasisOwn',
-  ownForecast: 'ramadan.expectedBasisOwnForecast',
-} as const;
-
 const errorName = (e: unknown) => (e instanceof Error ? e.name : 'unknown');
 
 /**
@@ -121,6 +115,7 @@ export function RamadanScreen() {
   const signedIn = useAuth().status === 'signed_in';
   const female = useAccountGender() === 'female';
   const place = useSavedPlace();
+  const placeLabel = usePlaceLabel();
   const now = useMinute();
   const reduce = useReduceMotion();
   const scroll = useRef<ScrollViewInstance>(null);
@@ -224,22 +219,26 @@ export function RamadanScreen() {
     />
   );
 
+  const timetable = (
+    <RamadanTimetable
+      month={month}
+      today={today}
+      basis={basis}
+      place={placeLabel}
+      onSetPlace={() => router.push('/place')}
+      lang={lang}
+    />
+  );
+
   if (moment.kind === 'before') {
     return (
       <Screen key="before" scroll>
         {header}
         <RamadanCountdown
           window={month}
-          basis={
-            basis.kind === 'announced' || basis.kind === 'forecast'
-              ? t(
-                  basis.kind === 'announced'
-                    ? 'ramadan.expectedBasisAnnounced'
-                    : 'ramadan.expectedBasisForecast',
-                  { country: countryName(basis.country, lang) }
-                )
-              : t(BASIS[basis.kind])
-          }
+          basis={basisText(t, basis, lang)}
+          // While today may still be Eid or a fast, next year's table would only confuse.
+          timetable={open === 'maybeEid' ? null : timetable}
           note={open === 'maybeEid' ? openNote(t, open) : null}
           onFasting={() => router.push('/fasting')}
           onQuran={() => router.push('/quran')}
@@ -487,7 +486,8 @@ export function RamadanScreen() {
           <LastTen night={nightNo} isNight={isNight} lang={lang} />
         </Block>
       ) : null}
-      <Block index={4}>
+      <Block index={4}>{timetable}</Block>
+      <Block index={5}>
         <RamadanMonth
           days={month.days}
           possible30={month.possible30}

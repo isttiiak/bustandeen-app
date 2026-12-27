@@ -484,12 +484,32 @@ describe('the next sunnah fast, with its own times', () => {
   it.each([
     ['2026-12-20', /^Next sunnah fast: Monday · /],
     ['2026-12-21', /^Next sunnah fast: Tuesday, .*B/],
-    ['2027-05-14', /^Next sunnah fast: Saturday, .*Araf/],
   ])('from %s', async (day, said) => {
     at(day);
     await open();
     expect(text('home-next-fast')).toMatch(said);
     expect(text('home-next-fast')).toMatch(/\d\d?:\d\d AM.*\d\d?:\d\d PM$/);
+  });
+  it('no lone Friday beside a Saturday that may be Eid: its note would say to join them', async () => {
+    at('2027-05-13');
+    await open();
+    expect(text('home-next-fast')).not.toMatch(/Friday|Saturday/);
+    expect(has('home-friday-note')).toBe(false);
+  });
+  it('Arafah only once Dhul Ḥijjah is known: it may be Eid where the month began a day early', async () => {
+    at('2027-05-14');
+    prefStore.setString(PREF_KEYS.hijriCountry, 'GB');
+    await open();
+    expect(text('home-next-fast')).not.toMatch(/Saturday|Araf/);
+    await kill();
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([{ country: 'GB', hijriYear: 1448, hijriMonth: 12, startDate: '2027-05-07' }])
+    );
+    await open();
+    expect(text('home-next-fast')).toMatch(/^Next sunnah fast: Saturday, .*Araf/);
+    prefStore.remove(PREF_KEYS.moonSighting);
+    prefStore.remove(PREF_KEYS.hijriCountry);
   });
   // 2027-05-07 is a Friday and 1 Dhul Ḥijjah; 2027-05-14 is a Friday before ʿArafah.
   it('a Friday that would be fasted alone comes with the note', async () => {

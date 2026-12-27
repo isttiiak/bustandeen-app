@@ -4,6 +4,7 @@ import {
   fastingDay,
   formatTime,
   resolveHijriDay,
+  type HijriYmd,
 } from '@bustandeen/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +14,8 @@ import { useAuth } from '@/features/auth/store';
 import { historySpan } from '@/features/fasting/hooks/useFastingReads';
 import { useFastHistory, useFastingWrites } from '@/features/fasting/hooks/useFastingWrites';
 import { historyAsShown } from '@/features/fasting/logic/writes';
-import { readHijriInputs, readUnsettledEid } from '@/features/hijri/logic/inputs';
+import { earlyEid } from '@/features/hijri/logic/answers';
+import { readDisputedEid, readHijriInputs, readUnsettledEid } from '@/features/hijri/logic/inputs';
 import { openDay } from '@/features/hijri/logic/openDay';
 import { useHijriRev } from '@/features/hijri/store';
 import type { StoredPlace } from '@/features/place/logic/places';
@@ -25,12 +27,18 @@ import { digits } from '@/lib/format';
 import { prefStore } from '@/lib/prefs';
 import { setReminders } from '@/platform/reminders';
 
-import { isReminderOff, planFastingReminders, type FastDayFacts } from '../logic/fastingReminders';
+import {
+  isReminderOff,
+  planFastingReminders,
+  type FastDayFacts,
+  type ReminderLevel,
+} from '../logic/fastingReminders';
 import { useReminderPermissions, useReminderSettings } from '../store';
 
 const TITLE = {
   known: { suhoor: 'fasting.notifySuhoor', iftar: 'fasting.notifyIftar' },
-  possible30: { suhoor: 'fasting.notifySuhoor30', iftar: 'fasting.notifyIftar30' },
+  thirtieth: { suhoor: 'fasting.notifySuhoor30', iftar: 'fasting.notifyIftar30' },
+  fastOrEid: { suhoor: 'fasting.notifySuhoorIf', iftar: 'fasting.notifyIftarIf' },
 } as const;
 
 /** What kind of day a fast date is for the person's Hijri settings, and its times at the saved place, worked out
@@ -38,12 +46,21 @@ const TITLE = {
 function factsAt(place: StoredPlace): (day: string) => FastDayFacts {
   const inputs = readHijriInputs(prefStore);
   const unsettled = readUnsettledEid(prefStore);
+  const disputed = readDisputedEid(prefStore);
+  const levelOn = (day: string, hijri: HijriYmd): ReminderLevel => {
+    const open = openDay(inputs, day);
+    if (open) return open;
+    const { level } = fastingDay(hijri, noonOf(day).getDay());
+    // Eid only if the month began a day before Umm al-Qura's. In Ramadan most people fast that day, so the reminder says
+    // "if" (owner, 2026-12-27); outside it there is none.
+    const early = level === 'haram' ? null : earlyEid(inputs, day);
+    if (early === 'fitr' && level === 'ramadan' && !disputed(day)) return 'fastOrEid';
+    // May be Eid although the person's dates say otherwise: nothing asks for a fast.
+    return early || unsettled(day) ? 'maybeEid' : level;
+  };
   return (day) => {
     const { hijri } = resolveHijriDay({ ...inputs, day });
-    const level =
-      openDay(inputs, day) ??
-      // May be Eid although the person's dates say otherwise: nothing asks for a fast.
-      (unsettled(day) ? 'maybeEid' : fastingDay(hijri, noonOf(day).getDay()).level);
+    const level = levelOn(day, hijri);
     try {
       const { sehri, maghrib } = calcPrayerTimesForDay(place.latitude, place.longitude, day);
       const known = !Number.isNaN(+sehri) && !Number.isNaN(+maghrib);
@@ -125,10 +142,10 @@ export function useFastingReminderSync(): void {
       planned.map((r) => ({
         id: r.id,
         fireAt: r.fireAt,
-        title: t(TITLE[r.possible30 ? 'possible30' : 'known'][r.kind], {
+        title: t(TITLE[r.onlyIf ?? 'known'][r.kind], {
           time: digits(formatTime(r.at), lang),
         }),
-        body: r.possible30 && r.kind === 'suhoor' ? t('fasting.notifySuhoor30Body') : undefined,
+        body: r.onlyIf && r.kind === 'suhoor' ? t('fasting.notifySuhoor30Body') : undefined,
       })),
       {
         channelName: t('fasting.remindersTitle'),

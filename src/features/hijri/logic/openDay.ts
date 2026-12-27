@@ -9,7 +9,7 @@ import {
 
 import { addDays } from '@/lib/days';
 
-import { isOwnRecord, mayBeUnansweredEid, type PersonInputs } from './answers';
+import { earlyEid, isOwnRecord, mayBeUnansweredEid, type PersonInputs } from './answers';
 
 // Ramadan has 29 or 30 days, and which one is known only when Shawwāl is announced, on the evening of the 29th fast.
 // Until this phone has read that announcement, core shows a forecast. This file only says which days that forecast
@@ -71,6 +71,10 @@ export function mayBeEid({ announced, ...inputs }: PersonInputs, day: string): b
   const unknownStart = source === 'none' || (!!record && isOwnRecord(record) && before(record));
   return unknownStart && openDay(country, addDays(day, -1)) === 'maybeEid';
 }
+
+/** Whether no sunnah fast is suggested on this day: it may be Eid, also where the month began a day before Umm al-Qura's. */
+export const noFastSuggested = (inputs: PersonInputs, day: string): boolean =>
+  mayBeEid(inputs, day) || earlyEid(inputs, day) !== null;
 
 /** Core's Ramadan with the possible 30th as its last day. */
 export interface OpenRamadan extends RamadanWindow {
