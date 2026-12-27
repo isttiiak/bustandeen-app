@@ -348,6 +348,32 @@ describe('the screens', () => {
     expect(place()).toContain('255 of 286');
   });
 
+  it('list: opened far down a surah, the rows above have no buttons until the view is there', async () => {
+    jest.useFakeTimers();
+    try {
+      await reader(2, 255, 'list');
+      const hidden = { includeHiddenElements: true };
+      const bare = () => screen.queryAllByTestId(/^bare-2:/, hidden).length;
+      const buttons = () => screen.queryAllByTestId(/^copy-2:/, hidden).map((b) => b.props.testID);
+      // Every row up to the āyah is there, so that no height is guessed.
+      expect(bare()).toBe(254);
+      expect(buttons()).toEqual([255, 256, 257, 258, 259, 260].map((n) => `copy-2:${n}`));
+      expect(place()).toContain('255 of 286');
+      // Nothing is measured in a test: the view stops looking after `LAND_MS`. The list still has its old rows then: only
+      // those that may be on the screen get their buttons.
+      await act(async () => jest.advanceTimersByTime(5000));
+      expect(buttons()[0]).toBe('copy-2:247');
+      expect(bare()).toBe(246);
+      // Later every row that is still there has them.
+      await act(async () => jest.advanceTimersByTime(500));
+      expect(bare()).toBe(0);
+      expect(buttons()).toContain('copy-2:255');
+      expect(place()).toContain('255 of 286');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('page: the rows stay as they were opened while the place moves on into the next surah', async () => {
     const count = createReadingCount({
       owner: null,
