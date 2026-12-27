@@ -1,6 +1,7 @@
 import { loadZoneLookup } from '@bustandeen/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import { applyServerProfile } from '@/features/auth/profile';
 import { clearPlace, savePlace } from '@/features/place/store';
@@ -8,8 +9,10 @@ import { shownCount } from '@/features/rayhanah/logic/discreet';
 import { SalatScreen } from '@/features/salat/screens/SalatScreen';
 import { resetSalatWritesForTests } from '@/features/salat/store';
 import { setLang } from '@/features/settings/langStore';
+import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { queryClient, setCacheOwner } from '@/lib/query';
 import { resetAppOutboxForTests } from '@/sync/appOutbox';
+import { answerSettingsFresh } from '@/sync/settingsFresh';
 import { ToastProvider } from '@/ui/Overlays';
 
 // Her days on the Salat tab, drawn as they are or, on a shared phone (discreet mode), as ordinary ones. Rendered whole,
@@ -108,6 +111,7 @@ function respond(
   return {};
 }
 
+const appState: ((s: AppStateStatus) => void)[] = [];
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
 async function open() {
   await render(
@@ -153,6 +157,11 @@ afterAll(() => {
   setCacheOwner(null);
 });
 beforeEach(async () => {
+  appState.length = 0;
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+    appState.push(listener as (s: AppStateStatus) => void);
+    return { remove: () => {} } as never;
+  });
   Object.assign(mockAuth, { status: 'signed_in', verified: true, user: { uid: 'u1' } });
   server = {
     prayers: {},
@@ -325,6 +334,113 @@ describe('"Auto-mark prayers" (turned on at the website)', () => {
     expect(screen.queryByText(/Marked automatically/)).toBeNull();
     expect(said('mark-fajr-completed')).toBe('Done, Fajr');
   });
+  describe('when it will mark', () => {
+    const ON = { on: true, due: '2026-12-30', checkInDue: false, rev: 1, handled: null };
+    const trip = { active: true, startedAt: '2026-12-20', school: 'majority' };
+    beforeEach(() => {
+      applyServerProfile('u1', { gender: 'male' } as never);
+      prefStore.setString(PREF_KEYS.prefsUid, 'u1');
+      prefStore.setString(PREF_KEYS.musafir, '{"active":false}');
+      server.autoMark = ON;
+      answerSettingsFresh(async () => true);
+    });
+    afterEach(() => {
+      prefStore.remove(PREF_KEYS.musafir);
+      answerSettingsFresh(async () => false);
+    });
+
+    it('an open prayer says its time; one not begun, handled or marked does not', async () => {
+      await open(); // 13:00
+      expect(
+        within(screen.getByTestId('will-mark-dhuhr')).getByText(/^Will be marked at 03:4/)
+      ).toBeTruthy();
+      expect(has('will-mark-fajr')).toBe(false);
+      expect(has('will-mark-asr')).toBe(false);
+    });
+
+    it('one taken back today is not marked again', async () => {
+      server.autoMark = { ...ON, handled: { date: '2026-12-24', ids: ['dhuhr'] } };
+      await open();
+      expect(has('will-mark-dhuhr')).toBe(false);
+    });
+
+    it.each([
+      ['a check-in waits', { ...ON, checkInDue: true }],
+      ['it is off', { ...ON, on: false }],
+    ])('says nothing when %s', async (_why, auto) => {
+      server.autoMark = auto;
+      await open();
+      expect(has('will-mark-dhuhr')).toBe(false);
+    });
+
+    it('a traveller’s Dhuhr that may still be joined is not late, and waits for sunset', async () => {
+      prefStore.setString(PREF_KEYS.musafir, JSON.stringify(trip));
+      at('2026-12-24', 16);
+      await open();
+      expect(within(screen.getByTestId('will-mark-dhuhr')).getByText(/marked at 05:/)).toBeTruthy();
+      expect(within(screen.getByTestId('prayer-dhuhr')).queryByText('Window closed')).toBeNull();
+    });
+
+    // 2026-12-18 is a Friday. A journey turned on at the website and forgotten there still counts: the app has no
+    // switch for it, so what it leads to must be readable and one tap away from right.
+    it('a Friday marked while travelling reads as Dhuhr, and his own tap makes it Jumu’ah', async () => {
+      prefStore.setString(PREF_KEYS.musafir, JSON.stringify({ ...trip, startedAt: '2026-10-01' }));
+      server.prayers = { dhuhr: { status: 'completed', auto: true, location: 'home' } };
+      mockParams = { date: '2026-12-18' };
+      await open();
+      const card = within(screen.getByTestId('prayer-dhuhr'));
+      expect(card.getByText('Dhuhr')).toBeTruthy();
+      expect(card.queryByText(/Jumu/)).toBeNull();
+      expect(card.getByText('Marked automatically · At Home')).toBeTruthy();
+      // The server would save any place or tick as Jumu'ah at the mosque, so none is offered.
+      expect(has('details-dhuhr')).toBe(false);
+      await fireEvent.press(screen.getByTestId('mark-dhuhr-completed'));
+      await settle();
+      expect(server.sent.at(-1)?.body).toMatchObject({
+        prayer: 'dhuhr',
+        status: 'completed',
+        date: '2026-12-18',
+      });
+    });
+
+    it('a Friday marked at the mosque stays Jumu’ah; Miss corrects an automatic mark', async () => {
+      server.prayers = { dhuhr: { status: 'completed', auto: true, location: 'mosque' } };
+      mockParams = { date: '2026-12-18' };
+      await open();
+      expect(
+        within(screen.getByTestId('prayer-dhuhr')).getAllByText(/Jumu/).length
+      ).toBeGreaterThan(0);
+      await fireEvent.press(screen.getByTestId('mark-dhuhr-missed'));
+      await settle();
+      expect(server.sent.at(-1)?.body).toMatchObject({ prayer: 'dhuhr', status: 'missed' });
+    });
+
+    it('Isha names Fajr', async () => {
+      at('2026-12-24', 20);
+      await open();
+      expect(within(screen.getByTestId('will-mark-isha')).getByText(/at Fajr, 05:/)).toBeTruthy();
+    });
+
+    it('says nothing in discreet mode: her excused prayers could not', async () => {
+      applyServerProfile('u1', { gender: 'female' } as never);
+      server.discreet = true;
+      await open();
+      expect(has('will-mark-dhuhr')).toBe(false);
+    });
+
+    it('asks the server again when a prayer’s time ends while the tab is open', async () => {
+      at('2026-12-24', 15, 30);
+      await open();
+      api.request.mockClear();
+      at('2026-12-24', 16);
+      // The screen reads the clock again on return to the app.
+      await act(async () => appState.forEach((l) => l('active')));
+      await settle();
+      const log = api.request.mock.calls.find((c) => c[0] === '/salat');
+      expect(log?.[1].query.closed).toBe('fajr,dhuhr');
+    });
+  });
+
   it('dates left when it was turned off are worded apart from the day-start switch', async () => {
     server.debt = {
       ...server.debt,

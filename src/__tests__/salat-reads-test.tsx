@@ -224,6 +224,8 @@ describe('the auto-mark read', () => {
       on: true,
       due: '2026-12-20',
       checkInDue: true,
+      rev: 1,
+      handled: null,
     });
     expect(request).toHaveBeenCalledWith('/salat/auto-mark', {
       query: { today: '2026-12-21', begun: '3' },

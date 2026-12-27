@@ -231,5 +231,15 @@ describe('days and Friday', () => {
   it("a Friday Dhuhr logged shortened (qasr, Musafir on the website) is Dhuhr, not Jumu'ah", () => {
     expect(isJumuah('2026-12-11', 'dhuhr', false, { qasr: true })).toBe(false);
     expect(isJumuah('2026-12-11', 'dhuhr', false, { qasr: false })).toBe(true);
+    // Marked automatically while travelling: at home, or with no place chosen.
+    const auto = { status: 'completed' as const, auto: true };
+    expect(isJumuah('2026-12-18', 'dhuhr', false, { ...auto, location: 'home' })).toBe(false);
+    expect(isJumuah('2026-12-18', 'dhuhr', false, auto)).toBe(false);
+    expect(isJumuah('2026-12-18', 'dhuhr', false, { ...auto, location: 'mosque' })).toBe(true);
+    expect(isJumuah('2026-12-18', 'dhuhr', false, { status: 'missed', auto: true })).toBe(true);
+    expect(isJumuah('2026-12-18', 'dhuhr', false, { status: 'completed', location: 'home' })).toBe(
+      true
+    );
+    expect(isJumuah('2026-12-18', 'dhuhr', true, { ...auto, location: 'mosque' })).toBe(false);
   });
 });

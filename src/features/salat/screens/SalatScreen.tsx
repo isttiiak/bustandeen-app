@@ -53,6 +53,7 @@ import {
   useSalatDebtCounting,
   useSalatDebtEdit,
 } from '../hooks/useSalatDebtEdit';
+import { useAutoMarkFollow } from '../hooks/useAutoMarkFollow';
 import { useAutoMark, useSalatAnalytics, useSalatDebt } from '../hooks/useSalatReads';
 import { useSalatDayLog, useSalatWrites, useTahajjudNight } from '../hooks/useSalatWrites';
 import { canOpenDay, countsByDate, isRealDate, missedDays, shiftMonth } from '../logic/calendar';
@@ -82,6 +83,7 @@ import { confirmGroups, firstDayOpen, isCounting, isPastDay, waitingFrom } from 
 import { tahajjudNight } from '../logic/tahajjud';
 import {
   dayClock,
+  isBrothersFriday,
   isJumuah,
   offsetDate,
   planLocation,
@@ -195,7 +197,9 @@ export function SalatScreen() {
   const { data: log, isLoading, isError } = useSalatDayLog(selected, writes);
   const { data: debt } = useSalatDebt();
   // Dates that wait for an auto-mark check-in are neither done nor missed (web `waits`).
-  const waitsFrom = waitingFrom(useAutoMark().data);
+  const { data: autoMark } = useAutoMark();
+  const waitsFrom = waitingFrom(autoMark);
+  const willMarkAt = useAutoMarkFollow(autoMark, now);
   // The week strip and calendar dots (web `useSalatAnalytics(7, today)`): the last 7 and 90 prayer dates.
   const { data: week } = useSalatAnalytics(7, now);
   const counts = useMemo(() => countsByDate(week?.calendarData), [week]);
@@ -619,11 +623,17 @@ export function SalatScreen() {
                 mark={kinds[id]}
                 fixed={discreet && excuse.prayers.includes(id) && kind === 'done'}
                 discreet={discreet}
+                marksAt={
+                  isToday && !discreet && kind === 'open'
+                    ? clockText(willMarkAt(id) ?? undefined)
+                    : undefined
+                }
                 timing={timing}
                 start={isToday ? clockText(clock?.starts[id]) : undefined}
                 end={isToday ? clockText(clock?.ends[id]) : undefined}
                 ishaFinal={isToday && id === 'isha' ? clockText(clock?.ishaFinal) : undefined}
                 jumuah={isJumuah(selected, id, female, entry)}
+                placeFixed={isBrothersFriday(selected, id, female) && entry.qasr !== true}
                 sisterFriday={
                   female && id === 'dhuhr' && new Date(`${selected}T12:00:00`).getDay() === 5
                 }

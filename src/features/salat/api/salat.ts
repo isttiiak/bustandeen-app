@@ -1,6 +1,7 @@
 import { getUserTimezoneOffset } from '@bustandeen/core';
 
 import { api } from '@/lib/api';
+import { settingsFresh } from '@/sync/settingsFresh';
 
 import type {
   BounceBack,
@@ -10,11 +11,19 @@ import type {
   StatsResets,
 } from '../logic/analyticsCharts';
 import { salatDayQuery, salatOpenDay, salatToday, salatWindow } from '../logic/salatDay';
+import { savedTrip, type AutoContext } from '../logic/trip';
 import type { TahajjudState } from '../logic/writes';
 import type { AutoMark, PrayerId, SalatAnalytics, SalatDebt, SalatLog } from '../types';
 
 // Salat reads. Each one runs the server's missed-prayer sweep, so each sends the day parameters of the
 // moment it is sent (`salatDayQuery`): a later day here would mark prayers missed early (doc 04 section 6).
+
+/** For "Auto-mark prayers": the account's settings are read first when they may be old. When that fails the read goes on
+ *  with the journey last known, and calls no prayer over. */
+async function autoOf(uid: string): Promise<AutoContext> {
+  const fresh = await settingsFresh(uid);
+  return { trip: savedTrip(uid), fresh };
+}
 
 /** One prayer date's log (`GET /api/salat?date=`). */
 export async function fetchSalatLog(
@@ -23,7 +32,7 @@ export async function fetchSalatLog(
   now = new Date()
 ): Promise<SalatLog> {
   const res = await api.request<{ log: SalatLog }>('/salat', {
-    query: { date, ...salatDayQuery(now) },
+    query: { date, ...salatDayQuery(now, await autoOf(uid)) },
     asUid: uid,
   });
   return res.log;
@@ -32,7 +41,7 @@ export async function fetchSalatLog(
 /** The kaza debt, with the dates to confirm and the first day (`GET /api/salat/debt`). */
 export async function fetchSalatDebt(uid: string, now = new Date()): Promise<SalatDebt> {
   const res = await api.request<SalatDebt & { ok?: boolean }>('/salat/debt', {
-    query: salatDayQuery(now),
+    query: salatDayQuery(now, await autoOf(uid)),
     asUid: uid,
   });
   const { ok: _ok, ...debt } = res;
@@ -43,13 +52,15 @@ export async function fetchSalatDebt(uid: string, now = new Date()): Promise<Sal
  *  check-in itself is answered on the website. */
 export async function fetchAutoMark(uid: string, now = new Date()): Promise<AutoMark> {
   const { autoMark } = await api.request<{ autoMark?: AutoMark }>('/salat/auto-mark', {
-    query: salatDayQuery(now),
+    query: salatDayQuery(now, await autoOf(uid)),
     asUid: uid,
   });
   return {
     on: autoMark?.on ?? false,
     due: autoMark?.due ?? null,
     checkInDue: autoMark?.checkInDue ?? false,
+    rev: autoMark?.rev ?? 0,
+    handled: autoMark?.handled ?? null,
   };
 }
 
@@ -77,7 +88,7 @@ export async function setSalatDebtCounting(
 ): Promise<SalatDebt> {
   const res = await api.request<SalatDebt & { ok?: boolean }>('/salat/debt/counting', {
     method: 'PUT',
-    query: salatDayQuery(now),
+    query: salatDayQuery(now, await autoOf(uid)),
     body: { on },
     asUid: uid,
   });
@@ -120,7 +131,7 @@ export async function fetchSalatAnalytics(
   const res = await api.request<SalatAnalytics & { ok?: boolean }>('/salat/analytics', {
     query: {
       days: String(days),
-      ...salatWindow(salatToday(now), until, now).query,
+      ...salatWindow(salatToday(now), until, now, await autoOf(uid)).query,
       timezoneOffset: String(getUserTimezoneOffset()),
     },
     asUid: uid,
@@ -169,7 +180,7 @@ export async function fetchBounceBack(uid: string, now = new Date()): Promise<Bo
 export async function fetchJourney(uid: string, now = new Date()): Promise<JourneyPhase[]> {
   const res = await api.request<{ ok?: boolean; phases?: JourneyPhase[] }>('/salat/journey', {
     query: {
-      ...salatWindow(salatToday(now), undefined, now).query,
+      ...salatWindow(salatToday(now), undefined, now, await autoOf(uid)).query,
       timezoneOffset: String(getUserTimezoneOffset()),
     },
     asUid: uid,
