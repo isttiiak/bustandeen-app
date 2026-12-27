@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { HIJRI_ERA } from '@/features/events/content/data';
@@ -20,6 +21,7 @@ export function RamadanCountdown({
   window,
   basis,
   note = null,
+  timetable,
   onFasting,
   onQuran,
   lang,
@@ -29,6 +31,8 @@ export function RamadanCountdown({
   basis: string;
   /** The day after a possible 30th: it may be Eid. */
   note?: string | null;
+  /** The timetable's card. */
+  timetable: ReactNode;
   onFasting: () => void;
   onQuran: () => void;
   lang: Lang;
@@ -77,6 +81,8 @@ export function RamadanCountdown({
           </Text>
         </View>
       </ArchHero>
+
+      {timetable}
 
       <Card className="gap-3 p-4">
         <CardTitle mark={<Icon name="sun" size={20} color="gold" />}>
