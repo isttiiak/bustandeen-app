@@ -217,8 +217,26 @@ export function createOutboxRepo(db: SqlRunner) {
       );
     },
 
-    close(id: string, state: 'failed' | 'dead', error: string): void {
-      db.run(`UPDATE outbox SET state = ?, last_error = ? WHERE id = ?`, [state, error, id]);
+    /** Given up. It has no next try, so `next_attempt_at` keeps when this happened (see `forgetOldRefused`). */
+    close(id: string, state: 'failed' | 'dead', error: string, now: number): void {
+      db.run(`UPDATE outbox SET state = ?, last_error = ?, next_attempt_at = ? WHERE id = ?`, [
+        state,
+        error,
+        now,
+        id,
+      ]);
+    },
+
+    /** Deletes every account's writes given up before `before`, except those sent to `keepPaths`. One closed by an
+     *  earlier version has only its last retry time, or else the time it was made. The later of
+     *  the two counts, should the phone's clock have been behind when it was closed. */
+    forgetOldRefused(before: number, keepPaths: readonly string[]): void {
+      db.run(
+        `DELETE FROM outbox WHERE state IN ('failed', 'dead')
+         AND MAX(COALESCE(next_attempt_at, 0), created_at) < ?
+         ${keepPaths.length > 0 ? `AND path NOT IN (${keepPaths.map(() => '?').join(', ')})` : ''}`,
+        [before, ...keepPaths]
+      );
     },
 
     list(owner: string): OutboxOp[] {

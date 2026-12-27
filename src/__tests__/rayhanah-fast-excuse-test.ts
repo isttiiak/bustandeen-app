@@ -87,7 +87,7 @@ describe('isFastExcused', () => {
 describe('her summary stays in memory', () => {
   it('the cycle domain is never persisted; fasting is', () => {
     expect(MEMORY_ONLY_DOMAINS).toContain('cycle');
-    expect(isPersistable(ownedKey('u', 'cycle', 'excuse', '2027-02-20'))).toBe(false);
-    expect(isPersistable(ownedKey('u', 'fasting', 'log', '2027-02-20'))).toBe(true);
+    expect(isPersistable(ownedKey('u', 'cycle', 'excuse', '2027-02-20'), false)).toBe(false);
+    expect(isPersistable(ownedKey('u', 'fasting', 'log', '2027-02-20'), false)).toBe(true);
   });
 });

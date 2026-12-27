@@ -7,6 +7,9 @@ const BACKOFF_MAX_MS = 15 * 60_000;
 /** The web drops a write after 14 days; here it becomes `dead` and stays visible (O19). */
 export const MAX_OP_AGE_MS = 14 * 24 * 3_600_000;
 
+/** A refused or too old write is deleted this long after it was given up; the person was told then. */
+export const KEEP_REFUSED_MS = 30 * 24 * 3_600_000;
+
 export const isTooOld = (createdAt: number, now: number): boolean =>
   now - createdAt > MAX_OP_AGE_MS;
 
