@@ -1,10 +1,12 @@
 import {
   countsAsPrayed,
   hasDetails,
+  isAutoDone,
   isOverdue,
   pressedStatus,
   readsOwed,
   rowKind,
+  shownPlace,
   tapResult,
   type RowContext,
 } from '@/features/salat/logic/display';
@@ -108,6 +110,28 @@ describe('a tap on Done / Kaza / Miss', () => {
   it('a new status keeps the moment of the first tap', () => {
     const entry: PrayerEntry = { status: 'pending', prayedAt: '2026-12-10T05:20:00.000Z' };
     expect(tapResult(entry, 'kaza')).toEqual({ status: 'kaza', prayedAt: entry.prayedAt });
+  });
+});
+
+describe('"Auto-mark prayers" (web v5.207.0)', () => {
+  it('a prayer the app marked is Done and counts, and says it was automatic', () => {
+    const entry: PrayerEntry = { status: 'completed', auto: true };
+    const kind = rowKind(entry, today('earlier'));
+    expect(kind).toBe('done');
+    expect(countsAsPrayed(kind)).toBe(true);
+    expect(isAutoDone(entry, kind)).toBe(true);
+  });
+
+  it("the person's own Done, an automatic Miss and an excused prayer are not automatic Dones", () => {
+    expect(isAutoDone({ status: 'completed' }, 'done')).toBe(false);
+    expect(isAutoDone({ status: 'missed', auto: true }, 'autoMiss')).toBe(false);
+    expect(isAutoDone({ status: 'completed', auto: true }, 'excused')).toBe(false);
+  });
+
+  it('an automatic mark without a place claims none; the person’s own reads as home', () => {
+    expect(shownPlace({ status: 'completed', auto: true })).toBeUndefined();
+    expect(shownPlace({ status: 'completed', auto: true, location: 'mosque' })).toBe('mosque');
+    expect(shownPlace({ status: 'completed' })).toBe('home');
   });
 });
 

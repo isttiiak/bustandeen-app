@@ -9,9 +9,11 @@ import { Text } from '@/ui/Text';
 
 import {
   hasDetails,
+  isAutoDone,
   isOverdue,
   pressedStatus,
   readsOwed,
+  shownPlace,
   type PrayerTiming,
   type RowKind,
 } from '../logic/display';
@@ -175,6 +177,8 @@ export interface PrayerCardProps {
   kind: RowKind;
   /** Drawn as done with nothing to change: an excused prayer in discreet mode. */
   fixed?: boolean;
+  /** Discreet mode: no prayer says it was marked automatically, because her excused ones could not (a hint). */
+  discreet?: boolean;
   timing?: PrayerTiming;
   /** Today's window, already formatted. */
   start?: string;
@@ -207,6 +211,9 @@ export function PrayerCard(p: PrayerCardProps) {
   const overdue = isOverdue(kind, timing);
   const current = kind === 'open' && timing === 'current';
   const auto = kind === 'autoMiss';
+  const autoDone = !p.discreet && isAutoDone(p.entry, kind);
+  const place = shownPlace(p.entry);
+  const placeName = LOCATIONS.find((l) => l.value === p.entry.location)?.label;
 
   if (kind === 'excused') {
     return (
@@ -320,6 +327,14 @@ export function PrayerCard(p: PrayerCardProps) {
                 {owedLabel}
               </Text>
             ) : null}
+            {autoDone ? (
+              <View className="flex-row items-center gap-1.5" testID={`auto-marked-${p.id}`}>
+                <Icon name="check" size={16} color="emerald" />
+                <Text variant="small" tone="emerald" className="flex-1">
+                  {[t('autoMark.marked'), placeName && t(placeName)].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+            ) : null}
             {p.jumuah ? (
               <Text variant="small" tone="emerald">
                 {t('salatTracker.jumuahReplacesDhuhr')}
@@ -371,18 +386,17 @@ export function PrayerCard(p: PrayerCardProps) {
                   onPress={() => p.onMark(b.s)}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on, selected: on }}
-                  accessibilityLabel={t(
-                    on && auto ? 'salatTracker.autoA11y' : 'salatTracker.statusA11y',
-                    {
+                  accessibilityLabel={
+                    t(on && auto ? 'salatTracker.autoA11y' : 'salatTracker.statusA11y', {
                       status: label,
                       prayer: p.jumuah ? t('salatNames.jumuah') : p.name,
-                    }
-                  )}
+                    }) + (on && autoDone ? `, ${t('autoMark.marked')}` : '')
+                  }
                   testID={`mark-${p.id}-${b.s}`}
                   containerClassName="flex-1"
                   className={`min-h-[48px] flex-row items-center justify-center gap-1.5 rounded-control border px-1 ${
                     on
-                      ? `${b.on} ${auto ? 'border-dashed' : 'border-solid'}`
+                      ? `${b.on} ${auto || autoDone ? 'border-dashed' : 'border-solid'}`
                       : 'border-solid border-border bg-surface/40'
                   }`}
                 >
@@ -440,7 +454,7 @@ export function PrayerCard(p: PrayerCardProps) {
                         note={t(l.note)}
                         icon={l.icon}
                         tone="emerald"
-                        selected={(p.entry.location ?? 'home') === l.value}
+                        selected={place === l.value}
                         onPress={() => p.onLocation(l.value)}
                       />
                     ))}

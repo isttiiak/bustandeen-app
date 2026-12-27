@@ -25,7 +25,8 @@ export interface PrayerEntry {
   /** Musafir (not in the app before its wave): kept as the server sends it, never changed here. */
   qasr?: boolean;
   jam?: JamKind;
-  /** Missed by the server's sweep, not by the person (WEB-04); any mark of theirs clears it. */
+  /** Marked by the server, not by the person: a Miss by its sweep (WEB-04), a Done by "Auto-mark prayers" (web
+   *  v5.207.0). Any mark of theirs clears it. */
   auto?: boolean;
 }
 
@@ -67,10 +68,21 @@ export interface SalatDebt {
   since: string | null;
   /** Dates to confirm after the switch to prayer dates (absent in some replies). */
   confirmDates?: string[];
+  /** Those of them that waited for a check-in when auto-mark was turned off (web v5.207.0). */
+  autoHeld?: string[];
   /** A new person's first day: the prayers that had begun before they started are not counted. */
   firstDay?: { date: string; notCounted: PrayerId[] } | null;
   /** "Count kaza debt" (WEB-04). Absent from an older server: on. */
   counting?: boolean;
+}
+
+/** "Auto-mark prayers" as far as the app shows it (web `AutoMark`). Turning it on and answering its check-in stay on
+ *  the website. */
+export interface AutoMark {
+  on: boolean;
+  /** The date of the next check-in; prayers from it on wait for the answer. */
+  due: string | null;
+  checkInDue: boolean;
 }
 
 /** One day's count in the analytics reply: the five that are Done, Kaza or excused. */

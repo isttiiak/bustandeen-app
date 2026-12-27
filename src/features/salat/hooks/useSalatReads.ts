@@ -1,6 +1,7 @@
 import { useOwnedQuery } from '@/lib/query';
 
 import {
+  fetchAutoMark,
   fetchBounceBack,
   fetchDebtHistory,
   fetchDebtInsights,
@@ -21,7 +22,7 @@ import type {
 import { salatOpenDay, salatToday, salatWindow } from '../logic/salatDay';
 import { emptySalatLog } from '../logic/status';
 import type { TahajjudState } from '../logic/writes';
-import type { SalatAnalytics, SalatDebt, SalatLog } from '../types';
+import type { AutoMark, SalatAnalytics, SalatDebt, SalatLog } from '../types';
 
 // The salat reads of the tracker (web `useSalatLog`, `useSalatDebt`): a minute fresh, as on the website.
 // A guest makes no request and sees an empty day.
@@ -45,6 +46,16 @@ export function useSalatDebt() {
     domain: SALAT,
     key: ['debt'],
     fetch: (uid) => fetchSalatDebt(uid),
+    staleTime: FRESH_MS,
+  });
+}
+
+/** "Auto-mark prayers" (web `useSalatAuto`): whether prayers wait for a check-in, and from which date. */
+export function useAutoMark() {
+  return useOwnedQuery<AutoMark>({
+    domain: SALAT,
+    key: ['auto'],
+    fetch: (uid) => fetchAutoMark(uid),
     staleTime: FRESH_MS,
   });
 }
