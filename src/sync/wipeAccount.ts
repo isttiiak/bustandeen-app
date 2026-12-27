@@ -1,4 +1,6 @@
 import { openSqlRunner } from '@/db/runner';
+import { forgetHijriChoice } from '@/features/hijri/store';
+import { forgetDayStart } from '@/features/settings/dayStart';
 import { forgetAccountPrefs, PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 
 import type { SqlRunner } from './outbox/repo';
@@ -34,5 +36,8 @@ export function wipeAccountPrefs(uid: string, store: PrefStore = prefStore): voi
 
 export async function wipeAccount(uid: string): Promise<void> {
   wipeAccountPrefs(uid);
+  // Also what a sign-out leaves for this phone: how the person dates the Hijri month, and when their day starts.
+  forgetHijriChoice();
+  forgetDayStart();
   wipeAccountRows(await openSqlRunner(), uid);
 }

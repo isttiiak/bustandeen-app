@@ -16,6 +16,7 @@ import { chooseHijri } from '@/features/hijri/store';
 import { clearPlace, savePlace, useSavedPlace } from '@/features/place/store';
 import { bumpPrayerSettings } from '@/features/prayer-times/settingsStore';
 import { setLang } from '@/features/settings/langStore';
+import { addDays } from '@/lib/days';
 import { digits } from '@/lib/format';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 
@@ -37,6 +38,8 @@ jest.mock('@/features/auth/store', () => ({
 const DHAKA = { latitude: 23.8103, longitude: 90.4125, name: 'Dhaka, Bangladesh' };
 const LONDON = { latitude: 51.5074, longitude: -0.1278, name: 'London, United Kingdom' };
 const NEW_YORK = { latitude: 40.7128, longitude: -74.006, name: 'New York, United States' };
+const KUALA_LUMPUR = { latitude: 3.139, longitude: 101.6869, name: 'Kuala Lumpur, Malaysia' };
+const ISTANBUL = { latitude: 41.0082, longitude: 28.9784, name: 'Istanbul, Türkiye' };
 const LONGYEARBYEN = { latitude: 78.2232, longitude: 15.6267, name: 'Longyearbyen, Norway' };
 
 const rec = (hijriMonth: number, startDate: string) =>
@@ -251,6 +254,38 @@ describe('the times', () => {
     expect(screen.getByTestId('timetable-method')).toHaveTextContent(
       /^Method: University of Islamic Sciences, Karachi\. A printed local timetable may differ/
     );
+  });
+  it('Bangladesh: says the minutes on the safe side, and they are the ones on every day', async () => {
+    records(RAJAB, RAMADAN);
+    await open('2027-02-20T13:00:00+06:00');
+    expect(screen.getByTestId('timetable-safety')).toHaveTextContent(
+      'In Bangladesh, suhoor here ends 3 minutes before Fajr, and iftar is 3 minutes after sunset, as a precaution.'
+    );
+    for (let day = 0; day < 30; day += 1) {
+      const date = addDays('2027-02-09', day);
+      const t = calcPrayerTimesForDay(DHAKA.latitude, DHAKA.longitude, date);
+      expect([date, +t.fajr - +t.sehri]).toEqual([date, 3 * 60_000]);
+      expect([date, +t.maghrib - +t.sunset]).toEqual([date, 3 * 60_000]);
+    }
+    await screen.unmount();
+    await open('2027-02-20T13:00:00+06:00', { lang: 'bn' });
+    expect(screen.getByTestId('timetable-safety')).toHaveTextContent(
+      /ফজরের ৩ মিনিট আগে.*৩ মিনিট পরে/
+    );
+  });
+  it('says no such minutes for another method, nor for another country', async () => {
+    records(RAJAB, RAMADAN);
+    await open('2027-02-20T13:00:00+06:00');
+    await act(async () => {
+      setCalcMethod('MuslimWorldLeague');
+      bumpPrayerSettings();
+    });
+    expect(has('timetable-safety')).toBe(false);
+    prefStore.remove(PREF_KEYS.calcMethod);
+    for (const place of [LONDON, NEW_YORK, KUALA_LUMPUR, ISTANBUL]) {
+      await act(async () => savePlace(place));
+      expect([place.name, has('timetable-safety')]).toEqual([place.name, false]);
+    }
   });
   it('follow a clock change inside the month: New York, 8 March 2026', async () => {
     savePlace(NEW_YORK);

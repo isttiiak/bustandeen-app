@@ -270,6 +270,8 @@
       "countsFromStart": "Analytics count only from when you started tracking or last reset.",
       "dayNeedsConnection": "Connect to the internet to see this day.",
       "nothingToChange": "Nothing to change for this prayer.",
+      "journeyDay": "Musafir · day {{day}}",
+      "journeyOn": "Your journey is on. You started it on the website; end it there when you are home.",
       "closePrayer": "Close {{prayer}}",
       "completionFormula": "Completion rate = (on-time + kaza) ÷ total possible prayers ="
     },
@@ -1293,6 +1295,7 @@
     "timetableExpected": "Expected dates",
     "timetableMayBeEid": "This day may be Eid instead. Follow your local moon announcement.",
     "timetableMethod": "Method: {{method}}. A printed local timetable may differ by a few minutes.",
+    "timetableSafetyBd": "In Bangladesh, suhoor here ends {{suhoor}} minutes before Fajr, and iftar is {{iftar}} minutes after sunset, as a precaution.",
     "timetableNeedsPlace": "Suhoor and iftar are worked out for your own place, on this phone. Set your location to see the month.",
     "timetableNoSun": "On a day marked with a dash the sun does not rise or set here, so there is no time to show. Ask your local mosque."
   },

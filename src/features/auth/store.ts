@@ -23,7 +23,13 @@ export interface AuthDeps {
   backend: AuthBackend;
   /** `stillMe`: whether `uid` is still the account signed in, to ask before anything of the answer is kept. */
   verify: (uid: string, stillMe: () => boolean) => Promise<unknown>;
-  remove?: (backend: AuthBackend, uid: string, proof: Proof) => Promise<DeleteOutcome>;
+  /** `onGone`: call it once the server has deleted the account, before the phone is cleaned. */
+  remove?: (
+    backend: AuthBackend,
+    uid: string,
+    proof: Proof,
+    onGone: () => void
+  ) => Promise<DeleteOutcome>;
 }
 
 const GUEST: AuthSnapshot = { status: 'guest', user: null, verified: false, ended: null };
@@ -31,6 +37,8 @@ const GUEST: AuthSnapshot = { status: 'guest', user: null, verified: false, ende
 export function createAuthStore({ backend, verify, remove }: AuthDeps) {
   const listeners = new Set<() => void>();
   let snap: AuthSnapshot = { ...GUEST, status: 'loading' };
+  /** Deleted, while the sign-out may still be on its way: a sign-in answer that waited must not write again. */
+  let deleted: string | null = null;
   let verifying: { uid: string; run: Promise<void> } | null = null;
 
   const emit = (next: AuthSnapshot) => {
@@ -52,7 +60,7 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
   }
 
   async function verifyUser(uid: string): Promise<void> {
-    const stillMe = () => snap.status === 'signed_in' && snap.user?.uid === uid;
+    const stillMe = () => snap.status === 'signed_in' && snap.user?.uid === uid && deleted !== uid;
     try {
       await verify(uid, stillMe);
       if (stillMe()) emit({ ...snap, verified: true });
@@ -75,6 +83,7 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
 
   function onUser(user: AuthUser | null): void {
     if (!user) {
+      deleted = null;
       emit({ ...GUEST, ended: snap.ended });
       return;
     }
@@ -124,7 +133,9 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
     async deleteAccount(proof: Proof): Promise<DeleteOutcome> {
       const uid = snap.user?.uid;
       if (!uid || !remove) return 'settings.toast.deleteAccountFailed';
-      return remove(backend, uid, proof);
+      return remove(backend, uid, proof, () => {
+        deleted = uid;
+      });
     },
   };
 }
