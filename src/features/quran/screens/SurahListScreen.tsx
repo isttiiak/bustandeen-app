@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Text as RNText, TextInput, View } from 'react-native';
+import { FlatList, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getSurah, JUZ_STARTS, type AyahSpot, type Surah } from '@/content/quran/text';
@@ -12,7 +12,7 @@ import { IconButton } from '@/ui/Button';
 import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Segmented } from '@/ui/Inputs';
-import { Text } from '@/ui/Text';
+import { isArabic, Text } from '@/ui/Text';
 
 import { TanzilCredit } from '../components/TanzilCredit';
 import { surahName } from '../logic/names';
@@ -77,7 +77,14 @@ export function SurahListScreen({
             autoCorrect={false}
             autoCapitalize="none"
             returnKeyType="search"
-            style={{ fontSize: 16, fontFamily: lang === 'bn' ? fonts.bangla : fonts.body }}
+            style={{
+              fontSize: 16,
+              fontFamily: isArabic(query)
+                ? fonts.arabic
+                : lang === 'bn'
+                  ? fonts.bangla
+                  : fonts.body,
+            }}
             className="min-h-tap rounded-control border border-border bg-surface/50 px-3 text-ink"
             testID="surah-search"
           />
@@ -130,13 +137,9 @@ function NumberTile({ children }: { children: string }) {
 
 function ArabicName({ children }: { children: string }) {
   return (
-    <RNText
-      maxFontSizeMultiplier={1.5}
-      className="text-gold"
-      style={{ fontFamily: fonts.quran, fontSize: 22, lineHeight: 40 }}
-    >
+    <Text tone="gold" maxFontSizeMultiplier={1.5} style={{ fontSize: 22 }}>
       {children}
-    </RNText>
+    </Text>
   );
 }
 

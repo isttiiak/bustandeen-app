@@ -71,7 +71,7 @@ export function FocusMode({
             <Text
               tone="muted"
               className="self-stretch text-center"
-              style={{ fontSize: 22, lineHeight: 36, writingDirection: 'rtl' }}
+              style={{ fontSize: 22, writingDirection: 'rtl' }}
               numberOfLines={1}
               accessibilityLanguage="ar"
             >
