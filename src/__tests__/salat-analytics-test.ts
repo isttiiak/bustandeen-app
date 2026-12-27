@@ -6,6 +6,7 @@ import {
   ALL_TIME_DAYS,
   analyticsWindow,
   breakdownShares,
+  excusedInWindow,
   jumuahRate,
   monthOf,
   monthOpen,
@@ -86,6 +87,17 @@ describe('the summary', () => {
     expect(showResetNote({ totalDays: 12, periodDays: 30 }, 30)).toBe(true);
     expect(showResetNote({ totalDays: 30, periodDays: 30 }, 30)).toBe(false);
     expect(showResetNote({ totalDays: 12, periodDays: 3650 }, ALL_TIME_DAYS)).toBe(false);
+  });
+
+  it('excused days do not shorten the window, and nothing is said while they are not known', () => {
+    expect(showResetNote({ totalDays: 24, periodDays: 30 }, 30, 6)).toBe(false);
+    expect(showResetNote({ totalDays: 20, periodDays: 30 }, 30, 6)).toBe(true);
+    expect(showResetNote({ totalDays: 24, periodDays: 30 }, 30, null)).toBe(false);
+  });
+
+  it('counts the excused days of the window only, both ends included', () => {
+    const whole = new Set(['2026-11-24', '2026-11-25', '2026-12-10', '2026-12-24', '2026-12-25']);
+    expect(excusedInWindow(whole, { days: 30, until: '2026-12-24' })).toBe(3);
   });
 
   it("Jumu'ah attendance: none for a sister or without a Friday", () => {

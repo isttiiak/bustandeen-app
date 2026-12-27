@@ -2,9 +2,11 @@ import { useAccountGender } from '@/features/auth/profile';
 import { prayerDateTimes, salatToday } from '@/features/salat/logic/salatDay';
 import { PRAYER_IDS, type PrayerId } from '@/features/salat/types';
 import { PREF_KEYS, prefStore, subscribePrefs } from '@/lib/prefs';
-import { useOwnedQuery } from '@/lib/query';
+import { addDays } from '@/lib/days';
+import { ownedKey, useCacheOwner, useOwnedQuery } from '@/lib/query';
 
 import { fastDate } from '@bustandeen/core';
+import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useSyncExternalStore } from 'react';
 
 import { fetchRayhanahExcuse } from '../api/excused';
@@ -29,18 +31,28 @@ const NONE: DayExcuse = { wholeDay: false, running: false, prayers: [] };
 function useExcuseRead() {
   const female = useAccountGender() === 'female';
   const today = salatToday();
-  const { data } = useOwnedQuery({
+  const { data, isFetching, refetch } = useOwnedQuery({
     domain: 'cycle',
     key: ['excuse', today],
     fetch: (uid) => fetchRayhanahExcuse(uid, today),
     enabled: female,
     staleTime: 60_000,
   });
-  return { female, data };
+  // Just after Fajr, offline: the answer read on the day before still holds for the days before today. Never for today,
+  // and the fasting reads do not use it.
+  const owner = useCacheOwner();
+  const client = useQueryClient();
+  const past =
+    data ??
+    (female && owner
+      ? client.getQueryData<typeof data>(ownedKey(owner, 'cycle', 'excuse', addDays(today, -1)))
+      : undefined);
+  return { female, today, data, past, isFetching, refetch };
 }
 
 export function useRayhanahExcuse(date: string): DayExcuse {
-  const { female, data } = useExcuseRead();
+  const { female, today, data: fresh, past } = useExcuseRead();
+  const data = date < today ? past : fresh;
   if (!female || !data) return NONE;
   const running = data.activeStart !== null && date >= data.activeStart;
   // On the day it started the server may excuse only the prayers from then on; the ones before stay hers to log.
@@ -56,13 +68,13 @@ export function useRayhanahExcuse(date: string): DayExcuse {
 /** Her wholly excused days, finished episodes too, for the week strip, the calendars and the kaza list. `known` is
  *  false for a sister until they have arrived: no day is called missed before that (web `useExcusedDates`). */
 export function useExcusedDates(): { whole: ReadonlySet<string>; known: boolean } {
-  const { female, data } = useExcuseRead();
-  const days = female ? data?.excusedDays : null;
+  const { female, past } = useExcuseRead();
+  const days = female ? past?.excusedDays : null;
   const whole = useMemo(
     () => new Set((days ?? []).filter((d) => d.excused.length === 5).map((d) => d.date)),
     [days]
   );
-  return { whole, known: !female || data !== undefined };
+  return { whole, known: !female || past !== undefined };
 }
 
 /** A day's count of settled prayers as it may be shown to others (web `useShownDone`). */
@@ -93,6 +105,16 @@ export function useFastExcused(now: Date = new Date()): (day: string) => boolean
 export function useExcuseKnown(): boolean {
   const { female, data } = useExcuseRead();
   return !female || data !== undefined;
+}
+
+/** The same for a page of a past day that waits for them: whether they are being read now, and a way to read them again. */
+export function useExcuseReading(): { known: boolean; reading: boolean; again: () => void } {
+  const { female, past, isFetching, refetch } = useExcuseRead();
+  return {
+    known: !female || past !== undefined,
+    reading: isFetching,
+    again: () => void refetch(),
+  };
 }
 
 /** Discreet mode (web `useDiscreet`): nothing on the screen may say or hint at her days. On until it is known. */

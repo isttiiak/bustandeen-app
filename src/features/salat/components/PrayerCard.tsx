@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
+import { IconButton } from '@/ui/Button';
 import { Icon, type IconName } from '@/ui/Icon';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
@@ -179,7 +181,8 @@ export interface PrayerCardProps {
   mark?: RowKind;
   /** Drawn as done with nothing to change: an excused prayer in discreet mode. */
   fixed?: boolean;
-  /** Discreet mode: no prayer says it was marked automatically, because her excused ones could not (a hint). */
+  /** Discreet mode: every Done prayer is a short row, as an excused one is, and no prayer says it was marked
+   *  automatically, because her excused ones could not (a hint). */
   discreet?: boolean;
   /** "Auto-mark prayers" will mark this open prayer then, already formatted. Never in discreet mode (a hint). */
   marksAt?: string;
@@ -214,6 +217,8 @@ export function PrayerCard(p: PrayerCardProps) {
   const { t } = useTranslation();
   const reduce = useReduceMotion();
   const { kind, timing } = p;
+  const short = kind === 'done' && (p.fixed || p.discreet);
+  const [opened, setOpened] = useState(false);
   const pressed = pressedStatus(kind);
   // A traveller's Dhuhr that may still be joined is not late: it is marked later (web `isOverdue`).
   const overdue = isOverdue(kind, timing) && (!p.marksAt || p.id === 'isha');
@@ -242,23 +247,35 @@ export function PrayerCard(p: PrayerCardProps) {
     );
   }
 
-  if (p.fixed) {
-    // Discreet mode: an excused prayer looks like one that is done, with nothing to change (web `ExcusedPrayerRow`).
+  if (short && !(opened && !p.fixed)) {
+    // Discreet mode: every Done prayer is the same short row (owner, 2026-12-27), so an excused one, which has nothing to
+    // change, does not stand out. A tap opens the card, or says that there is nothing to change.
+    const label = `${p.name}, ${t('salatTracker.done')}`;
     return (
-      <View
-        className="flex-row items-center gap-3 rounded-card border border-emerald/40 bg-deep p-4"
-        accessible
-        accessibilityLabel={`${p.name}, ${t('salatTracker.done')}`}
+      <PressableScale
+        haptic="select"
+        onPress={() => setOpened(!opened)}
+        className="rounded-card border border-emerald/40 bg-deep"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: opened }}
+        accessibilityLabel={opened ? `${label}, ${t('app.salat.nothingToChange')}` : label}
         testID={`prayer-${p.id}`}
       >
-        <View className="h-10 w-10 items-center justify-center rounded-full border border-border bg-surface/40">
-          <PrayerMark kind="done" size={24} onHero={false} />
+        <View className="flex-row items-center gap-3 p-4">
+          <View className="h-10 w-10 items-center justify-center rounded-full border border-border bg-surface/40">
+            <PrayerMark kind="done" size={24} onHero={false} />
+          </View>
+          <Text weight="bold" variant="lead" className="flex-1">
+            {p.name}
+          </Text>
+          <Tag icon="check" label={t('salatTracker.done')} tone="emerald" />
         </View>
-        <Text weight="bold" variant="lead" className="flex-1">
-          {p.name}
-        </Text>
-        <Tag icon="check" label={t('salatTracker.done')} tone="emerald" />
-      </View>
+        {opened ? (
+          <Text variant="small" tone="muted" className="border-t border-border px-4 py-3">
+            {t('app.salat.nothingToChange')}
+          </Text>
+        ) : null}
+      </PressableScale>
     );
   }
 
@@ -370,6 +387,14 @@ export function PrayerCard(p: PrayerCardProps) {
               </Text>
             ) : null}
           </View>
+          {short ? (
+            <IconButton
+              icon="chevron-up"
+              label={t('app.salat.closePrayer', { prayer: p.name })}
+              onPress={() => setOpened(false)}
+              testID={`close-${p.id}`}
+            />
+          ) : null}
         </View>
 
         {/* Done / Kaza / Miss, or "not yet" */}
@@ -402,7 +427,11 @@ export function PrayerCard(p: PrayerCardProps) {
                 <PressableScale
                   key={b.s}
                   haptic={b.s === 'completed' && !on ? 'medium' : 'select'}
-                  onPress={() => p.onMark(b.s)}
+                  onPress={() => {
+                    // It stays open for the place and the ticks, and to take a wrong tap back.
+                    setOpened(true);
+                    p.onMark(b.s);
+                  }}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: on, selected: on }}
                   accessibilityLabel={

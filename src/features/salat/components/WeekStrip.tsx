@@ -12,6 +12,7 @@ import type { SalatDayCount } from '../types';
 export function WeekStrip({
   days,
   excused,
+  known,
   selected,
   today,
   calendarOpen,
@@ -26,6 +27,8 @@ export function WeekStrip({
   days: readonly SalatDayCount[];
   /** Rayhanah days: a flower-coloured dot, never a missed one. Empty in discreet mode. */
   excused: ReadonlySet<string>;
+  /** Her days are known. Before that a past day says nothing: it could be one of them. */
+  known: boolean;
   selected: string;
   today: string;
   calendarOpen: boolean;
@@ -49,6 +52,7 @@ export function WeekStrip({
       {days.map((d) => {
         const isSel = d.date === selected;
         const future = d.date > today;
+        const silent = future || (!known && d.date !== today);
         const short = `${weekday(d.date)} ${dayNumber(d.date)}`;
         return (
           <PressableScale
@@ -59,7 +63,7 @@ export function WeekStrip({
             accessibilityState={{ selected: isSel }}
             accessibilityLabel={t('salatTracker.selectDay', { short, day: dayName(d.date) })}
             accessibilityHint={
-              future
+              silent
                 ? undefined
                 : excused.has(d.date)
                   ? t('salatTracker.excusedPrayer')
@@ -81,7 +85,7 @@ export function WeekStrip({
               {dayNumber(d.date)}
             </Text>
             <View
-              className={`h-2 w-2 rounded-full ${future ? 'bg-ink/15' : excused.has(d.date) ? 'bg-pink' : DOT_CLASS[dayDot(d.completed)]}`}
+              className={`h-2 w-2 rounded-full ${silent ? 'bg-ink/15' : excused.has(d.date) ? 'bg-pink' : DOT_CLASS[dayDot(d.completed)]}`}
             />
           </PressableScale>
         );

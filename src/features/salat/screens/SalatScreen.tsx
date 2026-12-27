@@ -16,6 +16,7 @@ import { useSavedPlace } from '@/features/place/store';
 import {
   useDiscreet,
   useExcusedDates,
+  useExcuseReading,
   useRayhanahExcuse,
   useShownDone,
 } from '@/features/rayhanah/hooks/useRayhanahExcuse';
@@ -30,7 +31,7 @@ import { Card } from '@/ui/Card';
 import { Skeleton } from '@/ui/Feedback';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
-import { OfflineNote } from '@/ui/Layout';
+import { EmptyState, OfflineNote } from '@/ui/Layout';
 import { useEntering, useReduceMotion } from '@/ui/motion';
 import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
@@ -212,7 +213,12 @@ export function SalatScreen() {
   const shownDone = useShownDone(now);
   const drawnDone = (date: string, completed: number) =>
     discreet ? shownDone(date, completed) : completed;
-  const drawnCounts = new Map([...counts].map(([d, n]) => [d, drawnDone(d, n)]));
+  // Before her days are known a past day could be one of them: it is not called unlogged and gets no buttons.
+  const reading = useExcuseReading();
+  const waits = signedIn && !isToday && !reading.known;
+  const drawnCounts = new Map(
+    [...counts].filter(([d]) => reading.known || d === today).map(([d, n]) => [d, drawnDone(d, n)])
+  );
   const flowers = discreet ? NO_DATES : excusedDates.whole;
   const clock = useMemo(() => dayClock(selected, now, place), [selected, now, place]);
   // Tahajjud by night (rule 5): the night of the date on screen, or tonight's from Isha to Fajr.
@@ -516,7 +522,7 @@ export function SalatScreen() {
           hijri={formatHijri(hijriOf(selected), lang, namedOf(selected))}
           marks={marks}
           prayed={prayed}
-          excusedDay={restDay}
+          hideMarks={restDay || waits}
           canGoPrev={!atStart}
           canGoNext={!isToday}
           onPrev={() => go(-1)}
@@ -548,6 +554,7 @@ export function SalatScreen() {
             completed: drawnDone(d.date, d.completed),
           }))}
           excused={flowers}
+          known={reading.known}
           selected={selected}
           today={today}
           calendarOpen={calendarOpen}
@@ -601,7 +608,17 @@ export function SalatScreen() {
         <Block index={1}>
           <ExcusedDayCard date={selected} />
         </Block>
-      ) : signedIn && isLoading && !log ? (
+      ) : waits && !reading.reading ? (
+        <Card testID="day-waits">
+          <EmptyState
+            icon="offline"
+            title={t('app.salat.dayNeedsConnection')}
+            action={
+              <Button variant="secondary" label={t('common.retry')} onPress={reading.again} />
+            }
+          />
+        </Card>
+      ) : waits || (signedIn && isLoading && !log) ? (
         <View className="gap-3">
           {PRAYER_IDS.map((id) => (
             <Skeleton key={id} height={112} radius={20} />
@@ -651,7 +668,7 @@ export function SalatScreen() {
       )}
 
       {/* A whole Rayhanah day: the web hides Tahajjud, Nafl, the kaza card and its note too. */}
-      {restDay ? null : (
+      {restDay || waits ? null : (
         <Block index={2}>
           <TahajjudCard
             heading={
