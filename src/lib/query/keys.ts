@@ -20,7 +20,11 @@ export function isOwnedBy(key: QueryKey, owner: string | null): boolean {
   return owner !== null && key[0] === owner && typeof key[1] === 'string' && key[1] !== '';
 }
 
-/** May this answer be saved on the phone? */
-export function isPersistable(key: QueryKey): boolean {
-  return typeof key[1] === 'string' && !MEMORY_ONLY_DOMAINS.includes(key[1]);
+/** Salat statistics that leave her excused days out, so the days could be worked out from a saved copy. */
+const TELLS_HER_DAYS: readonly unknown[] = ['analytics', 'journey', 'bounceBack', 'debtHistory'];
+
+/** May this answer be saved on the phone? `cycle`: the account may have Rayhanah days (`mayHaveCycle`). */
+export function isPersistable(key: QueryKey, cycle: boolean): boolean {
+  if (typeof key[1] !== 'string' || MEMORY_ONLY_DOMAINS.includes(key[1])) return false;
+  return !(cycle && key[1] === 'salat' && TELLS_HER_DAYS.includes(key[2]));
 }

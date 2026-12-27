@@ -62,6 +62,13 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
+/** Whether this account may have Rayhanah days: any not known to be a brother's. Days recorded before a gender was changed
+ *  or cleared still count on the server, and a profile may not have reached this phone yet. */
+export function mayHaveCycle(uid: string, store: PrefStore = prefStore): boolean {
+  const saved = read(store);
+  return saved?.uid !== uid || saved.gender !== 'male';
+}
+
 /** The signed-in account's gender, or null. */
 export function useAccountGender(): Gender | null {
   const auth = useAuth();

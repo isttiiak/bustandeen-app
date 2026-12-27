@@ -175,6 +175,8 @@ export interface PrayerCardProps {
   name: string;
   entry: PrayerEntry;
   kind: RowKind;
+  /** The leaf beside the name when it is not `kind`'s: a locked card still shows what was saved, as the arch does. */
+  mark?: RowKind;
   /** Drawn as done with nothing to change: an excused prayer in discreet mode. */
   fixed?: boolean;
   /** Discreet mode: no prayer says it was marked automatically, because her excused ones could not (a hint). */
@@ -212,6 +214,7 @@ export function PrayerCard(p: PrayerCardProps) {
   const current = kind === 'open' && timing === 'current';
   const auto = kind === 'autoMiss';
   const autoDone = !p.discreet && isAutoDone(p.entry, kind);
+  const ticked = kind === 'done' || kind === 'kaza' ? p.entry : undefined;
   const place = shownPlace(p.entry);
   const placeName = LOCATIONS.find((l) => l.value === p.entry.location)?.label;
 
@@ -282,7 +285,7 @@ export function PrayerCard(p: PrayerCardProps) {
         {/* Name line */}
         <View className="flex-row items-start gap-3">
           <View className="h-10 w-10 items-center justify-center rounded-full border border-border bg-surface/40">
-            <PrayerMark kind={kind} size={24} onHero={false} />
+            <PrayerMark kind={p.mark ?? kind} size={24} onHero={false} />
           </View>
           <View className="flex-1 gap-1">
             <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
@@ -514,9 +517,16 @@ export function PrayerCard(p: PrayerCardProps) {
             onPress={p.onToggle}
             accessibilityRole="button"
             accessibilityState={{ expanded: p.expanded }}
-            accessibilityLabel={t('salatTracker.detailsA11y', {
-              prayer: p.jumuah ? t('salatNames.jumuah') : p.name,
-            })}
+            accessibilityLabel={[
+              t('salatTracker.detailsA11y', {
+                prayer: p.jumuah ? t('salatNames.jumuah') : p.name,
+              }),
+              !p.expanded && ticked?.tasbeeh && t('salatTracker.tasbeeh'),
+              !p.expanded && ticked?.ayatulKursi && t('salatTracker.ayatulKursi'),
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            testID={`details-${p.id}`}
             className="min-h-[48px] flex-row items-center justify-center gap-1.5 border-t border-border/70"
           >
             <Text variant="small" tone="muted" tight>
@@ -528,6 +538,12 @@ export function PrayerCard(p: PrayerCardProps) {
                 size={14}
                 color="emerald"
               />
+            ) : null}
+            {!p.expanded && ticked?.tasbeeh ? (
+              <Icon name="counter" size={14} color="emerald" />
+            ) : null}
+            {!p.expanded && ticked?.ayatulKursi ? (
+              <Icon name="book" size={14} color="gold" />
             ) : null}
             {!p.expanded && p.entry.missedReason ? (
               <Text variant="caption" tone="danger" tight>

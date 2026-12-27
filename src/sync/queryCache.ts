@@ -9,6 +9,7 @@ import { AppState } from 'react-native';
 
 import { openSqlRunner } from '@/db/runner';
 import { forgetAccountPrefs } from '@/lib/prefs';
+import { mayHaveCycle } from '@/features/auth/profile';
 import type { AuthSnapshot } from '@/features/auth/store';
 import {
   KEEP_MS,
@@ -25,7 +26,8 @@ import type { SqlRunner } from './outbox/repo';
 // Cache ownership (doc 03 sections 7-8, doc 04 section 6). Server answers are saved per account in the
 // encrypted `query_cache` table, so the last known data shows at once after a restart, also offline.
 // A sign-out, or another account signing in, empties the cache in memory and deletes that account's saved
-// rows: nobody ever sees another account's data. Answers of memory-only domains (Rayhanah) are never saved.
+// rows: nobody ever sees another account's data. Answers of memory-only domains (Rayhanah) are never saved, nor a
+// sister's salat statistics, which would tell her excused days.
 
 /** Saved rows of another shape are ignored; bump after a breaking change of a cached answer. */
 export const CACHE_VERSION = 1;
@@ -37,7 +39,12 @@ interface SavedRow {
   query: SavedQuery;
 }
 
-export function createQueryPersister(db: SqlRunner, client: QueryClient, now: () => number) {
+export function createQueryPersister(
+  db: SqlRunner,
+  client: QueryClient,
+  now: () => number,
+  cycleOf: (owner: string) => boolean = mayHaveCycle
+) {
   return {
     /** Puts the account's saved answers (younger than a day) into the cache; drops the older ones. */
     restore(owner: string): void {
@@ -46,11 +53,20 @@ export function createQueryPersister(db: SqlRunner, client: QueryClient, now: ()
         [owner]
       );
       const oldest = now() - KEEP_MS;
+      const cycle = cycleOf(owner);
       const queries: SavedQuery[] = [];
       for (const row of rows) {
         if (row.updated_at < oldest) continue;
         try {
           const saved = JSON.parse(row.data) as SavedRow;
+          if (!isPersistable(saved.query.queryKey, cycle)) {
+            // Saved by an earlier version, or before the phone knew whose account it is.
+            db.run('DELETE FROM query_cache WHERE owner_uid = ? AND key = ?', [
+              owner,
+              saved.query.queryHash,
+            ]);
+            continue;
+          }
           if (saved.v === CACHE_VERSION && isOwnedBy(saved.query.queryKey, owner)) {
             queries.push(saved.query);
           }
@@ -64,9 +80,12 @@ export function createQueryPersister(db: SqlRunner, client: QueryClient, now: ()
 
     /** Writes the account's successful answers, replacing what was saved for it. */
     save(owner: string): void {
+      const cycle = cycleOf(owner);
       const { queries } = dehydrate(client, {
         shouldDehydrateQuery: (q) =>
-          q.state.status === 'success' && isOwnedBy(q.queryKey, owner) && isPersistable(q.queryKey),
+          q.state.status === 'success' &&
+          isOwnedBy(q.queryKey, owner) &&
+          isPersistable(q.queryKey, cycle),
       });
       db.transaction(() => {
         db.run('DELETE FROM query_cache WHERE owner_uid = ?', [owner]);
