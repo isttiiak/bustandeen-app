@@ -3,6 +3,7 @@ import {
   cancelScheduledNotificationAsync,
   getAllScheduledNotificationsAsync,
   getExactAlarmPermissionsAsync,
+  getNotificationChannelAsync,
   getPermissionsAsync,
   requestExactAlarmPermissionsAsync,
   requestPermissionsAsync,
@@ -21,6 +22,8 @@ export interface ReminderPermissions {
   /** `ask`: the phone would still show its question. `blocked`: only its settings can change it. */
   notifications: 'granted' | 'ask' | 'blocked';
   exact: boolean;
+  /** Kinds of reminder the person turned off by themself in the phone's settings (their Android channel). */
+  muted: { fasting: boolean; prayer: boolean };
 }
 
 export interface Reminder {
@@ -31,10 +34,12 @@ export interface Reminder {
 }
 
 /** Each kind of reminder has its own Android channel, which the person can turn off by itself, and its own ids, so
- *  setting one kind never touches another. */
+ *  setting one kind never touches another. On the screen a new prayer or fasting one takes the place of its older ones
+ *  (modules/bustan-reminders). */
 const GROUPS = {
   fasting: { channel: 'fasting-reminders', prefix: 'fasting:' },
   month: { channel: 'month-reminders', prefix: 'month:' },
+  prayer: { channel: 'prayer-reminders', prefix: 'prayer:' },
 } as const;
 export type ReminderGroup = keyof typeof GROUPS;
 
@@ -48,14 +53,20 @@ setNotificationHandler({
   }),
 });
 
+const isMuted = async (group: ReminderGroup) =>
+  (await getNotificationChannelAsync(GROUPS[group].channel))?.importance === AndroidImportance.NONE;
+
 export async function reminderPermissions(): Promise<ReminderPermissions> {
-  const [shown, exact] = await Promise.all([
+  const [shown, exact, fasting, prayer] = await Promise.all([
     getPermissionsAsync(),
     getExactAlarmPermissionsAsync(),
+    isMuted('fasting'),
+    isMuted('prayer'),
   ]);
   return {
     notifications: shown.granted ? 'granted' : shown.canAskAgain ? 'ask' : 'blocked',
     exact: exact.granted,
+    muted: { fasting, prayer },
   };
 }
 
@@ -74,38 +85,95 @@ const ensureChannel = (group: ReminderGroup, name: string) =>
   setNotificationChannelAsync(GROUPS[group].channel, { name, importance: AndroidImportance.HIGH });
 
 let last: Promise<void> = Promise.resolve();
+/** The newest call of each group: an older one that is still setting its reminders stops. */
+const newest = new Map<ReminderGroup, number>();
+/** What this run of the app has set, by id. Not read from the library: it still lists the reminders that Android dropped
+ *  when the app was stopped or the exact-alarm permission was taken away. Both end the app, so each start sets all. */
+const setHere = new Map<string, string>();
+
+const listeners = new Set<(group: ReminderGroup) => void>();
+/** Runs after the waiting reminders of a group were set. */
+export function onRemindersSet(listener: (group: ReminderGroup) => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** The ids that wait in a group. */
+export async function waitingReminders(group: ReminderGroup): Promise<string[]> {
+  const { prefix } = GROUPS[group];
+  return (await getAllScheduledNotificationsAsync())
+    .filter((r) => r.identifier.startsWith(prefix))
+    .map((r) => r.identifier.slice(prefix.length));
+}
+
+const schedule = (group: ReminderGroup, identifier: string, r: Omit<Reminder, 'id'>) =>
+  scheduleNotificationAsync({
+    identifier,
+    content: { title: r.title, body: r.body, sound: true },
+    trigger: {
+      type: SchedulableTriggerInputTypes.DATE,
+      date: r.fireAt,
+      channelId: GROUPS[group].channel,
+    },
+  });
+
+/** One reminder in a few seconds, to see and hear that they arrive. Setting a group never takes it away. */
+export async function sendTestReminder(
+  group: ReminderGroup,
+  channelName: string,
+  text: { title: string; body: string },
+  seconds: number
+): Promise<void> {
+  await ensureChannel(group, channelName);
+  await schedule(group, `test:${group}`, {
+    ...text,
+    fireAt: new Date(Date.now() + seconds * 1000),
+  });
+}
 
 /**
  * Makes the waiting reminders of a group exactly these. One change at a time, so two quick ones cannot mix. All are set again even
  * when unchanged: one set before the exact-alarm permission stays inexact until then. `keep`: the person's fasts could
- * not be read, so a reminder that is not in the list is left alone where this says so.
+ * not be read, so a reminder that is not in the list is left alone where this says so. `unlessSet`, for a long list: one
+ * that this run of the app already set, with the same words, time and exactness, is left as it is.
  */
 export function setReminders(
   group: ReminderGroup,
   reminders: readonly Reminder[],
-  { channelName, keep }: { channelName: string; keep?: (id: string) => boolean }
+  {
+    channelName,
+    keep,
+    unlessSet,
+  }: { channelName: string; keep?: (id: string) => boolean; unlessSet?: { exact: boolean } }
 ): Promise<void> {
-  const { channel, prefix } = GROUPS[group];
+  const { prefix } = GROUPS[group];
+  const turn = (newest.get(group) ?? 0) + 1;
+  newest.set(group, turn);
   const run = last.then(async () => {
+    if (newest.get(group) !== turn) return;
     const wanted = new Set(reminders.map((r) => prefix + r.id));
+    const waiting = new Set<string>();
     for (const { identifier } of await getAllScheduledNotificationsAsync()) {
-      if (!identifier.startsWith(prefix) || wanted.has(identifier)) continue;
-      if (keep?.(identifier.slice(prefix.length))) continue;
+      if (!identifier.startsWith(prefix)) continue;
+      if (wanted.has(identifier) || keep?.(identifier.slice(prefix.length))) {
+        waiting.add(identifier);
+        continue;
+      }
       await cancelScheduledNotificationAsync(identifier);
+      setHere.delete(identifier);
     }
-    if (reminders.length === 0) return;
-    await ensureChannel(group, channelName);
+    if (reminders.length > 0) await ensureChannel(group, channelName);
     for (const r of reminders) {
-      await scheduleNotificationAsync({
-        identifier: prefix + r.id,
-        content: { title: r.title, body: r.body, sound: true },
-        trigger: {
-          type: SchedulableTriggerInputTypes.DATE,
-          date: r.fireAt,
-          channelId: channel,
-        },
-      });
+      if (newest.get(group) !== turn) return;
+      const identifier = prefix + r.id;
+      const content = JSON.stringify([+r.fireAt, r.title, r.body, unlessSet?.exact]);
+      if (unlessSet && waiting.has(identifier) && setHere.get(identifier) === content) continue;
+      await schedule(group, identifier, r);
+      setHere.set(identifier, content);
     }
+    listeners.forEach((l) => l(group));
   });
   last = run.catch(() => undefined);
   return run;

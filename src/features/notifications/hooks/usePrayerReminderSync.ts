@@ -1,0 +1,134 @@
+import {
+  calcPrayerTimesForDay,
+  foreignPlaceZone,
+  formatTime,
+  placeShortName,
+  prayerDate,
+} from '@bustandeen/core';
+import type { TFunction } from 'i18next';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AppState } from 'react-native';
+
+import type { StoredPlace } from '@/features/place/logic/places';
+import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
+import { PRAYER_NAME_KEY } from '@/features/prayer-times/logic/timeline';
+import { usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
+import { useLang, type Lang } from '@/features/settings/langStore';
+import { digits } from '@/lib/format';
+import { onRemindersSet, setReminders, waitingReminders } from '@/platform/reminders';
+
+import { planPrayerReminders, PRAYERS, type Prayer } from '../logic/prayerReminders';
+import { usePrayerReminders, useReminderPermissions } from '../store';
+
+/** The five times of a prayer date at the saved place, worked out on the phone (rule 6). */
+export const prayerTimesAt =
+  (place: StoredPlace) =>
+  (day: string): Record<Prayer, Date | null> => {
+    const none = { fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null };
+    try {
+      const times = calcPrayerTimesForDay(place.latitude, place.longitude, day);
+      const known = PRAYERS.map((p) => [p, Number.isNaN(+times[p]) ? null : times[p]] as const);
+      return { ...none, ...Object.fromEntries(known) };
+    } catch {
+      return none;
+    }
+  };
+
+/** "Asr, 03:49 PM": the name and the time, nothing else. */
+export function prayerReminderTitle(
+  r: { prayer: Prayer; fireAt: Date; friday: boolean },
+  place: StoredPlace,
+  lang: Lang,
+  t: TFunction
+): string {
+  const name = r.friday ? t('prayerReminders.friday') : t(PRAYER_NAME_KEY[r.prayer]);
+  const time = digits(formatTime(r.fireAt), lang);
+  // The phone's clock is on another zone, and the time is the place's: say whose time it is.
+  const zone = foreignPlaceZone(r.fireAt);
+  return zone
+    ? t('prayerReminders.notifyAt', { name, time, place: placeShortName(place, zone) })
+    : t('prayerReminders.notify', { name, time });
+}
+
+const iftarDaysWaiting = async (): Promise<string> =>
+  (await waitingReminders('fasting'))
+    .filter((id) => id.endsWith('-iftar'))
+    .map((id) => id.slice(0, 10))
+    .sort()
+    .join();
+
+/**
+ * Keeps the phone's waiting reminders of the five prayers right. Mounted once at the root. Worked out again when the app
+ * starts or comes back, and when the choice, the place, the prayer settings, the language, what the phone allows or the
+ * waiting iftar reminders change.
+ */
+export function PrayerReminders(): null {
+  const { t } = useTranslation();
+  const lang = useLang();
+  const { on, prayers } = usePrayerReminders();
+  const allowed = useReminderPermissions();
+  const exact = allowed?.exact;
+  /** Turned off in the phone's settings: no alarms for reminders nobody would see. */
+  const shown = allowed?.notifications === 'granted' && !allowed.muted.prayer;
+  const place = useSavedPlace();
+  const placeVersion = usePlaceVersion();
+  const prayerRev = usePrayerSettingsRev();
+  const [now, setNow] = useState(() => new Date());
+  /** The days with a waiting iftar reminder, as one string, so that only a change plans again; null until read. */
+  const [iftar, setIftar] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    const read = () =>
+      void iftarDaysWaiting()
+        // Not known: Maghrib's own reminder comes, which at worst doubles one.
+        .catch(() => '')
+        .then((d) => live && setIftar(d));
+    read();
+    const off = onRemindersSet((group) => {
+      if (group === 'fasting') read();
+    });
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setNow(new Date());
+    });
+    return () => {
+      live = false;
+      off();
+      sub.remove();
+    };
+  }, []);
+
+  // With the iftar reminders turned off in the phone's settings, Maghrib's own must come.
+  const iftarDays = allowed?.muted.fasting ? '' : iftar;
+  useEffect(() => {
+    if (on && (exact === undefined || iftarDays === null)) return;
+    const at = new Date();
+    const planned =
+      on && shown && place
+        ? planPrayerReminders({
+            now: at,
+            from: prayerDate(at),
+            prayers,
+            timesOf: prayerTimesAt(place),
+            iftarDays: new Set(iftarDays ? iftarDays.split(',') : []),
+          })
+        : [];
+    setReminders(
+      'prayer',
+      place
+        ? planned.map((r) => ({
+            id: r.id,
+            fireAt: r.fireAt,
+            title: prayerReminderTitle(r, place, lang, t),
+            body: r.last ? t('prayerReminders.lastDay') : undefined,
+          }))
+        : [],
+      { channelName: t('prayerReminders.title'), unlessSet: { exact: exact === true } }
+    ).catch((e: unknown) =>
+      console.error('Prayer reminders not set', e instanceof Error ? e.name : 'unknown')
+    );
+    // `now` and the versions are signals only: what they stand for is read from storage, outside React.
+  }, [on, shown, prayers, exact, iftarDays, place, t, lang, now, placeVersion, prayerRev]);
+  return null;
+}

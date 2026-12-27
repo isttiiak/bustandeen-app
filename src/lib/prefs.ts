@@ -136,6 +136,9 @@ export const PREF_KEYS = {
    *  reminder of that question. */
   hijriEveryMonth: 'device_hijri_every_month',
   notifMonth: 'device_notif_month',
+  /** App-only, this phone: '1' for reminders at the prayer times; and the prayers taken out of them, "fajr,isha". */
+  notifPrayers: 'device_notif_prayers',
+  notifPrayersOff: 'device_notif_prayers_off',
 } as const;
 
 /** The small part of the key-value store the preference code needs; a fake in unit tests. */

@@ -113,13 +113,21 @@ jest.mock('./src/lib/kv', () => {
 // Local reminders need native code. The stand-in keeps what is waiting and lets a test choose what the phone allows
 // (`__phone`); the real library is measured on a device (task P7-09).
 jest.mock('expo-notifications', () => {
-  const phone = { waiting: new Map(), shown: true, canAskAgain: true, exact: true, asked: 0 };
+  const phone = {
+    waiting: new Map(),
+    shown: true,
+    canAskAgain: true,
+    exact: true,
+    asked: 0,
+    muted: [],
+  };
   return {
     __phone: phone,
-    AndroidImportance: { HIGH: 6 },
+    AndroidImportance: { NONE: 2, HIGH: 6 },
     SchedulableTriggerInputTypes: { DATE: 'date' },
     setNotificationHandler: () => {},
     setNotificationChannelAsync: async () => null,
+    getNotificationChannelAsync: async (id) => ({ importance: phone.muted.includes(id) ? 2 : 6 }),
     getPermissionsAsync: async () => ({ granted: phone.shown, canAskAgain: phone.canAskAgain }),
     requestPermissionsAsync: async () => {
       phone.asked += 1;

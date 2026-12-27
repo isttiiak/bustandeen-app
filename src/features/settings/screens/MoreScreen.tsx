@@ -8,6 +8,7 @@ import { CalendarSettingsSheet } from '@/features/events/components/CalendarSett
 import { useCalendarCountry } from '@/features/events/hooks/useCalendar';
 import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
 import { useCalendarPrefs } from '@/features/events/store';
+import { PrayerRemindersRow } from '@/features/notifications/components/PrayerRemindersRow';
 import { useSavedPlace } from '@/features/place/store';
 import { GoalSheet } from '@/features/zikr/components/GoalSheet';
 import { useZikr, zikrStore } from '@/features/zikr/store';
@@ -153,6 +154,7 @@ export function MoreScreen() {
         onPress={() => router.push('/place')}
         testID="settings-place"
       />
+      <PrayerRemindersRow testID="settings-prayer-reminders" />
       <SectionTitle icon="book">{t('settings.language')}</SectionTitle>
       <Segmented
         options={[
