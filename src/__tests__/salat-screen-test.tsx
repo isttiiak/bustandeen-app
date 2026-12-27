@@ -747,6 +747,42 @@ describe('the statistics when days are excused', () => {
     expect(screen.queryByText(/19 days/)).toBeNull();
   });
 
+  it.each([
+    ['discreet', 'female', true, false],
+    ['not discreet', 'female', false, true],
+    ["a brother's", 'male', true, true],
+  ])(
+    'the weekday card and the mosque trend, which would show a day with nothing counted (%s)',
+    async (_name, gender, discreet, shown) => {
+      applyServerProfile('u1', { gender } as never);
+      server.discreet = discreet;
+      server.stats = {
+        ...stats(19),
+        byWeekday: { 4: { completed: 5, kaza: 0, missed: 0, total: 5 } },
+        weeklyMosqueTrend: [
+          {
+            weekStart: '2026-12-23',
+            weekEnd: '2026-12-23',
+            mosqueCount: 0,
+            prayedCount: 0,
+            rate: 0,
+          },
+          {
+            weekStart: '2026-12-24',
+            weekEnd: '2026-12-24',
+            mosqueCount: 1,
+            prayedCount: 5,
+            rate: 20,
+          },
+        ],
+      };
+      await open(SalatAnalyticsScreen);
+      expect(has('per-prayer')).toBe(true);
+      expect(has('by-weekday')).toBe(shown);
+      expect(has('mosque-trend')).toBe(shown);
+    }
+  );
+
   it('before her days are known nothing blames her start, and the calendar waits', async () => {
     server.cycleDown = true;
     await open(SalatAnalyticsScreen);
