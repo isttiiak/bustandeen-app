@@ -197,10 +197,10 @@ describe('the account copy', () => {
   });
 
   it('takes the server copy at sign-in, and ignores one it does not know', async () => {
-    await syncDayStartFromServer('u1', { dayStartMode: 'midnight' });
+    await syncDayStartFromServer('u1', { dayStartMode: 'midnight' }, () => true);
     expect(prefStore.getString(KEY)).toBe('midnight');
-    await syncDayStartFromServer('u1', { dayStartMode: 'noon' });
-    await syncDayStartFromServer('u1', undefined);
+    await syncDayStartFromServer('u1', { dayStartMode: 'noon' }, () => true);
+    await syncDayStartFromServer('u1', undefined, () => true);
     expect(prefStore.getString(KEY)).toBe('midnight');
   });
 
@@ -208,7 +208,7 @@ describe('the account copy', () => {
     signIn(false);
     chooseDayStart('midnight');
     await settle();
-    await syncDayStartFromServer('u1', { dayStartMode: 'fajr' });
+    await syncDayStartFromServer('u1', { dayStartMode: 'fajr' }, () => true);
     expect(prefStore.getString(KEY)).toBe('midnight');
   });
 

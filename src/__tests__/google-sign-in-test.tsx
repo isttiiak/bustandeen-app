@@ -7,6 +7,7 @@ import { emailDraft } from '@/features/auth/logic/draft';
 import { applyServerProfile, genderOf } from '@/features/auth/profile';
 import { SignInScreen } from '@/features/auth/screens/SignInScreen';
 import { SignUpScreen } from '@/features/auth/screens/SignUpScreen';
+import * as authModule from '@/features/auth/store';
 import { createAuthStore } from '@/features/auth/store';
 import { setLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api/errors';
@@ -198,6 +199,8 @@ describe('the button', () => {
 describe('brother or sister, for an account made with Google', () => {
   const open = async () => {
     const { store } = setup(async () => true, google);
+    // Saving asks the app's own store whether it is still this account.
+    jest.spyOn(authModule, 'authStore').mockReturnValue(store);
     await show(<SignInScreen store={store} />);
     await flush();
   };

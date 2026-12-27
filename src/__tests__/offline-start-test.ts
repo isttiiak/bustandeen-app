@@ -99,7 +99,7 @@ describe('started without a connection', () => {
     expect(sent()).toEqual([]);
     // Back online, the sign-in is confirmed and answers with what the server still holds.
     mockAuth.verified = true;
-    await syncHijriFromServer('u1', { hijriOffset: 0, hijriManual: false });
+    await syncHijriFromServer('u1', { hijriOffset: 0, hijriManual: false }, () => true);
     expect(readHijriChoice(prefStore)).toBe(-1);
     expect(hijriOfDay(DAY, prefStore).day).toBe(11);
     await flush();

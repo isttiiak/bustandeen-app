@@ -60,8 +60,13 @@ export function chooseDayStart(mode: DayStartMode): void {
 }
 
 /** The account's copy at sign-in (after `/auth/verify`). While a choice made here is still on its way, that one is
- *  the newer and stays. A value this version does not know changes nothing. */
-export async function syncDayStartFromServer(uid: string, user: unknown): Promise<void> {
+ *  the newer and stays. A value this version does not know changes nothing. `stillMe`: whether `uid` is still signed in;
+ *  asked after the wait, right before the write. */
+export async function syncDayStartFromServer(
+  uid: string,
+  user: unknown,
+  stillMe: () => boolean
+): Promise<void> {
   const sent = (user as { dayStartMode?: unknown } | null | undefined)?.dayStartMode;
   const mode = DAY_START_MODES.find((m) => m === sent);
   if (!mode) return;
@@ -71,7 +76,7 @@ export async function syncDayStartFromServer(uid: string, user: unknown): Promis
   } catch {
     // No database: nothing can be waiting in it.
   }
-  apply(mode);
+  if (stillMe()) apply(mode);
 }
 
 // The server refuses a `prayerDatesFrom` more than about two days old, and the outbox answers that refusal by stopping

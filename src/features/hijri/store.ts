@@ -70,15 +70,20 @@ export const HIJRI_DOMAIN = 'profile.hijri';
 /**
  * The server's copy at sign-in (called after `/auth/verify`). While a choice made on this phone is still on its
  * way, the phone's copy is the newer one and stays (the website sends at once, so it has no such gap).
+ * `stillMe`: whether `uid` is still signed in; asked after the wait, right before the write.
  */
-export async function syncHijriFromServer(uid: string, user: unknown): Promise<void> {
+export async function syncHijriFromServer(
+  uid: string,
+  user: unknown,
+  stillMe: () => boolean
+): Promise<void> {
   try {
     const outbox = await appOutbox();
     if (outbox.unsent(uid, HIJRI_DOMAIN) > 0) return;
   } catch {
     // No database: nothing can be waiting in it.
   }
-  if (applyServerHijri(prefStore, user)) bump();
+  if (stillMe() && applyServerHijri(prefStore, user)) bump();
 }
 
 /**

@@ -21,7 +21,8 @@ export interface AuthSnapshot {
 
 export interface AuthDeps {
   backend: AuthBackend;
-  verify: (uid: string) => Promise<unknown>;
+  /** `stillMe`: whether `uid` is still the account signed in, to ask before anything of the answer is kept. */
+  verify: (uid: string, stillMe: () => boolean) => Promise<unknown>;
   remove?: (backend: AuthBackend, uid: string, proof: Proof) => Promise<DeleteOutcome>;
 }
 
@@ -53,7 +54,7 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
   async function verifyUser(uid: string): Promise<void> {
     const stillMe = () => snap.status === 'signed_in' && snap.user?.uid === uid;
     try {
-      await verify(uid);
+      await verify(uid, stillMe);
       if (stillMe()) emit({ ...snap, verified: true });
     } catch (e) {
       // Only a real refusal ends the session: not a rate limit, a server error or no network.
