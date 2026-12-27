@@ -4,6 +4,8 @@ import { AppState } from 'react-native';
 
 import { openSqlRunner } from '@/db/runner';
 import { authStore } from '@/features/auth/store';
+import { NOTES_PATH } from '@/features/quran/logic/writes';
+import { BATCH_PATH } from '@/features/zikr/data/sync';
 import { api } from '@/lib/api';
 
 import { createOutbox, type Outbox } from './outbox/engine';
@@ -88,6 +90,9 @@ export function appOutbox(): Promise<Outbox> {
       onFlushed: () => scheduleRetry(outbox),
     });
     outbox.recover();
+    // Two stay, because a screen still tells the person of them: a refused Quran note, which is their own words, and
+    // refused zikr counts (without them the zikr card would say that everything is saved).
+    outbox.forgetOldRefused([NOTES_PATH, BATCH_PATH]);
     return outbox;
   });
   // A failed open is tried again next time instead of being remembered.

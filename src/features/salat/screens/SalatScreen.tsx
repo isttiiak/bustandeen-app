@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AppState, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
+import { SignInSheet } from '@/features/auth/components/SignInSheet';
 import { useAccountGender } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
 import { civil } from '@/features/events/logic/text';
@@ -42,6 +43,7 @@ import { MonthCalendar } from '../components/MonthCalendar';
 import { NaflCard } from '../components/NaflCard';
 import { PrayerCard } from '../components/PrayerCard';
 import { SalatHero, type HeroMark } from '../components/SalatHero';
+import { SalatLegend } from '../components/SalatLegend';
 import { SalatSettingsSheet } from '../components/SalatSettingsSheet';
 import { TahajjudCard } from '../components/TahajjudCard';
 import { WeekStrip } from '../components/WeekStrip';
@@ -62,7 +64,7 @@ import {
   setTasbihMode,
   type DhikrTick,
 } from '../logic/dhikr';
-import { countsAsPrayed, rowKind, type RowKind } from '../logic/display';
+import { cardKind, countsAsPrayed, rowKind, type RowKind } from '../logic/display';
 import {
   EMPTY_NAFL,
   MIN_RAKAT,
@@ -150,6 +152,7 @@ export function SalatScreen() {
   const { now, selected, setSelected } = useSalatClock();
   const [expanded, setExpanded] = useState<PrayerId | null>(null);
   const [debtOpen, setDebtOpen] = useState(false);
+  const [askSignIn, setAskSignIn] = useState(false);
   const [settingsOpen, setSettingsOpenState] = useState(false);
   const [sheetNotice, setSheetNotice] = useState<string | null>(null);
   const autoCount = useSyncExternalStore(subscribePrefs, () => getAutoCountDhikr(prefStore));
@@ -239,16 +242,19 @@ export function SalatScreen() {
   const kinds = Object.fromEntries(
     PRAYER_IDS.map((id) => {
       const hers = excuse.prayers.includes(id);
+      const timing = isToday ? prayerTiming(id, clock, now) : undefined;
       const kind = rowKind(log?.prayers[id], {
         isToday,
         isPastDay: pastDay,
         counting,
         firstDayOpen: firstDayOpen(debt, selected, id),
-        timing: isToday ? prayerTiming(id, clock, now) : undefined,
+        timing,
         excused: hers && !discreet,
         joinedEarly: !!log?.prayers[id]?.jam,
       });
-      return [id, hers && discreet ? discreetKind(kind) : kind];
+      if (!hers || !discreet) return [id, kind];
+      // Only the time decides, never what was saved (web `excusedShownAs`).
+      return [id, discreetKind(timing === 'future' ? 'locked' : kind)];
     })
   ) as Record<PrayerId, RowKind>;
 
@@ -317,7 +323,7 @@ export function SalatScreen() {
       toast.show(t('salatWrites.dropped'), 'warning');
     });
   };
-  const guest = () => toast.show(t('salatTracker.guestTap'));
+  const guest = () => setAskSignIn(true);
   const ctx = { signedIn, date: selected, isToday, log, clock, now: new Date() };
 
   const dhikr = useDhikrCredit(log, selected, today);
@@ -602,14 +608,16 @@ export function SalatScreen() {
           {PRAYER_IDS.map((id) => {
             const timing = isToday ? prayerTiming(id, clock, now) : undefined;
             const entry = log?.prayers[id] ?? { status: 'pending' as const };
+            const kind = cardKind(kinds[id], timing, !!entry.jam);
             return (
               <PrayerCard
                 key={`${selected}-${id}`}
                 id={id}
                 name={t(`prayerTimes.${id}`)}
                 entry={entry}
-                kind={kinds[id]}
-                fixed={discreet && excuse.prayers.includes(id) && kinds[id] === 'done'}
+                kind={kind}
+                mark={kinds[id]}
+                fixed={discreet && excuse.prayers.includes(id) && kind === 'done'}
                 discreet={discreet}
                 timing={timing}
                 start={isToday ? clockText(clock?.starts[id]) : undefined}
@@ -713,6 +721,10 @@ export function SalatScreen() {
           />
         </Block>
       ) : null}
+
+      {restDay ? null : <SalatLegend />}
+
+      <SignInSheet visible={askSignIn} onClose={() => setAskSignIn(false)} feature="salat" />
 
       {signedIn ? (
         <SalatSettingsSheet

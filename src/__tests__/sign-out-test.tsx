@@ -275,7 +275,7 @@ describe('sign-out dialog', () => {
       'op-refused',
       Date.now()
     );
-    outbox.close('op-refused', 'failed', 'HTTP 400');
+    outbox.close('op-refused', 'failed', 'HTTP 400', 0);
     await pressSignOut();
     expect(
       screen.getAllByText('Some zikr could not be saved to your account. It is kept on this phone.')

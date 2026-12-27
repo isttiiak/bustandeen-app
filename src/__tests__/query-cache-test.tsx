@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { ReactNode } from 'react';
 
+import { applyServerProfile } from '@/features/auth/profile';
 import type { AuthSnapshot } from '@/features/auth/store';
 import {
   KEEP_MS,
@@ -110,6 +111,52 @@ describe('query cache per account', () => {
     expect(getCacheOwner()).toBe('B');
     expect(client.getQueryData(['A', 'salat', 'log', '2026-12-07'])).toBeUndefined();
     expect(client.getQueryCache().getAll()).toHaveLength(0);
+    binding.stop();
+  });
+
+  it.each([
+    ['female', false],
+    [null, false],
+    ['male', true],
+  ] as const)('salat statistics are saved on the phone, gender %s: %s', (gender, saved) => {
+    applyServerProfile('A', { gender: gender ?? 'prefer_not_to_say' });
+    const db = openDb();
+    const { client, binding } = start(db, fakeAuth('signed_in', 'A'));
+    client.setQueryData(['A', 'salat', 'analytics', 30], { periodDays: 30, totalDays: 24 });
+    client.setQueryData(['A', 'salat', 'journey', '2026-12-07'], []);
+    client.setQueryData(['A', 'salat', 'bounceBack', '2026-12-07'], {});
+    client.setQueryData(['A', 'salat', 'debtHistory', 7, '2026-12-07'], []);
+    client.setQueryData(['A', 'salat', 'log', '2026-12-07'], { fajr: 'completed' });
+    binding.saveNow();
+    expect(rows(db)).toHaveLength(saved ? 5 : 1);
+    expect(rows(db).some((r) => r.key.includes('analytics'))).toBe(saved);
+    binding.stop();
+  });
+
+  it("a sister's statistics saved by an earlier version are deleted at the start, not shown", () => {
+    applyServerProfile('A', { gender: 'male' });
+    const db = openDb();
+    const first = start(db, fakeAuth('signed_in', 'A'));
+    first.client.setQueryData(['A', 'salat', 'analytics', 30], { totalDays: 24 });
+    first.client.setQueryData(['A', 'salat', 'debt'], { totalOwed: 2 });
+    first.binding.saveNow();
+    first.binding.stop();
+    applyServerProfile('A', { gender: 'female' });
+    setCacheOwner(null);
+    const again = start(db, fakeAuth('signed_in', 'A'));
+    expect(again.client.getQueryData(['A', 'salat', 'analytics', 30])).toBeUndefined();
+    expect(again.client.getQueryData(['A', 'salat', 'debt'])).toEqual({ totalOwed: 2 });
+    expect(rows(db)).toHaveLength(1);
+    again.binding.stop();
+  });
+
+  it('before the phone knows whose account it is, statistics are not saved', () => {
+    applyServerProfile('someone-else', { gender: 'male' });
+    const db = openDb();
+    const { client, binding } = start(db, fakeAuth('signed_in', 'A'));
+    client.setQueryData(['A', 'salat', 'analytics', 30], { totalDays: 24 });
+    binding.saveNow();
+    expect(rows(db)).toHaveLength(0);
     binding.stop();
   });
 

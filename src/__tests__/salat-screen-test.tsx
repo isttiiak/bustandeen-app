@@ -70,7 +70,17 @@ const dhaka = (day: string, h: number, m = 0) =>
 
 type Sent = { method: string; path: string; body: Record<string, unknown> };
 let server: {
-  prayers: Record<string, { status: string; auto?: boolean; location?: string }>;
+  prayers: Record<
+    string,
+    {
+      status: string;
+      auto?: boolean;
+      location?: string;
+      tasbeeh?: boolean;
+      ayatulKursi?: boolean;
+      jam?: string;
+    }
+  >;
   debt: Record<string, unknown>;
   autoMark: Record<string, unknown> | undefined;
   week: { date: string; completed: number; total: number }[];
@@ -315,7 +325,6 @@ describe('"Auto-mark prayers" (turned on at the website)', () => {
     expect(screen.queryByText(/Marked automatically/)).toBeNull();
     expect(said('mark-fajr-completed')).toBe('Done, Fajr');
   });
-
   it('dates left when it was turned off are worded apart from the day-start switch', async () => {
     server.debt = {
       ...server.debt,
@@ -328,5 +337,81 @@ describe('"Auto-mark prayers" (turned on at the website)', () => {
     expect(auto.getByText(/when you turned off auto-mark/)).toBeTruthy();
     expect(auto.getByTestId('confirm-day-2026-12-21')).toBeTruthy();
     expect(auto.queryByTestId('confirm-day-2026-12-10')).toBeNull();
+  });
+});
+
+describe('parity rows of P4-14', () => {
+  it('a guest who taps Done is asked to sign in, and nothing is saved', async () => {
+    Object.assign(mockAuth, { status: 'guest', verified: false, user: null });
+    setCacheOwner(null);
+    await open();
+    await fireEvent.press(screen.getByTestId('mark-fajr-completed'));
+    expect(screen.getByText('Keep your prayer record')).toBeTruthy();
+    expect(server.sent).toEqual([]);
+    await fireEvent.press(screen.getByText('Create free account'));
+    expect(mockPush).toHaveBeenCalledWith('/sign-up');
+  });
+
+  it('"How it works" opens on a tap and names only what the app has', async () => {
+    await open();
+    expect(has('salat-legend')).toBe(false);
+    await fireEvent.press(screen.getByTestId('salat-legend-toggle'));
+    const legend = within(screen.getByTestId('salat-legend'));
+    expect(legend.getByText(/Future prayers are locked/)).toBeTruthy();
+    expect(legend.queryByText(/Read now|al-Kahf|ʿAṣr school/)).toBeNull();
+  });
+
+  it('a closed card says which after-salat ticks are on', async () => {
+    server.prayers = {
+      fajr: { status: 'completed', tasbeeh: true, ayatulKursi: true },
+      dhuhr: { status: 'completed' },
+    };
+    await open();
+    expect(said('details-fajr')).toBe('Fajr: details, Tasbeeh, Ayatul Kursi');
+    expect(said('details-dhuhr')).toBe('Dhuhr: details');
+  });
+
+  it('a prayer saved as Done before its time is locked but still counted', async () => {
+    server.prayers = { isha: { status: 'completed' } };
+    await open();
+    expect(has('mark-isha-completed')).toBe(false);
+    expect(has('details-isha')).toBe(false);
+    expect(screen.getByText('1 of 5 prayed')).toBeTruthy();
+  });
+
+  it('a prayer joined early keeps its buttons before its time, and so does any with no place saved', async () => {
+    server.prayers = { asr: { status: 'completed', jam: 'taqdim' }, isha: { status: 'completed' } };
+    await open();
+    expect(has('mark-asr-completed')).toBe(true);
+    expect(has('mark-isha-completed')).toBe(false);
+    await act(async () => clearPlace());
+    await settle();
+    expect(has('mark-isha-completed')).toBe(true);
+  });
+
+  it('at 1 AM Isha of the evening before is still open', async () => {
+    at('2026-12-25', 1);
+    await open();
+    expect(has('mark-isha-completed')).toBe(true);
+  });
+
+  it('discreet: an excused prayer is "not yet" until its time, whatever was saved or joined', async () => {
+    herDays();
+    server.discreet = true;
+    server.prayers = {
+      asr: { status: 'completed', jam: 'taqdim' },
+      isha: { status: 'completed' },
+    };
+    await open();
+    expect(screen.getAllByText('Not yet')).toHaveLength(3);
+    expect(screen.getByText('2 of 5 prayed')).toBeTruthy();
+    expect(has('mark-asr-completed')).toBe(false);
+  });
+
+  it('on a whole Rayhanah day the help is hidden, as on the website', async () => {
+    herDays();
+    await open();
+    expect(has('excused-day')).toBe(true);
+    expect(has('salat-legend-toggle')).toBe(false);
   });
 });

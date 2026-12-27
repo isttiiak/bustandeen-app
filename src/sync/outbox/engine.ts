@@ -1,7 +1,7 @@
 import type { RequestOptions } from '@/lib/api/client';
 
 import type { NewOp, OutboxOp, OutboxRepo } from './repo';
-import { backoffMs, isTooOld, outcomeOf, type Outcome } from './rules';
+import { backoffMs, isTooOld, KEEP_REFUSED_MS, outcomeOf, type Outcome } from './rules';
 
 // Sends queued writes: one at a time, oldest first inside a domain. A domain that has to wait does not hold
 // up the others; a pause (sign-in, wrong date, another account) stops the whole run.
@@ -42,7 +42,7 @@ export function createOutbox(deps: OutboxDeps) {
   };
 
   const giveUp = (op: OutboxOp, state: 'failed' | 'dead', why: string) => {
-    repo.close(op.id, state, why);
+    repo.close(op.id, state, why, deps.now());
     tell(() => deps.onGivenUp?.(op, state));
   };
 
@@ -175,6 +175,10 @@ export function createOutbox(deps: OutboxDeps) {
 
     /** Call once when the app starts, before the first flush. */
     recover: () => repo.recover(),
+
+    /** Deletes writes given up more than 30 days ago, except to `keepPaths`. Call once when the app starts. */
+    forgetOldRefused: (keepPaths: readonly string[]) =>
+      repo.forgetOldRefused(deps.now() - KEEP_REFUSED_MS, keepPaths),
 
     /** Sends what is due. Calls during a run are joined into one more run after it. */
     flush(): Promise<void> {

@@ -59,6 +59,16 @@ export function rowKind(entry: PrayerEntry | undefined, ctx: RowContext): RowKin
   return 'notLogged';
 }
 
+/** What the prayer's card shows (web `SalatPrayerRow`): today, before its time, nothing can be changed, whatever it was
+ *  saved as (a mark can be ahead of its time after the place or the calculation changed). The arch keeps its leaf. */
+export function cardKind(
+  kind: RowKind,
+  timing: PrayerTiming | undefined,
+  joinedEarly: boolean
+): RowKind {
+  return timing === 'future' && !joinedEarly && kind !== 'excused' ? 'locked' : kind;
+}
+
 /** A Done that "Auto-mark prayers" set, not the person (web `autoDone`): it says so until they mark it themselves. */
 export function isAutoDone(entry: PrayerEntry | undefined, kind: RowKind): boolean {
   return kind === 'done' && entry?.auto === true;

@@ -6,7 +6,7 @@ import type { RequestOptions } from '@/lib/api/client';
 import { ApiError, httpError } from '@/lib/api/errors';
 import { createOutbox } from '@/sync/outbox/engine';
 import { createOutboxRepo, type NewOp, type SqlRunner } from '@/sync/outbox/repo';
-import { MAX_OP_AGE_MS, backoffMs, outcomeOf } from '@/sync/outbox/rules';
+import { KEEP_REFUSED_MS, MAX_OP_AGE_MS, backoffMs, outcomeOf } from '@/sync/outbox/rules';
 
 function openDb(): SqlRunner {
   const db = new DatabaseSync(':memory:');
@@ -151,6 +151,36 @@ describe('outbox', () => {
     await t.outbox.flush();
     expect(t.repo.list('u1')[0]).toMatchObject({ id, state: 'dead', lastError: 'too_old' });
     expect(t.events).toEqual([`dead ${id}`]);
+  });
+
+  it('deletes a refused write 30 days after it was refused, never a waiting one or a kept path', async () => {
+    const t = setup();
+    const refused = t.outbox.enqueue(write());
+    const note = t.outbox.enqueue(write({ path: '/quran/notes' }));
+    t.replies.push(http(400), http(400));
+    t.state.now += 10 * 24 * 3_600_000; // refused ten days after it was made
+    await t.outbox.flush();
+    const refusedAt = t.state.now;
+    t.state.now = refusedAt + KEEP_REFUSED_MS;
+    const waiting = t.outbox.enqueue(write());
+    const left = () => {
+      t.outbox.forgetOldRefused(['/quran/notes']);
+      return t.repo.list('u1').map((o) => o.id);
+    };
+    expect(left()).toEqual([refused, note, waiting]);
+    t.state.now += 1;
+    expect(left()).toEqual([note, waiting]);
+    t.state.now += 10 * KEEP_REFUSED_MS;
+    expect(left()).toEqual([note, waiting]);
+  });
+
+  it('one refused by an earlier version, with no time of its own, counts from when it was made', () => {
+    const t = setup();
+    const id = t.outbox.enqueue(write());
+    t.db.run(`UPDATE outbox SET state = 'failed' WHERE id = ?`, [id]);
+    t.state.now += KEEP_REFUSED_MS + 1;
+    t.outbox.forgetOldRefused([]);
+    expect(t.repo.list('u1')).toEqual([]);
   });
 
   it('marks a refused write failed and goes on', async () => {
@@ -353,7 +383,7 @@ describe('outbox keyed replace (set-semantics writes of one thing)', () => {
   it('does not merge with a write the server refused', () => {
     const { outbox, repo } = setup();
     const id = outbox.replaceKeyed(mark('fajr', 'completed'));
-    repo.close(id, 'failed', 'HTTP 400');
+    repo.close(id, 'failed', 'HTTP 400', 0);
     const merge = jest.fn((e: unknown) => e);
     outbox.replaceKeyed(mark('fajr', 'missed'), merge);
     expect(merge).not.toHaveBeenCalled();

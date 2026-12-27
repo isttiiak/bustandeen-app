@@ -1,4 +1,5 @@
 import {
+  cardKind,
   countsAsPrayed,
   hasDetails,
   isAutoDone,
@@ -72,6 +73,18 @@ describe('a prayer row today', () => {
   it('a prayer joined early can be logged before its time', () => {
     expect(rowKind({ status: 'completed', jam: 'taqdim' }, today('future'))).toBe('done');
     expect(rowKind(undefined, { ...today('future'), joinedEarly: true })).toBe('open');
+  });
+
+  it('before its time the card is locked whatever was saved, while the arch keeps the mark', () => {
+    for (const status of ['completed', 'kaza', 'missed', 'pending'] as const) {
+      const kind = rowKind({ status }, today('future'));
+      expect(cardKind(kind, 'future', false)).toBe('locked');
+      if (status !== 'pending') expect(kind).not.toBe('locked');
+    }
+    expect(cardKind('done', 'future', true)).toBe('done');
+    expect(cardKind('excused', 'future', false)).toBe('excused');
+    expect(cardKind('done', 'current', false)).toBe('done');
+    expect(cardKind('done', undefined, false)).toBe('done');
   });
 
   it('unmarked today is open, never a Miss, even with its window closed', () => {

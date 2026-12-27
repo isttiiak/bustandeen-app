@@ -475,7 +475,24 @@
     "kazaJumpMore": "Show more dates ({{count}} more)",
     "kazaJumpLess": "Show fewer dates",
     "jumuahKazaAlone": "Made up as an ordinary Dhuhr, prayed alone. Jumu'ah itself has no kaza.",
-    "sisterJumuahHint": "Prayed Jumu'ah with the imam at the mosque? Choose At Mosque."
+    "sisterJumuahHint": "Prayed Jumu'ah with the imam at the mosque? Choose At Mosque.",
+    "howItWorks": "How it works",
+    "countsItselfNow": "Counts itself now",
+    "legendDoneDesc": "prayed on time",
+    "legendKazaDesc": "prayed late (still counts as prayed)",
+    "legendMissedDesc": "not prayed",
+    "legendMosque": "Mosque",
+    "legendOr": "or",
+    "legendJamat": "Jamat",
+    "legendLocationDesc": "tap Details after marking done",
+    "legendFutureLocked": "Future prayers are locked until their time begins",
+    "legendAyatulKursiDesc": "toggle after marking Done/Kaza (tap Details)",
+    "legendNafl": "Nafl",
+    "legendNaflDesc": "mark voluntary prayers and pick type + rak'ahs",
+    "legendTasbeehInfo": "Tapping <1>Tasbeeh</1> adds the full after-ṣalāh count to your dhikr automatically, so there is no more logging 33s by hand. Ayatul Kursi adds one. Un-tap to undo.",
+    "legendAyatulKursiAutoInfo": "Tapping <1>Ayatul Kursi</1> (in Details) also auto-counts 1 recitation in your dhikr log, the same rule as Tasbeeh. Un-tap to undo.",
+    "legendTasbihModeInfo": "Choose <1>33·33·33 + tahlīl</1> (Muslim 597a) or <3>33·33·34</3> (Muslim 596a) in salat settings. Both are authentic.",
+    "legendAutoCountInfo": "Prefer to count by hand? Turn off <1>Auto-count dhikr</1> in salat settings. Tags still mark as done."
   },
   "prayerTimes": {
     "fajr": "Fajr",
@@ -1722,5 +1739,14 @@
     "listeningCounts": "Listening to ayah counts toward your daily ayat goal.",
     "listeningVirtue": "\"When the Quran is recited, listen to it and be silent.\"",
     "title": "Listen"
+  },
+  "signInGate": {
+    "createAccount": "Create free account",
+    "signIn": "Sign in",
+    "keepExploring": "Keep exploring",
+    "salat": {
+      "title": "Keep your prayer record",
+      "desc": "Your prayers, kaza and streaks are saved to your account, so they stay safe on every device. It is free and takes a minute."
+    }
   }
 }
