@@ -288,15 +288,27 @@ describe('List and Page', () => {
     expect(screen.queryByTestId('counted-1:2')).toBeNull();
   });
 
-  it('Page: only the āyah that was picked, also with auto-play', async () => {
-    setAutoPlay(true);
+  it('Page: the āyah that was picked; with auto-play on down the surah to its end', async () => {
     await open('page');
     await press('page-ayah-1:3');
     await press('recite-row');
     await at(21);
     await at(30.2);
     expect(now().did).toEqual(['close']);
-    expect(mockOpened).toHaveLength(1);
+    await act(async () => setAutoPlay(true));
+    await press('recite-row');
+    expect(screen.queryByTestId('recite-row')).toBeNull();
+    for (let n = 3; n < 7; n++) {
+      await at(n * 10 - 5);
+      await at(n * 10 + 0.2);
+      expect(screen.getByText(`Al-Faatiha · ${n + 1}`)).toBeTruthy();
+    }
+    // One recording all along, with no cut between the āyāt.
+    expect(mockOpened).toHaveLength(2);
+    expect(now().did).toEqual([]);
+    await at(65);
+    await at(70, { ended: true, playing: false });
+    expect(screen.queryByTestId('recitation-bar')).toBeNull();
   });
 
   it('another view stops it', async () => {

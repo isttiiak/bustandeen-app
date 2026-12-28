@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 
+import { openPage } from '@/platform/openPage';
 import { ArchHero } from '@/ui/Art';
 import { Icon, type IconName } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
@@ -134,7 +135,7 @@ export function LegalLine({ mode }: { mode: 'signIn' | 'signUp' }) {
           <PressableScale
             key={key}
             haptic={false}
-            onPress={() => void Linking.openURL(url).catch(() => undefined)}
+            onPress={() => void openPage(url)}
             accessibilityRole="link"
             accessibilityLabel={t(`legal.${key}`)}
             className="min-h-tap flex-row items-center gap-1.5"

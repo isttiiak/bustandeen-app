@@ -3,6 +3,8 @@ import { ApiError } from '@/lib/api/errors';
 // What to do with a queued write after an attempt (doc 04 section 5; the web's `utils/outboxRetry.ts`).
 
 const BACKOFF_BASE_MS = 30_000;
+/** No connection reached the server, so trying again costs it nothing: 5 s, 10 s, 20 s ... */
+const NO_ANSWER_BASE_MS = 5_000;
 const BACKOFF_MAX_MS = 15 * 60_000;
 /** The web drops a write after 14 days; here it becomes `dead` and stays visible (O19). */
 export const MAX_OP_AGE_MS = 14 * 24 * 3_600_000;
@@ -13,9 +15,11 @@ export const KEEP_REFUSED_MS = 30 * 24 * 3_600_000;
 export const isTooOld = (createdAt: number, now: number): boolean =>
   now - createdAt > MAX_OP_AGE_MS;
 
-/** 30 s, 60 s, 2 min ... up to 15 min; a `Retry-After` in seconds counts within the same cap. */
-export function backoffMs(attempts: number, retryAfter?: number): number {
-  const exp = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** Math.max(0, attempts - 1));
+/** 30 s, 60 s, 2 min ... up to 15 min; a `Retry-After` in seconds counts within the same cap. `noAnswer`: the phone was
+ *  offline, and the write should go soon after the connection is back. */
+export function backoffMs(attempts: number, retryAfter?: number, noAnswer = false): number {
+  const base = noAnswer ? NO_ANSWER_BASE_MS : BACKOFF_BASE_MS;
+  const exp = Math.min(BACKOFF_MAX_MS, base * 2 ** Math.max(0, attempts - 1));
   return retryAfter ? Math.min(BACKOFF_MAX_MS, Math.max(exp, retryAfter * 1000)) : exp;
 }
 

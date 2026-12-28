@@ -3,6 +3,7 @@ import { getUserTimezoneOffset, loadZoneLookup, setDayStartModeLocal } from '@bu
 import { clearPlace, savePlace } from '@/features/place/store';
 import { fetchSalatAnalytics } from '@/features/salat/api/salat';
 import {
+  beforeCounting,
   canOpenDay,
   chipsShown,
   countsByDate,
@@ -88,7 +89,15 @@ describe('dots and the month grid', () => {
   });
 });
 
+it('an empty day before counting began has no missed dot; a day with prayers keeps its own', () => {
+  expect(beforeCounting('2026-12-17', 0, '2026-12-18')).toBe(true);
+  expect(beforeCounting('2026-12-18', 0, '2026-12-18')).toBe(false);
+  expect(beforeCounting('2026-12-17', 2, '2026-12-18')).toBe(false);
+  expect(beforeCounting('2026-12-17', 0, null)).toBe(true);
+});
+
 describe('quick-mark kaza dates', () => {
+  const SINCE = '2026-12-01';
   const counts = countsByDate([
     { date: '2026-12-17', completed: 5, total: 5 },
     { date: '2026-12-18', completed: 2, total: 5 },
@@ -99,17 +108,20 @@ describe('quick-mark kaza dates', () => {
 
   it('days before the open one with a gap, newest first; an open day is never listed', () => {
     const none = { whole: new Set<string>(), known: true };
-    expect(missedDays(counts, '2026-12-21', none)).toEqual([
+    expect(missedDays(counts, '2026-12-21', none, null, SINCE)).toEqual([
       '2026-12-20',
       '2026-12-19',
       '2026-12-18',
     ]);
-    expect(missedDays(counts, '2026-12-20', none)).toEqual(['2026-12-19', '2026-12-18']);
+    expect(missedDays(counts, '2026-12-20', none, null, SINCE)).toEqual([
+      '2026-12-19',
+      '2026-12-18',
+    ]);
   });
 
   it('an excused day is not owed, and no day is offered before hers are known', () => {
     const whole = new Set(['2026-12-19']);
-    expect(missedDays(counts, '2026-12-21', { whole, known: true })).toEqual([
+    expect(missedDays(counts, '2026-12-21', { whole, known: true }, null, SINCE)).toEqual([
       '2026-12-20',
       '2026-12-18',
     ]);
@@ -118,8 +130,18 @@ describe('quick-mark kaza dates', () => {
 
   it('a day that waits for an auto-mark check-in is not offered; the days before it are', () => {
     const none = { whole: new Set<string>(), known: true };
-    expect(missedDays(counts, '2026-12-21', none, '2026-12-19')).toEqual(['2026-12-18']);
-    expect(missedDays(counts, '2026-12-21', none, null)).toHaveLength(3);
+    expect(missedDays(counts, '2026-12-21', none, '2026-12-19', SINCE)).toEqual(['2026-12-18']);
+    expect(missedDays(counts, '2026-12-21', none, null, SINCE)).toHaveLength(3);
+  });
+
+  it('days before counting began are not offered, empty or partly marked', () => {
+    const none = { whole: new Set<string>(), known: true };
+    const some = new Map([...counts, ['2026-12-17', 0], ['2026-12-16', 2]]);
+    expect(missedDays(some, '2026-12-21', none, null, '2026-12-18')).not.toContain('2026-12-17');
+    expect(missedDays(some, '2026-12-21', none, null, '2026-12-18')).not.toContain('2026-12-16');
+    // Right after a reset the count starts today: nothing to offer.
+    expect(missedDays(some, '2026-12-21', none, null, '2026-12-21')).toEqual([]);
+    expect(missedDays(new Map([['2026-12-17', 0]]), '2026-12-21', none, null, null)).toEqual([]);
   });
 
   it('one row of five, three rows when opened', () => {

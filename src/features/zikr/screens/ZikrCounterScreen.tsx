@@ -11,7 +11,7 @@ import { ArchHero } from '@/ui/Art';
 import { IconButton } from '@/ui/Button';
 import { haptic, hapticPulses } from '@/ui/haptics';
 import { Icon, type IconName } from '@/ui/Icon';
-import { duration, useEntering } from '@/ui/motion';
+import { duration, Rise } from '@/ui/motion';
 import { Dialog, useToast } from '@/ui/Overlays';
 import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
@@ -454,9 +454,9 @@ function Enter({
   children: ReactNode;
 }) {
   return (
-    <Animated.View entering={useEntering(index)} className={className}>
+    <Rise index={index} className={className}>
       {children}
-    </Animated.View>
+    </Rise>
   );
 }
 

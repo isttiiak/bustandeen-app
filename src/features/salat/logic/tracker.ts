@@ -29,6 +29,8 @@ export interface DayClock {
   starts: Record<PrayerId, Date>;
   /** Each prayer's end (core `getPrayerEndTime`; Isha: its preferred end, the middle of the night). */
   ends: Record<PrayerId, Date>;
+  /** Asr can still be prayed on time until here; its `ends` is before the disliked last minutes (as on Home). */
+  sunset: Date;
   /** Isha's final end: the next Fajr (core `getNight`). */
   ishaFinal: Date;
   /** The prayer whose time it is now, unless in a gap where none is (sunrise to Dhuhr). */
@@ -52,7 +54,7 @@ export function dayClock(date: string, now: Date, place: SavedPlace | null): Day
       : (PRAYER_IDS as readonly string[]).includes(info.current)
         ? (info.current as PrayerId)
         : null;
-    return { starts, ends, ishaFinal: getNight(full, place).end, current };
+    return { starts, ends, sunset: full.sunset, ishaFinal: getNight(full, place).end, current };
   } catch {
     return null;
   }
@@ -67,7 +69,7 @@ export function prayerTiming(
   if (!clock) return undefined;
   if (clock.starts[id] > now) return 'future';
   if (clock.current === id) return 'current';
-  if (now > clock.ends[id]) return 'overdue';
+  if (now > (id === 'asr' ? clock.sunset : clock.ends[id])) return 'overdue';
   return 'earlier';
 }
 

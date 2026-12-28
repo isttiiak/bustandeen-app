@@ -9,6 +9,7 @@ import { Icon } from '@/ui/Icon';
 import { Switch } from '@/ui/Inputs';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
+import { useCardShadow } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 import { banglaFont } from '@/theme/fonts';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -34,6 +35,7 @@ export function KazaDebtCard({
   missed = [],
   dayLabel,
   onPickDay,
+  selected,
   lang,
 }: {
   debt: SalatDebt;
@@ -56,8 +58,11 @@ export function KazaDebtCard({
   /** "Today", "Yesterday" or "Wed 25 Nov". */
   dayLabel?: (date: string) => string;
   onPickDay?: (date: string) => void;
+  /** The day on screen. */
+  selected?: string;
   lang: Lang;
 }) {
+  const shadow = useCardShadow();
   const { t } = useTranslation();
   const theme = useTheme();
   // What is being typed, per prayer; gone once committed, so the server's count shows again. The ref is read on
@@ -93,6 +98,7 @@ export function KazaDebtCard({
   return (
     <View
       className={`overflow-hidden rounded-card border ${owed ? 'border-gold/40 bg-gold/5' : 'border-border bg-deep'}`}
+      style={shadow}
       testID="kaza-debt"
     >
       <PressableScale
@@ -190,10 +196,16 @@ export function KazaDebtCard({
                     haptic="select"
                     onPress={() => onPickDay(d)}
                     accessibilityRole="button"
-                    className="min-h-[48px] justify-center rounded-control border border-gold/25 bg-deep px-3"
+                    accessibilityState={{ selected: d === selected }}
+                    className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border px-3 ${d === selected ? 'border-gold bg-gold/20' : 'border-gold/25 bg-deep'}`}
                     testID={`kaza-jump-${d}`}
                   >
-                    <Text variant="caption" weight="semibold" tone="gold">
+                    {d === selected ? <Icon name="check" size={14} color="gold" /> : null}
+                    <Text
+                      variant="caption"
+                      weight={d === selected ? 'bold' : 'semibold'}
+                      tone="gold"
+                    >
                       {dayLabel(d)}
                     </Text>
                   </PressableScale>

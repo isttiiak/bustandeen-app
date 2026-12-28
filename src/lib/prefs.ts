@@ -41,6 +41,8 @@ export const PREF_KEYS = {
   profile: 'bustandeen_app_profile',
   /** Web key: the Home sections switched off, a JSON array of habits. */
   homeSectionsOff: 'bustandeen_home_sections_off',
+  /** App-only, this phone: what Home shows, JSON `{ fasting, today, verse }` (true or false). */
+  appHome: 'device_home',
   /** App-only, this phone: the accounts that closed the one-time "counting can be turned off" note on the
    *  Salat tab, JSON list of uids (P4-08). */
   kazaNoteSeen: 'bustandeen_app_kaza_note_seen',

@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { View } from 'react-native';
+// eslint-disable-next-line no-restricted-imports -- Android has its own haptics, and Jest runs as iOS
+import { Platform, View } from 'react-native';
 
 import { ArchHero } from '@/ui/Art';
 import { Button, IconButton } from '@/ui/Button';
@@ -17,6 +18,14 @@ jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()),
   selectionAsync: jest.fn(() => Promise.resolve()),
   notificationAsync: jest.fn(() => Promise.resolve()),
+  performAndroidHapticsAsync: jest.fn(() => Promise.resolve()),
+  AndroidHaptics: {
+    Clock_Tick: 'clock-tick',
+    Virtual_Key: 'virtual-key',
+    Long_Press: 'long-press',
+    Confirm: 'confirm',
+    Reject: 'reject',
+  },
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
@@ -88,6 +97,35 @@ describe('haptics', () => {
     expect(Haptics.selectionAsync).toHaveBeenCalled();
     expect(Haptics.impactAsync).toHaveBeenCalledWith('medium');
     expect(Haptics.notificationAsync).toHaveBeenCalledWith('success');
+  });
+});
+
+describe('haptics on Android', () => {
+  const os = Platform.OS;
+  beforeEach(() => void (Platform.OS = 'android'));
+  afterEach(() => void (Platform.OS = os));
+
+  it("uses the phone's own effects, never the library's faint buzz", () => {
+    for (const kind of ['scroll', 'tick', 'select', 'medium', 'success', 'warning'] as const)
+      haptic(kind);
+    expect((Haptics.performAndroidHapticsAsync as jest.Mock).mock.calls.flat()).toEqual([
+      'clock-tick',
+      'virtual-key',
+      'virtual-key',
+      'long-press',
+      'confirm',
+      'reject',
+    ]);
+    expect(Haptics.impactAsync).not.toHaveBeenCalled();
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+  });
+
+  it('a firm press where the phone has no Confirm (Android 10)', async () => {
+    (Haptics.performAndroidHapticsAsync as jest.Mock).mockRejectedValueOnce(new Error('api'));
+    haptic('success');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(Haptics.performAndroidHapticsAsync).toHaveBeenLastCalledWith('long-press');
   });
 });
 

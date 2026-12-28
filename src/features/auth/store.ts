@@ -39,6 +39,9 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
   let snap: AuthSnapshot = { ...GUEST, status: 'loading' };
   /** Deleted, while the sign-out may still be on its way: a sign-in answer that waited must not write again. */
   let deleted: string | null = null;
+  /** Failed tries in a row, and when the next one may run (`retryDue`). */
+  let failed = 0;
+  let nextTry = 0;
   let verifying: { uid: string; run: Promise<void> } | null = null;
 
   const emit = (next: AuthSnapshot) => {
@@ -54,7 +57,11 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
     const mine = { uid: user.uid, run: Promise.resolve() };
     verifying = mine;
     mine.run = verifyUser(user.uid).finally(() => {
-      if (verifying === mine) verifying = null;
+      if (verifying !== mine) return;
+      verifying = null;
+      if (snap.status !== 'signed_in' || snap.verified) return;
+      nextTry = Date.now() + (FIRST_RETRIES_MS[failed] ?? RETRY_VERIFY_MS);
+      failed += 1;
     });
     return mine.run;
   }
@@ -82,6 +89,7 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
   }
 
   function onUser(user: AuthUser | null): void {
+    if (snap.user?.uid !== user?.uid) failed = 0;
     if (!user) {
       deleted = null;
       emit({ ...GUEST, ended: snap.ended });
@@ -119,6 +127,8 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
     get: () => snap,
     start: () => backend.onUser(onUser),
     retryVerify: verifyNow,
+    /** The wait after the last failed try is over. */
+    retryDue: () => Date.now() >= nextTry,
     recheckEmail(): Promise<boolean> {
       rechecking ??= lookAgain().finally(() => {
         rechecking = null;
@@ -166,6 +176,8 @@ export function authStore(): AuthStore {
 
 /** While the server has not confirmed the sign-in and the app is open. */
 export const RETRY_VERIFY_MS = 30_000;
+/** The first tries after a failed one come sooner: nothing is sent or read until the answer. */
+export const FIRST_RETRIES_MS = [3_000, 6_000, 12_000];
 
 /** Mount once at the root. */
 export function useAuthStart(store: AuthStore = authStore()): void {
@@ -179,8 +191,8 @@ export function useAuthStart(store: AuthStore = authStore()): void {
     });
     // Back online without leaving the app: nothing else asks again, and sync waits for the answer.
     const timer = setInterval(() => {
-      if (AppState.currentState === 'active') void store.retryVerify();
-    }, RETRY_VERIFY_MS);
+      if (AppState.currentState === 'active' && store.retryDue()) void store.retryVerify();
+    }, 1000);
     return () => {
       stop();
       sub.remove();

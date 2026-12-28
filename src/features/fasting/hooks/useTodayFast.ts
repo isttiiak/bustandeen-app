@@ -9,14 +9,14 @@ import {
 
 import { isFastingDay } from '../logic/quick';
 import type { FastingLog } from '../types';
-import { useFastDayRule } from './useFastDayRule';
+import { shownFastDay, useFastDayRule } from './useFastDayRule';
 import { useFastDay } from './useFastingWrites';
 
 /** Today's fast for Home: its fast date, the day's rules, the log as the person should see it, and whether it is a
  *  fasting day. Her days are worked out on screen only (rule 7). */
-export function useTodayFast(now: Date) {
+export function useTodayFast(now: Date, date?: string) {
   const signedIn = useAuth().status === 'signed_in';
-  const today = fastDate(now);
+  const today = date ?? fastDate(now);
   const { hijri, rule, open } = useFastDayRule(today);
   const day = useFastDay(today);
   const log: FastingLog | undefined = signedIn ? (day.data ?? undefined) : undefined;
@@ -41,4 +41,16 @@ export function useTodayFast(now: Date) {
   };
 }
 
-export type TodayFast = ReturnType<typeof useTodayFast>;
+export type TodayFast = ReturnType<typeof useTodayFast> & {
+  /** The fast of tomorrow: today's Maghrib has passed. */
+  tomorrow?: boolean;
+};
+
+/** The fast Home's card asks about: today's, and after Maghrib the next one. A day of Ramadan, and one with a rule or an open
+ *  moon, keeps today's until the day itself changes, as its words are about today. */
+export function useCardFast(now: Date, today: TodayFast): TodayFast {
+  const day = shownFastDay(now);
+  const next = useTodayFast(now, day);
+  const plain = (f: TodayFast) => f.rule.level === 'normal' && !f.open;
+  return day !== today.today && plain(today) && plain(next) ? { ...next, tomorrow: true } : today;
+}

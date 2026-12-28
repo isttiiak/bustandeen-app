@@ -18,14 +18,31 @@ export async function getOneFix(): Promise<FixResult> {
       Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }),
       new Promise<null>((res) => setTimeout(() => res(null), TIMEOUT_MS)),
     ]);
-    if (!fix) return { kind: 'failed' };
-    const { latitude, longitude } = fix.coords;
-    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { kind: 'failed' };
-    return { kind: 'ok', latitude, longitude };
+    return fix ? okOf(fix) : await lastKnown();
   } catch {
-    // Location services off, no provider, or the module missing: the city search still works.
+    // Location services off, no provider, or the module missing.
+    return lastKnown();
+  }
+}
+
+/** Within the hour a phone has hardly left its town, which is all prayer times need. */
+const LAST_KNOWN_MS = 60 * 60_000;
+
+/** Indoors a new fix may not come in time although the phone knew its place a moment ago. */
+async function lastKnown(): Promise<FixResult> {
+  try {
+    const last = await Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MS });
+    return last ? okOf(last) : { kind: 'failed' };
+  } catch {
+    // The city search still works.
     return { kind: 'failed' };
   }
+}
+
+function okOf(fix: Location.LocationObject): FixResult {
+  const { latitude, longitude } = fix.coords;
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return { kind: 'failed' };
+  return { kind: 'ok', latitude, longitude };
 }
 
 // The compass for the Qibla screen (D34): the OS heading, on the same foreground permission as above. Watched only

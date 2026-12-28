@@ -4,7 +4,7 @@ import { TextInput, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
-import { setFastingOnHome, useFastingOnHome } from '@/features/home/sections';
+import { setOnHome, useOnHome } from '@/features/home/sections';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
 import { RemindersNote } from '@/features/rayhanah/components/RemindersNote';
 import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
@@ -37,7 +37,7 @@ export function FastingSettingsSheet({
   fasts: ShownFasts | null;
 }) {
   const { t } = useTranslation();
-  const onHome = useFastingOnHome();
+  const onHome = useOnHome('fasting');
   const keyboard = useKeyboardHeight();
   return (
     <Sheet
@@ -67,7 +67,7 @@ export function FastingSettingsSheet({
           </Text>
           <Switch
             value={onHome}
-            onValueChange={(on) => setFastingOnHome(on)}
+            onValueChange={(on) => setOnHome('fasting', on)}
             label={t('fasting.onHome')}
             testID="fasting-on-home"
           />

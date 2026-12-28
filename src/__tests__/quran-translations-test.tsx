@@ -25,7 +25,6 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
-jest.mock('@/platform/clipboard', () => ({ copyText: jest.fn() }));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
   useIsFocused: () => true,
@@ -153,6 +152,9 @@ describe('in the reader', () => {
   it('One āyah shows the exact words, names the source, and follows the language', async () => {
     await open(112, 1);
     expect(shown(EN, '112:1')).toHaveTextContent(loadTranslation(EN, 112, 1).text, { exact: true });
+    // The text stands alone; its source is in the reader's options (owner, 2026-12-28).
+    expect(screen.queryByTestId(`credit-${EN}`)).toBeNull();
+    await fireEvent.press(screen.getByTestId('reader-options'));
     expect(screen.getByTestId(`credit-${EN}`)).toHaveTextContent(
       /Noor International Center.*1\.1\.2.*QuranEnc\.com/
     );

@@ -7,10 +7,12 @@ import type { Lang } from '@/lib/i18n';
 import { Icon } from '@/ui/Icon';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
+import { useCardShadow } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
 import { MIN_RAKAT, naflMeta, type NaflTypeMeta } from '../logic/nafl';
 import type { NaflEntry, NaflType } from '../types';
+import { HeaderTap } from './HeaderTap';
 
 /**
  * The day's sunnah/nafl prayers (the website's SalatNaflCard): "Mark done", then a tile per kind with its rakat.
@@ -42,6 +44,7 @@ export function NaflCard({
   onExpand: () => void;
   lang: Lang;
 }) {
+  const shadow = useCardShadow();
   const { t } = useTranslation();
   const reduce = useReduceMotion();
   const name = (id: NaflType) => t(`salatNames.${id}`);
@@ -54,32 +57,39 @@ export function NaflCard({
   return (
     <View
       className={`overflow-hidden rounded-card border ${done ? 'border-info/40 bg-info/10' : 'border-border bg-deep'}`}
+      style={shadow}
       testID="nafl-card"
     >
       <View className="flex-row items-center gap-3 p-4">
-        <View
-          className={`h-10 w-10 items-center justify-center rounded-full border ${done ? 'border-info/50' : 'border-border'}`}
+        <HeaderTap
+          onPress={done ? onExpand : undefined}
+          className="flex-1 flex-row items-center gap-3"
+          testID="nafl-header"
         >
-          <Icon name="counter" size={20} color={done ? 'info' : 'ink'} />
-        </View>
-        <View className="flex-1 gap-0.5">
-          <View className="flex-row flex-wrap items-center gap-x-2">
-            <Text weight="bold" tone={done ? 'info' : 'ink'}>
-              {t('salatTracker.naflPrayer')}
-            </Text>
-            {waiting ? (
-              <View className="flex-row items-center gap-1">
-                <Icon name="cloud" size={12} color="ink" />
-                <Text variant="caption" tone="muted">
-                  {t('salatTracker.willSync')}
-                </Text>
-              </View>
-            ) : null}
+          <View
+            className={`h-10 w-10 items-center justify-center rounded-full border ${done ? 'border-info/50' : 'border-border'}`}
+          >
+            <Icon name="counter" size={20} color={done ? 'info' : 'ink'} />
           </View>
-          <Text variant="small" tone="muted">
-            {sub}
-          </Text>
-        </View>
+          <View className="flex-1 gap-0.5">
+            <View className="flex-row flex-wrap items-center gap-x-2">
+              <Text weight="bold" tone={done ? 'info' : 'ink'}>
+                {t('salatTracker.naflPrayer')}
+              </Text>
+              {waiting ? (
+                <View className="flex-row items-center gap-1">
+                  <Icon name="cloud" size={12} color="ink" />
+                  <Text variant="caption" tone="muted">
+                    {t('salatTracker.willSync')}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <Text variant="small" tone="muted">
+              {sub}
+            </Text>
+          </View>
+        </HeaderTap>
         {done && total > 0 ? (
           <Text variant="small" weight="bold" tone="info" tabular>
             {rakat(total)}

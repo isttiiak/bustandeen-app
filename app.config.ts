@@ -19,7 +19,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: './assets/images/icon.png',
   ios: {
     bundleIdentifier: APP_ID,
-    icon: './assets/expo.icon',
   },
   android: {
     package: APP_ID,
@@ -27,9 +26,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // (rule 11).
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './credentials/google-services.json',
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      // The brand tile. The pictures are drawn from the website's mark by scripts/make-icons.mjs.
+      backgroundColor: '#0f1711',
       foregroundImage: './assets/images/android-icon-foreground.png',
-      backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },
     // Predictive back is the default for apps targeting API 36 (doc 06).
@@ -84,7 +83,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-notifications',
       {
-        icon: './assets/images/android-icon-monochrome.png',
+        icon: './assets/images/notification-icon.png',
         // iOS: no push entitlement.
         enableRemoteNotifications: false,
       },
@@ -157,11 +156,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         // Splash background = the theme's `void` token in each theme, so there is no colour flash
         // when the app draws its first frame (task P2-02). Literals because Expo's config loader
-        // cannot import src/theme/tokens.ts; a test keeps them equal to the tokens. The artwork is
-        // still the template's (P2 assets).
+        // cannot import src/theme/tokens.ts; a test keeps them equal to the tokens.
         backgroundColor: '#EDEFE2',
         image: './assets/images/splash-icon.png',
-        imageWidth: 76,
+        imageWidth: 120,
         dark: {
           backgroundColor: '#0E0D0A',
           image: './assets/images/splash-icon.png',

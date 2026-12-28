@@ -1,4 +1,5 @@
 import type { RequestOptions } from '@/lib/api/client';
+import { ApiError } from '@/lib/api/errors';
 
 import type { NewOp, OutboxOp, OutboxRepo } from './repo';
 import { backoffMs, isTooOld, KEEP_REFUSED_MS, outcomeOf, type Outcome } from './rules';
@@ -75,7 +76,9 @@ export function createOutbox(deps: OutboxDeps) {
     switch (outcome) {
       case 'retry': {
         const retryAfter = (error as { retryAfter?: number }).retryAfter;
-        repo.retry(op.id, deps.now() + backoffMs(op.attempts + 1, retryAfter), label);
+        const noAnswer = error instanceof ApiError && error.kind === 'network';
+        const wait = backoffMs(op.attempts + 1, retryAfter, noAnswer);
+        repo.retry(op.id, deps.now() + wait, label);
         return 'wait';
       }
       case 'failed':

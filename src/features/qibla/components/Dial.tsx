@@ -1,13 +1,10 @@
 import { useEffect } from 'react';
 import { View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 
+import { useLang } from '@/features/settings/langStore';
+import { digits } from '@/lib/format';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useReduceMotion } from '@/ui/motion';
 
@@ -18,6 +15,11 @@ const POINTER = 20; // the fixed pointer's band above the dial (web: top 20)
 // The website's KaabaIcon, drawn inside the marker (24-unit box).
 const KAABA =
   'M4 8.5L12 5l8 3.5v8L12 20l-8-3.5zM4 8.5L12 12l8-3.5M12 12v8M4 10.8l8 3.5 8-3.5M14.6 13.2v4.4';
+
+const FOLLOW = { mass: 1, stiffness: 90, damping: 20, overshootClamping: false } as const;
+
+/** A tick every 10 degrees and its number every 30, except where a letter stands (native addition, owner 2026-12-28). */
+const TICKS = Array.from({ length: 36 }, (_, i) => i * 10);
 
 /**
  * The website's dial (`QiblaCompass.tsx`): a fixed gold pointer at the top (the top of the phone), the dial turned
@@ -38,13 +40,15 @@ export function Dial({
   aligned: boolean;
 }) {
   const theme = useTheme();
+  const lang = useLang();
   const reduce = useReduceMotion();
   const rotation = useSharedValue(0);
 
   useEffect(() => {
     const to = active ? -unwrapped : 0;
-    // The web's 150 ms linear tween; it follows the hand, so reduce motion only drops the easing.
-    rotation.value = reduce ? to : withTiming(to, { duration: 150, easing: Easing.linear });
+    // A spring that does not swing past: it keeps its speed from one reading to the next, where the website's 150 ms tween
+    // starts and stops at each (owner's phone test, 2026-12-28).
+    rotation.value = reduce ? to : withSpring(to, FOLLOW);
   }, [active, unwrapped, reduce, rotation]);
 
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
@@ -101,6 +105,31 @@ export function Dial({
             strokeWidth={1}
             strokeDasharray="4 4"
           />
+          {TICKS.map((deg) => (
+            <G key={deg} rotation={deg} origin={`${C}, ${C}`}>
+              <Line
+                x1={C}
+                y1={3}
+                x2={C}
+                y2={deg % 30 === 0 ? 11 : 7}
+                stroke={ink}
+                strokeOpacity={deg % 30 === 0 ? 0.7 : 0.35}
+                strokeWidth={deg % 30 === 0 ? 1.5 : 1}
+              />
+              {deg % 30 === 0 && deg % 90 !== 0 ? (
+                <SvgText
+                  x={C}
+                  y={24}
+                  fill={ink}
+                  fillOpacity={0.75}
+                  fontSize={10}
+                  textAnchor="middle"
+                >
+                  {digits(deg, lang)}
+                </SvgText>
+              ) : null}
+            </G>
+          ))}
           {cardinal.map((c) => (
             <SvgText
               key={c.label}

@@ -5,6 +5,7 @@ import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
+import { useCardShadow } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
 import { MAX_RAKAT, MIN_RAKAT } from '../logic/nafl';
@@ -34,11 +35,13 @@ export function TahajjudCard({
   onRakat: (next: number) => void;
   lang: Lang;
 }) {
+  const shadow = useCardShadow();
   const { t } = useTranslation();
   const title = t('salatNames.tahajjud');
   return (
     <View
       className={`overflow-hidden rounded-card border ${done ? 'border-info/40 bg-info/10' : 'border-border bg-deep'}`}
+      style={shadow}
       testID="tahajjud-card"
     >
       <Text variant="caption" weight="bold" tone="info" className="px-4 pt-3">

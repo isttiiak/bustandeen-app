@@ -1,4 +1,4 @@
-import { prayerDate } from '@bustandeen/core';
+import { calcPrayerTimesForDay, prayerDate } from '@bustandeen/core';
 
 import { clearPlace, savePlace } from '@/features/place/store';
 
@@ -207,6 +207,18 @@ describe('the prayer clock', () => {
     expect(prayerTiming('fajr', clock, now)).toBe('overdue');
     expect(prayerTiming('dhuhr', clock, now)).toBe('current');
     expect(prayerTiming('isha', clock, now)).toBe('future');
+  });
+
+  it('Asr is late only after sunset, not from the disliked last minutes before it', () => {
+    const at = (min: number) => {
+      const sunset = calcPrayerTimesForDay(DHAKA.latitude, DHAKA.longitude, DAY).sunset;
+      const now = new Date(sunset.getTime() + min * 60_000);
+      return prayerTiming('asr', dayClock(DAY, now, DHAKA), now);
+    };
+    expect(at(-30)).toBe('current');
+    expect(at(-10)).toBe('earlier');
+    expect(at(-1)).toBe('earlier');
+    expect(at(1)).toBe('overdue');
   });
 
   it('without a place there is no clock and no timing', () => {

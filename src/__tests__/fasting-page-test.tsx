@@ -397,6 +397,24 @@ describe('logging, changing and clearing', () => {
     await settle();
     expect(puts()).toMatchObject([{ category: 'nadhr', vowId: 'v2', status: 'broken' }]);
   });
+  it('offers only the kinds the day can be, and an earlier fast can be given another', async () => {
+    server.logs.set(
+      '2026-12-11',
+      log('2026-12-11', { category: 'voluntary', voluntaryKind: 'general' })
+    );
+    await open();
+    await press('fast-type');
+    for (const kind of ['arafah', 'ashura', 'shawwal_six', 'dhul_hijjah', 'shaban'])
+      expect(has(`fast-kind-${kind}`)).toBe(false);
+    for (const kind of ['general', 'dawud']) expect(has(`fast-kind-${kind}`)).toBe(true);
+    await press('fast-kind-general');
+    await press('fast-day-2026-12-11');
+    await press('fast-edit');
+    await press('fast-kind-dawud');
+    expect(puts()).toMatchObject([
+      { date: '2026-12-11', category: 'voluntary', voluntaryKind: 'dawud', status: 'completed' },
+    ]);
+  });
   it('tomorrow takes an intention only', async () => {
     await open();
     await press('fast-day-2026-12-16');
@@ -420,6 +438,7 @@ describe('logging, changing and clearing', () => {
     await kill();
     await open();
     expect(screen.getByText('Fast broken')).toBeTruthy();
+    await press('fast-edit');
     await press('fast-remove');
     await kill();
     await open();
@@ -491,8 +510,24 @@ describe("today's intention is counted at Maghrib (Dhaka 2026-12-15, about 17:15
     server.down = true;
     at(TUESDAY, 18, 0);
     await open();
+    await press('fast-today-waits');
     expect(has('fast-waiting')).toBe(false);
     expect(has('fast-complete')).toBe(true);
+  });
+  it('after Maghrib the page opens on the next fast; the one that ended is changed in its own sheet', async () => {
+    server.logs.set(TUESDAY, log(TUESDAY));
+    at(TUESDAY, 18, 0);
+    await open();
+    expect(has('fast-today-waits')).toBe(false);
+    expect(has('fast-log')).toBe(false);
+    await press('fast-intend');
+    expect(puts()).toMatchObject([{ date: '2026-12-16', status: 'intended' }]);
+    server.sent.length = 0;
+    await press(`fast-day-${TUESDAY}`);
+    expect(screen.queryByText('I broke the fast')).toBeNull();
+    await press('fast-edit');
+    await press('fast-status-broken');
+    expect(puts()).toMatchObject([{ date: TUESDAY, status: 'broken' }]);
   });
   it('without a place the person says so', async () => {
     clearPlace();
@@ -513,6 +548,7 @@ describe("today's intention is counted at Maghrib (Dhaka 2026-12-15, about 17:15
     at(TUESDAY, 18, 0);
     await open();
     expect(puts()).toEqual([]);
+    await press('fast-today-waits');
     await press('fast-complete');
     expect(puts()).toMatchObject([{ status: 'completed' }]);
   });
@@ -722,6 +758,7 @@ describe('her Rayhanah days', () => {
     await press('fast-day-2026-12-10');
     expect(has('excused-fast')).toBe(true);
     await press('fast-day-2026-12-11');
+    await press('fast-edit');
     expect(has('fast-remove')).toBe(true);
   });
   it('after her last excused day a fast is open again, although the period goes on', async () => {
@@ -747,8 +784,9 @@ describe('her Rayhanah days', () => {
     server.logs.set(TUESDAY, log(TUESDAY, { status: 'intended' }));
     at(TUESDAY, 20);
     await open();
-    expect(has('excused-fast')).toBe(false);
     expect(puts()).toEqual([]);
+    await press('fast-today-waits');
+    expect(has('excused-fast')).toBe(false);
     await press('fast-complete');
     expect(puts()).toMatchObject([{ status: 'completed' }]);
   });

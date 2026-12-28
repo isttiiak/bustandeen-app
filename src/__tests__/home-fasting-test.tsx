@@ -7,7 +7,7 @@ import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
 import { useTodayFast } from '@/features/fasting/hooks/useTodayFast';
 import { isFastingDay } from '@/features/fasting/logic/quick';
 import { bumpPrayerSettings } from '@/features/prayer-times/settingsStore';
-import { isFastingOnHome, setFastingOnHome } from '@/features/home/sections';
+import { isOnHome, setOnHome } from '@/features/home/sections';
 import { resetFastingWritesForTests } from '@/features/fasting/store';
 import type { FastingLog } from '@/features/fasting/types';
 import { clearPlace, savePlace } from '@/features/place/store';
@@ -478,17 +478,23 @@ describe('the fasting card on Home', () => {
       remove: (k: string) => void m.delete(k),
     } as PrefStore;
   };
-  it('is shown until switched off, and leaves the other sections as they were', () => {
+  it('fasting is shown until switched off; today and the verse only once switched on', () => {
     const store = memory();
-    expect(isFastingOnHome(store)).toBe(true);
-    setFastingOnHome(false, store);
-    expect(isFastingOnHome(store)).toBe(false);
-    expect(store.getString(PREF_KEYS.homeSectionsOff)).toBe('["quran","fasting"]');
-    setFastingOnHome(true, store);
-    expect(store.getString(PREF_KEYS.homeSectionsOff)).toBe('["quran"]');
-    store.setString(PREF_KEYS.homeSectionsOff, '["zikr"]');
-    setFastingOnHome(false, store);
-    expect(store.getString(PREF_KEYS.homeSectionsOff)).toBe('["zikr","fasting"]');
+    expect(isOnHome('fasting', store)).toBe(true);
+    expect(isOnHome('today', store)).toBe(false);
+    expect(isOnHome('verse', store)).toBe(false);
+    setOnHome('fasting', false, store);
+    setOnHome('verse', true, store);
+    expect(isOnHome('fasting', store)).toBe(false);
+    expect(isOnHome('verse', store)).toBe(true);
+    expect(isOnHome('today', store)).toBe(false);
+  });
+  it("the website's own choice for its Home does not hide it", () => {
+    const store = memory();
+    store.setString(PREF_KEYS.homeSectionsOff, '["quran","fasting"]');
+    expect(isOnHome('fasting', store)).toBe(true);
+    store.setString(PREF_KEYS.appHome, 'not json');
+    expect(isOnHome('fasting', store)).toBe(true);
   });
 });
 
