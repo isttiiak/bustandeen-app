@@ -45,8 +45,8 @@ const ASK_FINISHED_FOR_DAYS = 30;
 /** The period whose last excused day she can choose: it passed the longest days of her school. */
 export function lastDayQuestion(record: CycleRecord, today: string): LastDayQuestion | null {
   const log = record.logs[0];
-  // The longest days differ by school: none is assumed, her page asks for it first.
-  if (!log || !record.schoolChosen) return null;
+  // Until she chooses a school, the majority's longest days hold (15), as on the server (owner, 2026-12-29, D60).
+  if (!log) return null;
   if (log.endDate === null ? !record.active : daysFrom(log.endDate, today) > ASK_FINISHED_FOR_DAYS)
     return null;
   const latest = log.endDate ?? today;

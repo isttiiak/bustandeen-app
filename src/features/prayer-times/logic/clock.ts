@@ -1,6 +1,7 @@
 // The live clock card's state (website `LiveClockCard.tsx`), all from core: the current and next prayer, the
 // current prayer's own end, the next fast's suhoor and iftar, and an open forbidden or nafl window.
 
+import type { Lang } from '@/lib/i18n';
 import {
   addDaysYmd,
   calcPrayerTimesForDay,
@@ -88,11 +89,13 @@ export function nextFast(
   }
 }
 
-/** "1h 05m 09s", as the website's Prayer Times page counts down. */
-export function formatCountdown(ms: number): string {
+/** "1h 05m 09s", as the website's Prayer Times page counts down. In Bangla "01:05:09", as on Home: h, m and s are English. */
+export function formatCountdown(ms: number, lang: Lang): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
-  return `${h > 0 ? `${h}h ` : ''}${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+  const two = (v: number) => String(v).padStart(2, '0');
+  if (lang === 'bn') return `${two(h)}:${two(m)}:${two(s)}`;
+  return `${h > 0 ? `${h}h ` : ''}${two(m)}m ${two(s)}s`;
 }

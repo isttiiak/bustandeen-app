@@ -27,19 +27,22 @@ export function ArabicText({
   size,
   line = 2.1,
   align = 'right',
+  onHero,
   ...rest
 }: {
   children: ReactNode;
   size: number;
   line?: number;
   align?: 'right' | 'center';
+  /** On an arch: Sand is a light theme whose arches are dark. */
+  onHero?: boolean;
 } & Pick<TextProps, 'accessibilityLabel' | 'numberOfLines' | 'onTextLayout' | 'testID'>) {
   const room = line >= PAGE_LINE ? 0 : Math.round(size * MARK_ROOM);
   return (
     <RNText
       maxFontSizeMultiplier={MAX_SCALE}
       accessibilityLanguage="ar"
-      className="text-reader-text"
+      className={onHero ? 'text-hero-ink' : 'text-reader-text'}
       style={{
         fontFamily: fonts.arabic,
         fontSize: size,

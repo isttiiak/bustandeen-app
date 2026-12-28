@@ -23,6 +23,9 @@ export interface TabBarProps {
   icons: Record<string, IconName>;
 }
 
+/** A fifth of the screen each: "আজকের দিন" stays on one line up to here. */
+const TAB_MAX_SCALE = 1.15;
+
 /**
  * The app's bottom tab bar: an indicator pill that glides to the chosen tab, a light haptic tick on
  * press, large touch targets and a label under each icon (a label is always shown, never icon-only).
@@ -100,6 +103,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, icons }: Ta
                 weight={focused ? 'bold' : 'medium'}
                 tone={focused ? 'emerald' : 'muted'}
                 tight
+                maxFontSizeMultiplier={TAB_MAX_SCALE}
               >
                 {label}
               </Text>

@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
-import { Text } from '@/ui/Text';
+import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
 
 import { arcFraction, arcPoint, arcSegment, labelPoint, skyBody } from '../arcGeometry';
 import type { HeroInfo } from '../heroInfo';
@@ -191,6 +191,7 @@ export function SkyHero({
                     tone={isCurrent ? 'heroGold' : 'hero'}
                     weight={isCurrent ? 'bold' : 'medium'}
                     tight
+                    maxFontSizeMultiplier={LABEL_MAX_SCALE}
                     className={isCurrent ? 'text-center' : 'text-center opacity-80'}
                   >
                     {names[id]}

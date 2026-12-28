@@ -150,9 +150,12 @@ describe('the page reads every time from core (fiqh-adjacent, rule 4)', () => {
   });
 
   it('counts down as the website does', async () => {
-    expect(formatCountdown(3_909_000)).toBe('1h 05m 09s');
-    expect(formatCountdown(59_000)).toBe('00m 59s');
-    expect(formatCountdown(-5)).toBe('00m 00s');
+    expect(formatCountdown(3_909_000, 'en')).toBe('1h 05m 09s');
+    expect(formatCountdown(59_000, 'en')).toBe('00m 59s');
+    expect(formatCountdown(-5, 'en')).toBe('00m 00s');
+    // Bangla has no English letters in it.
+    expect(formatCountdown(3_909_000, 'bn')).toBe('01:05:09');
+    expect(formatCountdown(-5, 'bn')).toBe('00:00:00');
   });
 
   it('writes citations in Bangla for Bangla readers, unchanged in English', async () => {

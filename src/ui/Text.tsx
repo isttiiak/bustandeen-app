@@ -64,6 +64,9 @@ export const variantSpecs: Record<TextVariant, VariantSpec> = {
   caption: { size: 12, line: 18, heading: false, weight: 'regular', maxScale: 2 },
 };
 
+/** For a short label in a place of fixed width (a tab, a mark on an arc): larger text would break inside a word. */
+export const LABEL_MAX_SCALE = 1.3;
+
 export const BANGLA_LINE_RATIO = 1.65;
 export const BANGLA_TIGHT_RATIO = 1.35;
 /** Fully vowelled Arabic outside the reader needs up to 1.84 x its size; a name without vowel signs 1.2. */

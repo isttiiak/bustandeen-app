@@ -520,6 +520,17 @@ export function SalatScreen() {
         ) : null}
         {signedIn ? (
           <IconButton
+            icon="calendar"
+            label={t('salatTracker.openCalendar')}
+            onPress={() => {
+              setCalMonth(selected.slice(0, 7));
+              setCalendarOpen((o) => !o);
+            }}
+            testID="open-calendar"
+          />
+        ) : null}
+        {signedIn ? (
+          <IconButton
             icon="sliders"
             label={t('salatSettings.title')}
             onPress={() => setSettingsOpen(true)}
@@ -549,21 +560,11 @@ export function SalatScreen() {
         since={debt?.since ?? null}
         selected={selected}
         today={today}
-        calendarOpen={calendarOpen}
         weekday={weekday}
         dayNumber={dayNumber}
         num={(n) => digits(n, lang)}
-        monthLetter={civil(`${selected.slice(0, 7)}-15`, lang, { month: 'narrow' })}
         dayName={dayName}
         onPick={pick}
-        onCalendar={
-          signedIn
-            ? () => {
-                setCalMonth(selected.slice(0, 7));
-                setCalendarOpen((o) => !o);
-              }
-            : undefined
-        }
       />
       {signedIn && calendarOpen ? (
         <MonthCalendar

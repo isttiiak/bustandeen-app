@@ -28,7 +28,7 @@ import { useReduceMotion } from '@/ui/motion';
 import { Text } from '@/ui/Text';
 
 import type { Recitation } from '../hooks/useRecitation';
-import { getAutoNext, getAutoPlay } from '../listenPrefs';
+import { getAutoPlay } from '../listenPrefs';
 import type { RecitePhase } from '../logic/ayahRecitation';
 import { ayahAt, ayahIndex } from '../logic/ayahRanges';
 import { nameOf } from '../logic/names';
@@ -458,7 +458,7 @@ export function ScrollReader({
   /** From the bar of a picked āyah. When it goes on by itself, the bar would stay behind on the āyah it began with. */
   const recitePicked = (surah: number, ayah: number) => {
     onRecite(surah, ayah);
-    if (getAutoPlay() && getAutoNext()) setPicked(null);
+    if (getAutoPlay()) setPicked(null);
   };
 
   const setText = useCallback((key: string, el: ViewInstance | null) => {

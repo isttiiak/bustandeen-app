@@ -18,7 +18,11 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+let mockFocused = true;
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useIsFocused: () => mockFocused,
+}));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'session-1' }));
 jest.mock('@/features/quran/api/notes', () => ({ fetchQuranNotes: async () => [] }));
 let mockGender: string | null = null;
@@ -110,6 +114,15 @@ it('offers to continue, and starts a little before the place', async () => {
   expect(screen.getByText(/You stopped Al-Baqara at 1:01:40\./)).toBeTruthy();
   await press('continue-listening');
   expect(mockSound?.from).toBe(3698);
+});
+
+it('asks nothing while another page is in front', async () => {
+  prefStore.setString(PREF_KEYS.quranLastSurah, '2');
+  saveListenPlace(2, 'dossari', 3700, 1);
+  mockFocused = false;
+  await show();
+  mockFocused = true;
+  expect(screen.queryByTestId('continue-listening')).toBeNull();
 });
 
 it('says when the recitation cannot be loaded, and Play tries again', async () => {

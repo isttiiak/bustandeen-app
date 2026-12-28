@@ -14,13 +14,22 @@ export async function getOneFix(): Promise<FixResult> {
   try {
     const perm = await Location.requestForegroundPermissionsAsync();
     if (perm.status !== Location.PermissionStatus.GRANTED) return { kind: 'denied' };
+    // With approximate location only (D31) the place comes from the phone's network location. When that is off, Android asks
+    // to turn it on. The answer is waited for here, before the time limit starts: reading the question took the ten seconds,
+    // and a slow yes failed. After a no the search still runs, if location itself is on.
+    await Location.enableNetworkProviderAsync().catch(() => undefined);
+    if (!(await Location.hasServicesEnabledAsync())) return await lastKnown();
     const fix = await Promise.race([
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low }),
+      Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Low,
+        // Asked above: a second no here would fail at once.
+        mayShowUserSettingsDialog: false,
+      }),
       new Promise<null>((res) => setTimeout(() => res(null), TIMEOUT_MS)),
     ]);
     return fix ? okOf(fix) : await lastKnown();
   } catch {
-    // Location services off, no provider, or the module missing.
+    // Location left off, no provider, or the module missing.
     return lastKnown();
   }
 }

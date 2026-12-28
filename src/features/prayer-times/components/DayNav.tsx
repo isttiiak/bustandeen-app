@@ -57,7 +57,7 @@ export function DayNav({
       {other ? (
         <View className="flex-row flex-wrap items-center justify-center gap-x-4 border-t border-border/60 pt-1">
           <Text variant="small" tone="muted" tabular testID="pt-day-fast">
-            {`${t('prayerTimes.suhoorEnds')} ${time(other.sehri)} · ${t('prayerTimes.iftar')} ${time(other.maghrib)}`}
+            {`${t('app.suhoorEnds')} ${time(other.sehri)} · ${t('prayerTimes.iftar')} ${time(other.maghrib)}`}
           </Text>
           <PressableScale
             haptic="select"

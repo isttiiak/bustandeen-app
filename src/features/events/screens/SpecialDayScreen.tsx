@@ -25,6 +25,7 @@ import {
   hijriDay,
   hijriFull,
   inDays,
+  maghribNoteKey,
   sourceLong,
 } from '../logic/text';
 import { useCalendarPrefs } from '../store';
@@ -84,7 +85,15 @@ export function SpecialDayScreen() {
   const day =
     asked && isSpecialOn(asked, id)
       ? asked
-      : nextDayOf(dayOf, id, today, (d) => id === 'fast_mon_thu' && moon.noFast(d));
+      : nextDayOf(
+          dayOf,
+          id,
+          today,
+          (d) =>
+            (id === 'fast_mon_thu' && moon.noFast(d)) ||
+            // Core names the 9th with the 10th, for the fast beside it; the day itself is the 10th.
+            (id === 'ashura' && dayOf(d).hijri.day === 9)
+        );
   const open = day ? moon.namedOf(day.ymd) : null;
   const name =
     day && id === 'eid_fitr' && moon.expected(day.ymd)
@@ -178,7 +187,10 @@ export function SpecialDayScreen() {
               <Text variant="small" tone="muted" className="pt-2">
                 {night
                   ? t('calendar.nightNote', { eve })
-                  : t('calendar.maghribNote', { date: hijriDay(day.hijri, lang, open), eve })}
+                  : t(maghribNoteKey(day.ymd, today), {
+                      date: hijriDay(day.hijri, lang, open),
+                      eve,
+                    })}
               </Text>
             ) : null}
             <Text variant="small" tone="muted">
@@ -189,13 +201,6 @@ export function SpecialDayScreen() {
             </Text>
           </>
         ) : null}
-      </Card>
-
-      <Card className="gap-1 p-4">
-        <SectionTitle icon="book">{t('specialDays.referencesLabel')}</SectionTitle>
-        <Text variant="small" tone="muted">
-          {t('app.events.refsLater')}
-        </Text>
       </Card>
     </Screen>
   );

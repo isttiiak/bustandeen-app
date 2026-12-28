@@ -23,7 +23,7 @@ import { Icon } from '@/ui/Icon';
 import { Chip } from '@/ui/Inputs';
 import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
-import { Text } from '@/ui/Text';
+import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
 
 import { DayNav } from '../components/DayNav';
 import { DefaultsSuggestion } from '../components/DefaultsSuggestion';
@@ -104,6 +104,7 @@ export function PrayerTimesScreen() {
             <Chip
               label={placeLabel(day.place.name, lang)}
               onPress={() => setSettingsOpen(true)}
+              maxScale={LABEL_MAX_SCALE}
               testID="pt-place-chip"
             />
           ) : null}

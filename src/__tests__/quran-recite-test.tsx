@@ -311,6 +311,25 @@ describe('List and Page', () => {
     expect(screen.queryByTestId('recitation-bar')).toBeNull();
   });
 
+  it.each([
+    ['list', ['recite-1:1']],
+    ['page', ['page-ayah-1:1', 'recite-row']],
+  ] as const)(
+    '%s: auto-play goes on also with "Move to the next āyah" off, which is for One āyah',
+    async (view, taps) => {
+      setAutoPlay(true);
+      setAutoNext(false);
+      await open(view);
+      for (const id of taps) await press(id);
+      expect(screen.queryByTestId('recite-row')).toBeNull();
+      for (let n = 1; n < 4; n++) {
+        await at(n * 10 - 5);
+        await at(n * 10 + 0.2);
+        expect(screen.getByText(`Al-Faatiha · ${n + 1}`)).toBeTruthy();
+      }
+    }
+  );
+
   it('another view stops it', async () => {
     await open('list');
     await press('recite-1:1');

@@ -161,6 +161,8 @@ export function FastingScreen() {
   const her = useRayhanahExcuse(selected);
   const excused = signedIn && (her.fast || (!log && excusedPast(selected)));
   const future = selected > today;
+  /** The fast has not begun: it can be intended, not said to be kept. */
+  const beforeFajr = selected === today && !!times && now < times.fajr;
   const maghribPassed = selected === today && !!times && now >= times.maghrib;
 
   const fasts = useFastsToMakeUp(now);
@@ -628,9 +630,9 @@ export function FastingScreen() {
                     </Text>
                     <Icon name="chevron-down" size={14} />
                   </PressableScale>
-                  {future ? (
+                  {future || beforeFajr ? (
                     <Button
-                      label={t('fasting.intendTomorrow')}
+                      label={t(future ? 'fasting.intendTomorrow' : 'fasting.fastingToday')}
                       icon="sun"
                       onPress={() => request('intended')}
                       fill
@@ -647,7 +649,7 @@ export function FastingScreen() {
                       testID="fast-log"
                     />
                   )}
-                  {selected === today ? (
+                  {selected === today && !beforeFajr ? (
                     <HeroLink
                       label={t('fasting.fastingToday')}
                       icon="sun"
@@ -660,7 +662,7 @@ export function FastingScreen() {
 
               {times && rule.level !== 'haram' && !open ? (
                 <View className="flex-row flex-wrap justify-center gap-x-6 gap-y-1 border-t border-hero-ink/15 pt-3">
-                  <TimeText label={t('fasting.suhoorEnds')} time={clockText(times.sehri)} />
+                  <TimeText label={t('app.suhoorEnds')} time={clockText(times.sehri)} />
                   <TimeText label={t('fasting.iftar')} time={clockText(times.maghrib)} />
                 </View>
               ) : null}

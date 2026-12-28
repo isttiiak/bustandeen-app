@@ -267,7 +267,14 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
         ) : null}
       </View>
 
-      <SelectedDay day={day} today={today} layers={layers} filters={filters} onOpen={openSpecial} />
+      <SelectedDay
+        day={day}
+        today={today}
+        islamicToday={todays.islamic}
+        layers={layers}
+        filters={filters}
+        onOpen={openSpecial}
+      />
 
       <View className="gap-1">
         {missing.length > 0 ? (
