@@ -2,7 +2,7 @@ import { calendarDays } from '@bustandeen/core';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { SPECIAL_DAY_NAMES, type SpecialDayId } from '@/features/events/content/data';
-import { isSpecialOn, nextDayOf } from '@/features/events/data/source';
+import { addDays, isSpecialOn, nextDayOf } from '@/features/events/data/source';
 import { SpecialDayScreen } from '@/features/events/screens/SpecialDayScreen';
 import { calendarStore } from '@/features/events/store';
 import { setLang } from '@/features/settings/langStore';
@@ -58,7 +58,6 @@ describe('special-day page', () => {
     expect(
       screen.queryByText(/expiat|forgiv|Bukh|Muslim \d|Ṣaḥīḥ|Significance|What to do/)
     ).toBeNull();
-    expect(screen.getByText(/References appear here after/)).toBeTruthy();
   });
 
   it('a day of fasting opens the Fasting page, and no other day does', async () => {
@@ -129,10 +128,22 @@ describe('special-day page', () => {
     expect(screen.getByText(/The night begins at Maghrib on Friday.* 22 Jan/)).toBeTruthy();
   });
 
+  it("'Āshūrā is the 10th, also when the 9th comes first, and a day to come has not begun", async () => {
+    await show({ id: 'ashura' });
+    expect(screen.getByText(/^10 Muharram 1449 AH$/)).toBeTruthy();
+    expect(screen.getByText(/10 Muharram begins at Maghrib on the evening of/)).toBeTruthy();
+    expect(screen.queryByText(/began/)).toBeNull();
+    await screen.unmount();
+    // The 9th, opened from the calendar, stays the 9th.
+    const tenth = nextDayOf(dayOf, 'ashura', '2026-12-01', (d) => dayOf(d).hijri.day === 9)!.ymd;
+    await show({ id: 'ashura', d: addDays(tenth, -1), now: tenth });
+    expect(screen.getByText(/9 Muharram began at Maghrib/)).toBeTruthy();
+  });
+
   it('follows the calendars that are on', async () => {
     await act(async () => calendarStore.update({ layers: ['greg'] }));
     await show({ id: 'arafah' });
-    expect(screen.queryByText(/1448 AH$|বঙ্গাব্দ|began at Maghrib/)).toBeNull();
+    expect(screen.queryByText(/1448 AH$|বঙ্গাব্দ|(began|begins) at Maghrib/)).toBeNull();
     await act(async () => calendarStore.update({ layers: ['greg', 'hijri', 'bn'] }));
   });
 

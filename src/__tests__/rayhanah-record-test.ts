@@ -6,7 +6,6 @@ import {
   usualLength,
 } from '@/features/rayhanah/logic/record';
 import { withBrokenStarts } from '@/features/fasting/logic/fastsToMakeUp';
-import { STATES } from '@/features/rayhanah/dev/fixtures';
 import { fastEpisodesAsShown, recordAsShown, type CycleOp } from '@/features/rayhanah/logic/writes';
 
 // P8-03: her record as read, and with changes that wait to be sent laid over it. The questions are ports of the web's
@@ -220,10 +219,11 @@ describe('the edges of a waiting change', () => {
 });
 
 describe('what her page asks', () => {
-  it('without a school no longest day is assumed, so the last day is not asked yet', () => {
-    const { record: r, today: day } = STATES['past-longest'];
-    expect(lastDayQuestion(r, day)).not.toBeNull();
-    expect(lastDayQuestion({ ...r, schoolChosen: false }, day)).toBeNull();
+  it('without a chosen school the majority holds: asked from day 16, not on day 15 (D60)', () => {
+    const none = { ...running('2027-02-10'), school: 'majority' as const, schoolChosen: false };
+    expect(lastDayQuestion(recordAsShown(none, [], '2027-02-24'), '2027-02-24')).toBeNull();
+    const asked = lastDayQuestion(recordAsShown(none, [], '2027-02-25'), '2027-02-25');
+    expect(asked).toMatchObject({ dayCount: 16, maxDays: 15 });
   });
 
   const on = (r: ReturnType<typeof server>, today: string) => recordAsShown(r, [], today);

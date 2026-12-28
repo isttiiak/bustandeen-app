@@ -1,30 +1,64 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  FlatList,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  type ViewStyle,
-} from 'react-native';
+import { useWindowDimensions, View, type FlatList } from 'react-native';
+import Animated, {
+  Extrapolation,
+  interpolate,
+  runOnJS,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
 
 import { haptic } from '@/ui/haptics';
-import { Icon } from '@/ui/Icon';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
-import { Text } from '@/ui/Text';
+import { useRaised } from '@/ui/raised';
+import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
 
 import { beforeCounting, DOT_CLASS, dayDot } from '../logic/calendar';
 import type { SalatDayCount } from '../types';
 
-/** One day with the gap after it. */
+/** The width of one day. */
 const STEP = 54;
-const DAY: ViewStyle = { width: STEP, paddingEnd: 6 };
+/** The page's space at both sides, for the first drawing; the real width is measured. */
+const PAGE_PADDING = 32;
+
+/** A day on the wheel: smaller, turned away and fainter, the farther it is from the middle. */
+function OnWheel({
+  index,
+  x,
+  still,
+  children,
+}: {
+  index: number;
+  x: SharedValue<number>;
+  still: boolean;
+  children: ReactNode;
+}) {
+  const style = useAnimatedStyle(() => {
+    // Positive: older than the day in the middle, so to the left of it.
+    const away = index - x.value / STEP;
+    const far = Math.abs(away);
+    const opacity = interpolate(far, [0, 1, 2, 3.5], [1, 0.8, 0.5, 0.12], Extrapolation.CLAMP);
+    if (still) return { opacity };
+    return {
+      opacity,
+      transform: [
+        { perspective: 500 },
+        { rotateY: `${interpolate(away, [-3.5, 0, 3.5], [55, 0, -55], Extrapolation.CLAMP)}deg` },
+        { scale: interpolate(far, [0, 1, 3.5], [1.14, 0.92, 0.74], Extrapolation.CLAMP) },
+      ],
+    };
+  });
+  return <Animated.View style={[{ width: STEP }, style]}>{children}</Animated.View>;
+}
 
 /**
- * The prayer dates up to today with a dot each, and the month calendar's toggle. The website shows seven; here the row
- * scrolls back as far as the calendar does, with a faint tick a day (owner's phone test, 2026-12-28), and takes the place of
- * the arrows in the arch. It opens on today: the list is inverted, so it never has to jump to its end.
+ * The prayer dates up to today as a wheel, with a dot each: the day in the middle is the one shown. It turns back as far as the
+ * calendar does, with a faint tick a day and a firmer one where it stops, and takes the place of the arrows in the arch
+ * (owner's phone tests, 2026-12-28 and 2026-12-29; the website shows seven days). The list is inverted, so it opens on today.
  */
 export function WeekStrip({
   days,
@@ -33,14 +67,11 @@ export function WeekStrip({
   since,
   selected,
   today,
-  calendarOpen,
   weekday,
   dayNumber,
   num,
-  monthLetter,
   dayName,
   onPick,
-  onCalendar,
 }: {
   /** Oldest first. */
   days: readonly SalatDayCount[];
@@ -52,72 +83,131 @@ export function WeekStrip({
   since: string | null;
   selected: string;
   today: string;
-  calendarOpen: boolean;
   /** The narrow weekday of a date ("T"). */
   weekday: (date: string) => string;
   /** The day of the month, in the person's digits. */
   dayNumber: (date: string) => string;
   /** A number in the person's digits. */
   num: (n: number) => string;
-  /** The narrow month of the date on screen. */
-  monthLetter: string;
   /** "Today", "Yesterday" or the date, for the screen reader. */
   dayName: (date: string) => string;
   onPick: (date: string) => void;
-  /** Without it there is no calendar (a guest has no counts to show). */
-  onCalendar?: () => void;
 }) {
   const { t } = useTranslation();
   const reduce = useReduceMotion();
+  const raised = useRaised();
+  const glow = useRaised('emerald');
+  const lift = {
+    boxShadow: `${String(raised.shadow.boxShadow)}, ${String(glow.shadow.boxShadow)}`,
+  };
   const list = useRef<FlatList<SalatDayCount>>(null);
+  const screen = useWindowDimensions();
+  const [width, setWidth] = useState(screen.width - PAGE_PADDING);
   const newestFirst = [...days].reverse();
   const index = newestFirst.findIndex((d) => d.date === selected);
+  const [first] = useState(Math.max(0, index));
+  /** So that the first and the last day can stand in the middle too. */
+  const side = Math.max(0, (width - STEP) / 2);
 
-  // A day opened from the calendar or a kaza date comes into sight, in the middle where it can.
-  const shown = useRef(index);
+  const x = useSharedValue(first * STEP);
+  const passed = useSharedValue(first);
+  /** Turned by the person, until it stops. */
+  const byHand = useSharedValue(false);
+  /** The finger is still on it. */
+  const held = useSharedValue(false);
+
+  // A day that was tapped, or opened from the calendar or a kaza date, turns to the middle.
+  const middle = useRef(first);
   useEffect(() => {
-    if (index < 0 || index === shown.current) return;
-    shown.current = index;
-    list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: !reduce });
-  }, [index, reduce]);
+    if (index < 0 || index === middle.current) return;
+    middle.current = index;
+    passed.set(index);
+    list.current?.scrollToOffset({ offset: index * STEP, animated: !reduce });
+  }, [index, reduce, passed]);
 
-  /** A tick for each day that goes by under the finger, none when the row moves by itself. */
-  const byHand = useRef(false);
-  const passed = useRef(0);
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const at = Math.round(e.nativeEvent.contentOffset.x / STEP);
-    if (at === passed.current) return;
-    passed.current = at;
-    if (byHand.current) haptic('scroll');
+  const tick = () => haptic('scroll');
+  /** The day in the middle is the one shown. */
+  const openAt = (offset: number) => {
+    const at = Math.min(newestFirst.length - 1, Math.max(0, Math.round(offset / STEP)));
+    const day = newestFirst[at];
+    middle.current = at;
+    if (!day || day.date === selected) return;
+    haptic('select');
+    onPick(day.date);
   };
+  const onScroll = useAnimatedScrollHandler({
+    onBeginDrag: () => {
+      byHand.set(true);
+      held.set(true);
+    },
+    onScroll: (e) => {
+      const offset = e.contentOffset.x;
+      const moved = Math.abs(offset - x.get());
+      x.set(offset);
+      // None of this when the wheel turns by itself.
+      if (!byHand.get()) return;
+      const at = Math.round(offset / STEP);
+      if (at !== passed.get()) {
+        passed.set(at);
+        runOnJS(tick)();
+      }
+      // At rest on a day. Android says so itself only about 0.7 s later.
+      if (!held.get() && moved < 1 && Math.abs(offset - at * STEP) < 1) runOnJS(openAt)(offset);
+    },
+    onEndDrag: (e) => {
+      held.set(false);
+      // Let go exactly on a day: it may not move again.
+      const offset = e.contentOffset.x;
+      if (Math.abs(offset - Math.round(offset / STEP) * STEP) < 1 && !e.velocity?.x)
+        runOnJS(openAt)(offset);
+    },
+    onMomentumEnd: (e) => {
+      if (!byHand.get()) return;
+      byHand.set(false);
+      runOnJS(openAt)(e.contentOffset.x);
+    },
+  });
 
   if (days.length === 0) return null;
   return (
-    <View className="flex-row items-stretch gap-1.5" testID="week-strip">
-      <FlatList
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} testID="week-strip">
+      {/* The place of the chosen day, lifted off the page. A day older than the wheel is not in it. */}
+      {index >= 0 ? (
+        <View pointerEvents="none" className="absolute inset-0 items-center">
+          <View
+            className={`h-full overflow-visible rounded-control ${raised.fill}`}
+            style={[{ width: STEP + 8 }, lift]}
+          >
+            <View className="flex-1 rounded-control border-2 border-emerald bg-emerald/5" />
+          </View>
+        </View>
+      ) : null}
+      <Animated.FlatList
         ref={list}
-        className="flex-1"
         horizontal
         inverted
         data={newestFirst}
         keyExtractor={(d) => d.date}
-        getItemLayout={(_, i) => ({ length: STEP, offset: STEP * i, index: i })}
-        initialNumToRender={10}
+        getItemLayout={(_, i) => ({ length: STEP, offset: side + STEP * i, index: i })}
+        contentContainerStyle={{ paddingHorizontal: side, paddingVertical: 6 }}
+        contentOffset={{ x: first * STEP, y: 0 }}
+        initialNumToRender={first + 10}
+        snapToInterval={STEP}
+        decelerationRate="fast"
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={onScroll}
-        onScrollBeginDrag={() => void (byHand.current = true)}
-        onMomentumScrollEnd={() => void (byHand.current = false)}
-        renderItem={({ item: d }) => {
+        testID="day-wheel"
+        renderItem={({ item: d, index: i }) => {
           const isSel = d.date === selected;
-          const future = d.date > today;
+          const isToday = d.date === today;
           const silent =
-            future ||
-            (d.date !== today &&
+            d.date > today ||
+            (!isToday &&
               (!known || (!excused.has(d.date) && beforeCounting(d.date, d.completed, since))));
           const short = `${weekday(d.date)} ${dayNumber(d.date)}`;
           return (
-            <View style={DAY}>
+            <OnWheel index={i} x={x} still={reduce}>
               <PressableScale
                 haptic="select"
                 onPress={() => onPick(d.date)}
@@ -131,44 +221,37 @@ export function WeekStrip({
                       ? t('salatTracker.excusedPrayer')
                       : t('salatTracker.prayedOfFive', { done: num(d.completed), total: num(5) })
                 }
-                className={`min-h-[56px] items-center gap-1 rounded-control border py-2 ${isSel ? 'border-emerald bg-emerald/15' : 'border-border/60 bg-deep'}`}
+                className="min-h-[60px] items-center justify-center gap-1 py-1.5"
                 testID={`week-day-${d.date}`}
               >
                 <Text
                   variant="caption"
                   weight="bold"
-                  tone={d.date === today ? 'emerald' : 'muted'}
+                  tone={isToday ? 'emerald' : 'muted'}
                   tight
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={LABEL_MAX_SCALE}
                 >
-                  {weekday(d.date)}
+                  {isToday ? t('common.today') : weekday(d.date)}
                 </Text>
-                <Text variant="small" weight="bold" tone={isSel ? 'ink' : 'muted'} tight tabular>
+                <Text
+                  variant="body"
+                  weight="bold"
+                  tone={isToday ? 'emerald' : 'ink'}
+                  tight
+                  tabular
+                  maxFontSizeMultiplier={LABEL_MAX_SCALE}
+                >
                   {dayNumber(d.date)}
                 </Text>
                 <View
                   className={`h-2 w-2 rounded-full ${silent ? 'bg-ink/15' : excused.has(d.date) ? 'bg-pink' : DOT_CLASS[dayDot(d.completed)]}`}
                 />
               </PressableScale>
-            </View>
+            </OnWheel>
           );
         }}
       />
-      {onCalendar ? (
-        <PressableScale
-          haptic="select"
-          onPress={onCalendar}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: calendarOpen }}
-          accessibilityLabel={t('salatTracker.openCalendar')}
-          className={`min-h-[56px] min-w-[48px] flex-1 items-center justify-center gap-1 rounded-control border px-2 ${calendarOpen ? 'border-emerald/50 bg-emerald/15' : 'border-border/60 bg-deep'}`}
-          testID="open-calendar"
-        >
-          <Icon name="calendar" size={16} color={calendarOpen ? 'emerald' : 'ink'} />
-          <Text variant="caption" weight="bold" tone={calendarOpen ? 'emerald' : 'muted'} tight>
-            {monthLetter}
-          </Text>
-        </PressableScale>
-      ) : null}
     </View>
   );
 }

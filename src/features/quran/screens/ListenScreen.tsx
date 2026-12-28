@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Linking, View } from 'react-native';
@@ -45,6 +46,8 @@ export function ListenScreen({ onBack }: { onBack: () => void }) {
   const { speed, counts } = useListenPrefs();
   const today = useListenedToday(state.todaySec, listening.isOwnSession);
   const [sheet, setSheet] = useState<'surah' | 'options' | null>(null);
+  // A dialog is drawn over every page, so one asked from behind another page would open there.
+  const focused = useIsFocused();
   useDroppedNotice();
 
   const surah = getSurah(state.surah)!;
@@ -187,7 +190,7 @@ export function ListenScreen({ onBack }: { onBack: () => void }) {
         />
       ) : null}
       <ListenOptions visible={sheet === 'options'} onClose={() => setSheet(null)} />
-      {state.offer !== null && sheet === null ? (
+      {focused && state.offer !== null && sheet === null ? (
         <Dialog
           visible
           onClose={listening.closeOffer}

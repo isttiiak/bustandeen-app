@@ -159,7 +159,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
               <>
                 {todayTimes ? (
                   <Text variant="small" tone="muted">
-                    {`${t('ramadan.sheetPossible30')}: ${t('home.quick.suhoorIftar', {
+                    {`${t('ramadan.sheetPossible30')}: ${t('app.suhoorIftar', {
                       fajr: num(formatTime(todayTimes.sehri)),
                       maghrib: num(formatTime(todayTimes.maghrib)),
                     })}`}
@@ -248,7 +248,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
                   }),
               ...(nextTimes
                 ? [
-                    t('home.quick.suhoorIftar', {
+                    t('app.suhoorIftar', {
                       fajr: num(formatTime(nextTimes.sehri)),
                       maghrib: num(formatTime(nextTimes.maghrib)),
                     }),

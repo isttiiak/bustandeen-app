@@ -14,6 +14,7 @@
     "save": "Save"
   },
   "app": {
+    "rayhanahDot": "{{title}}, something to answer",
     "update": {
       "neededTitle": "Time for an update",
       "neededBody": "This version of Bustandeen can no longer be used. Please update it from Google Play to continue.",
@@ -62,6 +63,7 @@
     "startsIn": "Starts in",
     "until": "Until {{time}}",
     "suhoorEnds": "Suhoor ends",
+    "suhoorIftar": "suhoor until {{fajr}}, iftar (Maghrib) {{maghrib}}",
     "iftar": "Iftar",
     "hijriFallback": "Hijri date (sample)",
     "verseOfDay": "Verse of the day",
@@ -140,8 +142,7 @@
       "year": "This year",
       "month": "Month {{n}} of 12",
       "choosePlace": "Choose location",
-      "when": "When",
-      "refsLater": "References appear here after each one is checked at its source."
+      "when": "When"
     },
     "auth": {
       "account": "Account",
@@ -840,6 +841,11 @@
     "added": "\"{{name}}\" added to your counter",
     "inList": "In your list"
   },
+  "notFound": {
+    "heading": "Page not found",
+    "description": "The page you're looking for doesn't exist or has been moved.",
+    "backHome": "Back to Home"
+  },
   "errorBoundary": {
     "title": "Something went wrong",
     "body": "An unexpected error interrupted the app. Your worship data is safe. Try reloading.",
@@ -877,6 +883,7 @@
     "next": "Next month",
     "selected": "Selected day",
     "maghribNote": "{{date}} began at Maghrib on the evening of {{eve}}.",
+    "maghribNoteNext": "{{date}} begins at Maghrib on the evening of {{eve}}.",
     "srcNone": "Umm al-Qura calendar. No announcement entered for your country.",
     "holidaySource": "From the government's holiday list.",
     "thisMonth": "This month",

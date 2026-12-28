@@ -12,8 +12,7 @@ export function SchoolChoices({
   value,
   onChange,
 }: {
-  /** Null: she has not chosen, so none is marked. */
-  value: School | null;
+  value: School;
   onChange: (school: School) => void;
 }) {
   const { t } = useTranslation();
@@ -41,11 +40,11 @@ export function SchoolChoices({
   );
 }
 
-/** "Which school do you follow?", asked once and with no default before the first period is noted: it decides the longest
- *  days and the questions about the first and last day (web `RayhanahSchoolQuestion`). */
+/** "Which school do you follow?", asked once, before the first period is noted: it decides the longest days and the questions
+ *  about the first and last day (web `RayhanahSchoolQuestion`). The majority's position is already chosen (owner, D60). */
 export function SchoolQuestion({ onContinue }: { onContinue: (school: School) => void }) {
   const { t } = useTranslation();
-  const [school, setSchool] = useState<School | null>(null);
+  const [school, setSchool] = useState<School>('majority');
   return (
     <View className="gap-3" testID="school-question">
       <Text variant="lead" display weight="bold">
@@ -58,10 +57,7 @@ export function SchoolQuestion({ onContinue }: { onContinue: (school: School) =>
       <Button
         label={t('rayhanah.school.continue')}
         fill
-        disabled={school === null}
-        onPress={() => {
-          if (school) onContinue(school);
-        }}
+        onPress={() => onContinue(school)}
         testID="school-continue"
       />
       <Text variant="small" tone="muted" fullWidth className="text-center">

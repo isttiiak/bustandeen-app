@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { ArchHero } from '@/ui/Art';
-import { Text } from '@/ui/Text';
+import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
 
 import type { PrayerId } from '../types';
 import { PrayerMark, type MarkKind } from './PrayerMark';
@@ -69,7 +69,14 @@ export function SalatHero({
                 accessibilityLabel={t('salatTracker.markA11y', { prayer: m.name, state: m.state })}
               >
                 <PrayerMark kind={m.kind} size={28} />
-                <Text variant="caption" tone="hero" tight numberOfLines={1} className="opacity-80">
+                <Text
+                  variant="caption"
+                  tone="hero"
+                  tight
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={LABEL_MAX_SCALE}
+                  className="opacity-80"
+                >
                   {m.name}
                 </Text>
               </View>

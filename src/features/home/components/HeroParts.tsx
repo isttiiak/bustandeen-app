@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Icon } from '@/ui/Icon';
-import { Text } from '@/ui/Text';
+import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
 
 import type { HeroInfo } from '../heroInfo';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +12,13 @@ export function StatusPill({ info }: { info: HeroInfo }) {
   return (
     <View className="flex-row items-center gap-1.5 rounded-full bg-hero-ink/15 px-3 py-1">
       {info.kind === 'forbidden' ? <Icon name="warning" size={14} color="hero-ink" /> : null}
-      <Text variant="caption" tone="hero" weight="semibold" tight>
+      <Text
+        variant="caption"
+        tone="hero"
+        weight="semibold"
+        tight
+        maxFontSizeMultiplier={LABEL_MAX_SCALE}
+      >
         {info.label}
       </Text>
     </View>

@@ -100,7 +100,7 @@ export function RayhanahSettings({ record, today, discreet, ...p }: RayhanahSett
           {t('rayhanah.school.title')}
         </Text>
         <SchoolChoices
-          value={record.schoolChosen ? record.school : null}
+          value={record.school}
           onChange={(s) => {
             if (!record.schoolChosen || s !== record.school) p.onSchool(s);
           }}

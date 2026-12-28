@@ -26,7 +26,7 @@ export function SurahArch({ surah, size, next }: { surah: number; size: number; 
     <View className={`mx-5 ${next ? 'mt-14' : 'mt-3'}`}>
       <ArchHero>
         <View className="items-center gap-1">
-          <ArabicText size={32} line={1.8} align="center">
+          <ArabicText size={32} line={1.8} align="center" onHero>
             {meta.arabic}
           </ArabicText>
           <Text

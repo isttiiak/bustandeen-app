@@ -45,8 +45,8 @@ const ASK_FINISHED_FOR_DAYS = 30;
 /** The period whose last excused day she can choose: it passed the longest days of her school. */
 export function lastDayQuestion(record: CycleRecord, today: string): LastDayQuestion | null {
   const log = record.logs[0];
-  // The longest days differ by school: none is assumed, her page asks for it first.
-  if (!log || !record.schoolChosen) return null;
+  // Until she chooses a school, the majority's longest days hold (15), as on the server (owner, 2026-12-29, D60).
+  if (!log) return null;
   if (log.endDate === null ? !record.active : daysFrom(log.endDate, today) > ASK_FINISHED_FOR_DAYS)
     return null;
   const latest = log.endDate ?? today;
@@ -73,6 +73,12 @@ export function asksStillGoing(record: CycleRecord, today: string): boolean {
   if (!active || active.type !== 'hayd' || active.beyondMax || active.lastExcusedDay) return false;
   if (active.dayCount < (usualLength(record) ?? record.avgPeriodDays) + ASK_AFTER) return false;
   return !active.stillGoingOn || daysFrom(active.stillGoingOn, today) >= ASK_AFTER;
+}
+
+/** A question on her page that she has not answered: her last excused day, or "Is it still going?". */
+export function questionWaits(record: CycleRecord, today: string): boolean {
+  const lastDay = lastDayQuestion(record, today);
+  return (!!lastDay && lastDay.log.lastExcusedDay === null) || asksStillGoing(record, today);
 }
 
 /** The newest ended period, for "Ended too early?": offered for three days, while nothing goes on. */

@@ -41,6 +41,9 @@ export const hijriMonthYear = (h: Ymd, lang: Lang) =>
   `${hijriMonth(h.month, lang)} ${digits(h.year, lang)} ${HIJRI_ERA[lang]}`;
 export const hijriDay = (h: Ymd, lang: Lang, open: OpenDate | null = null) =>
   open ? eitherDay(open, lang) : `${digits(h.day, lang)} ${hijriMonth(h.month, lang)}`;
+/** When a day's Hijri date begins, or began. `islamicToday` moves on at Maghrib, as the Hijri date does. */
+export const maghribNoteKey = (ymd: string, islamicToday: string) =>
+  ymd > islamicToday ? 'calendar.maghribNoteNext' : 'calendar.maghribNote';
 /** "1 Shawwāl 1448 AH", or both names of a day the moon has not settled. */
 export const hijriFull = (h: Ymd, lang: Lang, open: OpenDate | null = null) =>
   `${hijriDay(h, lang, open)} ${digits(h.year, lang)} ${HIJRI_ERA[lang]}`;

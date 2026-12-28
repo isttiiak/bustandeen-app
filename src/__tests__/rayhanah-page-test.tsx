@@ -160,14 +160,14 @@ describe('her page', () => {
 });
 
 describe('the school question', () => {
-  it('has no default', async () => {
+  it('has the majority position chosen already (owner, D60), and takes the other one', async () => {
     const onContinue = jest.fn();
     await render(<SchoolQuestion onContinue={onContinue} />);
     await fireEvent.press(screen.getByTestId('school-continue'));
-    expect(onContinue).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('school-majority'));
+    expect(onContinue).toHaveBeenLastCalledWith('majority');
+    await fireEvent.press(screen.getByTestId('school-hanafi'));
     await fireEvent.press(screen.getByTestId('school-continue'));
-    expect(onContinue).toHaveBeenCalledWith('majority');
+    expect(onContinue).toHaveBeenLastCalledWith('hanafi');
   });
 });
 

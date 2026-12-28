@@ -59,17 +59,25 @@ export function Chip({
   selected,
   onPress,
   testID,
+  maxScale,
 }: {
   label: string;
   selected?: boolean;
   onPress?: () => void;
   testID?: string;
+  /** Where the chip has little width (`LABEL_MAX_SCALE`). */
+  maxScale?: number;
 }) {
   const classes = `min-h-8 flex-row items-center rounded-full border px-3 py-1 ${
     selected ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'
   }`;
   const text = (
-    <Text tight variant="small" weight={selected ? 'bold' : 'medium'}>
+    <Text
+      tight
+      variant="small"
+      weight={selected ? 'bold' : 'medium'}
+      {...(maxScale ? { maxFontSizeMultiplier: maxScale } : null)}
+    >
       {label}
     </Text>
   );

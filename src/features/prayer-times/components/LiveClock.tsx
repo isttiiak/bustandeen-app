@@ -69,7 +69,7 @@ export function LiveClock({
   const endMs = state?.currentEnd ? state.currentEnd.getTime() - now.getTime() : null;
   const counting = endMs !== null && endMs > 0;
   const countdown = state
-    ? formatCountdown(counting ? endMs : state.nextTime.getTime() - now.getTime())
+    ? formatCountdown(counting ? endMs : state.nextTime.getTime() - now.getTime(), lang)
     : '';
   // Sunrise is a "current" period too (after Fajr, "After: Sunrise"); Home's keys name it in both languages.
   const currentName = state ? t(PRAYER_KEY[state.current]) : '';
@@ -183,7 +183,7 @@ export function LiveClock({
           testID="prayer-fast-times"
           accessible
           accessibilityLabel={`${fast.tomorrow ? t('prayerTimes.fastTomorrow') : t('prayerTimes.fastToday')}. ${t(
-            'prayerTimes.suhoorEnds'
+            'app.suhoorEnds'
           )} ${time(fast.sehri)}. ${t('prayerTimes.iftar')} ${time(fast.iftar)}`}
         >
           <Text variant="caption" tone="hero" weight="bold" className="uppercase opacity-70">
@@ -191,8 +191,8 @@ export function LiveClock({
           </Text>
           <View className="mt-1.5 flex-row">
             <View className="flex-1 items-center">
-              <Text variant="caption" tone="hero" className="opacity-70">
-                {t('prayerTimes.suhoorEnds')}
+              <Text variant="caption" tone="hero" className="text-center opacity-70">
+                {t('app.suhoorEnds')}
               </Text>
               <Text
                 tone="hero"
@@ -205,7 +205,7 @@ export function LiveClock({
             </View>
             <View className="w-px bg-hero-ink/20" />
             <View className="flex-1 items-center">
-              <Text variant="caption" tone="hero" className="opacity-70">
+              <Text variant="caption" tone="hero" className="text-center opacity-70">
                 {t('prayerTimes.iftar')}
               </Text>
               <Text tone="heroGold" weight="bold" tabular>

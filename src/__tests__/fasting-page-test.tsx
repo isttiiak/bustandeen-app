@@ -306,6 +306,26 @@ describe('ḥarām days (Bukhārī 1991, Muslim 1141)', () => {
   });
 });
 
+describe('today, before and after Fajr', () => {
+  it.each([
+    [0, 53, false],
+    [6, 0, true],
+  ])('%i:%i: "I fasted today" offered: %s', async (h, m, offered) => {
+    at(TUESDAY, h, m);
+    await open();
+    expect(has('fast-log')).toBe(offered);
+    // Meaning to fast can be marked either way, once.
+    expect(screen.getAllByTestId('fast-intend')).toHaveLength(1);
+  });
+  it('before Fajr, a day already past can still be logged', async () => {
+    at(TUESDAY, 0, 53);
+    await open();
+    await fireEvent.press(screen.getByLabelText(/Yesterday/));
+    await settle();
+    expect(has('fast-log')).toBe(true);
+  });
+});
+
 describe('the caution before a voluntary fast', () => {
   it('Arafah on a Saturday that may be Eid: not suggested, and no warning about a lone Saturday', async () => {
     at('2027-05-15');

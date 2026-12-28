@@ -168,7 +168,8 @@ export function Dial({
               <Path
                 d={KAABA}
                 fill="none"
-                stroke={gold}
+                // On the marker's own ground, not the arch's: Sand's arch gold is pale on it.
+                stroke={theme.color('gold')}
                 strokeWidth={1.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"

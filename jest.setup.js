@@ -6,7 +6,7 @@ jest.mock('react-native-worklets', () => ({}));
 
 jest.mock('react-native-reanimated', () => {
   const React = require('react');
-  const { View, Text, ScrollView } = require('react-native');
+  const { View, Text, ScrollView, FlatList } = require('react-native');
 
   const useSharedValue = (initial) => {
     const ref = React.useRef(null);
@@ -32,7 +32,16 @@ jest.mock('react-native-reanimated', () => {
     View,
     Text,
     ScrollView,
+    FlatList,
     createAnimatedComponent,
+  };
+  /** Straight lines between the points, held at both ends (the app only clamps). */
+  const interpolate = (x, from, to) => {
+    if (x <= from[0]) return to[0];
+    for (let i = 1; i < from.length; i++)
+      if (x <= from[i])
+        return to[i - 1] + ((x - from[i - 1]) / (from[i] - from[i - 1])) * (to[i] - to[i - 1]);
+    return to[to.length - 1];
   };
   return {
     __esModule: true,
@@ -40,6 +49,13 @@ jest.mock('react-native-reanimated', () => {
     ...Animated,
     useSharedValue,
     useAnimatedStyle: (fn) => fn(),
+    // One function on `onScroll` gets every event, as in the library. A test names the event: `{ nativeEvent, on: 'onEndDrag' }`.
+    useAnimatedScrollHandler: (h) => (e) => {
+      if (typeof h === 'function') return h(e.nativeEvent);
+      return h[e.on ?? 'onScroll']?.(e.nativeEvent);
+    },
+    interpolate,
+    Extrapolation: { CLAMP: 'clamp' },
     useAnimatedProps: (fn) => fn(),
     useReducedMotion: () => false,
     ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },

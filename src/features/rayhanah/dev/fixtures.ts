@@ -93,7 +93,7 @@ export const STATES = {
   },
   'first-visit': {
     today: '2027-02-15',
-    record: record({ schoolChosen: false, logs: [] }),
+    record: record({ school: 'majority', schoolChosen: false, logs: [] }),
     fasts: null,
     sheet: 'start',
   },
@@ -165,7 +165,7 @@ export const STATES = {
   settings: { today: '2027-02-22', record: record({}), fasts: null, sheet: 'settings' },
   'settings-new': {
     today: '2027-02-22',
-    record: record({ schoolChosen: false, logs: [] }),
+    record: record({ school: 'majority', schoolChosen: false, logs: [] }),
     fasts: null,
     sheet: 'settings',
     discreet: true,

@@ -140,13 +140,11 @@ describe('end', () => {
     expect(onEnd).toHaveBeenCalledWith({ date: s.today, endMark: { slot: 'asr', enough: false } });
   });
 
-  it('never asked for her school: asks first, and assumes none', async () => {
+  it('never asked for her school: asks first, with the majority position chosen', async () => {
     const onSchool = jest.fn();
     await open(s.record.active, onSchool);
     expect(screen.queryByTestId('end-save')).toBeNull();
-    await press('school-continue');
     expect(onSchool).not.toHaveBeenCalled();
-    await press('school-majority');
     await press('school-continue');
     expect(onSchool).toHaveBeenCalledWith('majority');
   });
@@ -282,12 +280,13 @@ describe('settings', () => {
     return on;
   };
 
-  it('shows no school as chosen when she never chose one', async () => {
+  it('shows the majority position when she never chose a school, and can be changed', async () => {
     const on = await open(STATES['settings-new'].record);
-    for (const s of ['hanafi', 'majority'])
-      expect(screen.getByTestId(`school-${s}`).props.accessibilityState.checked).toBe(false);
-    await press('school-majority');
-    expect(on.onSchool).toHaveBeenCalledWith('majority');
+    const checked = (s: string) =>
+      screen.getByTestId(`school-${s}`).props.accessibilityState.checked as boolean;
+    expect([checked('hanafi'), checked('majority')]).toEqual([false, true]);
+    await press('school-hanafi');
+    expect(on.onSchool).toHaveBeenCalledWith('hanafi');
   });
 
   it('expecting: only with a date, and off at once', async () => {

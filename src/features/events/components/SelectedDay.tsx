@@ -14,6 +14,7 @@ import {
   civilLong,
   hijriDay,
   hijriFull,
+  maghribNoteKey,
   sourceLong,
   type CalendarKind,
 } from '../logic/text';
@@ -23,12 +24,14 @@ import { TodayRows } from './EventRows';
 export function SelectedDay({
   day,
   today,
+  islamicToday,
   layers,
   filters,
   onOpen,
 }: {
   day: EventDay;
   today: string;
+  islamicToday: string;
   layers: readonly CalendarKind[];
   filters: EventFilters;
   onOpen: (id: SpecialDayId) => void;
@@ -67,7 +70,7 @@ export function SelectedDay({
         ))}
         {layers.includes('hijri') ? (
           <Text variant="small" tone="muted" className="pt-2">
-            {`${t('calendar.maghribNote', { date: hijriDay(day.hijri, lang, open), eve })} ${sourceLong(day, t, lang)}`}
+            {`${t(maghribNoteKey(day.ymd, islamicToday), { date: hijriDay(day.hijri, lang, open), eve })} ${sourceLong(day, t, lang)}`}
           </Text>
         ) : null}
         {events.some((e) => e.type === 'holiday') ? (
