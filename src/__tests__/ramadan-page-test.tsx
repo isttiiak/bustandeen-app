@@ -213,6 +213,7 @@ beforeEach(async () => {
     PREF_KEYS.profile,
   ])
     prefStore.remove(k);
+  applyServerProfile('u1', { gender: 'male' });
   setLang('en');
   savePlace(DHAKA);
   await loadZoneLookup();
@@ -585,6 +586,25 @@ describe('Rayhanah days', () => {
     for (const id of ['ramadan-log', 'ramadan-tarawih', 'ramadan-tahajjud'])
       expect(has(id)).toBe(false);
     for (const n of [11, 12, 13]) expect(cell(n)).toContain('excused');
+  });
+  it('past the longest days it asks for her last excused day, and after that day she can log again', async () => {
+    const cycle = (lastExcusedDay: string | null) => ({
+      active: { startDate: '2027-02-08', beyondMax: true, lastExcusedDay },
+      logs: [{ startDate: '2027-02-08' }],
+      excusedDays: [],
+      fastEpisodes: [{ from: '2027-02-08', to: lastExcusedDay }],
+    });
+    server.cycle = cycle(null);
+    await open();
+    expect(has('excused-fast')).toBe(true);
+    expect(has('last-day-ask')).toBe(true);
+    await kill();
+    server.cycle = cycle('2027-02-17');
+    await open();
+    expect(has('excused-fast')).toBe(false);
+    expect(has('ramadan-log')).toBe(true);
+    expect(cell(10)).toContain('excused');
+    expect(cell(11)).not.toContain('excused');
   });
   it('the day it starts, the prayers before it stay hers to mark', async () => {
     server.cycle = {

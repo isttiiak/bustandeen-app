@@ -208,6 +208,7 @@ beforeEach(async () => {
     PREF_KEYS.profile,
   ])
     prefStore.remove(k);
+  applyServerProfile('u1', { gender: 'male' });
   setLang('en');
   savePlace(DHAKA);
   await loadZoneLookup();
@@ -563,6 +564,26 @@ describe('the make-up notice', () => {
   ])('not on %s with %i owed', async (day, owed) => {
     server.qadaOwed = owed;
     at(day);
+    await open();
+    expect(has('qada-notice')).toBe(false);
+  });
+  it('counts her days of last Ramadan, and waits until they are read', async () => {
+    applyServerProfile('u1', { gender: 'female' } as never);
+    // Ramadan 1449 begins on 28 January 2028.
+    at('2028-01-10');
+    server.cycle = {
+      active: null,
+      logs: [],
+      fastEpisodes: [{ from: '2027-02-15', to: '2027-02-21' }],
+    };
+    await open();
+    expect(text('qada-notice')).toMatch(/\b7\b/);
+    await kill();
+    server.qadaOwed = 4;
+    api.request.mockImplementation(async (path: string, opts) => {
+      if (path === '/cycle/summary') throw new ApiError({ kind: 'network' });
+      return respond(path, opts);
+    });
     await open();
     expect(has('qada-notice')).toBe(false);
   });

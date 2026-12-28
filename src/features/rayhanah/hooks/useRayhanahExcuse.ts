@@ -1,4 +1,4 @@
-import { useAccountGender } from '@/features/auth/profile';
+import { useAccountGender, useProfileKnown } from '@/features/auth/profile';
 import { prayerDateTimes, salatToday } from '@/features/salat/logic/salatDay';
 import { PRAYER_IDS, type PrayerId } from '@/features/salat/types';
 import { PREF_KEYS, prefStore, subscribePrefs } from '@/lib/prefs';
@@ -7,11 +7,11 @@ import { ownedKey, useCacheOwner, useOwnedQuery } from '@/lib/query';
 
 import { fastDate } from '@bustandeen/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 
-import { fetchRayhanahExcuse } from '../api/excused';
+import { fetchRayhanahExcuse, type RayhanahExcuse } from '../api/excused';
 import { shownCount } from '../logic/discreet';
-import { isFastExcused } from '../logic/fastExcuse';
+import { isFastExcused, restsFromFast, runningExcuses } from '../logic/fastExcuse';
 
 // Read only for a sister, as on the website. Domain `cycle` is kept in memory only, never written to the phone
 // by the query cache (`MEMORY_ONLY_DOMAINS`).
@@ -19,19 +19,21 @@ import { isFastExcused } from '../logic/fastExcuse';
 export interface DayExcuse {
   /** The running episode excuses all five prayers: nothing to log. A finished one has them in `prayers`. */
   wholeDay: boolean;
-  /** The day is in the running episode, from its first day on (its fast is excused, also when some prayers are not). */
+  /** The day is in the running episode, from its first day to the last one she counts as excused. */
   running: boolean;
+  /** The running episode takes this day's fast. Not on a day it began after Maghrib: that fast had ended. */
+  fast: boolean;
   /** The prayers excused that day: all five, or some on a day her days started or ended. */
   prayers: readonly PrayerId[];
 }
 
-const NONE: DayExcuse = { wholeDay: false, running: false, prayers: [] };
+const NONE: DayExcuse = { wholeDay: false, running: false, fast: false, prayers: [] };
 
 /** Her summary, for a sister only, under the prayer date the website asks with. */
 function useExcuseRead() {
   const female = useAccountGender() === 'female';
   const today = salatToday();
-  const { data, isFetching, refetch } = useOwnedQuery({
+  const { data, dataUpdatedAt, isFetching, refetch } = useOwnedQuery({
     domain: 'cycle',
     key: ['excuse', today],
     fetch: (uid) => fetchRayhanahExcuse(uid, today),
@@ -47,19 +49,20 @@ function useExcuseRead() {
     (female && owner
       ? client.getQueryData<typeof data>(ownedKey(owner, 'cycle', 'excuse', addDays(today, -1)))
       : undefined);
-  return { female, today, data, past, isFetching, refetch };
+  return { female, today, data, dataUpdatedAt, past, isFetching, refetch };
 }
 
 export function useRayhanahExcuse(date: string): DayExcuse {
   const { female, today, data: fresh, past } = useExcuseRead();
   const data = date < today ? past : fresh;
   if (!female || !data) return NONE;
-  const running = data.activeStart !== null && date >= data.activeStart;
+  const running = runningExcuses(data, date);
   // On the day it started the server may excuse only the prayers from then on; the ones before stay hers to log.
   const listed = (data.excusedDays ?? data.partialDays).find((d) => d.date === date);
   const whole = data.excusedDays || listed ? listed?.excused.length === 5 : running;
   return {
     running,
+    fast: restsFromFast(data, date),
     wholeDay: running && whole,
     prayers: whole ? PRAYER_IDS : (listed?.excused ?? []),
   };
@@ -101,10 +104,41 @@ export function useFastExcused(now: Date = new Date()): (day: string) => boolean
   return (day) => female && isFastExcused(data, day, today);
 }
 
-/** Whether her days are known. Nothing is written for her on its own (an intention counted at Maghrib) before that. */
-export function useExcuseKnown(): boolean {
+const NO_EPISODES: NonNullable<RayhanahExcuse['fastEpisodes']> = [];
+
+/** The days her periods took the fast, for the fasts to make up. `known` is false until it is clear whose account this is
+ *  and, for a sister, until her days and her discreet setting have arrived: no number is shown before that. */
+export function useFastEpisodes(): {
+  episodes: NonNullable<RayhanahExcuse['fastEpisodes']>;
+  known: boolean;
+} {
   const { female, data } = useExcuseRead();
-  return !female || data !== undefined;
+  const profile = useProfileKnown();
+  const on = useDiscreetHere();
+  return {
+    episodes: (female ? data?.fastEpisodes : null) ?? NO_EPISODES,
+    // The setting not read: a running period is hidden, and the number without it would pass for the whole one.
+    known: profile && (!female || (data !== undefined && (on || data.discreet !== null))),
+  };
+}
+
+/** Whether the rest cards ask for her last excused day: past the longest days, not chosen yet, never in discreet mode. */
+export function useAsksLastDay(): boolean {
+  const { female, data } = useExcuseRead();
+  const discreet = useDiscreet();
+  return female && !discreet && (data?.asksLastDay ?? false);
+}
+
+/** Whether her days were read after `since`, and a way to read them again. Nothing is written for her on its own (an
+ *  intention counted at Maghrib) before that: an older copy may miss a period she noted elsewhere since. */
+export function useExcuseReadSince(since: Date | undefined): { read: boolean; again: () => void } {
+  const { female, data, dataUpdatedAt, refetch } = useExcuseRead();
+  const profile = useProfileKnown();
+  const again = useCallback(() => {
+    if (female) void refetch();
+  }, [female, refetch]);
+  const fresh = data !== undefined && !!since && dataUpdatedAt > since.getTime();
+  return { read: profile && (!female || fresh), again };
 }
 
 /** The same for a page of a past day that waits for them: whether they are being read now, and a way to read them again. */
@@ -117,13 +151,13 @@ export function useExcuseReading(): { known: boolean; reading: boolean; again: (
   };
 }
 
+/** Discreet mode as this phone has it: switched on since her days were read, it holds at once. */
+const useDiscreetHere = (): boolean =>
+  useSyncExternalStore(subscribePrefs, () => prefStore.getString(PREF_KEYS.discreetMode) === '1');
+
 /** Discreet mode (web `useDiscreet`): nothing on the screen may say or hint at her days. On until it is known. */
 export function useDiscreet(): boolean {
   const { female, data } = useExcuseRead();
-  // Switched on since her days were read: at once.
-  const on = useSyncExternalStore(
-    subscribePrefs,
-    () => prefStore.getString(PREF_KEYS.discreetMode) === '1'
-  );
+  const on = useDiscreetHere();
   return female && (on || (data?.discreet ?? true));
 }

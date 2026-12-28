@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 
+import { LastDayAsk } from '@/features/rayhanah/components/LastDayAsk';
 import { useLang } from '@/features/settings/langStore';
 import { translateReference } from '@/lib/reference';
 import type { OpenDay } from '@/features/hijri/logic/openDay';
@@ -274,26 +275,28 @@ export function WillSync({ onHero = false, testID }: { onHero?: boolean; testID?
   );
 }
 
-export function ExcusedFast() {
+export function ExcusedFast({ ask = true }: { ask?: boolean }) {
   const { t } = useTranslation();
   return (
     <View
       className="items-center gap-3 rounded-card border border-pink/40 bg-deep p-5"
       testID="excused-fast"
-      accessible
     >
-      <Text variant="title" weight="bold" className="text-center">
-        {t('excusedCard.heading')}
-      </Text>
-      <Text weight="semibold" tone="pink" className="text-center">
-        {t('excusedCard.phrase1')}
-      </Text>
-      <Text variant="small" tone="muted" className="text-center">
-        {t('excusedCard.fastingExplanation')}
-      </Text>
-      <Text variant="caption" tone="muted" className="text-center">
-        {t('excusedCard.source')}
-      </Text>
+      <View className="items-center gap-3 self-stretch" accessible>
+        <Text variant="title" weight="bold" className="text-center">
+          {t('excusedCard.heading')}
+        </Text>
+        <Text weight="semibold" tone="pink" className="text-center">
+          {t('excusedCard.phrase1')}
+        </Text>
+        <Text variant="small" tone="muted" className="text-center">
+          {t('excusedCard.fastingExplanation')}
+        </Text>
+        <Text variant="caption" tone="muted" className="text-center">
+          {t('excusedCard.source')}
+        </Text>
+      </View>
+      {ask ? <LastDayAsk /> : null}
     </View>
   );
 }

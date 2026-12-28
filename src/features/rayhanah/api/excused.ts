@@ -26,11 +26,20 @@ export interface RayhanahExcuse {
   intervals: { start: string; end: string | null }[];
   /** An episode is going on now. */
   active: boolean;
-  /** Discreet mode, for a shared phone (set on the website): the app must not say or hint at her days. */
-  discreet: boolean;
+  /** Her own choice past the longest days: prayers and fasts are open after this day. Null when she made none. */
+  lastExcusedDay: string | null;
+  /** Past the longest days of her school and she has not chosen yet (web `lastDayWaits`). */
+  asksLastDay: boolean;
+  /** The days on which her periods took the fast, every period; the running one has no end. Null from a server that
+   *  does not send them yet. */
+  fastEpisodes: { from: string; to: string | null }[] | null;
+  /** Discreet mode, for a shared phone (set on the website): the app must not say or hint at her days. Null when the
+   *  setting could not be read: it then counts as on. */
+  discreet: boolean | null;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const readDay = (v: unknown): string | null => (typeof v === 'string' && DAY.test(v) ? v : null);
 const isPrayer = (v: unknown): v is PrayerId =>
   typeof v === 'string' && (PRAYER_IDS as readonly string[]).includes(v);
 
@@ -44,34 +53,43 @@ const readDays = (v: unknown): ExcusedDay[] =>
 
 export function readExcuse(res: unknown): Omit<RayhanahExcuse, 'discreet'> {
   const r = (res ?? {}) as {
-    active?: { startDate?: unknown } | null;
+    active?: { startDate?: unknown; lastExcusedDay?: unknown; beyondMax?: unknown } | null;
     partialDays?: unknown;
     excusedDays?: unknown;
     logs?: unknown;
+    fastEpisodes?: unknown;
   };
-  const start = r.active?.startDate;
-  const logs = Array.isArray(r.logs) ? r.logs : [];
+  // The logs only stand in for the list an older server does not send: no more of her record is kept than is used.
+  const logs = Array.isArray(r.logs) && !Array.isArray(r.fastEpisodes) ? r.logs : [];
   return {
     active: !!r.active,
     intervals: logs.flatMap((l: unknown) => {
       const log = (l ?? {}) as { startDate?: unknown; endDate?: unknown };
       if (typeof log.startDate !== 'string' || !DAY.test(log.startDate)) return [];
-      const end = typeof log.endDate === 'string' && DAY.test(log.endDate) ? log.endDate : null;
-      return [{ start: log.startDate, end }];
+      return [{ start: log.startDate, end: readDay(log.endDate) }];
     }),
-    activeStart: typeof start === 'string' && DAY.test(start) ? start : null,
+    activeStart: readDay(r.active?.startDate),
+    lastExcusedDay: readDay(r.active?.lastExcusedDay),
+    // Null is the server's word for "not chosen"; an older server sends nothing, and nothing is asked.
+    asksLastDay: r.active?.beyondMax === true && r.active.lastExcusedDay === null,
+    fastEpisodes: Array.isArray(r.fastEpisodes)
+      ? r.fastEpisodes.flatMap((e: unknown) => {
+          const { from, to } = (e ?? {}) as { from?: unknown; to?: unknown };
+          const first = readDay(from);
+          return first && (to === null || readDay(to)) ? [{ from: first, to: readDay(to) }] : [];
+        })
+      : null,
     partialDays: readDays(r.partialDays),
     excusedDays: Array.isArray(r.excusedDays) ? readDays(r.excusedDays) : null,
   };
 }
 
-/** From the synced settings, read again with her days. When it cannot be read, she may have chosen it, so it counts
- *  as on. */
-async function fetchDiscreet(uid: string): Promise<boolean> {
+/** From the synced settings, read again with her days. */
+async function fetchDiscreet(uid: string): Promise<boolean | null> {
   try {
     return (await fetchPrefs(uid))[PREF_KEYS.discreetMode]?.v === '1';
   } catch {
-    return true;
+    return null;
   }
 }
 

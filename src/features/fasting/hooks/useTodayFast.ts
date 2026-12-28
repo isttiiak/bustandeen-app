@@ -20,10 +20,10 @@ export function useTodayFast(now: Date) {
   const { hijri, rule, open } = useFastDayRule(today);
   const day = useFastDay(today);
   const log: FastingLog | undefined = signedIn ? (day.data ?? undefined) : undefined;
-  const running = useRayhanahExcuse(today).running;
+  const { fast } = useRayhanahExcuse(today);
   const past = useFastExcused(now);
   const discreet = useDiscreet();
-  const excused = signedIn && (running || (!log && past(today)));
+  const excused = signedIn && (fast || (!log && past(today)));
   return {
     signedIn,
     today,

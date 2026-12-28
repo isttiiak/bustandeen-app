@@ -304,6 +304,7 @@
     }
   },
   "home": {
+    "rayhanahLastDay": "Which was your last excused day? Tap to answer.",
     "ramadanDay": "Ramadan · Day {{day}}",
     "ramadanIn": "Ramadan in {{days}}d",
     "quick": {
@@ -1033,13 +1034,14 @@
     "oldAndroid": "The live compass needs Android 12 or newer. Use the angle above with a physical compass instead."
   },
   "excusedCard": {
+    "lastDayAccount": "Opens bustandeen.com. Sign in there with the same account as here.",
     "heading": "You are excused today",
-    "phrase1": "Rest is worship when Allah commands it",
+    "phrase1": "Rest without guilt. You are obeying Him.",
     "phrase2": "Your light shines without salat",
     "phrase3": "He knows, and He has excused you",
     "salatExplanation": "Allah has lifted salat from you during this time. Your Noor keeps shining from dhikr, Quran, and ṣalawāt.",
     "source": "Ṣaḥīḥ Muslim 335",
-    "fastingExplanation": "Fasting is not required during your period. These days will be added to your make-up counter."
+    "fastingExplanation": "Fasting is not required during your period. The days in Ramadan join your list of fasts to make up."
   },
   "tahajjud": {
     "tonight": "Tonight · {{day}}",
@@ -1214,7 +1216,7 @@
     "daysAway": "days away",
     "daysRange": "days {{from}}-{{to}}",
     "dhikrToday": "Dhikr today",
-    "excusedAutoQada": "{{count}} excused (auto-qaḍā)",
+    "excusedAutoQada": "{{count}} excused (to make up later)",
     "expectedAround": "Expected around {{date}}",
     "expectedBasisAnnounced": "As announced after the moon sighting in {{country}}.",
     "expectedBasisForecast": "Based on the latest moon sighting in {{country}}. The start may still change by a day.",
@@ -1252,7 +1254,7 @@
     "open": "Open",
     "prepareHeart": "Prepare your heart",
     "ramadanYear": "Ramadan {{year}}",
-    "rayhanahAutoQadaNote": "Rayhanah days are excused with zero guilt. When the cycle ends, those Ramadan days are offered to your qaḍā counter automatically (<1>Muslim 335</1>).",
+    "rayhanahAutoQadaNote": "Rayhanah days are excused with zero guilt. Those Ramadan days join your list of fasts to make up by themselves (<1>Muslim 335</1>).",
     "setLocationPrompt": "Set your location to see suhoor and iftar times",
     "suhoorEndsFajr": "Suhoor ends",
     "suhoorIn": "Suhoor in",
@@ -1379,6 +1381,8 @@
     "remindersLateSuhoor": "Until then, the suhoor reminder is set {{n}} minutes before suhoor ends.",
     "remindersExact": "Allow on-time reminders",
     "qadaOwedTitle": "Qaḍā fasts I owe",
+    "qadaFromPeriods_one": "Enter your other fasts here, not the one from your Rayhanah days. That one is added by itself.",
+    "qadaFromPeriods_other": "Enter your other fasts here, not the ones from your Rayhanah days. Those {{n}} are added by themselves.",
     "qadaOwedDetail": "{{done}} made up, {{left}} left",
     "fewer": "One fewer",
     "more": "One more",
@@ -1418,7 +1422,7 @@
       "ashura": "10 Muḥarram; add the 9th to differ from the People of the Book",
       "shawwal_six": "Any six days of Shawwāl (after Eid day)",
       "muharram": "Any days of Muḥarram (sacred month)",
-      "shaban": "Especially the first half of Sha'bān",
+      "shaban": "During the month of Sha'bān",
       "dhul_hijjah": "1–9 Dhul Ḥijjah",
       "dawud": "Alternate days, the strongest regular pattern",
       "general": "Any permissible day"

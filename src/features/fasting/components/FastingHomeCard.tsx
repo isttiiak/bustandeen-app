@@ -19,9 +19,10 @@ import { useFastTimes, useNextSunnahFast, useRamadanWindow } from '../hooks/useF
 import { useFastingNotices } from '../hooks/useFastingNotices';
 import { useFastingSummary } from '../hooks/useFastingReads';
 import { useFastingWrites } from '../hooks/useFastingWrites';
+import { useFastsToMakeUp } from '../hooks/useFastsToMakeUp';
 import type { TodayFast } from '../hooks/useTodayFast';
 import { cautionsToConfirm } from '../logic/dayRules';
-import { qadaNoticeDays, qadaRemaining } from '../logic/page';
+import { qadaNoticeDays } from '../logic/page';
 import { quickFastPlan } from '../logic/quick';
 import { fastingWrites } from '../store';
 import type { FastingLog } from '../types';
@@ -45,7 +46,8 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   const { data } = useFastingSummary(now);
   const summary = signedIn ? data : undefined;
   const month = useRamadanWindow(today, true);
-  const qadaLeft = qadaRemaining(summary);
+  const fasts = useFastsToMakeUp(now);
+  const qadaLeft = signedIn && fasts.known ? fasts.left : 0;
   const soon = qadaNoticeDays(month, qadaLeft);
   const next = useNextSunnahFast(today);
   const nextTimes = useFastTimes(next?.day ?? today);

@@ -49,6 +49,9 @@ describe('the Rayhanah excuse', () => {
       intervals: [{ start: '2026-12-08', end: null }],
       active: true,
       excusedDays: null,
+      lastExcusedDay: null,
+      asksLastDay: false,
+      fastEpisodes: null,
     });
   });
 
@@ -67,6 +70,9 @@ describe('the Rayhanah excuse', () => {
       intervals: [],
       active: false,
       excusedDays: null,
+      lastExcusedDay: null,
+      asksLastDay: false,
+      fastEpisodes: null,
     };
     expect(readExcuse({ active: null })).toEqual(none);
     expect(readExcuse(null)).toEqual(none);

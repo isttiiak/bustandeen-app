@@ -76,6 +76,14 @@ export function useAccountGender(): Gender | null {
   return useSyncExternalStore(subscribe, () => genderOf(uid));
 }
 
+/** Whether the server has told this phone about the signed-in account at all: until then it is not known whose days to ask
+ *  for. True for a guest. */
+export function useProfileKnown(): boolean {
+  const auth = useAuth();
+  const uid = auth.status === 'signed_in' ? (auth.user?.uid ?? null) : null;
+  return useSyncExternalStore(subscribe, () => uid === null || read()?.uid === uid);
+}
+
 /** The server knows this account and has no gender for it. */
 export function useGenderMissing(uid: string): boolean {
   return useSyncExternalStore(subscribe, () => {
