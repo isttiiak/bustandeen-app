@@ -15,6 +15,14 @@ export type ApiErrorKind =
   /** A success status with a body that is not JSON. */
   | 'decode';
 
+/** An account that is closed and waits to be deleted, as `/auth/verify` tells it (403 `account_closed`). */
+export interface ClosedAccount {
+  /** ISO moment after which the server deletes it. */
+  deleteAfter: string;
+  /** False when our team closed it: only they can keep it. */
+  canReopen: boolean;
+}
+
 export interface ApiErrorInfo {
   kind: ApiErrorKind;
   status?: number;
@@ -22,6 +30,7 @@ export interface ApiErrorInfo {
   code?: string;
   serverError?: string;
   details?: unknown;
+  closed?: ClosedAccount;
   /** Seconds, from `Retry-After`. */
   retryAfter?: number;
 }
@@ -32,6 +41,8 @@ export class ApiError extends Error {
   readonly code?: string;
   readonly serverError?: string;
   readonly details?: unknown;
+  /** With `account_closed` from `/auth/verify`; other routes answer the marker alone. */
+  readonly closed?: ClosedAccount;
   readonly retryAfter?: number;
 
   constructor(info: ApiErrorInfo) {
@@ -42,9 +53,13 @@ export class ApiError extends Error {
     this.code = info.code;
     this.serverError = info.serverError;
     this.details = info.details;
+    this.closed = info.closed;
     this.retryAfter = info.retryAfter;
   }
 }
+
+export const isMoment = (v: unknown): v is string =>
+  typeof v === 'string' && Number.isFinite(Date.parse(v));
 
 /** `{ ok: false, error, code?, details? }`, read leniently: any other shape still gives an ApiError. */
 export function httpError(status: number, body: unknown, retryAfter: string | null): ApiError {
@@ -57,6 +72,10 @@ export function httpError(status: number, body: unknown, retryAfter: string | nu
     code: text(b.code),
     serverError: text(b.error),
     details: b.details,
+    closed:
+      b.error === 'account_closed' && isMoment(b.deleteAfter)
+        ? { deleteAfter: b.deleteAfter, canReopen: b.canReopen === true }
+        : undefined,
     retryAfter: retryAfter && Number.isFinite(seconds) && seconds > 0 ? seconds : undefined,
   });
 }

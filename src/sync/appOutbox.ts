@@ -9,6 +9,7 @@ import { dropsWithRefused } from '@/features/rayhanah/logic/writes';
 import { BATCH_PATH } from '@/features/zikr/data/sync';
 import { api } from '@/lib/api';
 
+import { maxOpAge } from './closedAccounts';
 import { createOutbox, type Outbox } from './outbox/engine';
 import { createOutboxRepo, type OutboxOp } from './outbox/repo';
 
@@ -85,6 +86,7 @@ export function appOutbox(): Promise<Outbox> {
       now: () => Date.now(),
       beforeRun: (owner) => beforeListeners.forEach((l) => l(outbox, owner)),
       held: () => held,
+      maxAgeMs: maxOpAge,
       emptied: dropsWithRefused,
       onSent: (op) => emit({ type: 'sent', op }),
       onGivenUp: (op, state) => emit({ type: 'given_up', op, state }),

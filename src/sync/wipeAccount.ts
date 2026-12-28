@@ -3,6 +3,7 @@ import { forgetHijriChoice } from '@/features/hijri/store';
 import { forgetDayStart } from '@/features/settings/dayStart';
 import { forgetAccountPrefs, PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 
+import { closedNotes, forgetClosedNote } from './closedAccounts';
 import type { SqlRunner } from './outbox/repo';
 import { DELETED_ACCOUNT } from './prefsSync';
 
@@ -20,18 +21,24 @@ export function wipeAccountRows(db: SqlRunner, uid: string): void {
   });
 }
 
-export function wipeAccountPrefs(uid: string, store: PrefStore = prefStore): void {
-  forgetAccountPrefs(uid, store);
+/** What names this account in the phone's preferences. Safe while somebody else is signed in. */
+function forgetOwner(uid: string, store: PrefStore): void {
   if (store.getString(PREF_KEYS.zikrGuestKept)?.startsWith(`${uid}:`)) {
     store.remove(PREF_KEYS.zikrGuestKept);
   }
-  // Which of today's prayers added zikr: only a signed-in person's ticks write it.
-  store.remove(PREF_KEYS.salatDhikrCredited);
   // The settings stay on the phone, but no longer as this account's, and never as the next one's.
   if (store.getString(PREF_KEYS.prefsUid) === uid) {
     store.remove(PREF_KEYS.prefsTs);
     store.setString(PREF_KEYS.prefsUid, DELETED_ACCOUNT);
   }
+  forgetClosedNote(uid, store);
+}
+
+export function wipeAccountPrefs(uid: string, store: PrefStore = prefStore): void {
+  forgetAccountPrefs(uid, store);
+  // Which of today's prayers added zikr: only a signed-in person's ticks write it.
+  store.remove(PREF_KEYS.salatDhikrCredited);
+  forgetOwner(uid, store);
 }
 
 export async function wipeAccount(uid: string): Promise<void> {
@@ -40,4 +47,29 @@ export async function wipeAccount(uid: string): Promise<void> {
   forgetHijriChoice();
   forgetDayStart();
   wipeAccountRows(await openSqlRunner(), uid);
+}
+
+/** The server's daily job deletes a closed account up to a day after its moment. */
+const DELETED_BY_MS = 2 * 24 * 3_600_000;
+
+/**
+ * Closed accounts whose day has passed: what a sign-out left of them here (writes and zikr counts never sent) goes too.
+ * If one was brought back somewhere else meanwhile, those writes are too old to send by now. `current` is left alone.
+ */
+export async function wipeDeletedAccounts(
+  current: string | null,
+  now: number = Date.now(),
+  store: PrefStore = prefStore
+): Promise<void> {
+  const gone = Object.entries(closedNotes(store)).filter(
+    ([uid, n]) =>
+      uid !== current && 'deleteAfter' in n && now > Date.parse(n.deleteAfter) + DELETED_BY_MS
+  );
+  if (!gone.length) return;
+  const db = await openSqlRunner();
+  for (const [uid] of gone) {
+    // The rows first: the note is what brings us back here if this fails.
+    wipeAccountRows(db, uid);
+    forgetOwner(uid, store);
+  }
 }

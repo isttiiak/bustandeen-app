@@ -180,7 +180,10 @@
       "backup": "Want a copy first? Download a backup from Settings on bustandeen.com.",
       "noUndo": "This cannot be undone.",
       "done": "Your account has been deleted.",
-      "otherGoogle": "That is a different Google account. Choose the one you signed in with."
+      "otherGoogle": "That is a different Google account. Choose the one you signed in with.",
+      "unsavedTitle": "Not saved yet",
+      "unsaved": "Some of your changes are not saved to your account yet: {{summary}}. They stay on this phone and are sent if you bring your account back here. A change can be saved for up to 28 days after you made it.",
+      "closeAnyway": "Close anyway"
     },
     "verifyEmailTitle": "Verify your email",
     "verifyEmailSentTo": "A verification link was sent to",
@@ -637,7 +640,8 @@
       "locationCleared": "Saved location cleared.",
       "deleteAccountFailed": "Account deletion failed. Please try again or contact support.",
       "deleteBlockedStaff": "This login is also an admin account. Ask the Servant to deactivate it in the admin panel first.",
-      "reauthRequired": "Your sign-in is too old for this. Please verify again."
+      "reauthRequired": "Your sign-in is too old for this. Please verify again.",
+      "accountClosed": "Your account is closed. To bring it back, sign in before {{date}}."
     },
     "hijriSection": "Hijri date adjustment",
     "hijriSubtitle": "Match your country's moon sighting. Affects special days and fasting rules everywhere",
@@ -670,7 +674,7 @@
     "hijriOfferClose": "Close, and keep my setting",
     "deleteAccount": "Delete account",
     "yesDeleteAccount": "Yes, delete my account",
-    "reauthPrompt": "For your security, please verify it’s really you before we delete everything.",
+    "reauthPrompt": "For your security, please verify that it is really you first.",
     "reauthPasswordPlaceholder": "Your password",
     "reauthAndDelete": "Verify & delete",
     "reauthWrongPassword": "Incorrect password. Please try again.",
@@ -679,7 +683,15 @@
     "reauthWithGoogle": "Re-verify with Google & delete",
     "reauthMethodPassword": "Password",
     "reauthMethodGoogle": "Google",
-    "reauthPopupClosed": "Verification was cancelled."
+    "reauthPopupClosed": "Verification was cancelled.",
+    "deleteAccountConfirm": "How do you want to delete it?",
+    "deleteLaterTitle": "Close now, delete after 30 days",
+    "deleteLaterBody": "Friends no longer see you and our update emails stop. Changed your mind? Sign in within 30 days and bring your account back.",
+    "deleteNowTitle": "Delete now, for good",
+    "deleteNowBody": "Everything is erased right away. This cannot be undone.",
+    "yesCloseAccount": "Close my account",
+    "reauthAndClose": "Verify & close",
+    "reauthCloseWithGoogle": "Verify with Google & close"
   },
   "hijriAsk": {
     "firstFast": "When is the first fast of Ramadan where you are?",
@@ -2049,5 +2061,13 @@
     },
     "wellness": "Wellness",
     "startClashOld": "Your last period ended on {{date}}, so a new one starts after that day. To change the old one, use the pencil in your history."
+  },
+  "closedAccount": {
+    "title": "Your account is closed",
+    "body": "It will be deleted on {{date}}, with everything in it. Until then you can bring it back.",
+    "bodyTeam": "It will be deleted on {{date}}, with everything in it. If you think this is a mistake, write to {{email}} before then.",
+    "reopen": "Bring my account back",
+    "signOut": "Sign out",
+    "failed": "Your account could not be brought back. Please try again, or write to {{email}}."
   }
 }

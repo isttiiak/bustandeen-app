@@ -18,6 +18,8 @@ export interface ApiDeps {
   fetch: typeof fetch;
   log?: (event: string, fields: Record<string, unknown>) => void;
   timeoutMs?: number;
+  /** A signed-in call was refused because the account is closed (403 `account_closed`). */
+  onAccountClosed?: () => void;
 }
 
 export interface RequestOptions {
@@ -158,6 +160,9 @@ export function createApiClient(deps: ApiDeps) {
       underway.add(sent);
       try {
         return await sent;
+      } catch (e) {
+        if (e instanceof ApiError && e.serverError === 'account_closed') deps.onAccountClosed?.();
+        throw e;
       } finally {
         underway.delete(sent);
       }

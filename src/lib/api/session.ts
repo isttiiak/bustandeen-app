@@ -12,4 +12,13 @@ export function setSessionProvider(next: SessionProvider | null): void {
   provider = next ?? guest;
 }
 
+let closedListener: () => void = () => undefined;
+
+/** Who hears that the server refused a call because the account is closed: the auth store. */
+export function setAccountClosedListener(next: () => void): void {
+  closedListener = next;
+}
+
+export const tellAccountClosed = (): void => closedListener();
+
 export const currentSession: SessionProvider = (force) => provider(force);

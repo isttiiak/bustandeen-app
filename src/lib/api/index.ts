@@ -3,7 +3,7 @@ import { clientName } from '@/platform/appInfo';
 
 import { createApiClient } from './client';
 import { resolveBaseUrl } from './config';
-import { currentSession } from './session';
+import { currentSession, tellAccountClosed } from './session';
 
 // Expo replaces this exact expression at build time, so it cannot be read through a variable.
 export const apiBaseUrl = (): string | null =>
@@ -15,7 +15,8 @@ export const api = createApiClient({
   client: clientName,
   fetch: (input, init) => fetch(input, init),
   log,
+  onAccountClosed: tellAccountClosed,
 });
 
 export { ApiError } from './errors';
-export { setSessionProvider } from './session';
+export { setAccountClosedListener, setSessionProvider } from './session';
