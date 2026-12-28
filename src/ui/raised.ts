@@ -33,3 +33,10 @@ export function useRaised(glow?: 'emerald' | 'danger'): Raised {
       };
   return { fill: light ? 'bg-deep' : 'bg-surface', shadow };
 }
+
+/** The soft shadow under a card on the light themes, whose page and card are nearly the same; none on the dark ones. */
+export function useCardShadow(): ViewStyle | undefined {
+  const { theme } = useTheme();
+  const { shadow } = useRaised();
+  return isLightTheme(theme) ? shadow : undefined;
+}

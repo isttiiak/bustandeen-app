@@ -1,11 +1,13 @@
-import { createElement } from 'react';
-import {
+import { createElement, useEffect, type ComponentProps } from 'react';
+import Animated, {
   Easing,
-  FadeIn,
-  FadeInDown,
   ReduceMotion,
   ReducedMotionConfig,
+  useAnimatedStyle,
   useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withTiming,
 } from 'react-native-reanimated';
 
 import { effectiveReduceMotion, useUiPrefs } from '@/lib/uiPrefs';
@@ -40,13 +42,27 @@ export function MotionPreference() {
   });
 }
 
+/** How far a block rises on its way in. */
+const RISE = 14;
+
 /**
- * Entering animation for the n-th block of a screen: a short staggered rise and fade (a fade alone
- * with reduce motion). Pass it to an Animated view's `entering` prop.
+ * The n-th block of a screen settles into place with a short staggered rise. It is never hidden: Reanimated's `entering`
+ * draws a view at opacity 0 until its animation runs, and on a busy phone whole cards stayed blank until then (real phone,
+ * 2026-12-28). With reduce motion it does not move.
  */
-export function useEntering(index: number) {
+export function Rise({
+  index = 0,
+  ...props
+}: Omit<ComponentProps<typeof Animated.View>, 'entering' | 'style'> & { index?: number }) {
   const reduce = useReduceMotion();
-  return reduce
-    ? FadeIn.delay(index * 40).duration(duration.fast)
-    : FadeInDown.delay(index * 70).duration(duration.slow);
+  const y = useSharedValue(reduce ? 0 : RISE);
+  useEffect(() => {
+    y.set(
+      reduce
+        ? 0
+        : withDelay(index * 40, withTiming(0, { duration: duration.slow, easing: easeOut }))
+    );
+  }, [index, reduce, y]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }));
+  return createElement(Animated.View, { ...props, style });
 }

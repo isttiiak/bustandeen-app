@@ -9,12 +9,13 @@ import { Sheet } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
 
 import { CAUTION_REFS } from '../content/refs';
-import { VOLUNTARY_KINDS, type VoluntaryKind } from '../types';
+import type { FastingStatus, VoluntaryKind } from '../types';
 import { SourceLine } from './parts';
 
 export type FastType =
   | { category: 'voluntary'; kind: VoluntaryKind }
-  | { category: 'qada' | 'kaffarah' }
+  /** `ramadan` is never offered: only a fast already logged as one has it. */
+  | { category: 'qada' | 'kaffarah' | 'ramadan' }
   | { category: 'nadhr'; vowId: string };
 
 export const sameType = (a: FastType, b: FastType): boolean =>
@@ -29,7 +30,23 @@ export interface DebtOption {
   detail: string;
 }
 
-/** What kind of fast this is (web `FastingTypeSheet`): the day's own sunnah fasts first, then make-ups. */
+/** Fasts with no date of their own: they may be kept on any day that is not forbidden. */
+const ANY_DAY: readonly VoluntaryKind[] = ['dawud', 'general'];
+
+/** The kinds a day can be: its own sunnah fasts, the ones for any day, and what is logged or chosen already. The website
+ *  lists every kind on every day, so ʿArafah could be logged in Rajab (owner's phone test, 2026-12-28). */
+export function kindsFor(
+  recommended: readonly RecommendedFastId[],
+  chosen: FastType
+): VoluntaryKind[] {
+  const mine = [...recommended, ...ANY_DAY];
+  return chosen.category === 'voluntary' && !mine.includes(chosen.kind)
+    ? [chosen.kind, ...mine]
+    : mine;
+}
+
+/** What kind of fast this is (web `FastingTypeSheet`): the day's own sunnah fasts first, then make-ups. For a `logged` fast it
+ *  is where that is put right: what became of it, its kind, or taking it off. */
 export function FastTypeSheet({
   visible,
   onClose,
@@ -37,6 +54,7 @@ export function FastTypeSheet({
   type,
   debts,
   onPick,
+  logged,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -44,20 +62,38 @@ export function FastTypeSheet({
   type: FastType;
   debts: readonly DebtOption[];
   onPick: (t: FastType) => void;
+  logged?: {
+    status: FastingStatus;
+    onStatus?: (status: FastingStatus) => void;
+    onRemove: () => void;
+  };
 }) {
   const { t } = useTranslation();
-  const kinds: VoluntaryKind[] = [
-    ...recommended,
-    ...VOLUNTARY_KINDS.filter((k) => !(recommended as readonly string[]).includes(k)),
-  ];
+  const kinds = kindsFor(recommended, type);
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={t('fasting.whatKindOfFast')}
+      title={t(logged ? 'app.fasting.edit' : 'fasting.whatKindOfFast')}
       closeLabel={t('app.closeSheet')}
     >
       <ScrollView contentContainerStyle={{ gap: 8, paddingBottom: 8 }} testID="fast-types">
+        {logged?.onStatus ? (
+          <>
+            {(['completed', 'broken'] as const).map((status) => (
+              <Option
+                key={status}
+                label={t(`fasting.${status}`)}
+                selected={logged.status === status}
+                onPress={() => logged.onStatus?.(status)}
+                testID={`fast-status-${status}`}
+              />
+            ))}
+            <Text variant="small" tone="muted" weight="bold" className="pt-2">
+              {t('fasting.whatKindOfFast')}
+            </Text>
+          </>
+        ) : null}
         {kinds.map((kind) => {
           const mine = (recommended as readonly string[]).includes(kind);
           const name = t(`fastingRules.voluntary.${kind}`);
@@ -65,10 +101,11 @@ export function FastTypeSheet({
           return (
             <Option
               key={kind}
-              label={mine ? `${name} · ${t('fasting.todayTag')}` : name}
+              label={mine ? `${name} · ${t('app.fasting.thisDay')}` : name}
               description={t(`fastingRules.voluntaryWhen.${kind}`)}
               selected={sameType(type, x)}
               onPress={() => onPick(x)}
+              testID={`fast-kind-${kind}`}
             />
           );
         })}
@@ -84,6 +121,16 @@ export function FastTypeSheet({
             onPress={() => onPick(d.type)}
           />
         ))}
+        {logged ? (
+          <Button
+            label={t('fasting.removeLogAriaLabel')}
+            icon="trash"
+            variant="secondary"
+            onPress={logged.onRemove}
+            fill
+            testID="fast-remove"
+          />
+        ) : null}
       </ScrollView>
     </Sheet>
   );

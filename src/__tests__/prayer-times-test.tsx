@@ -213,6 +213,24 @@ describe('Prayer Times screen', () => {
     expect(open).toHaveBeenCalledWith('https://sunnah.com/muslim:831');
   });
 
+  it("another day's times come from core for that date, with nothing lit; one tap goes back", async () => {
+    await renderPage();
+    const fajr = () => screen.getByTestId('pt-prayer-fajr');
+    for (let i = 0; i < 20; i++) await fireEvent.press(screen.getByTestId('pt-next-day'));
+    const other = calcPrayerTimesForDay(DHAKA.latitude, DHAKA.longitude, '2027-01-10');
+    expect(screen.getByTestId('pt-day')).toHaveTextContent('Sun, Jan 10, 2027');
+    expect(fajr()).toHaveTextContent(formatTime(other.fajr), { exact: false });
+    expect(screen.getByTestId('pt-day-fast')).toHaveTextContent(formatTime(other.sehri), {
+      exact: false,
+    });
+    expect(screen.queryByLabelText(/, Now|, Next/)).toBeNull();
+    await fireEvent.press(screen.getByTestId('pt-today'));
+    expect(screen.getByTestId('pt-day')).toHaveTextContent('Today');
+    expect(screen.queryByTestId('pt-day-fast')).toBeNull();
+    for (let i = 0; i < 20; i++) await fireEvent.press(screen.getByTestId('pt-previous-day'));
+    expect(screen.getByTestId('pt-day')).toHaveTextContent('Tue, Dec 1, 2026');
+  });
+
   it('changing the ʿAṣr school changes the times at once', async () => {
     const before = getAsrMadhab();
     await renderPage();

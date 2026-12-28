@@ -1,9 +1,8 @@
 import { fastDate, formatTime, type FastCautionId } from '@bustandeen/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { useAuth } from '@/features/auth/store';
 import { civil, hijriMonth } from '@/features/events/logic/text';
@@ -11,7 +10,6 @@ import { formatHijri } from '@/features/hijri/logic/format';
 import { useMoonOpen } from '@/features/hijri/store';
 import {
   useDiscreet,
-  useExcuseReadSince,
   useFastExcused,
   useRayhanahExcuse,
 } from '@/features/rayhanah/hooks/useRayhanahExcuse';
@@ -26,7 +24,7 @@ import { Skeleton } from '@/ui/Feedback';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
 import { OfflineNote } from '@/ui/Layout';
-import { useEntering } from '@/ui/motion';
+import { Rise } from '@/ui/motion';
 import { useToast } from '@/ui/Overlays';
 import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
@@ -63,6 +61,7 @@ import {
   useFastTimes,
   useRamadanWindow,
 } from '../hooks/useFastDayRule';
+import { useCountIntention } from '../hooks/useCountIntention';
 import { useFastingNotices } from '../hooks/useFastingNotices';
 import { useFastingSummary } from '../hooks/useFastingReads';
 import { useFastsToMakeUp } from '../hooks/useFastsToMakeUp';
@@ -70,7 +69,6 @@ import { useFastDay, useFastHistory, useFastingWrites } from '../hooks/useFastin
 import {
   canComplete,
   debtsOf,
-  intentionKept,
   logsByDate,
   openDebts,
   qadaNoticeDays,
@@ -80,7 +78,7 @@ import { fastingWrites } from '../store';
 import type { FastingLog, FastingStatus } from '../types';
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
-  return <Animated.View entering={useEntering(index)}>{children}</Animated.View>;
+  return <Rise index={index}>{children}</Rise>;
 }
 
 /** The website's special-day page of a sunnah fast, where there is one. */
@@ -107,8 +105,15 @@ const DEBT_DOT: Record<Debt['category'], string> = {
 const typeOf = (d: Debt): FastType =>
   d.category === 'nadhr' ? { category: 'nadhr', vowId: d.vowId } : { category: d.category };
 
+const loggedType = (l: FastingLog): FastType =>
+  l.category === 'voluntary'
+    ? { category: 'voluntary', kind: l.voluntaryKind ?? 'general' }
+    : l.category === 'nadhr'
+      ? { category: 'nadhr', vowId: l.vowId ?? '' }
+      : { category: l.category };
+
 /** The Fasting page (P7-07, web `pages/FastingTracker.tsx`), as approved in the P7-05 prototype. Every day here is a
- *  fast date: after Maghrib the page stays on today's fast. */
+ *  fast date. After Maghrib the page opens on the next fast; the one that ended is a tap away in the row. */
 export function FastingScreen() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -155,8 +160,8 @@ export function FastingScreen() {
   const discreet = useDiscreet();
   const her = useRayhanahExcuse(selected);
   const excused = signedIn && (her.fast || (!log && excusedPast(selected)));
-  const { read: herDaysRead, again: readHerDays } = useExcuseReadSince(times?.maghrib);
   const future = selected > today;
+  const maghribPassed = selected === today && !!times && now >= times.maghrib;
 
   const fasts = useFastsToMakeUp(now);
   // Not known yet: no number, never a smaller one.
@@ -167,51 +172,8 @@ export function FastingScreen() {
   const kaffarah = signedIn && summary?.profile.kaffarah.active ? summary.kaffarah : null;
   const vows = debts.filter((d) => d.category === 'nadhr');
 
-  // Today's intention is counted once Maghrib has passed (web `FastingTracker`). Once for a day, and never on a day
-  // that is hers (the day it ends too) or ḥarām, or before her days are known. The log and her days must have been read after Maghrib:
-  // an older copy may miss that it was broken or removed, or a period noted, on another device. Offline it waits,
-  // and "I completed it!" is offered.
-  const counted = useRef<string | null>(null);
-  const kept =
-    selected === today && intentionKept(log, today, times?.maghrib ?? null, now) ? log : undefined;
-  const fresh = !day.isError && !!times && day.dataUpdatedAt > times.maghrib.getTime();
-  const { refetch } = day;
-  const readAgain = !!kept && !fresh;
-  useEffect(() => {
-    if (readAgain) void refetch();
-  }, [readAgain, refetch]);
-  const readHers = !!kept && !herDaysRead;
-  useEffect(() => {
-    if (readHers) readHerDays();
-  }, [readHers, readHerDays]);
-  const toCount =
-    fresh &&
-    signedIn &&
-    herDaysRead &&
-    !her.running &&
-    !her.prayers.length &&
-    !excusedPast(selected) &&
-    rule.level !== 'haram' &&
-    !open
-      ? kept
-      : undefined;
-  useEffect(() => {
-    if (!toCount || counted.current === toCount.date) return;
-    counted.current = toCount.date;
-    void fastingWrites()
-      .logFast({
-        date: toCount.date,
-        category: toCount.category,
-        voluntaryKind: toCount.voluntaryKind,
-        vowId: toCount.vowId,
-        status: 'completed',
-        hijri: toCount.hijri,
-        note: toCount.note,
-      })
-      .catch((e: unknown) =>
-        console.error('Fast not queued', e instanceof Error ? e.name : 'unknown')
-      );
-  }, [toCount]);
+  /** Today's intention waits for the person, while another day is on screen. */
+  const waitsForWord = useCountIntention(now) && selected !== today;
 
   useFastingNotices();
 
@@ -280,6 +242,19 @@ export function FastingScreen() {
     console.error('Fast not queued', e instanceof Error ? e.name : 'unknown');
     toast.show(t('fasting.toast.saveFail'), 'warning');
   };
+  /** A logged fast, put right: another kind, or what became of it. Its note stays. */
+  const change = (status: FastingStatus, x: FastType) =>
+    void fastingWrites()
+      .logFast({
+        date: selected,
+        status,
+        hijri: hijriLine ?? undefined,
+        note: log?.note,
+        category: x.category,
+        voluntaryKind: x.category === 'voluntary' ? x.kind : undefined,
+        vowId: x.category === 'nadhr' ? x.vowId : undefined,
+      })
+      .catch(notQueued);
   const save = (status: FastingStatus) => {
     setAsk(null);
     if (status === 'completed') haptic('success');
@@ -326,9 +301,9 @@ export function FastingScreen() {
   };
   const choose = (x: FastType) => {
     if (!signedIn && x.category !== 'voluntary') return toast.show(t('fasting.guestTap'));
-    if (log) return toast.show(t('fasting.alreadyLogged'));
-    setPicked({ day: selected, type: x });
     setTypeOpen(false);
+    if (log) return change(log.status, x);
+    setPicked({ day: selected, type: x });
   };
 
   const waiting = ops.some((o) => o.kind !== 'tarawih' && o.body.date === selected);
@@ -388,6 +363,23 @@ export function FastingScreen() {
         lang={lang}
       />
 
+      {waitsForWord ? (
+        <Card
+          onPress={() => pick(today)}
+          accessibilityLabel={`${t('app.fasting.todaysFast')}, ${t('fasting.intended')}`}
+          testID="fast-today-waits"
+          className="min-h-14 flex-row items-center gap-3 p-3"
+        >
+          <Icon name="sun" size={20} color="gold" />
+          <View className="flex-1">
+            <Text weight="semibold">{t('app.fasting.todaysFast')}</Text>
+            <Text variant="small" tone="muted">
+              {t('fasting.intended')}
+            </Text>
+          </View>
+          <Icon name="chevron-end" size={18} mirrorInRtl />
+        </Card>
+      ) : null}
       {signedIn && isError && !summary ? <OfflineNote message={t('salatWrites.offline')} /> : null}
       {signedIn ? null : <GuestCard onSignIn={() => router.push('/sign-in')} />}
 
@@ -448,8 +440,10 @@ export function FastingScreen() {
                         key={c.id}
                         haptic="select"
                         onPress={() => {
+                          // A logged fast is changed in its own sheet, never by a stray tap here.
+                          if (log) return setTypeOpen(true);
                           choose(x);
-                          if (!log) toast.show(t('fasting.typeSet', { label }));
+                          toast.show(t('fasting.typeSet', { label }));
                         }}
                         accessibilityRole="button"
                         accessibilityState={{ selected: on }}
@@ -608,18 +602,15 @@ export function FastingScreen() {
                   ) : null}
                   {waiting ? <WillSync onHero testID="fast-waiting" /> : null}
                   <View className="mt-2 flex-row flex-wrap items-center justify-center gap-2">
-                    {!future && log.status !== 'broken' ? (
+                    {selected === today && !maghribPassed && log.status !== 'broken' ? (
                       <HeroLink label={t('fasting.brokeFast')} onPress={() => save('broken')} />
                     ) : null}
-                    <PressableScale
-                      onPress={remove}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('fasting.removeLogAriaLabel')}
-                      className="h-tap w-tap items-center justify-center"
-                      testID="fast-remove"
-                    >
-                      <Icon name="trash" size={20} color="hero-ink" />
-                    </PressableScale>
+                    <HeroLink
+                      label={t('app.fasting.edit')}
+                      icon="pencil"
+                      onPress={() => setTypeOpen(true)}
+                      testID="fast-edit"
+                    />
                   </View>
                 </View>
               ) : (
@@ -802,9 +793,27 @@ export function FastingScreen() {
         visible={typeOpen}
         onClose={() => setTypeOpen(false)}
         recommended={recommended}
-        type={type}
+        type={log ? loggedType(log) : type}
         debts={debtOptions}
         onPick={choose}
+        logged={
+          log
+            ? {
+                status: log.status,
+                // Before its day a fast is only intended.
+                onStatus: future
+                  ? undefined
+                  : (status) => {
+                      setTypeOpen(false);
+                      change(status, loggedType(log));
+                    },
+                onRemove: () => {
+                  setTypeOpen(false);
+                  remove();
+                },
+              }
+            : undefined
+        }
       />
       <CautionSheet
         cautions={ask?.cautions ?? []}

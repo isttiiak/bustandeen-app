@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { AppState, Linking } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
 
 import type { AuthUser } from '@/features/auth/logic/backend';
 import { emailDraft } from '@/features/auth/logic/draft';
@@ -315,8 +316,12 @@ describe('looking at the email again', () => {
 });
 
 describe('the legal line', () => {
-  it('opens the website pages', async () => {
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  it('opens the website pages over the app, not in an installed copy of the website', async () => {
+    const link = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const open = jest
+      .spyOn(WebBrowser, 'openBrowserAsync')
+      .mockResolvedValueOnce({ type: 'opened' } as never)
+      .mockRejectedValueOnce(new Error('no browser'));
     const t = setup();
     t.store.start();
     await show(<SignInScreen store={t.store} />);
@@ -326,6 +331,9 @@ describe('the legal line', () => {
       ['https://bustandeen.com/terms'],
       ['https://bustandeen.com/privacy'],
     ]);
+    // No browser that can do it: the plain link.
+    await waitFor(() => expect(link.mock.calls).toEqual([['https://bustandeen.com/privacy']]));
     open.mockRestore();
+    link.mockRestore();
   });
 });

@@ -13,20 +13,25 @@ import { useRenameRawPlace } from '@/features/place/hooks/usePlacePicker';
 import { placeLabel } from '@/features/place/logic/placeLabel';
 import { useLang } from '@/features/settings/langStore';
 import { formatHijri } from '@/features/hijri/logic/format';
-import { useHijriToday } from '@/features/hijri/store';
-import { calendarDay, noonOf } from '@/lib/days';
+import { hijriOfDay } from '@/features/hijri/logic/inputs';
+import { useHijriRev, useHijriToday } from '@/features/hijri/store';
+import { addDays, calendarDay, noonOf } from '@/lib/days';
+import { prefStore } from '@/lib/prefs';
 import { IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
+import { Icon } from '@/ui/Icon';
 import { Chip } from '@/ui/Inputs';
+import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
+import { DayNav } from '../components/DayNav';
 import { DefaultsSuggestion } from '../components/DefaultsSuggestion';
 import { LiveClock } from '../components/LiveClock';
 import { SettingsSheet } from '../components/SettingsSheet';
 import { Sources } from '../components/Sources';
 import { Timeline } from '../components/Timeline';
-import { usePrayerDay } from '../hooks/usePrayerDay';
+import { useOtherPrayerDay, usePrayerDay } from '../hooks/usePrayerDay';
 
 /**
  * The Prayer Times page (F-20, website `pages/PrayerTimes.tsx`), opened from Home's "Prayer times" card. In the
@@ -58,25 +63,42 @@ export function PrayerTimesScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const locale = lang === 'bn' ? 'bn-BD' : 'en-US';
-  const date = noonOf(calendarDay(now)).toLocaleDateString(locale, {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  });
+  const dateOf = (d: string, weekday: 'long' | 'short', month: 'long' | 'short') =>
+    noonOf(d).toLocaleDateString(locale, { weekday, year: 'numeric', month, day: 'numeric' });
+  const today = calendarDay(now);
+  const date = dateOf(today, 'long', 'long');
   const hijriToday = useHijriToday(now);
   const hijri = formatHijri(hijriToday.hijri, lang, hijriToday.named) ?? t('app.hijriFallback');
+
+  // The day in the list, counted from today, so it is today's again after midnight.
+  const [away, setAway] = useState(0);
+  const shownDay = addDays(today, away);
+  const otherDay = useOtherPrayerDay(away ? shownDay : null);
+  const listed = away ? otherDay : day;
+  // On another day nothing is over, open or next: its rows are read from just before it begins.
+  const listNow = otherDay ? new Date(otherDay.times.fajr.getTime() - 60_000) : now;
+  useHijriRev();
+  const move = (to: number) => {
+    setAway(to);
+    setExpanded(null);
+  };
 
   return (
     <Screen scroll form scrollRef={scrollRef} testID="prayer-times-screen">
       <View className="flex-row items-center gap-2">
         <IconButton icon="chevron-start" label={t('common.back')} onPress={back} />
-        <IconButton
-          icon="compass"
-          label={t('qibla.title')}
+        <PressableScale
           onPress={() => router.push('/qibla')}
+          accessibilityRole="button"
+          accessibilityLabel={t('qibla.title')}
+          className="min-h-tap flex-row items-center gap-1.5 rounded-full border border-emerald/60 bg-emerald/15 px-3.5"
           testID="pt-qibla"
-        />
+        >
+          <Icon name="compass" size={20} color="emerald" />
+          <Text variant="small" weight="bold" tone="emerald" tight>
+            {t('app.quickQibla')}
+          </Text>
+        </PressableScale>
         <View className="flex-1 flex-row justify-end">
           {day ? (
             <Chip
@@ -125,12 +147,23 @@ export function PrayerTimesScreen() {
 
       {day && info ? (
         <>
+          <DayNav
+            date={away ? dateOf(shownDay, 'short', 'short') : t('common.today')}
+            hijri={
+              away
+                ? (formatHijri(hijriOfDay(shownDay, prefStore), lang) ?? '')
+                : dateOf(today, 'short', 'short')
+            }
+            other={otherDay?.times ?? null}
+            onMove={(delta) => move(away + delta)}
+            onToday={() => move(0)}
+          />
           <Timeline
-            entries={day.entries}
-            now={now}
-            current={info.current}
-            next={{ id: info.next, time: info.nextTime }}
-            inForbiddenGap={info.inForbiddenGap}
+            entries={listed?.entries ?? []}
+            now={listNow}
+            current={away ? null : info.current}
+            next={away ? null : { id: info.next, time: info.nextTime }}
+            inForbiddenGap={!away && info.inForbiddenGap}
             expanded={expanded}
             onToggle={(key) => setExpanded((k) => (k === key ? null : key))}
           />

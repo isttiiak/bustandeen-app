@@ -27,8 +27,8 @@ import { Icon } from '@/ui/Icon';
 import { useReduceMotion } from '@/ui/motion';
 import { Text } from '@/ui/Text';
 
-import { useCopyAyah } from '../hooks/useCopyAyah';
 import type { Recitation } from '../hooks/useRecitation';
+import { getAutoNext, getAutoPlay } from '../listenPrefs';
 import type { RecitePhase } from '../logic/ayahRecitation';
 import { ayahAt, ayahIndex } from '../logic/ayahRanges';
 import { nameOf } from '../logic/names';
@@ -137,7 +137,6 @@ export function ScrollReader({
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
   const insets = useSafeAreaInsets();
-  const copy = useCopyAyah();
   const page = view === 'page';
   // Where it was opened, for as long as it lives: the screen's place moves on with the reading, and the rows must not.
   const [start] = useState(openedAt);
@@ -456,6 +455,12 @@ export function ScrollReader({
     setPicked((p) => (p?.surah === surah && p.ayah === ayah ? null : { surah, ayah }));
   }, []);
 
+  /** From the bar of a picked āyah. When it goes on by itself, the bar would stay behind on the āyah it began with. */
+  const recitePicked = (surah: number, ayah: number) => {
+    onRecite(surah, ayah);
+    if (getAutoPlay() && getAutoNext()) setPicked(null);
+  };
+
   const setText = useCallback((key: string, el: ViewInstance | null) => {
     if (el) texts.current.set(key, el);
     else texts.current.delete(key);
@@ -500,7 +505,6 @@ export function ScrollReader({
             noted={!page && marks.isNoted(item.surah, item.from)}
             onSave={marks.save}
             onNote={onNote}
-            onCopy={copy}
             onTafsir={onTafsir}
             translit={page ? undefined : translit?.[item.from - 1]}
             dua={!page && dua?.surah === item.surah && dua.to === item.from ? dua : undefined}
@@ -597,14 +601,13 @@ export function ScrollReader({
                 noted={marks.isNoted(picked.surah, picked.ayah)}
                 onSave={marks.save}
                 onNote={onNote}
-                onCopy={copy}
                 onTafsir={onTafsir}
                 reciting={
                   reciting?.surah === picked.surah && reciting.ayah === picked.ayah
                     ? reciting.phase
                     : null
                 }
-                onRecite={onRecite}
+                onRecite={recitePicked}
               />
             </>
           ) : null}
@@ -632,7 +635,6 @@ const Row = memo(function Row({
   noted,
   onSave,
   onNote,
-  onCopy,
   onTafsir,
   translit,
   dua,
@@ -661,7 +663,6 @@ const Row = memo(function Row({
   noted: boolean;
   onSave: (surah: number, ayah: number, saved: boolean) => void;
   onNote: (surah: number, ayah: number) => void;
-  onCopy: (surah: number, ayah: number) => void;
   onTafsir: (surah: number, ayah: number) => void;
   translit?: string;
   dua?: QuranDua;
@@ -718,7 +719,6 @@ const Row = memo(function Row({
                   noted={noted}
                   onSave={onSave}
                   onNote={onNote}
-                  onCopy={onCopy}
                   onTafsir={onTafsir}
                   reciting={phase}
                   onRecite={onRecite}

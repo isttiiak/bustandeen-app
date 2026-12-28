@@ -7,6 +7,7 @@ import { IconButton } from '@/ui/Button';
 import { Icon, type IconName } from '@/ui/Icon';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
+import { useCardShadow } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
 import {
@@ -26,6 +27,7 @@ import {
   type PrayerId,
   type PrayerLocation,
 } from '../types';
+import { HeaderTap } from './HeaderTap';
 import { PrayerMark } from './PrayerMark';
 
 type Mark = 'completed' | 'kaza' | 'missed';
@@ -214,6 +216,7 @@ export interface PrayerCardProps {
  * for Bangla at large text). An automatic Miss carries a dashed outline and the word "Automatic", not just a colour.
  */
 export function PrayerCard(p: PrayerCardProps) {
+  const shadow = useCardShadow();
   const { t } = useTranslation();
   const reduce = useReduceMotion();
   const { kind, timing } = p;
@@ -293,6 +296,7 @@ export function PrayerCard(p: PrayerCardProps) {
   const outline = auto ? 'border-dashed' : 'border-solid';
 
   const showTime = p.start && p.end;
+  const details = hasDetails(kind) && !(kind === 'done' && p.placeFixed && !p.jumuah);
   const owedLabel = auto
     ? t('salatTracker.autoMissed')
     : kind === 'notLogged' || kind === 'owedUnlogged'
@@ -302,11 +306,16 @@ export function PrayerCard(p: PrayerCardProps) {
   return (
     <View
       className={`overflow-hidden rounded-card border ${frame} ${outline}`}
+      style={shadow}
       testID={`prayer-${p.id}`}
     >
       <View className="gap-3 p-4">
         {/* Name line */}
-        <View className="flex-row items-start gap-3">
+        <HeaderTap
+          onPress={details ? p.onToggle : undefined}
+          className="flex-row items-start gap-3"
+          testID={`header-${p.id}`}
+        >
           <View className="h-10 w-10 items-center justify-center rounded-full border border-border bg-surface/40">
             <PrayerMark kind={p.mark ?? kind} size={24} onHero={false} />
           </View>
@@ -395,7 +404,7 @@ export function PrayerCard(p: PrayerCardProps) {
               testID={`close-${p.id}`}
             />
           ) : null}
-        </View>
+        </HeaderTap>
 
         {/* Done / Kaza / Miss, or "not yet" */}
         {kind === 'locked' ? (
@@ -465,7 +474,7 @@ export function PrayerCard(p: PrayerCardProps) {
       </View>
 
       {/* Details drawer */}
-      {hasDetails(kind) && !(kind === 'done' && p.placeFixed && !p.jumuah) ? (
+      {details ? (
         <>
           {p.expanded ? (
             <Animated.View

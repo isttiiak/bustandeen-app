@@ -1,5 +1,6 @@
 import {
   calcPrayerTimes,
+  calcPrayerTimesForDay,
   dayTimeline,
   placeYmd,
   type DayTimelineEntry,
@@ -52,4 +53,23 @@ export function usePrayerDay(now: Date): PrayerDay | null {
   );
 
   return place && times ? { place, times, entries } : null;
+}
+
+/** The times and timeline of another date at the saved place, from core. `day` null: not worked out. */
+export function useOtherPrayerDay(day: string | null): PrayerDay | null {
+  const place = useSavedPlace();
+  const version = usePlaceVersion();
+  const rev = usePrayerSettingsRev();
+  return useMemo(() => {
+    if (!place || !day) return null;
+    try {
+      const times = calcPrayerTimesForDay(place.latitude, place.longitude, day);
+      if (Number.isNaN(+times.fajr) || Number.isNaN(+times.maghrib)) return null;
+      // Asked at its noon, the timeline is the date's own: before Fajr core gives the night that is ending.
+      return { place, times, entries: dayTimeline(times, place, times.dhuhr) };
+    } catch {
+      return null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` and `rev` are core's signals, as above
+  }, [place, day, version, rev]);
 }

@@ -1,14 +1,13 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { setLang, useLang } from '@/features/settings/langStore';
 import { useZikr, zikrStore } from '@/features/zikr/store';
 import { setThemeMode } from '@/theme/ThemeProvider';
 import { themeModes, type ThemeMode } from '@/theme/resolve';
 import { Chip } from '@/ui/Inputs';
-import { useEntering } from '@/ui/motion';
+import { Rise } from '@/ui/motion';
 import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
@@ -47,8 +46,8 @@ import { salatWrites } from '@/features/salat/store';
 import { haptic } from '@/ui/haptics';
 
 import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
-import { useTodayFast } from '@/features/fasting/hooks/useTodayFast';
-import { useFastingOnHome } from '@/features/home/sections';
+import { useCardFast, useTodayFast } from '@/features/fasting/hooks/useTodayFast';
+import { useOnHome } from '@/features/home/sections';
 import { useQuranSummary } from '@/features/quran/hooks/useQuranSummary';
 import { AutoOfferCard } from '@/features/hijri/components/AutoOfferCard';
 import { MonthQuestionCard } from '@/features/hijri/components/MonthQuestionCard';
@@ -59,7 +58,7 @@ import { calendarDay, noonOf } from '@/lib/days';
 import { digits } from '@/lib/format';
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
-  return <Animated.View entering={useEntering(index)}>{children}</Animated.View>;
+  return <Rise index={index}>{children}</Rise>;
 }
 
 /** The five prayers a day; sunrise is shown but not tracked. */
@@ -119,7 +118,10 @@ function HomeBody() {
   const mismatch = useZoneMismatch(now);
   // Today's fast (P7-08): the hero's suhoor or iftar line, and the fasting card.
   const fast = useTodayFast(now);
-  const fastingOnHome = useFastingOnHome();
+  const cardFast = useCardFast(now, fast);
+  const fastingOnHome = useOnHome('fasting');
+  const todayOnHome = useOnHome('today');
+  const verseOnHome = useOnHome('verse');
   const clock = (d: Date) => num(formatTime(d));
   const info = useMemo(
     () => (day ? heroInfo(day, second, t, lang, fast.fasting) : null),
@@ -305,7 +307,13 @@ function HomeBody() {
         )}
       </Block>
 
-      {day && timeline.length ? (
+      {fastingOnHome ? (
+        <Block index={2}>
+          <FastingHomeCard now={now} fast={cardFast} />
+        </Block>
+      ) : null}
+
+      {todayOnHome && day && timeline.length ? (
         <Block index={2}>
           <TodayTimeline
             items={timeline}
@@ -316,9 +324,11 @@ function HomeBody() {
         </Block>
       ) : null}
 
-      <Block index={2}>
-        <VerseCard verse={verseOfDay(now)} lang={lang} />
-      </Block>
+      {verseOnHome ? (
+        <Block index={2}>
+          <VerseCard verse={verseOfDay(now)} lang={lang} />
+        </Block>
+      ) : null}
 
       <Block index={3}>
         <View className="flex-row gap-3">
@@ -402,12 +412,6 @@ function HomeBody() {
           </View>
         </View>
       </Block>
-
-      {fastingOnHome ? (
-        <Block index={5}>
-          <FastingHomeCard now={now} fast={fast} />
-        </Block>
-      ) : null}
     </Screen>
   );
 }

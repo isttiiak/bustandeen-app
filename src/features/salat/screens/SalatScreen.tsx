@@ -3,7 +3,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { SignInSheet } from '@/features/auth/components/SignInSheet';
 import { useAccountGender } from '@/features/auth/profile';
@@ -32,7 +31,7 @@ import { Skeleton } from '@/ui/Feedback';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
 import { EmptyState, OfflineNote } from '@/ui/Layout';
-import { useEntering, useReduceMotion } from '@/ui/motion';
+import { Rise } from '@/ui/motion';
 import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
@@ -59,7 +58,14 @@ import { useAutoMarkFollow } from '../hooks/useAutoMarkFollow';
 import { useAutoMark, useSalatAnalytics, useSalatDebt } from '../hooks/useSalatReads';
 import { useSalatDayLog, useSalatWrites, useTahajjudNight } from '../hooks/useSalatWrites';
 import { useTrip } from '../hooks/useTrip';
-import { canOpenDay, countsByDate, isRealDate, missedDays, shiftMonth } from '../logic/calendar';
+import {
+  canOpenDay,
+  countsByDate,
+  isRealDate,
+  missedDays,
+  shiftMonth,
+  stripDates,
+} from '../logic/calendar';
 import { planDebtEdit, readNoteSeen, showCountingNote } from '../logic/debt';
 import {
   getAutoCountDhikr,
@@ -112,12 +118,10 @@ const NO_DATES: ReadonlySet<string> = new Set();
 const START_KEY = 'bustandeen_salat_start_date';
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
-  const entering = useEntering(index);
-  const reduce = useReduceMotion();
   return (
-    <Animated.View entering={reduce ? undefined : entering} className="gap-3">
+    <Rise index={index} className="gap-3">
       {children}
-    </Animated.View>
+    </Rise>
   );
 }
 
@@ -181,7 +185,6 @@ export function SalatScreen() {
   const today = salatToday(now);
   const isToday = selected === today;
   const start = prefStore.getString(START_KEY) ?? null;
-  const atStart = start ? selected <= start : false;
 
   // A day opened from elsewhere (the analytics heatmap, web `/salat?date=`): never after today or before the
   // salat start. Read once per value, then the person moves freely.
@@ -223,6 +226,12 @@ export function SalatScreen() {
   const drawnCounts = new Map(
     [...counts].filter(([d]) => reading.known || d === today).map(([d, n]) => [d, drawnDone(d, n)])
   );
+  // As far back as the calendar is known, but never before the salat start.
+  const stripDays = useMemo(() => stripDates(today, start), [today, start]).map((date) => ({
+    date,
+    completed: drawnDone(date, counts.get(date) ?? 0),
+    total: 5,
+  }));
   const flowers = discreet ? NO_DATES : excusedDates.whole;
   const clock = useMemo(() => dayClock(selected, now, place), [selected, now, place]);
   // The journey says nothing about her days, so it shows the same on them and in discreet mode (web).
@@ -316,10 +325,6 @@ export function SalatScreen() {
   });
   const clockText = (d: Date | undefined) => (d ? digits(formatTime(d), lang) : undefined);
 
-  const go = (delta: number) => {
-    setSelected(offsetDate(selected, delta));
-    setExpanded(null);
-  };
   /** Opens a day from the strip, the calendar, a confirm date or a quick-mark date. */
   const pick = (date: string) => {
     setSelected(date);
@@ -533,13 +538,50 @@ export function SalatScreen() {
           marks={marks}
           prayed={prayed}
           hideMarks={restDay || waits}
-          canGoPrev={!atStart}
-          canGoNext={!isToday}
-          onPrev={() => go(-1)}
-          onNext={() => go(1)}
           lang={lang}
         />
       </Block>
+
+      <WeekStrip
+        days={stripDays}
+        excused={flowers}
+        known={signedIn && reading.known}
+        since={debt?.since ?? null}
+        selected={selected}
+        today={today}
+        calendarOpen={calendarOpen}
+        weekday={weekday}
+        dayNumber={dayNumber}
+        num={(n) => digits(n, lang)}
+        monthLetter={civil(`${selected.slice(0, 7)}-15`, lang, { month: 'narrow' })}
+        dayName={dayName}
+        onPick={pick}
+        onCalendar={
+          signedIn
+            ? () => {
+                setCalMonth(selected.slice(0, 7));
+                setCalendarOpen((o) => !o);
+              }
+            : undefined
+        }
+      />
+      {signedIn && calendarOpen ? (
+        <MonthCalendar
+          month={calMonth}
+          title={civil(`${calMonth}-15`, lang, { month: 'long', year: 'numeric' })}
+          weekdays={weekdays}
+          counts={drawnCounts}
+          excused={flowers}
+          since={debt?.since ?? null}
+          selected={selected}
+          today={today}
+          start={start}
+          dayNumber={dayNumber}
+          dayName={dayName}
+          onMonth={(d) => setCalMonth((m) => shiftMonth(m, d))}
+          onPick={pick}
+        />
+      ) : null}
 
       {signedIn
         ? confirmGroups(debt).map(({ reason, dates }) => (
@@ -558,46 +600,6 @@ export function SalatScreen() {
         : null}
 
       {signedIn && journeyDay ? <JourneyCard day={journeyDay} lang={lang} /> : null}
-
-      {signedIn ? (
-        <WeekStrip
-          days={(week?.last7Days ?? []).map((d) => ({
-            ...d,
-            completed: drawnDone(d.date, d.completed),
-          }))}
-          excused={flowers}
-          known={reading.known}
-          selected={selected}
-          today={today}
-          calendarOpen={calendarOpen}
-          weekday={weekday}
-          dayNumber={dayNumber}
-          num={(n) => digits(n, lang)}
-          monthLetter={civil(`${selected.slice(0, 7)}-15`, lang, { month: 'narrow' })}
-          dayName={dayName}
-          onPick={pick}
-          onCalendar={() => {
-            setCalMonth(selected.slice(0, 7));
-            setCalendarOpen((o) => !o);
-          }}
-        />
-      ) : null}
-      {signedIn && calendarOpen ? (
-        <MonthCalendar
-          month={calMonth}
-          title={civil(`${calMonth}-15`, lang, { month: 'long', year: 'numeric' })}
-          weekdays={weekdays}
-          counts={drawnCounts}
-          excused={flowers}
-          selected={selected}
-          today={today}
-          start={start}
-          dayNumber={dayNumber}
-          dayName={dayName}
-          onMonth={(d) => setCalMonth((m) => shiftMonth(m, d))}
-          onPick={pick}
-        />
-      ) : null}
 
       {signedIn ? null : (
         <Block index={1}>
@@ -753,9 +755,10 @@ export function SalatScreen() {
             countingBusy={setCounting.isPending}
             onOpenSettings={() => setSettingsOpen(true)}
             onCommit={onDebtCommit}
-            missed={missedDays(counts, salatOpenDay(now), excusedDates, waitsFrom)}
+            missed={missedDays(counts, salatOpenDay(now), excusedDates, waitsFrom, debt.since)}
             dayLabel={dayName}
             onPickDay={pick}
+            selected={selected}
             lang={lang}
           />
         </Block>

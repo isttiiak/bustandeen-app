@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { eitherMonth, formatHijri, openNumbers } from '@/features/hijri/logic/format';
 import { useMoonOpen } from '@/features/hijri/store';
@@ -11,7 +10,7 @@ import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
 import { SectionTitle } from '@/ui/Layout';
-import { useEntering, useReduceMotion } from '@/ui/motion';
+import { Rise } from '@/ui/motion';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
@@ -43,13 +42,10 @@ const SOON = 3;
 const EDGES = ['top', 'left', 'right'] as const;
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
-  const entering = useEntering(index);
-  // Reduced motion: the block is simply there.
-  const reduce = useReduceMotion();
   return (
-    <Animated.View entering={reduce ? undefined : entering} className="gap-3">
+    <Rise index={index} className="gap-3">
       {children}
-    </Animated.View>
+    </Rise>
   );
 }
 

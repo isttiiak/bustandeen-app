@@ -12,7 +12,7 @@ import { Text } from '@/ui/Text';
 
 import type { RecitePhase } from '../logic/ayahRecitation';
 
-/** Recite, save, note, copy and tafsir: the same in the same order in every view (web `AyahActions`). `row` has words under the icons
+/** Recite, save, note and tafsir (copy waits for the website's share button; owner, 2026-12-28): the same in the same order in every view (web `AyahActions`). `row` has words under the icons
  *  (one āyah, and the bar of a picked āyah); without it they are the quiet icons under an āyah of the list. */
 export function AyahActions({
   surah,
@@ -22,7 +22,6 @@ export function AyahActions({
   noted,
   onSave,
   onNote,
-  onCopy,
   onTafsir,
   reciting = null,
   onRecite,
@@ -34,7 +33,6 @@ export function AyahActions({
   noted: boolean;
   onSave: (surah: number, ayah: number, saved: boolean) => void;
   onNote: (surah: number, ayah: number) => void;
-  onCopy: (surah: number, ayah: number) => void;
   onTafsir: (surah: number, ayah: number) => void;
   /** This āyah is being recited. */
   reciting?: RecitePhase | null;
@@ -42,7 +40,7 @@ export function AyahActions({
   onRecite?: (surah: number, ayah: number) => void;
 }) {
   const theme = useTheme();
-  // Five words no longer fit side by side.
+  // The words no longer fit side by side.
   const large = useWindowDimensions().fontScale > 1.3;
   const { t, i18n } = useTranslation();
   const of = t('quranReader.ayahN', { n: digits(ayah, i18n.language as Lang) });
@@ -84,13 +82,6 @@ export function AyahActions({
       label: t(noted ? 'quranNotes.openNote' : 'quranNotes.writeNote'),
       tone: noted ? 'gold' : undefined,
       act: () => onNote(surah, ayah),
-    },
-    {
-      id: 'copy',
-      icon: 'clipboard',
-      word: t('shareAyah.copy'),
-      label: t('shareAyah.copy'),
-      act: () => onCopy(surah, ayah),
     },
     {
       id: 'tafsir',

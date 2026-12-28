@@ -11,6 +11,7 @@ export const appOnlyTokens = [
   'hero-gold',
   'hero-danger',
   'hero-pink',
+  'hero-good',
 ] as const;
 
 export type Rgb = readonly [number, number, number];

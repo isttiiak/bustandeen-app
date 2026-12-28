@@ -4,8 +4,6 @@ import { View } from 'react-native';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { ArchHero } from '@/ui/Art';
-import { Icon } from '@/ui/Icon';
-import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
 import type { PrayerId } from '../types';
@@ -19,34 +17,8 @@ export interface HeroMark {
   state: string;
 }
 
-function NavButton({
-  icon,
-  label,
-  disabled,
-  onPress,
-}: {
-  icon: 'chevron-start' | 'chevron-end';
-  label: string;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <PressableScale
-      haptic="select"
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      className={`h-[48px] w-[48px] items-center justify-center rounded-full border border-border bg-deep/40 ${disabled ? 'opacity-30' : ''}`}
-    >
-      <Icon name={icon} size={20} color="hero-ink" mirrorInRtl />
-    </PressableScale>
-  );
-}
-
 /**
- * The Salat tab's one arch: the day (with previous / next), its Hijri date, and a leaf per prayer that fills as
+ * The Salat tab's one arch: the day, its Hijri date, and a leaf per prayer that fills as
  * the day is prayed. Tapping a leaf is not an action: marking happens on the cards below.
  */
 export function SalatHero({
@@ -56,10 +28,6 @@ export function SalatHero({
   marks,
   prayed,
   hideMarks,
-  canGoPrev,
-  canGoNext,
-  onPrev,
-  onNext,
   lang,
 }: {
   title: string;
@@ -69,10 +37,6 @@ export function SalatHero({
   prayed: number;
   /** Her whole Rayhanah day, or a past day before her days are known. */
   hideMarks: boolean;
-  canGoPrev: boolean;
-  canGoNext: boolean;
-  onPrev: () => void;
-  onNext: () => void;
   lang: Lang;
 }) {
   const { t } = useTranslation();
@@ -80,37 +44,18 @@ export function SalatHero({
   const all = prayed === 5 && !excused;
   return (
     <ArchHero testID="salat-hero">
-      <View className="flex-row items-center gap-2">
-        <NavButton
-          icon="chevron-start"
-          label={t('salatTracker.previousDay')}
-          disabled={!canGoPrev}
-          onPress={onPrev}
-        />
-        <View className="flex-1 items-center" accessible accessibilityRole="header">
-          <Text variant="h2" tone="hero" fullWidth className="self-stretch text-center">
-            {title}
+      <View className="items-center" accessible accessibilityRole="header">
+        <Text variant="h2" tone="hero" fullWidth className="self-stretch text-center">
+          {title}
+        </Text>
+        <Text variant="small" tone="hero" fullWidth className="self-stretch text-center opacity-80">
+          {dateLine}
+        </Text>
+        {hijri ? (
+          <Text variant="caption" tone="heroGold" fullWidth className="self-stretch text-center">
+            {hijri}
           </Text>
-          <Text
-            variant="small"
-            tone="hero"
-            fullWidth
-            className="self-stretch text-center opacity-80"
-          >
-            {dateLine}
-          </Text>
-          {hijri ? (
-            <Text variant="caption" tone="heroGold" fullWidth className="self-stretch text-center">
-              {hijri}
-            </Text>
-          ) : null}
-        </View>
-        <NavButton
-          icon="chevron-end"
-          label={t('salatTracker.nextDay')}
-          disabled={!canGoNext}
-          onPress={onNext}
-        />
+        ) : null}
       </View>
 
       {hideMarks ? null : (

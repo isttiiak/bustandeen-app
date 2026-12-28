@@ -129,7 +129,10 @@
       "vibrationDetail": "A gentle pulse when you count and act in the app.",
       "goalDetail": "Used for your streak and today's goal moment.",
       "goalRange": "From 1 to 100000",
-      "designReview": "Design review (dev builds only)"
+      "designReview": "Design review (dev builds only)",
+      "home": "Home page",
+      "feedback": "Send feedback",
+      "feedbackDetail": "Opens our form on bustandeen.com"
     },
     "events": {
       "calendarButton": "Open calendar",
@@ -225,6 +228,7 @@
       "listenOptions": "Reciter and speed",
       "listenCredit": "Recitations from Quran Foundation (quran.com)",
       "listenAt": "{{at}} of {{total}}",
+      "autoPlayDesc": "In the reader, after you press play, each āyah you open is recited by itself, until you pause. The List and Page views go on down the surah.",
       "autoNextDesc": "When an āyah ends, open the next one and recite it. Turn off to stay on the āyah and read its meaning; the next one plays when you open it."
     },
     "downloads": {
@@ -315,6 +319,15 @@
     },
     "reminders": {
       "herDays": "They come on your Rayhanah days too, so your phone gives nothing away."
+    },
+    "fasting": {
+      "edit": "Edit this fast",
+      "todaysFast": "Today's fast",
+      "thisDay": "this day",
+      "tomorrowAsk": "Fasting tomorrow?"
+    },
+    "prayerTimes": {
+      "backToToday": "Back to today"
     }
   },
   "home": {

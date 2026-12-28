@@ -74,6 +74,8 @@ describe('started without a connection', () => {
     await flush();
     expect(sent()).toHaveLength(3);
     expect(sent().every(([, , uid]) => uid === 'u1')).toBe(true);
+    // A mark whose day was never read here stays on screen until it is.
+    for (let i = 0; i < 10; i++) await Promise.resolve();
     expect(salatWrites().get().ops).toHaveLength(0);
   });
 

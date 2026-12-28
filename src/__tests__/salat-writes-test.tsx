@@ -22,7 +22,7 @@ import type { NaflType, SalatLog } from '@/features/salat/types';
 import { api } from '@/lib/api';
 import type { RequestOptions } from '@/lib/api/client';
 import { ApiError, httpError } from '@/lib/api/errors';
-import { createAppQueryClient, ownedKey } from '@/lib/query';
+import { createAppQueryClient, ownedKey, setCacheOwner } from '@/lib/query';
 import type { OutboxListener } from '@/sync/appOutbox';
 import { createOutbox } from '@/sync/outbox/engine';
 import { createOutboxRepo } from '@/sync/outbox/repo';
@@ -202,6 +202,56 @@ describe('salat outbox: retry rules', () => {
     }
   );
 
+  it('a mark sent while the first read of its day is on the way stays on screen (phone test, 2026-12-28)', async () => {
+    const t = await setup();
+    setCacheOwner('user-a');
+    // The first read left before the mark: its answer does not have it. The next one does.
+    const reads: ((answer: { log: SalatLog }) => void)[] = [];
+    readLog.mockImplementation(() => new Promise((done) => reads.push(done)));
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={t.qc}>{children}</QueryClientProvider>
+    );
+    const { result } = await renderHook(() => useSalatDayLog(DAY, t.writes), { wrapper });
+    await waitFor(() => expect(reads).toHaveLength(1));
+    await act(async () => {
+      await t.writes.setNafl({ date: DAY, completed: true, types: ['duha'], rakat: 2 });
+      await t.settle();
+    });
+    const done = () => result.current.data?.nafl?.completed;
+    await waitFor(() => expect(reads).toHaveLength(2));
+    await act(async () => reads[0]!({ log: emptySalatLog(DAY) }));
+    expect(done()).toBe(true);
+    await act(async () =>
+      reads[1]!({
+        log: { ...emptySalatLog(DAY), nafl: { completed: true, types: ['duha'], rakat: 2 } },
+      })
+    );
+    await waitFor(() => expect(t.writes.get().ops).toEqual([]));
+    expect(done()).toBe(true);
+    setCacheOwner(null);
+  });
+
+  it('that mark also stays while its day cannot be read, and gives way once it can', async () => {
+    const t = await setup();
+    setCacheOwner('user-a');
+    readLog.mockReset().mockRejectedValue(new ApiError({ kind: 'network' }));
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={t.qc}>{children}</QueryClientProvider>
+    );
+    const { result } = await renderHook(() => useSalatDayLog(DAY, t.writes), { wrapper });
+    await act(async () => {
+      await t.writes.setNafl({ date: DAY, completed: true, types: ['duha'], rakat: 2 });
+      await t.settle();
+    });
+    expect(result.current.data?.nafl?.completed).toBe(true);
+    // Taken off on the website meanwhile: the server's word wins as soon as it is here.
+    readLog.mockReset().mockResolvedValue({ log: emptySalatLog(DAY) });
+    await act(async () => void (await result.current.refetch()));
+    await waitFor(() => expect(t.writes.get().ops).toEqual([]));
+    expect(result.current.data?.nafl?.completed).toBeFalsy();
+    setCacheOwner(null);
+  });
+
   it('tries again after a growing delay and delivers when the server recovers', async () => {
     const t = await setup();
     t.replies.push(http(503), http(503));
@@ -218,7 +268,7 @@ describe('salat outbox: retry rules', () => {
     await t.outbox.flush();
     expect(t.sent).toHaveLength(3);
     expect(new Set(t.sent.map((s) => s.opts.opId)).size).toBe(1);
-    expect(t.writes.get().ops).toEqual([]);
+    await waitFor(() => expect(t.writes.get().ops).toEqual([]));
   });
 
   it('a write the server refuses for good (400) is dropped from the screen, the rest go on, and the person is told', async () => {
@@ -380,7 +430,7 @@ describe('an app kill', () => {
     await next.outbox.flush();
     await next.outbox.flush();
     expect(next.sent.map((s) => s.opts.opId)).toEqual([id]);
-    expect(next.writes.get().ops).toEqual([]);
+    await waitFor(() => expect(next.writes.get().ops).toEqual([]));
   });
 });
 

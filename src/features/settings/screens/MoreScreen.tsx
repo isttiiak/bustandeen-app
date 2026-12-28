@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Linking, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Flower } from '@/features/rayhanah/components/Flower';
 import { useDiscreet } from '@/features/rayhanah/hooks/useRayhanahExcuse';
@@ -15,6 +15,7 @@ import { useCalendarPrefs } from '@/features/events/store';
 import { HIJRI_LABELS, HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriAnswers, useHijriChoice, useHijriToday } from '@/features/hijri/store';
+import { setOnHome, useOnHome, type HomeSection } from '@/features/home/sections';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
 import { RemindersNote } from '@/features/rayhanah/components/RemindersNote';
 import { usePrayerRemindersState } from '@/features/notifications/components/PrayerRemindersRow';
@@ -26,6 +27,7 @@ import { useZikr, zikrStore } from '@/features/zikr/store';
 import { digits } from '@/lib/format';
 import { subscribePrefs } from '@/lib/prefs';
 import { REDUCE_MOTION_MODES, uiPrefs, useUiPrefs, type ReduceMotionMode } from '@/lib/uiPrefs';
+import { openPage } from '@/platform/openPage';
 import { setThemeMode, useThemeMode } from '@/theme/ThemeProvider';
 import type { ThemeMode } from '@/theme/resolve';
 import { color, type ThemeName } from '@/theme/tokens';
@@ -132,6 +134,25 @@ function RayhanahTile() {
   );
 }
 
+/** One part of the Home page, shown or not. */
+function HomeSwitch(props: { icon: IconName; section: HomeSection; title: string }) {
+  const on = useOnHome(props.section);
+  return (
+    <SettingsRow
+      icon={props.icon}
+      title={props.title}
+      trailing={
+        <Switch
+          value={on}
+          onValueChange={(v) => setOnHome(props.section, v)}
+          label={props.title}
+          testID={`settings-home-${props.section}`}
+        />
+      }
+    />
+  );
+}
+
 export function MoreScreen() {
   const lang = useLang();
   const mode = useThemeMode();
@@ -172,7 +193,6 @@ export function MoreScreen() {
     : hijriChoice === null
       ? t('settings.hijriAuto')
       : hijriLabel && t(hijriLabel);
-  const openPage = (url: string) => void Linking.openURL(url).catch(() => undefined);
 
   return (
     <Screen scroll>
@@ -202,6 +222,12 @@ export function MoreScreen() {
         />
       </View>
       <RayhanahRow />
+
+      <SettingsGroup title={t('app.settings.home')}>
+        <HomeSwitch icon="moon" section="fasting" title={t('home.quick.fasting')} />
+        <HomeSwitch icon="mosque" section="today" title={t('home.timelineTitle')} />
+        <HomeSwitch icon="book" section="verse" title={t('app.verseOfDay')} />
+      </SettingsGroup>
 
       <SettingsGroup title={t('nav.prayerTimes')}>
         {/* The website's SavedLocationRow; the place screen has the Clear button and says where it is kept. */}
@@ -343,16 +369,24 @@ export function MoreScreen() {
 
       <SettingsGroup title={t('app.settings.about')}>
         <SettingsRow
+          icon="pencil"
+          title={t('app.settings.feedback')}
+          value={t('app.settings.feedbackDetail')}
+          onPress={() => void openPage('https://bustandeen.com/feedback')}
+          link
+          testID="settings-feedback"
+        />
+        <SettingsRow
           icon="lock"
           title={t('legal.privacy')}
-          onPress={() => openPage('https://bustandeen.com/privacy')}
+          onPress={() => void openPage('https://bustandeen.com/privacy')}
           link
           testID="settings-privacy"
         />
         <SettingsRow
           icon="clipboard"
           title={t('legal.terms')}
-          onPress={() => openPage('https://bustandeen.com/terms')}
+          onPress={() => void openPage('https://bustandeen.com/terms')}
           link
           testID="settings-terms"
         />

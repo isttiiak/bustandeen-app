@@ -2,30 +2,32 @@ import { useSyncExternalStore } from 'react';
 
 import { PREF_KEYS, prefStore, subscribePrefs, type PrefStore } from '@/lib/prefs';
 
-// Whether Home shows the fasting card (web `utils/homeSections.ts`, the same key and values). The app shows it until
-// the person switches it off; the website starts with it off.
+// What Home shows besides the arch and the four cards. Kept on this phone under a key of the app's own: the website's
+// `bustandeen_home_sections_off` starts with fasting off and is synced, so the fasting card stayed hidden in the app for
+// anyone who had changed the website's Home (owner's phone test, 2026-12-28).
 
-/** What the website has off until a choice is saved. A first choice here starts from it, so the rest stays as it is. */
-const WEB_DEFAULT_OFF = ['quran', 'fasting'];
+export const HOME_SECTIONS = ['fasting', 'today', 'verse'] as const;
+export type HomeSection = (typeof HOME_SECTIONS)[number];
 
-function readOff(store: PrefStore): string[] | null {
-  const raw = store.getString(PREF_KEYS.homeSectionsOff);
-  if (raw === undefined) return null;
+/** Until the person chooses: a clean page with the fasting card (owner, 2026-12-28). */
+const SHOWN: Record<HomeSection, boolean> = { fasting: true, today: false, verse: false };
+
+function read(store: PrefStore): Partial<Record<HomeSection, unknown>> {
   try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((h) => typeof h === 'string') : null;
+    const saved: unknown = JSON.parse(store.getString(PREF_KEYS.appHome) ?? '{}');
+    return saved && typeof saved === 'object' ? saved : {};
   } catch {
-    return null;
+    return {};
   }
 }
 
-export const isFastingOnHome = (store: PrefStore = prefStore): boolean =>
-  !readOff(store)?.includes('fasting');
-
-export function setFastingOnHome(on: boolean, store: PrefStore = prefStore): void {
-  const off = (readOff(store) ?? WEB_DEFAULT_OFF).filter((h) => h !== 'fasting');
-  store.setString(PREF_KEYS.homeSectionsOff, JSON.stringify(on ? off : [...off, 'fasting']));
+export function isOnHome(section: HomeSection, store: PrefStore = prefStore): boolean {
+  const saved = read(store)[section];
+  return typeof saved === 'boolean' ? saved : SHOWN[section];
 }
 
-export const useFastingOnHome = (): boolean =>
-  useSyncExternalStore(subscribePrefs, () => isFastingOnHome());
+export const setOnHome = (section: HomeSection, on: boolean, store: PrefStore = prefStore): void =>
+  store.setString(PREF_KEYS.appHome, JSON.stringify({ ...read(store), [section]: on }));
+
+export const useOnHome = (section: HomeSection): boolean =>
+  useSyncExternalStore(subscribePrefs, () => isOnHome(section));

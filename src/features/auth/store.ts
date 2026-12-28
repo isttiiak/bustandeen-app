@@ -51,6 +51,9 @@ export function createAuthStore({ backend, verify, remove, close, reopen, notes 
   let snap: AuthSnapshot = { ...GUEST, status: 'loading' };
   /** Deleted, while the sign-out may still be on its way: a sign-in answer that waited must not write again. */
   let deleted: string | null = null;
+  /** Failed tries in a row, and when the next one may run (`retryDue`). */
+  let failed = 0;
+  let nextTry = 0;
   let verifying: { uid: string; run: Promise<void> } | null = null;
   /** Goes up when the person brings the account back: a check from before it must not close it again. */
   let round = 0;
@@ -70,7 +73,12 @@ export function createAuthStore({ backend, verify, remove, close, reopen, notes 
     const mine = { uid: user.uid, run: Promise.resolve() };
     verifying = mine;
     mine.run = verifyUser(user.uid).finally(() => {
-      if (verifying === mine) verifying = null;
+      if (verifying !== mine) return;
+      verifying = null;
+      if (snap.verified) failed = 0;
+      if (snap.status !== 'signed_in' || snap.verified) return;
+      nextTry = Date.now() + (FIRST_RETRIES_MS[failed] ?? RETRY_VERIFY_MS);
+      failed += 1;
     });
     return mine.run;
   }
@@ -116,6 +124,7 @@ export function createAuthStore({ backend, verify, remove, close, reopen, notes 
   }
 
   function onUser(user: AuthUser | null): void {
+    if (snap.user?.uid !== user?.uid) failed = 0;
     if (!user) {
       deleted = null;
       emit({ ...GUEST, ended: snap.ended });
@@ -156,6 +165,8 @@ export function createAuthStore({ backend, verify, remove, close, reopen, notes 
     get: () => snap,
     start: () => backend.onUser(onUser),
     retryVerify: verifyNow,
+    /** The wait after the last failed try is over. */
+    retryDue: () => Date.now() >= nextTry,
     /** A call was refused because the account is closed: ask the sign-in check, which knows the day. */
     accountClosed(): void {
       if (snap.status !== 'signed_in' || !snap.verified) return;
@@ -251,6 +262,8 @@ export function authStore(): AuthStore {
 
 /** While the server has not confirmed the sign-in and the app is open. */
 export const RETRY_VERIFY_MS = 30_000;
+/** The first tries after a failed one come sooner: nothing is sent or read until the answer. */
+export const FIRST_RETRIES_MS = [3_000, 6_000, 12_000];
 
 /** Mount once at the root. */
 export function useAuthStart(store: AuthStore = authStore()): void {
@@ -265,9 +278,9 @@ export function useAuthStart(store: AuthStore = authStore()): void {
     // Back online without leaving the app: nothing else asks again, and sync waits for the answer.
     const timer = setInterval(() => {
       // A closed account is asked about on opening and on return, not every half minute.
-      if (AppState.currentState === 'active' && store.get().status !== 'closed')
-        void store.retryVerify();
-    }, RETRY_VERIFY_MS);
+      if (AppState.currentState !== 'active' || store.get().status === 'closed') return;
+      if (store.retryDue()) void store.retryVerify();
+    }, 1000);
     return () => {
       stop();
       sub.remove();
