@@ -26,12 +26,12 @@ import { YourAnswer } from './YourAnswer';
 
 // The Hijri date choice (web `components/settings/HijriDateSetting.tsx`, T4.1): Automatic (the country's
 // moon-sighting records) or the person's own -2 to +2 (D42). One setting with two doors, as on the website: the
-// More screen and the calendar's settings sheet render this same part.
+// Settings screen and the calendar's settings sheet render this same part.
 
 /** The person's own shifts, two days either way; no shift (Umm al-Qura) has its own row above them. */
 const SHIFTS = [-2, -1, 1, 2] as const;
 type Offset = 0 | (typeof SHIFTS)[number];
-const LABELS = {
+export const HIJRI_LABELS = {
   [-2]: 'settings.hijriMinus2',
   [-1]: 'settings.hijriMinus',
   0: 'settings.hijriDefault',
@@ -108,7 +108,7 @@ function AutoDetail({ active }: { active: boolean }) {
 
 function OffsetButton({ offset, selected }: { offset: Offset; selected: boolean }) {
   const { t } = useTranslation();
-  const label = t(LABELS[offset]);
+  const label = t(HIJRI_LABELS[offset]);
   return (
     <PressableScale
       haptic="select"

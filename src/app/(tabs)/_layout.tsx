@@ -10,7 +10,7 @@ const ICONS: Record<string, IconName> = {
   salat: 'clock',
   quran: 'book',
   events: 'sun',
-  more: 'dots',
+  more: 'settings',
 };
 
 /** A crash inside a tab shows the error screen there. */

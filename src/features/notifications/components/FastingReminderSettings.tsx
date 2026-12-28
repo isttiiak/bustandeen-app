@@ -20,10 +20,17 @@ import {
 import { askPhone, ReminderNotice } from './ReminderNotice';
 
 /**
- * Suhoor and iftar reminders in Fasting settings (P7-10; the choices as approved in P7-05). Turning one on is when the
+ * Suhoor and iftar reminders in Fasting settings and in Settings (P7-10; the choices as approved in P7-05). Turning one on is when the
  * phone asks its question. What stands in the way is said below, one thing at a time, with the way to change it.
  */
-export function FastingReminderSettings({ onLeave }: { onLeave: () => void }) {
+export function FastingReminderSettings({
+  onLeave,
+  heading = true,
+}: {
+  onLeave: () => void;
+  /** False where the sheet's own title says it. */
+  heading?: boolean;
+}) {
   const { t } = useTranslation();
   const lang = useLang();
   const router = useRouter();
@@ -40,9 +47,11 @@ export function FastingReminderSettings({ onLeave }: { onLeave: () => void }) {
 
   return (
     <View className="gap-2.5" testID="fasting-reminders">
-      <Text weight="bold" accessibilityRole="header">
-        {t('fasting.remindersTitle')}
-      </Text>
+      {heading ? (
+        <Text weight="bold" accessibilityRole="header">
+          {t('fasting.remindersTitle')}
+        </Text>
+      ) : null}
       <Text variant="small" tone="muted">
         {t('fasting.remindersScope')}
       </Text>

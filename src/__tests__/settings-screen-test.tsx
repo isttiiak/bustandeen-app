@@ -45,10 +45,17 @@ describe('Settings', () => {
 
   it('shows the sections that work today', async () => {
     await renderSettings();
-    for (const title of ['Appearance', 'Language', 'Zikr', 'Accessibility']) {
-      expect(screen.getByText(title)).toBeOnTheScreen();
-    }
-    expect(screen.getByRole('button', { name: 'Daily target: 100' })).toBeOnTheScreen();
+    const groups = [
+      'Prayer Times',
+      'Reminders',
+      'Look and language',
+      'Dates and calendar',
+      'Zikr',
+      'Accessibility',
+      'About',
+    ];
+    for (const title of groups) expect(screen.getByText(title)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^Daily target: 100 ·/ })).toBeOnTheScreen();
   });
 
   it('asks only a guest to sign in, and shows the account otherwise', async () => {
@@ -60,7 +67,7 @@ describe('Settings', () => {
       for (const status of ['signed_in', 'unverified']) {
         Object.assign(mockAuth, { status, user: { uid: 'u1', email: 'test@example.com' } });
         await renderSettings();
-        expect(screen.getByRole('button', { name: 'Account, test@example.com' })).toBeOnTheScreen();
+        expect(screen.getByRole('button', { name: 'Account: test@example.com' })).toBeOnTheScreen();
         expect(screen.queryByText('Sign In')).toBeNull();
         await screen.unmount();
       }
@@ -103,6 +110,41 @@ describe('Settings', () => {
     await fireEvent.press(screen.getByRole('radio', { name: '2' }));
     await fireEvent.press(screen.getByTestId('goal-save'));
     expect(zikrStore().get().goal).toEqual({ dailyTarget: 300, graceDays: 2 });
-    expect(screen.getByRole('button', { name: 'Daily target: 300' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /^Daily target: 300 ·.*: 2$/ })).toBeOnTheScreen();
+  });
+
+  it('says each choice on its row and opens the choices from there', async () => {
+    await renderSettings();
+    await fireEvent.press(screen.getByTestId('settings-theme'));
+    await fireEvent.press(screen.getByRole('radio', { name: 'Sand' }));
+    expect(screen.getByRole('button', { name: 'Appearance: Sand' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Dark' }));
+    await screen.unmount();
+
+    await renderSettings();
+    await fireEvent.press(screen.getByTestId('settings-day-start'));
+    await fireEvent.press(screen.getByTestId('day-start-midnight'));
+    expect(
+      screen.getByRole('button', { name: 'Tracking day boundary: Midnight' })
+    ).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId('day-start-fajr'));
+    await screen.unmount();
+
+    await renderSettings();
+    await fireEvent.press(screen.getByTestId('settings-hijri'));
+    await fireEvent.press(screen.getByTestId('hijri-offset--1'));
+    expect(screen.getByTestId('settings-hijri')).toHaveAccessibleName(/−1 day/);
+    await fireEvent.press(screen.getByTestId('hijri-auto'));
+    expect(screen.getByTestId('settings-hijri')).toHaveAccessibleName(/Automatic/);
+  });
+
+  it('has the suhoor and iftar reminders beside those of the prayers', async () => {
+    await renderSettings();
+    const row = screen.getByTestId('settings-fasting-reminders');
+    expect(row).toHaveAccessibleName('Suhoor and iftar reminders: Off');
+    await fireEvent.press(row);
+    await fireEvent.press(screen.getByTestId('remind-suhoor-30'));
+    await fireEvent.press(screen.getByTestId('remind-iftar'));
+    expect(row).toHaveAccessibleName(/Suhoor reminder: 30 min · Iftar reminder: On$/);
   });
 });
