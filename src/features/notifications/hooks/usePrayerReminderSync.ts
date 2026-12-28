@@ -13,7 +13,12 @@ import { useLang, type Lang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { onRemindersSet, setReminders, waitingReminders } from '@/platform/reminders';
 
-import { planPrayerReminders, PRAYERS, type Prayer } from '../logic/prayerReminders';
+import {
+  planPrayerReminders,
+  prayerReminderDays,
+  PRAYERS,
+  type Prayer,
+} from '../logic/prayerReminders';
 import { usePrayerReminders, useReminderPermissions } from '../store';
 
 /** The five times of a prayer date at the saved place, worked out on the phone (rule 6). */
@@ -29,6 +34,26 @@ export const prayerTimesAt =
       return none;
     }
   };
+
+/** The times of every day the plan looks at. Sixty days take a phone a second or two, so they are worked out a few at a
+ *  time: the screen that changed the place or the method moves first. Null once `wanted` says no. */
+async function timesAhead(
+  timesOf: ReturnType<typeof prayerTimesAt>,
+  from: string,
+  wanted: () => boolean
+): Promise<Map<string, ReturnType<typeof timesOf>> | null> {
+  const out = new Map<string, ReturnType<typeof timesOf>>();
+  let since = -Infinity;
+  for (const day of prayerReminderDays(from)) {
+    if (performance.now() - since > 8) {
+      await new Promise((r) => setTimeout(r, 0));
+      if (!wanted()) return null;
+      since = performance.now();
+    }
+    out.set(day, timesOf(day));
+  }
+  return out;
+}
 
 /** "Asr, 03:49 PM": the name and the time, nothing else. */
 export function prayerReminderTitle(
@@ -98,31 +123,41 @@ export function PrayerReminders(): null {
   const iftarDays = allowed?.muted.fasting ? '' : iftar;
   useEffect(() => {
     if (on && (exact === undefined || iftarDays === null)) return;
-    const at = new Date();
-    const planned =
-      on && shown && place
+    let live = true;
+    void (async () => {
+      const at = new Date();
+      const from = prayerDate(at);
+      const wanted = on && shown && place;
+      const times = wanted ? await timesAhead(prayerTimesAt(place), from, () => live) : null;
+      // Something changed meanwhile: the newer run sets them.
+      if (!live) return;
+      const planned = times
         ? planPrayerReminders({
             now: at,
-            from: prayerDate(at),
+            from,
             prayers,
-            timesOf: prayerTimesAt(place),
+            timesOf: (day) => times.get(day)!,
             iftarDays: new Set(iftarDays ? iftarDays.split(',') : []),
           })
         : [];
-    setReminders(
-      'prayer',
-      place
-        ? planned.map((r) => ({
-            id: r.id,
-            fireAt: r.fireAt,
-            title: prayerReminderTitle(r, place, lang, t),
-            body: r.last ? t('prayerReminders.lastDay') : undefined,
-          }))
-        : [],
-      { channelName: t('prayerReminders.title'), unlessSet: { exact: exact === true } }
-    ).catch((e: unknown) =>
+      await setReminders(
+        'prayer',
+        place
+          ? planned.map((r) => ({
+              id: r.id,
+              fireAt: r.fireAt,
+              title: prayerReminderTitle(r, place, lang, t),
+              body: r.last ? t('prayerReminders.lastDay') : undefined,
+            }))
+          : [],
+        { channelName: t('prayerReminders.title'), unlessSet: { exact: exact === true } }
+      );
+    })().catch((e: unknown) =>
       console.error('Prayer reminders not set', e instanceof Error ? e.name : 'unknown')
     );
+    return () => {
+      live = false;
+    };
     // `now` and the versions are signals only: what they stand for is read from storage, outside React.
   }, [on, shown, prayers, exact, iftarDays, place, t, lang, now, placeVersion, prayerRev]);
   return null;

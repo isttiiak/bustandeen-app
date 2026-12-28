@@ -34,8 +34,10 @@ function read(): StoredPlace | null {
   return cached.place;
 }
 
+let zoneMapReady = false;
 function zoneMapThenEmit(): void {
   void loadZoneLookup().then(() => {
+    zoneMapReady = true;
     version += 1;
     emit();
   });
@@ -47,7 +49,8 @@ export function savePlace(place: StoredPlace): void {
     JSON.stringify({ latitude: place.latitude, longitude: place.longitude, name: place.name })
   );
   emit();
-  zoneMapThenEmit();
+  // With the map already here every time is right at once: a second round would only do the same work again.
+  if (!zoneMapReady) zoneMapThenEmit();
 }
 
 export function clearPlace(): void {
