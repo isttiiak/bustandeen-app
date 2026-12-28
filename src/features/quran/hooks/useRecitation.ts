@@ -26,7 +26,7 @@ interface Host {
   view: ReaderView;
   /** One āyah: on to the next one. */
   onNext: () => void;
-  /** List: heard to its end, and the recitation goes on. */
+  /** List and Page: heard to its end, and the recitation goes on. */
   onHeard: (spot: AyahSpot) => void;
   onFailed: () => void;
   /** The reading clock goes on with the recitation, also with the phone locked. */
@@ -51,7 +51,7 @@ function begin() {
     // The settings are read at this moment: a change holds for the very next āyah.
     next: (heard) => {
       const more = heard.ayah < (getSurah(heard.surah)?.ayahs ?? 0);
-      if (!host || !getAutoPlay() || !more || host.view === 'page') {
+      if (!host || !getAutoPlay() || !more) {
         running = false;
         return null;
       }
@@ -101,7 +101,8 @@ function begin() {
 /**
  * Reciting in the reader (web `useReaderAudio` and `useScrollAudio`). By default a tap recites one āyah. With "Auto-play āyāt":
  * in One āyah every āyah that comes on screen is recited until the person stops it, and "Move to the next āyah" opens the next
- * one by itself; List goes on down to the end of the surah; Page stays with the āyah that was asked for.
+ * one by itself; List and Page go on down to the end of the surah (the website's Page stops after one āyah; the owner's phone
+ * test asked for it to go on, 2026-12-28).
  */
 export function useRecitation({
   view,

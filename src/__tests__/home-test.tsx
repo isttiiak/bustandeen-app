@@ -17,8 +17,10 @@ import { clearPlace, savePlace } from '@/features/place/store';
 import recorded from './fixtures/core-prayer-times.recorded.json';
 import { HomeScreen } from '@/features/home/screens/HomeScreen';
 import { setProto } from '@/features/home/proto';
+import { setOnHome } from '@/features/home/sections';
 import { verseOfDay, VERSES } from '@/features/home/verses';
 import { setLang } from '@/features/settings/langStore';
+import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { ToastProvider } from '@/ui/Overlays';
 
 jest.mock('expo-haptics', () => ({
@@ -78,6 +80,7 @@ jest.mock('@/features/auth/store', () => ({
 const mockFast = { fasting: true };
 jest.mock('@/features/fasting/hooks/useTodayFast', () => ({
   useTodayFast: () => ({ ...mockFast }),
+  useCardFast: () => ({ ...mockFast }),
 }));
 jest.mock('@/features/fasting/components/FastingHomeCard', () => ({
   FastingHomeCard: () => null,
@@ -266,6 +269,8 @@ describe('Home screen', () => {
       simMinutes: null,
     });
     mockFast.fasting = true;
+    setOnHome('today', true);
+    setOnHome('verse', true);
   });
   afterEach(() => {
     jest.useRealTimers();
@@ -297,6 +302,15 @@ describe('Home screen', () => {
     for (const name of ['Prayer times', 'Tracker', 'Zikr', 'Quran']) {
       expect(screen.getByRole('button', { name: `Open ${name}` })).toBeOnTheScreen();
     }
+  });
+
+  it("today's prayers and the verse are left out until they are switched on", async () => {
+    prefStore.remove(PREF_KEYS.appHome);
+    await renderHome();
+    expect(screen.queryByTestId('today-timeline')).toBeNull();
+    expect(screen.queryByText('Verse of the day')).toBeNull();
+    await act(async () => setOnHome('verse', true));
+    expect(screen.getByText('Verse of the day')).toBeOnTheScreen();
   });
 
   it('puts forbidden time in the place of the current prayer', async () => {

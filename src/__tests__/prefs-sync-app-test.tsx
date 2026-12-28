@@ -4,7 +4,6 @@ import { act, render, screen } from '@testing-library/react-native';
 import { AppState, Text } from 'react-native';
 
 import { useCalendarPrefs } from '@/features/events/store';
-import { useFastingOnHome } from '@/features/home/sections';
 import { FastingReminders } from '@/features/notifications/hooks/useFastingReminderSync';
 import { chooseSuhoorReminder, resetRemindersForTests } from '@/features/notifications/store';
 import { clearPlace, savePlace } from '@/features/place/store';
@@ -62,7 +61,6 @@ function Probe() {
     theme: useThemeMode(),
     lang: useLang(),
     ui: useUiPrefs(),
-    fasting: useFastingOnHome(),
     grid: cal.grid,
     discreet: useDiscreet(),
   };
@@ -140,7 +138,7 @@ it('what was changed on the website shows on return, and moves the reminders', a
   chooseSuhoorReminder(30);
   await render(app());
   await settle();
-  expect(seen()).toMatchObject({ theme: 'dark', lang: 'en', fasting: true, discreet: false });
+  expect(seen()).toMatchObject({ theme: 'dark', lang: 'en', discreet: false });
   const id = [...phone.waiting.keys()].sort()[0]!;
   const before = +phone.waiting.get(id)!.trigger.date;
 
@@ -150,7 +148,6 @@ it('what was changed on the website shows on return, and moves the reminders', a
     [PREF_KEYS.lang]: { v: 'bn', t },
     [PREF_KEYS.vibration]: { v: '0', t },
     [PREF_KEYS.reduceMotion]: { v: 'on', t },
-    [PREF_KEYS.homeSectionsOff]: { v: '["fasting"]', t },
     [PREF_KEYS.calendarGrid]: { v: 'hijri', t },
     [PREF_KEYS.calcMethod]: { v: 'Egyptian', t },
     [PREF_KEYS.tasbihMode]: { v: '1', t },
@@ -165,7 +162,6 @@ it('what was changed on the website shows on return, and moves the reminders', a
     theme: 'light',
     lang: 'bn',
     ui: { reduceMotion: 'on', vibration: false },
-    fasting: false,
     grid: 'hijri',
     discreet: true,
   });

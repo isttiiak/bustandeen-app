@@ -1,3 +1,4 @@
+import { addDays } from '@/lib/days';
 import type { ColorName } from '@/theme/tokens';
 
 import type { SalatDayCount } from '../types';
@@ -15,6 +16,11 @@ export function dayDot(completed: number): Extract<ColorName, `data-${string}`> 
 }
 
 /** The dot's class (full names, so the style compiler sees them). */
+/** An empty day before `since`, when counting began, is not a missed one: nobody could have logged it. */
+export function beforeCounting(date: string, completed: number, since: string | null): boolean {
+  return completed === 0 && (since === null || date < since);
+}
+
 export const DOT_CLASS: Record<ReturnType<typeof dayDot>, string> = {
   'data-good': 'bg-data-good',
   'data-mid': 'bg-data-mid',
@@ -57,12 +63,14 @@ export const canOpenDay = (date: string, today: string, start: string | null): b
 
 /** Days before the earliest open one with a prayer not prayed, newest first (web `MissedDayChips`). Excused days are
  *  not owed; while they are not known yet no day is offered. Nor are the days from `waiting` on, which wait for an
- *  auto-mark check-in (the website still lists those). */
+ *  auto-mark check-in, nor days before `since`, when counting began: they are not in the count, and marking one could
+ *  lower it (the website still lists them, so a new account shows the whole 90 days). */
 export function missedDays(
   counts: Map<string, number>,
   openDay: string,
   excused: { whole: ReadonlySet<string>; unsettled?: readonly string[]; known: boolean },
-  waiting: string | null = null
+  waiting: string | null = null,
+  since: string | null = null
 ): string[] {
   if (!excused.known) return [];
   return [...counts.entries()]
@@ -70,6 +78,7 @@ export function missedDays(
       ([d, c]) => d < openDay && c < 5 && !excused.whole.has(d) && !excused.unsettled?.includes(d)
     )
     .filter(([d]) => waiting === null || d < waiting)
+    .filter(([d]) => since !== null && d >= since)
     .map(([d]) => d)
     .sort((a, b) => b.localeCompare(a));
 }
@@ -89,4 +98,14 @@ export function chipsShown(
       : Math.min(total, CHIPS_PER_ROW * INITIAL_ROWS),
     hasMore: total > CHIPS_PER_ROW * INITIAL_ROWS,
   };
+}
+
+/** The day row goes back this far: as far as the counts that come with the last seven days. */
+export const STRIP_DAYS = 90;
+
+/** The dates of the day row, oldest first: up to today, and not before the salat start. */
+export function stripDates(today: string, start: string | null): string[] {
+  return Array.from({ length: STRIP_DAYS }, (_, i) => addDays(today, i - STRIP_DAYS + 1)).filter(
+    (d) => !start || d >= start
+  );
 }

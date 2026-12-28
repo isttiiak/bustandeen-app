@@ -1,5 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render as plainRender, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render as plainRender,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
@@ -47,8 +53,6 @@ jest.mock('expo-haptics', () => ({
 }));
 
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
-const mockCopy = jest.fn();
-jest.mock('@/platform/clipboard', () => ({ copyText: (s: string) => mockCopy(s) }));
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -87,7 +91,6 @@ beforeEach(async () => {
   prefStore.remove(PREF_KEYS.quranPos);
   prefStore.remove(PREF_KEYS.quranView);
   prefStore.remove(PREF_KEYS.quranArabicSize);
-  mockCopy.mockClear();
   mockAccount = null;
   mockQueued.length = 0;
   setCacheOwner(null);
@@ -310,19 +313,17 @@ describe('the screens', () => {
     expect(back).toHaveBeenCalled();
   });
 
-  it('copies an āyah in each view', async () => {
-    const expected = `${loadSurah(112).ayahs[0]}\n(Al-Ikhlaas 112:1)`;
+  it('has no copy button for now; a picked āyah of the page opens its bar and closes it', async () => {
     await reader(112, 1, 'one');
-    await press('copy-row');
-    await screen.unmount();
-    await reader(112, 1, 'list');
-    await press('copy-112:1');
+    expect(screen.queryByTestId('copy-row')).toBeNull();
+    // The buttons stand with Previous and Next, outside the text.
+    expect(within(screen.getByTestId('one-ayah-bar')).getByTestId('tafsir-row')).toBeTruthy();
+    expect(within(screen.getByTestId('one-ayah')).queryByTestId('tafsir-row')).toBeNull();
     await screen.unmount();
     await reader(112, 1, 'page');
     expect(screen.queryByTestId('picked-bar')).toBeNull();
     await press('page-ayah-112:1');
-    await press('copy-row');
-    expect(mockCopy.mock.calls).toEqual([[expected], [expected], [expected]]);
+    expect(screen.getByTestId('picked-bar')).toBeTruthy();
     await press('page-ayah-112:1');
     expect(screen.queryByTestId('picked-bar')).toBeNull();
   });
@@ -354,20 +355,20 @@ describe('the screens', () => {
       await reader(2, 255, 'list');
       const hidden = { includeHiddenElements: true };
       const bare = () => screen.queryAllByTestId(/^bare-2:/, hidden).length;
-      const buttons = () => screen.queryAllByTestId(/^copy-2:/, hidden).map((b) => b.props.testID);
+      const buttons = () => screen.queryAllByTestId(/^save-2:/, hidden).map((b) => b.props.testID);
       // Every row up to the āyah is there, so that no height is guessed.
       expect(bare()).toBe(254);
-      expect(buttons()).toEqual([255, 256, 257, 258, 259, 260].map((n) => `copy-2:${n}`));
+      expect(buttons()).toEqual([255, 256, 257, 258, 259, 260].map((n) => `save-2:${n}`));
       expect(place()).toContain('255 of 286');
       // Nothing is measured in a test: the view stops looking after `LAND_MS`. The list still has its old rows then: only
       // those that may be on the screen get their buttons.
       await act(async () => jest.advanceTimersByTime(5000));
-      expect(buttons()[0]).toBe('copy-2:247');
+      expect(buttons()[0]).toBe('save-2:247');
       expect(bare()).toBe(246);
       // Later every row that is still there has them.
       await act(async () => jest.advanceTimersByTime(500));
       expect(bare()).toBe(0);
-      expect(buttons()).toContain('copy-2:255');
+      expect(buttons()).toContain('save-2:255');
       expect(place()).toContain('255 of 286');
     } finally {
       jest.useRealTimers();

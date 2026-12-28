@@ -77,6 +77,11 @@ describe('outbox rules', () => {
     expect(backoffMs(3, 5)).toBe(120_000);
     expect(backoffMs(1, 99_999)).toBe(900_000);
   });
+  it('with no connection it tries again sooner: 5 s, 10 s, 20 s ... 15 min', () => {
+    expect([1, 2, 3, 20].map((a) => backoffMs(a, undefined, true))).toEqual([
+      5_000, 10_000, 20_000, 900_000,
+    ]);
+  });
 
   it.each([
     [403, 'retry'],
@@ -128,6 +133,18 @@ describe('outbox', () => {
     await after.outbox.flush();
     expect(after.sent.map((s) => s.opts.opId)).toEqual([id]);
     expect(after.repo.list('u1')).toEqual([]);
+  });
+
+  it('a write that never reached the server goes again after 5 s; one the server put off waits 30 s', async () => {
+    const t = setup();
+    t.outbox.enqueue(write());
+    t.replies.push(new ApiError({ kind: 'network' }), http(503));
+    await t.outbox.flush();
+    expect(t.outbox.nextRetryAt()).toBe(t.state.now + 5_000);
+    t.state.now += 5_000;
+    await t.outbox.flush();
+    expect(t.sent).toHaveLength(2);
+    expect(t.outbox.nextRetryAt()).toBe(t.state.now + 60_000);
   });
 
   it('waits after a failure, keeps order in that domain and lets others through', async () => {

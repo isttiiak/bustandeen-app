@@ -10,7 +10,6 @@ import type { Lang } from '@/lib/i18n';
 import { Button } from '@/ui/Button';
 import { Text } from '@/ui/Text';
 
-import { useCopyAyah } from '../hooks/useCopyAyah';
 import { surahName } from '../logic/names';
 import { onScreen } from '../logic/readerText';
 import type { useAyahMarks } from '../hooks/useAyahMarks';
@@ -19,9 +18,7 @@ import { ArabicText } from './ArabicText';
 import { AyahActions } from './AyahActions';
 import { AyahMeaning } from './AyahMeaning';
 import { DuaStory } from './DuaStory';
-import { MeaningCredit } from './MeaningCredit';
-import { TanzilCredit } from './TanzilCredit';
-import { TranslitCredit, TranslitLine } from './Transliteration';
+import { TranslitLine } from './Transliteration';
 
 /** One āyah at a time, with Previous and Next (web `ReaderAyahPane`). The two stay at the bottom of the screen. */
 export function OneAyah({
@@ -62,7 +59,6 @@ export function OneAyah({
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
   const insets = useSafeAreaInsets();
-  const copy = useCopyAyah();
   const { surah, ayah } = spot;
   const { reciting } = recitation;
   const { ayahs, bismillah } = loadSurah(surah);
@@ -113,19 +109,6 @@ export function OneAyah({
         </ArabicText>
         <TranslitLine centered text={translit?.[ayah - 1]} />
         <AyahMeaning centered surah={surah} ayah={ayah} editions={editions} size={meaningSize} />
-        <AyahActions
-          row
-          surah={surah}
-          ayah={ayah}
-          saved={marks.isSaved(surah, ayah)}
-          noted={marks.isNoted(surah, ayah)}
-          onSave={marks.save}
-          onNote={onNote}
-          onCopy={copy}
-          onTafsir={onTafsir}
-          reciting={reciting?.surah === surah && reciting.ayah === ayah ? reciting.phase : null}
-          onRecite={recitation.onRecite}
-        />
         {dua && dua.surah === surah && dua.from <= ayah && ayah <= dua.to ? (
           <DuaStory dua={dua} />
         ) : null}
@@ -139,44 +122,55 @@ export function OneAyah({
             />
           </View>
         ) : null}
-        <View>
-          <TanzilCredit />
-          <MeaningCredit editions={editions} />
-          {translit ? <TranslitCredit /> : null}
-        </View>
       </ScrollView>
+      {/* Fixed, so the text above is only the āyah. The sources stand in the reader's options and at a surah's end. */}
       <View
-        className="flex-row gap-3 border-t border-border/70 px-4 pt-2"
+        className="gap-1 border-t border-border/70 px-4 pt-1"
         style={{ paddingBottom: insets.bottom + 8 }}
+        testID="one-ayah-bar"
       >
-        <View className="flex-1">
-          <Button
-            fill
-            variant="secondary"
-            label={t('quranReader.previous')}
-            accessibilityLabel={t('quranReader.previousAyah')}
-            disabled={ayah <= 1}
-            onPress={onPrevious}
-            testID="prev-ayah"
-          />
-        </View>
-        <View className="flex-1">
-          {atEnd ? (
+        <AyahActions
+          row
+          surah={surah}
+          ayah={ayah}
+          saved={marks.isSaved(surah, ayah)}
+          noted={marks.isNoted(surah, ayah)}
+          onSave={marks.save}
+          onNote={onNote}
+          onTafsir={onTafsir}
+          reciting={reciting?.surah === surah && reciting.ayah === ayah ? reciting.phase : null}
+          onRecite={recitation.onRecite}
+        />
+        <View className="flex-row gap-3">
+          <View className="flex-1">
             <Button
               fill
-              label={t(surah < 114 ? 'quranReader.nextSurah' : 'quranReader.finish')}
-              onPress={onNext}
-              testID="next-ayah"
+              variant="secondary"
+              label={t('quranReader.previous')}
+              accessibilityLabel={t('quranReader.previousAyah')}
+              disabled={ayah <= 1}
+              onPress={onPrevious}
+              testID="prev-ayah"
             />
-          ) : (
-            <Button
-              fill
-              label={t('quranReader.next')}
-              accessibilityLabel={t('quranReader.nextAyah')}
-              onPress={onNext}
-              testID="next-ayah"
-            />
-          )}
+          </View>
+          <View className="flex-1">
+            {atEnd ? (
+              <Button
+                fill
+                label={t(surah < 114 ? 'quranReader.nextSurah' : 'quranReader.finish')}
+                onPress={onNext}
+                testID="next-ayah"
+              />
+            ) : (
+              <Button
+                fill
+                label={t('quranReader.next')}
+                accessibilityLabel={t('quranReader.nextAyah')}
+                onPress={onNext}
+                testID="next-ayah"
+              />
+            )}
+          </View>
         </View>
       </View>
     </View>

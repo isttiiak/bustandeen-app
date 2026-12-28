@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Stop } from 'react-native-svg';
 
 import { useTheme } from '@/theme/ThemeProvider';
@@ -17,6 +17,8 @@ export function archTopInset(width: number): number {
 }
 
 const ARCH_BOTTOM = 28;
+/** `Screen`'s side padding (px-4). */
+const SCREEN_PAD = 16;
 
 /**
  * The arch hero: the one arch per screen (doc 06 section 4). A true dome (radius = half the card
@@ -35,9 +37,12 @@ export function ArchHero({
   testID?: string;
 }) {
   const theme = useTheme();
+  // Until it is measured: the screen without its side padding, which is nearly always right. A guess that is off moves
+  // everything below it just as the person taps.
+  const screen = useWindowDimensions().width - 2 * SCREEN_PAD;
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const r = size.w > 0 ? archRadius(size.w) : 140;
-  const inset = size.w > 0 ? archTopInset(size.w) : 52;
+  const r = archRadius(size.w || screen);
+  const inset = archTopInset(size.w || screen);
   const ink = theme.color('hero-ink');
   const { w, h } = size;
   const arch = (d: number) => {

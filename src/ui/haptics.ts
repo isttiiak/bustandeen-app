@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { Platform } from 'react-native';
 
 import { uiPrefs } from '@/lib/uiPrefs';
 
@@ -7,6 +8,8 @@ import { uiPrefs } from '@/lib/uiPrefs';
 // applied at once (src/lib/uiPrefs.ts). Failures are swallowed: a missing motor must never break a tap.
 
 export type HapticKind =
+  /** One more item goes by while a row is scrolled: the faintest. */
+  | 'scroll'
   /** A light tick: a zikr count, a button press. */
   | 'tick'
   /** A selection changed: option, segment, toggle. */
@@ -25,12 +28,39 @@ export function hapticsEnabled(): boolean {
   return uiPrefs.get().vibration;
 }
 
+// Android: the phone maker's own tuned effects, the same as the keyboard and the system buttons. The library's other
+// calls run the motor at 12 to 20 percent for 50 ms, which one phone does not feel and another buzzes at.
+const androidEffect = (kind: HapticKind): Haptics.AndroidHaptics => {
+  const A = Haptics.AndroidHaptics;
+  switch (kind) {
+    case 'scroll':
+      return A.Clock_Tick;
+    case 'tick':
+    case 'select':
+      return A.Virtual_Key;
+    case 'medium':
+      return A.Long_Press;
+    case 'success':
+      return A.Confirm;
+    case 'warning':
+      return A.Reject;
+  }
+};
+
+/** Confirm and Reject came with Android 11; an older phone gives the firm press instead. */
+const onAndroid = (kind: HapticKind): Promise<void> =>
+  Haptics.performAndroidHapticsAsync(androidEffect(kind)).catch(() =>
+    Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Long_Press)
+  );
+
 export function haptic(kind: HapticKind): void {
   if (!hapticsEnabled()) return;
   const run = (): Promise<void> => {
+    if (Platform.OS === 'android') return onAndroid(kind);
     switch (kind) {
       case 'tick':
         return Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      case 'scroll':
       case 'select':
         return Haptics.selectionAsync();
       case 'medium':

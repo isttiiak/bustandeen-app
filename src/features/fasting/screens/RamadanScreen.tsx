@@ -3,7 +3,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, type ScrollViewInstance } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { useAccountGender } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
@@ -43,7 +42,7 @@ import { digits } from '@/lib/format';
 import { IconButton } from '@/ui/Button';
 import { haptic } from '@/ui/haptics';
 import { OfflineNote } from '@/ui/Layout';
-import { useEntering, useReduceMotion } from '@/ui/motion';
+import { Rise, useReduceMotion } from '@/ui/motion';
 import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
@@ -92,12 +91,9 @@ function Block({
   children: ReactNode;
 }) {
   return (
-    <Animated.View
-      entering={useEntering(index)}
-      onLayout={onY ? (e) => onY(e.nativeEvent.layout.y) : undefined}
-    >
+    <Rise index={index} onLayout={onY ? (e) => onY(e.nativeEvent.layout.y) : undefined}>
       {children}
-    </Animated.View>
+    </Rise>
   );
 }
 

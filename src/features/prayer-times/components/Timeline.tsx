@@ -4,6 +4,8 @@ import { Linking, View } from 'react-native';
 
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
+import { useTheme } from '@/theme/ThemeProvider';
+import { isLightTheme } from '@/theme/tokens';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
 import { useRaised } from '@/ui/raised';
@@ -22,6 +24,13 @@ import {
  *  whole row to 70%, which takes small muted text below readable contrast (doc 06: 50% ink is decoration only);
  *  the owner chose readable text (2026-12-04). */
 const PAST_CARD = 'border-border/50 bg-transparent';
+/** On a light page a bare outline reads as empty paper, so it keeps a pale face (owner's phone test, 2026-12-28). */
+const PAST_CARD_LIGHT = 'border-border bg-deep/70';
+
+/** The colour of a row's kind at its edge: prayers green, windows for nafl gold, forbidden times red. */
+function Stripe({ className }: { className: string }) {
+  return <View className={`absolute bottom-3 start-0 top-3 w-1 rounded-full ${className}`} />;
+}
 
 /**
  * The day in time order (website `PrayerTimeline.tsx`): the five prayers with their ends, sunset, and the
@@ -52,6 +61,8 @@ export function Timeline({
   // Rows still to come stand off the page (a lighter fill, a clear border, a shadow); the lit row glows; rows
   // that are over stay flat and quiet.
   const raised = useRaised();
+  const { theme } = useTheme();
+  const pastCard = isLightTheme(theme) ? PAST_CARD_LIGHT : PAST_CARD;
   const glowEmerald = useRaised('emerald');
   const glowDanger = useRaised('danger');
 
@@ -85,10 +96,11 @@ export function Timeline({
                   : isNext
                     ? `border-emerald/70 ${raised.fill}`
                     : past
-                      ? PAST_CARD
+                      ? pastCard
                       : `border-ink/20 ${raised.fill}`
               }`}
             >
+              {past ? null : <Stripe className={lit ? 'bg-emerald' : 'bg-emerald/40'} />}
               <View className="flex-1">
                 <Text weight="bold" tone={lit ? 'emerald' : 'ink'}>
                   {name}
@@ -131,9 +143,10 @@ export function Timeline({
               accessible
               style={past ? undefined : raised.shadow}
               className={`flex-row items-center justify-between gap-3 rounded-control border px-4 py-2.5 ${
-                past ? PAST_CARD : `border-gold/40 ${raised.fill}`
+                past ? pastCard : `border-gold/40 ${raised.fill}`
               }`}
             >
+              {past ? null : <Stripe className="bg-gold" />}
               <Icon name="sun" size={20} color="gold" />
               <View className="flex-1">
                 <Text variant="small" weight="semibold">
@@ -172,12 +185,13 @@ export function Timeline({
                   ? `border-danger ${raised.fill}`
                   : `border-emerald ${raised.fill}`
                 : past
-                  ? PAST_CARD
+                  ? pastCard
                   : forbidden
                     ? `border-danger/60 ${raised.fill}`
                     : `border-emerald/40 ${raised.fill}`
             }`}
           >
+            {past && !open ? null : <Stripe className={forbidden ? 'bg-danger' : 'bg-gold'} />}
             <PressableScale
               haptic="select"
               onPress={() => onToggle(key)}

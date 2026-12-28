@@ -92,7 +92,13 @@ describe('a waiting change on the other screens', () => {
       ['2027-02-12', 1],
     ]);
     expect(
-      missedDays(counts, '2027-02-16', { whole, unsettled: d.unsettled, known: true })
+      missedDays(
+        counts,
+        '2027-02-16',
+        { whole, unsettled: d.unsettled, known: true },
+        null,
+        '2027-02-01'
+      )
     ).toEqual(['2027-02-12']);
   });
 

@@ -62,6 +62,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   const { ops } = useFastingWrites();
   const waiting = signedIn && ops.some((o) => o.kind !== 'tarawih' && o.body.date === today);
 
+  const ask = t(fast.tomorrow ? 'app.fasting.tomorrowAsk' : 'home.quick.fastingToday');
   const plan = quickFastPlan(rule);
   const on = log?.status === 'intended' || log?.status === 'completed';
   const broken = log?.status === 'broken';
@@ -191,13 +192,11 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
             <PressableScale
               onPress={() => router.push('/fasting')}
               accessibilityRole="button"
-              accessibilityLabel={[t('home.quick.fastingToday'), kind, t('home.quick.change')]
-                .filter(Boolean)
-                .join(', ')}
+              accessibilityLabel={[ask, kind, t('home.quick.change')].filter(Boolean).join(', ')}
               containerClassName="min-w-[140px] flex-1"
               className="min-h-tap justify-center"
             >
-              <Text weight="semibold">{t('home.quick.fastingToday')}</Text>
+              <Text weight="semibold">{ask}</Text>
               {kind ? (
                 <Text variant="caption" tone="muted">
                   {`${kind} · `}
@@ -213,7 +212,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
               disabled={reading}
               accessibilityRole="button"
               accessibilityState={{ selected: on, disabled: reading }}
-              accessibilityLabel={`${t('home.quick.fastingToday')} ${t(broken ? 'home.quick.broken' : 'home.quick.yes')}`}
+              accessibilityLabel={`${ask} ${t(broken ? 'home.quick.broken' : 'home.quick.yes')}`}
               className={`min-h-tap min-w-tap items-center justify-center rounded-control border px-4 ${on ? 'border-emerald-dim bg-emerald-dim' : 'border-border bg-surface/50'}`}
               testID="home-fasting-yes"
             >
@@ -221,7 +220,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
                 {t(broken ? 'home.quick.broken' : 'home.quick.yes')}
               </Text>
             </PressableScale>
-            {log?.status === 'intended' ? (
+            {log?.status === 'intended' && !fast.tomorrow ? (
               <PressableScale
                 haptic="select"
                 onPress={broke}

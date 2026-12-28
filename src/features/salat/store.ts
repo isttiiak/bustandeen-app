@@ -63,6 +63,8 @@ export function createSalatWrites(deps: SalatWritesDeps) {
   let state: SalatWritesState = { owner: null, ops: [], dropped: 0 };
   const listeners = new Set<() => void>();
   const stops: (() => void)[] = [];
+  /** On the server, but its day was never read here: shown until its day is read. */
+  let landed: { uid: string; op: SalatOp }[] = [];
 
   const publish = (next: SalatWritesState) => {
     state = next;
@@ -79,7 +81,13 @@ export function createSalatWrites(deps: SalatWritesDeps) {
             .map(salatOpOf)
             .filter((o): o is SalatOp => o !== null)
         : [];
-    publish({ ...state, owner, ops, dropped: owner === state.owner ? state.dropped : 0 });
+    const settling = landed.filter((l) => l.uid === owner).map((l) => l.op);
+    publish({
+      ...state,
+      owner,
+      ops: [...settling, ...ops],
+      dropped: owner === state.owner ? state.dropped : 0,
+    });
   }
 
   const refresh = (uid: string, op: SalatOp) => {
@@ -103,11 +111,39 @@ export function createSalatWrites(deps: SalatWritesDeps) {
             (old) => applyTahajjudOps(old, op.body.night, [op])
           );
       } else if (op) {
-        deps
-          .queryClient()
-          .setQueryData<SalatLog>(ownedKey(uid, SALAT_DOMAIN, 'log', op.body.date), (old) =>
-            old ? applySalatOps(old, [op]) : old
-          );
+        const queryKey = ownedKey(uid, SALAT_DOMAIN, 'log', op.body.date);
+        const qc = deps.queryClient();
+        if (qc.getQueryData(queryKey)) {
+          qc.setQueryData<SalatLog>(queryKey, (old) => (old ? applySalatOps(old, [op]) : old));
+        } else {
+          // The day's first read is still on its way and may have left before this mark: its answer would show the mark
+          // undone. Read again, and keep the mark on screen until then.
+          const mine = { uid, op };
+          landed.push(mine);
+          void qc
+            .cancelQueries({ queryKey })
+            .then(() => qc.invalidateQueries({ queryKey }))
+            .catch(() => undefined)
+            .finally(() => {
+              // That read can fail too (no connection): then the mark stays until the day is here, or no screen shows it.
+              const settled = () => {
+                const day = qc.getQueryCache().find({ queryKey });
+                if (day && day.state.data === undefined && day.getObserversCount() > 0)
+                  return false;
+                landed = landed.filter((l) => l !== mine);
+                reload();
+                return true;
+              };
+              if (settled()) return;
+              const hash = qc.getQueryCache().find({ queryKey })?.queryHash;
+              const stop = qc.getQueryCache().subscribe((e) => {
+                if (e.query.queryHash !== hash) return;
+                if (!['updated', 'removed', 'observerRemoved'].includes(e.type)) return;
+                if (settled()) stop();
+              });
+              stops.push(stop);
+            });
+        }
       }
       reload();
       if (op) refresh(uid, op);

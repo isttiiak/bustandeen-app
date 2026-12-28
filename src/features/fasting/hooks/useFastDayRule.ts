@@ -2,6 +2,7 @@ import {
   calcPrayerTimesForDay,
   fastDate,
   fastingDay,
+  readSavedPlace,
   resolveHijriDay,
   type RamadanWindow,
 } from '@bustandeen/core';
@@ -123,18 +124,32 @@ export function useFastTimes(day: string): { sehri: Date; fajr: Date; maghrib: D
   }, [place, day, version, rev]);
 }
 
+/** The fast to look at now: once today's Maghrib has passed its fast is over, and the next one is the one to plan (owner's
+ *  phone test, 2026-12-28). Only what is shown moves on: the fast date itself does not change at Maghrib. */
+export function shownFastDay(now: Date = new Date()): string {
+  const today = fastDate(now);
+  const place = readSavedPlace();
+  if (!place) return today;
+  try {
+    const { maghrib } = calcPrayerTimesForDay(place.latitude, place.longitude, today);
+    return now >= maghrib ? addDays(today, 1) : today;
+  } catch {
+    return today;
+  }
+}
+
 /** The time each minute and the day on screen. On return to the app the page follows the fast date if it was showing
  *  the one that ended (as the Salat tab), never while the person is looking at it. */
 export function useFastClock() {
   const [now, setNow] = useState(() => new Date());
-  const [selected, setSelected] = useState(() => fastDate());
+  const [selected, setSelected] = useState(() => shownFastDay());
   const openedOn = useRef(selected);
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60_000);
     const sub = AppState.addEventListener('change', (state) => {
       if (state !== 'active') return;
       const at = new Date();
-      const today = fastDate(at);
+      const today = shownFastDay(at);
       setNow(at);
       const was = openedOn.current;
       if (today === was) return;

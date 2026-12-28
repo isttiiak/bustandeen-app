@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
-import { Pressable, type AccessibilityRole, type AccessibilityState } from 'react-native';
+import {
+  Pressable,
+  type AccessibilityRole,
+  type AccessibilityState,
+  type ViewStyle,
+} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -23,6 +28,8 @@ export interface PressableScaleProps {
   testID?: string;
   /** Classes for the visible surface (the part that scales). */
   className?: string;
+  /** The surface's shadow, which has no class. */
+  shadow?: ViewStyle;
   /** Classes for the outer hit area, e.g. `flex-1` for a child of a row. */
   containerClassName?: string;
   children?: ReactNode;
@@ -41,6 +48,7 @@ export function PressableScale({
   haptic: kind = 'tick',
   accessibilityState,
   className,
+  shadow,
   containerClassName,
   children,
   hitSlop,
@@ -77,7 +85,7 @@ export function PressableScale({
       onLongPress={onLongPress}
       {...a11y}
     >
-      <Animated.View className={className} style={style}>
+      <Animated.View className={className} style={[shadow, style]}>
         {children}
       </Animated.View>
     </Pressable>

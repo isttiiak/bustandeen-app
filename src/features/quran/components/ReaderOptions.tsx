@@ -129,7 +129,7 @@ export function ReaderOptions({ visible, onClose }: { visible: boolean; onClose:
         )}
         <SwitchRow
           title={t('quranSettings.autoPlayTitle')}
-          detail={t('quranSettings.autoPlayDesc')}
+          detail={t('app.quran.autoPlayDesc')}
           value={autoPlay}
           onChange={setAutoPlay}
           testID="auto-play"

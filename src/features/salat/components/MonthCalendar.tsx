@@ -7,7 +7,7 @@ import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
-import { DOT_CLASS, canOpenDay, dayDot, monthCells } from '../logic/calendar';
+import { beforeCounting, DOT_CLASS, canOpenDay, dayDot, monthCells } from '../logic/calendar';
 
 /**
  * The month calendar (the website's SalatMonthCalendar): a dot per day the server counted (its last 90 prayer
@@ -19,6 +19,7 @@ export function MonthCalendar({
   weekdays,
   counts,
   excused,
+  since,
   selected,
   today,
   start,
@@ -36,6 +37,8 @@ export function MonthCalendar({
   counts: Map<string, number>;
   /** Rayhanah days: a flower-coloured dot, never a missed one. Empty in discreet mode. */
   excused: ReadonlySet<string>;
+  /** The day counting began, or null while that is not known. */
+  since: string | null;
   selected: string;
   today: string;
   start: string | null;
@@ -118,7 +121,7 @@ export function MonthCalendar({
                 </Text>
                 {excused.has(date) && open ? (
                   <View className="h-1 w-1 rounded-full bg-pink" />
-                ) : count != null && open ? (
+                ) : count != null && open && (isToday || !beforeCounting(date, count, since)) ? (
                   <View className={`h-1 w-1 rounded-full ${DOT_CLASS[dayDot(count)]}`} />
                 ) : null}
               </PressableScale>
