@@ -7,9 +7,14 @@ import {
   countryAt,
   foreignPlaceZone,
   formatTime,
+  getAsrMadhab,
+  getCalcMethod,
+  regionCountry,
   loadZoneLookup,
   placeZone,
   resetZoneLookupForTests,
+  setAsrMadhab,
+  setCalcMethod,
 } from '@bustandeen/core';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Linking } from 'react-native';
@@ -72,20 +77,24 @@ const RANGPUR = at('Rangpur, Bangladesh', 25.74664, 89.25166);
 const KHOWAI = at('Khowai, India', 24.07964, 91.59972);
 /** About 300 m inside Bangladesh: here the phone decides the clock, and the 3 minutes always stay. */
 const CROSSING = at('Benapole crossing', 23.0402, 88.8875);
+/** On the line with Myanmar, which has no usual method in core's table (the website's own test point). */
+const MYANMAR_LINE = at('Myanmar border', 20.6, 92.404);
 const DAY = '2027-02-09';
 const MIN = 60_000;
 
 const timesOf = (p: typeof KURIGRAM, day = DAY) =>
   calcPrayerTimesForDay(p.latitude, p.longitude, day);
 /** The phone's zone as core reads it: its name and its offset. */
-function phoneOn(zone: 'Asia/Kolkata') {
+function phoneOn(zone: 'Asia/Kolkata' | 'Asia/Yangon') {
   const real = Intl.DateTimeFormat.prototype.resolvedOptions;
   const name = jest
     .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
     .mockImplementation(function (this: Intl.DateTimeFormat) {
       return { ...real.call(this), timeZone: zone };
     });
-  const offset = jest.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(-330);
+  const offset = jest
+    .spyOn(Date.prototype, 'getTimezoneOffset')
+    .mockReturnValue(zone === 'Asia/Yangon' ? -390 : -330);
   return () => {
     name.mockRestore();
     offset.mockRestore();
@@ -191,6 +200,55 @@ describe('suhoor and iftar on 9 February 2027', () => {
       expect(await minutes()).toBe('3/3');
       expect(await settingsNote()).toMatch(/^In Bangladesh, these times are matched/);
     } finally {
+      back();
+    }
+  });
+
+  // Core 0.18.0: the minutes only go with Bangladesh's own method, so its defaults hold there on any phone.
+  it("at the Myanmar border, nothing chosen: Bangladesh's defaults, minutes and notes on both clocks", async () => {
+    const read = async () => {
+      clearPlace();
+      savePlace(MYANMAR_LINE);
+      const { fajr, sehri, maghrib } = timesOf(MYANMAR_LINE);
+      return {
+        defaults: [getCalcMethod(), getAsrMadhab()],
+        moments: [fajr, sehri, maghrib].map((d) => d.getTime()),
+        early: (fajr.getTime() - sehri.getTime()) / MIN,
+        minutes: await minutes(),
+        note: await settingsNote(),
+      };
+    };
+    const here = await read();
+    const back = phoneOn('Asia/Yangon');
+    try {
+      const there = await read();
+      expect(there).toEqual(here);
+      expect(there.defaults).toEqual(['Karachi', 'hanafi']);
+      expect(there.early).toBe(3);
+      expect(there.minutes).toBe('3/3');
+      expect(there.note).toContain('Bangladesh');
+      expect(new Date(there.moments[1]!).toISOString()).toMatch(/^2027-02-08T23:06/);
+    } finally {
+      back();
+    }
+  });
+
+  it('at the Myanmar border a saved choice wins, and further away nothing changes', () => {
+    const back = phoneOn('Asia/Yangon');
+    try {
+      savePlace(MYANMAR_LINE);
+      // The country behind the automatic Hijri date is still the place's own: none is known for Myanmar.
+      expect(regionCountry()).toBeNull();
+      setCalcMethod('MoonsightingCommittee');
+      setAsrMadhab('standard');
+      expect([getCalcMethod(), getAsrMadhab()]).toEqual(['MoonsightingCommittee', 'standard']);
+      prefStore.remove(PREF_KEYS.calcMethod);
+      prefStore.remove(PREF_KEYS.asrMadhab);
+      savePlace(at('Inside Myanmar', 21.8, 92.75));
+      expect([getCalcMethod(), getAsrMadhab()]).toEqual(['MoonsightingCommittee', 'standard']);
+    } finally {
+      prefStore.remove(PREF_KEYS.calcMethod);
+      prefStore.remove(PREF_KEYS.asrMadhab);
       back();
     }
   });

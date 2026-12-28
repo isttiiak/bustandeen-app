@@ -105,14 +105,18 @@ export function setCalcMethod(m) {
 // ─── Country-aware defaults (audit T1.9) ─────────────────────────────────────
 /** The defaults for someone who has not chosen a method or ʿAṣr school: what
  * most mosques in the saved place's country use, judged from its time zone
- * (placeClock.ts), else from the device's (countryDefaults.ts).
+ * (placeClock.ts), else from the device's (countryDefaults.ts). Within 500 m of
+ * Bangladesh's border they are Bangladesh's, on both sides and on any phone, as
+ * its suhoor and iftar minutes are (timetableCountryAt): the minutes only go
+ * with its own method (owner, 2026-12-28).
  * A saved choice always wins over this. */
 export function regionPrayerDefaults() {
-    return prayerDefaultsForCountry(regionCountry());
+    const place = readSavedPlace();
+    return prayerDefaultsForCountry(place ? timetableCountryAt(place.latitude, place.longitude) : deviceCountry());
 }
-/** The saved place's country (from its zone), else the device's. Also the
- * country for the Automatic Hijri date when the profile has none. A known
- * zone outside the table gives null (the worldwide fallback), never the
+/** The saved place's country (from its zone), else the device's: the one the
+ * pickers name, and the country for the Automatic Hijri date when the profile
+ * has none. A known zone outside the table gives null (the worldwide fallback), never the
  * phone's country: a Dhaka phone with Garissa, Kenya saved gets what the
  * Kenya pages show, not Bangladesh's convention (countryAt below). */
 export function regionCountry() {
@@ -127,10 +131,10 @@ export function countryAt(lat, lng) {
     const zone = placeZone(lat, lng);
     return zone ? countryFromTimeZone(zone) : deviceCountry();
 }
-/** The country whose timetable minutes (countryTimeAdjustments) apply at a place: its own, but Bangladesh within
- * 500 m of its border, on both sides and on any phone. Which side a place is on is not certain there, and the
- * minutes are the careful answer for a fast: suhoor ends 3 minutes earlier, iftar is 3 minutes later (owner,
- * 2026-12-27). */
+/** The country whose timetable minutes (countryTimeAdjustments) and default method and ʿAṣr school apply at a place:
+ * its own, but Bangladesh within 500 m of its border, on both sides and on any phone. Which side a place is on is not
+ * certain there, and the minutes are the careful answer for a fast: suhoor ends 3 minutes earlier, iftar is 3 minutes
+ * later (owner, 2026-12-27; the defaults: 2026-12-28). */
 export function timetableCountryAt(lat, lng) {
     return nearBangladeshBorder(lat, lng) ? 'BD' : countryAt(lat, lng);
 }

@@ -54,7 +54,8 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
     if (visible) setChangingPlace(false);
   }
 
-  // What most mosques in the place's country use, marked in both lists (the same country the defaults come from).
+  // What most mosques in the place's country use, marked in both lists: the country the defaults come from. Only at
+  // the Myanmar border the defaults are Bangladesh's and nothing is marked, as Myanmar has no usual method in core.
   const country = regionCountry();
   const region = regionPrayerDefaults();
   const usual = country
