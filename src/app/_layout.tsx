@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { LogBox } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { ClosedAccountGate } from '@/features/auth/components/ClosedAccountGate';
 import { ServerDataProvider } from '@/features/auth/ServerDataProvider';
 import { useAuthStart } from '@/features/auth/store';
 import { ErrorScreen } from '@/features/errors/ErrorScreen';
@@ -60,6 +61,7 @@ export default function RootLayout() {
                   contentStyle: { backgroundColor: 'transparent' },
                 }}
               />
+              <ClosedAccountGate />
               <UpdateGate />
             </ToastProvider>
           </ThemeProvider>

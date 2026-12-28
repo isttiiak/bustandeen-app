@@ -7,6 +7,7 @@ import type { ColorName } from '@/theme/tokens';
 // Icons are SVG only, no emoji (docs/06-UI-DESIGN.md section 5). 24x24 outline paths from the
 // Heroicons set (MIT). Add an icon here when a screen needs one.
 const paths = {
+  archive: 'M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4',
   check: 'M5 13l4 4L19 7',
   clipboard:
     'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2',

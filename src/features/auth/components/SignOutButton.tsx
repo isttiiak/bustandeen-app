@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useLang } from '@/features/settings/langStore';
-import { digits } from '@/lib/format';
 import { Button } from '@/ui/Button';
 import { Dialog, useToast, type DialogAction } from '@/ui/Overlays';
 
 import { saveBeforeSignOut, type SignOutSyncDeps, type Unsynced } from '../logic/signOutSync';
+import { unsyncedText } from '../logic/unsyncedText';
 import { appSignOutSync } from '../signOutSync';
 import type { AuthStore } from '../store';
 
@@ -71,16 +71,11 @@ export function SignOutButton({
   };
 
   const waiting = unsynced !== null && unsynced.total > 0;
-  const part = (key: string, count: number) =>
-    count > 0 ? [t(key, { count, n: digits(count, lang) })] : [];
   const message = !unsynced
     ? undefined
     : waiting
       ? t('app.signOut.waiting', {
-          summary: [
-            ...part('nav.unsyncedZikr', unsynced.zikrCounts),
-            ...part('nav.unsyncedOther', unsynced.changes),
-          ].join(', '),
+          summary: unsyncedText(t, lang, unsynced),
         })
       : t(unsynced.refusedZikr ? 'app.zikrSync.refused' : 'nav.signOutMsg');
 

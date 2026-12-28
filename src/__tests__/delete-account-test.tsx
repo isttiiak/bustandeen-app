@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 
 import type { AuthUser } from '@/features/auth/logic/backend';
 import {
+  closeAccount,
   deleteAccount,
+  type CloseAccountDeps,
   type DeleteAccountDeps,
   type Proof,
 } from '@/features/auth/logic/deleteAccount';
@@ -13,6 +15,7 @@ import { createApiClient } from '@/lib/api/client';
 import { ApiError, httpError } from '@/lib/api/errors';
 import { PREF_KEYS, type PrefStore } from '@/lib/prefs';
 import { wipeAccountPrefs, wipeAccountRows } from '@/sync/wipeAccount';
+import type { Unsynced } from '@/features/auth/logic/signOutSync';
 import { ToastProvider } from '@/ui/Overlays';
 
 import { openMigrated, runner } from '../../jest/sqlite';
@@ -26,6 +29,7 @@ jest.mock('expo-haptics', () => ({
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
+jest.mock('@/features/auth/signOutSync', () => ({ appSignOutSync: {} }));
 const mockRouter = { back: jest.fn(), dismissTo: jest.fn() };
 jest.mock('expo-router', () => {
   const { Text } = jest.requireActual('react-native');
@@ -133,6 +137,69 @@ describe('deleteAccount', () => {
   });
 });
 
+describe('closeAccount', () => {
+  const DAY = '2027-01-27T10:00:00.000Z';
+  const closed = { deleteAfter: DAY, canReopen: true };
+  const refusal = httpError(403, { error: 'account_closed', ...closed }, null);
+
+  function setupClose(close: () => Promise<unknown>, check = async (): Promise<unknown> => ({})) {
+    const steps: string[] = [];
+    const deps: CloseAccountDeps = {
+      reauthenticate: async () => void steps.push('reauth') === undefined,
+      alone: (work) =>
+        work({
+          close: () => {
+            steps.push('close');
+            return close();
+          },
+          check: () => {
+            steps.push('check');
+            return check();
+          },
+        }),
+      remember: (uid, c) => void steps.push(`remember ${uid} ${c.deleteAfter}`),
+      signOut: async () => void steps.push('signOut'),
+    };
+    return { steps, deps, run: () => closeAccount(deps, 'u1', { password: 'pw' }) };
+  }
+
+  it('closes on the server, remembers the day and signs out, without cleaning the phone', async () => {
+    const t = setupClose(async () => ({ deleteAfter: DAY }));
+    expect(await t.run()).toEqual({ closed });
+    expect(t.steps).toEqual(['reauth', 'close', `remember u1 ${DAY}`, 'signOut']);
+  });
+
+  it('a wrong password closes nothing', async () => {
+    const t = setupClose(async () => ({}));
+    t.deps.reauthenticate = () => Promise.reject(firebase('auth/wrong-password'));
+    expect(await t.run()).toEqual({ problem: 'settings.reauthWrongPassword' });
+    expect(t.steps).toEqual([]);
+  });
+
+  it.each([
+    ['a lost answer', new ApiError({ kind: 'timeout' })],
+    ['closed on another device', httpError(403, { error: 'account_closed' }, null)],
+  ])('asks the server how it stands after %s', async (_name, error) => {
+    const t = setupClose(
+      () => Promise.reject(error),
+      () => Promise.reject(refusal)
+    );
+    expect(await t.run()).toEqual({ closed });
+    expect(t.steps).toEqual(['reauth', 'close', 'check', `remember u1 ${DAY}`, 'signOut']);
+  });
+
+  it.each([
+    [httpError(409, { error: 'staff_account' }, null), 'settings.toast.deleteBlockedStaff'],
+    [httpError(401, { error: 'reauth_required' }, null), 'settings.toast.reauthRequired'],
+    [httpError(500, {}, null), 'settings.toast.deleteAccountFailed'],
+    [new ApiError({ kind: 'network' }), 'authSignIn.errNetwork'],
+  ])('stays signed in when it is still open: %s', async (error, problem) => {
+    const t = setupClose(() => Promise.reject(error));
+    expect(await t.run()).toEqual({ problem });
+    expect(t.steps).not.toContain('signOut');
+  });
+});
+
 describe('api.alone', () => {
   it('waits for calls on their way and refuses new signed-in ones, so nothing recreates the account', async () => {
     const order: string[] = [];
@@ -225,7 +292,8 @@ describe('the screen', () => {
   beforeAll(() => setLang('en'));
   beforeEach(() => jest.clearAllMocks());
 
-  async function open(user: AuthUser | null) {
+  const nothing = { zikrCounts: 0, changes: 0, total: 0, refusedZikr: false };
+  async function open(user: AuthUser | null, left: () => Unsynced = () => nothing) {
     let push: (u: AuthUser | null) => void = () => undefined;
     const remove = jest.fn(async (_b: unknown, _uid: string, proof: Proof) => {
       if (proof !== 'google' && proof.password === 'wrong')
@@ -233,6 +301,11 @@ describe('the screen', () => {
       push(null);
       return null;
     });
+    const close = jest.fn(async () => {
+      push(null);
+      return { closed: { deleteAfter: '2027-01-27T10:00:00.000Z', canReopen: true } };
+    });
+    const send = jest.fn(async () => undefined);
     const store = createAuthStore({
       backend: {
         onUser: (cb) => {
@@ -248,21 +321,31 @@ describe('the screen', () => {
       },
       verify: async () => undefined,
       remove,
+      close,
     });
     store.start();
     push(user);
     await render(
       <ToastProvider>
-        <DeleteAccountScreen store={store} />
+        <DeleteAccountScreen
+          store={store}
+          sync={{ summarise: async () => left(), send, onRefused: () => () => undefined }}
+        />
       </ToastProvider>
     );
-    return { remove };
+    return { remove, close, send };
   }
+  const chooseNow = async () => {
+    await fireEvent.press(screen.getByTestId('delete-account-now'));
+    await fireEvent.press(screen.getByTestId('delete-account-continue'));
+  };
   const ayesha: AuthUser = { uid: 'u1', email: 'a@example.com', emailVerified: true };
 
   it('asks for a yes and the password, shows a refusal, then goes Home', async () => {
     const { remove } = await open(ayesha);
     expect(screen.getByText('a@example.com')).toBeOnTheScreen();
+    expect(screen.queryByText('This cannot be undone.')).toBeNull();
+    await fireEvent.press(screen.getByTestId('delete-account-now'));
     expect(screen.getByText('This cannot be undone.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId('delete-account-continue'));
     expect(remove).not.toHaveBeenCalled();
@@ -280,7 +363,7 @@ describe('the screen', () => {
 
   it('a Google account verifies with Google, and is never asked for a password', async () => {
     const { remove } = await open({ ...ayesha, methods: ['google'] });
-    await fireEvent.press(screen.getByTestId('delete-account-continue'));
+    await chooseNow();
     expect(screen.queryByTestId('delete-account-password')).toBeNull();
     await fireEvent.press(screen.getByTestId('delete-account-google'));
     await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
@@ -289,12 +372,55 @@ describe('the screen', () => {
 
   it('with both ways to sign in, the person chooses', async () => {
     const { remove } = await open({ ...ayesha, methods: ['password', 'google'] });
-    await fireEvent.press(screen.getByTestId('delete-account-continue'));
+    await chooseNow();
     expect(screen.getByTestId('delete-account-password')).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('Google'));
     await fireEvent.press(screen.getByTestId('delete-account-google'));
     await waitFor(() => expect(remove).toHaveBeenCalled());
     expect(remove.mock.calls[0]?.[2]).toBe('google');
+  });
+
+  it('closes for 30 days unless the other way is chosen, and names the day', async () => {
+    const { remove, close } = await open(ayesha);
+    expect(screen.getByTestId('delete-account-later')).toBeChecked();
+    await fireEvent.press(screen.getByTestId('delete-account-continue'));
+    await fireEvent.changeText(await screen.findByTestId('delete-account-password'), 'right');
+    await fireEvent.press(screen.getByText('Verify & close'));
+    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(remove).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('Your account is closed. To bring it back, sign in before 27 January 2027.')
+    ).toBeOnTheScreen();
+  });
+
+  it('names what could not be sent before closing, and tries again or goes on', async () => {
+    let left: Unsynced = { ...nothing, changes: 3, total: 3 };
+    const { close, send } = await open(ayesha, () => left);
+    await fireEvent.press(screen.getByTestId('delete-account-continue'));
+    expect(await screen.findByText(/3 other changes/)).toBeOnTheScreen();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('delete-account-password')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('close-account-anyway'));
+    expect(screen.getByTestId('delete-account-password')).toBeOnTheScreen();
+    expect(close).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('delete-account-back'));
+    await fireEvent.press(screen.getByTestId('delete-account-continue'));
+    await screen.findByText(/3 other changes/);
+    left = nothing;
+    await fireEvent.press(screen.getByTestId('close-account-save'));
+    expect(await screen.findByTestId('delete-account-password')).toBeOnTheScreen();
+  });
+
+  it('an unconfirmed email can only delete at once: the server does not close it', async () => {
+    const { remove } = await open({ ...ayesha, emailVerified: false });
+    expect(screen.queryByTestId('delete-account-later')).toBeNull();
+    await fireEvent.press(screen.getByTestId('delete-account-continue'));
+    await fireEvent.changeText(screen.getByTestId('delete-account-password'), 'right');
+    await fireEvent.press(screen.getByTestId('delete-account-submit'));
+    await waitFor(() => expect(remove).toHaveBeenCalled());
   });
 
   it('sends a guest to sign in', async () => {
