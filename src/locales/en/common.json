@@ -329,6 +329,24 @@
     },
     "prayerTimes": {
       "backToToday": "Back to today"
+    },
+    "calcMethods": {
+      "MoonsightingCommittee": "Moonsighting Committee",
+      "MuslimWorldLeague": "Muslim World League",
+      "Egyptian": "Egyptian General Authority",
+      "Karachi": "University of Islamic Sciences, Karachi",
+      "UmmAlQura": "Umm al-Qura, Makkah",
+      "Dubai": "Dubai",
+      "NorthAmerica": "ISNA (North America)",
+      "Kuwait": "Kuwait",
+      "Qatar": "Qatar",
+      "Singapore": "Singapore",
+      "Tehran": "Tehran",
+      "Turkey": "Turkey (Diyanet)"
+    },
+    "asrSchools": {
+      "standard": "Standard",
+      "hanafi": "Ḥanafī"
     }
   },
   "home": {

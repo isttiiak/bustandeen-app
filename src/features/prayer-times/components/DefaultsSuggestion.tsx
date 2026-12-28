@@ -1,6 +1,5 @@
 import {
   acceptPrayerDefaultsSuggestion,
-  CALC_METHODS,
   dismissPrayerDefaultsSuggestion,
   getPrayerDefaultsSuggestion,
   type AsrMadhab,
@@ -16,6 +15,7 @@ import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
 import { Text } from '@/ui/Text';
 
+import { methodName } from '../logic/methodName';
 import { bumpPrayerSettings } from '../settingsStore';
 
 /**
@@ -30,7 +30,6 @@ export function DefaultsSuggestion() {
   if (!suggestion) return null;
 
   const country = countryNameIn(suggestion.countryCode, lang);
-  const methodLabel = (id: string) => CALC_METHODS.find((m) => m.id === id)?.label ?? id;
   const asrLabel = (a: AsrMadhab) =>
     a === 'hanafi' ? t('prayerTimes.defaults.asrHanafi') : t('prayerTimes.defaults.asrStandard');
 
@@ -45,9 +44,9 @@ export function DefaultsSuggestion() {
       <Text variant="small" tone="muted">
         {t('prayerTimes.defaults.body', {
           country,
-          method: methodLabel(suggestion.suggested.method),
+          method: methodName(t, suggestion.suggested.method),
           asr: asrLabel(suggestion.suggested.asr),
-          currentMethod: methodLabel(suggestion.current.method),
+          currentMethod: methodName(t, suggestion.current.method),
           currentAsr: asrLabel(suggestion.current.asr),
         })}
       </Text>

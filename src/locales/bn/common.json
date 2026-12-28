@@ -329,6 +329,24 @@
     },
     "prayerTimes": {
       "backToToday": "আজকে ফিরে যান"
+    },
+    "calcMethods": {
+      "MoonsightingCommittee": "মুনসাইটিং কমিটি",
+      "MuslimWorldLeague": "মুসলিম ওয়ার্ল্ড লীগ",
+      "Egyptian": "মিশরীয় জেনারেল অথরিটি অব সার্ভে",
+      "Karachi": "ইউনিভার্সিটি অব ইসলামিক সায়েন্সেস, করাচি",
+      "UmmAlQura": "উম্মুল কুরা, মক্কা",
+      "Dubai": "দুবাই",
+      "NorthAmerica": "ইসনা (উত্তর আমেরিকা)",
+      "Kuwait": "কুয়েত",
+      "Qatar": "কাতার",
+      "Singapore": "সিঙ্গাপুর (মুইস)",
+      "Tehran": "তেহরান বিশ্ববিদ্যালয়",
+      "Turkey": "দিয়ানেত (তুরস্ক)"
+    },
+    "asrSchools": {
+      "standard": "সাধারণ",
+      "hanafi": "হানাফী"
     }
   },
   "home": {

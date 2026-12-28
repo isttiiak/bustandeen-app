@@ -505,7 +505,11 @@ export function SalatScreen() {
     ops.some((o) => o.kind === 'prayer' && o.body.date === selected && o.body.prayer === id);
 
   return (
-    <Screen scroll edges={EDGES}>
+    <Screen
+      scroll
+      edges={EDGES}
+      note={signedIn && isError && !log ? <OfflineNote message={t('salatWrites.offline')} /> : null}
+    >
       <View className="flex-row items-center gap-3">
         <Text variant="h1" className="flex-1">
           {t('app.tabSalat')}
@@ -538,8 +542,6 @@ export function SalatScreen() {
           />
         ) : null}
       </View>
-
-      {signedIn && isError && !log ? <OfflineNote message={t('salatWrites.offline')} /> : null}
 
       <Block index={0}>
         <SalatHero

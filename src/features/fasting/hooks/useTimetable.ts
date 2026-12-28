@@ -1,17 +1,18 @@
 import {
   calcPrayerTimesForDay,
-  CALC_METHODS,
   countryTimeAdjustments,
   getCalcMethod,
   timetableCountryAt,
 } from '@bustandeen/core';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { readHijriInputs, readUnsettledEid } from '@/features/hijri/logic/inputs';
 import { mayBeEid, type OpenRamadan } from '@/features/hijri/logic/openDay';
 import { useHijriRev } from '@/features/hijri/store';
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
 import type { StoredPlace } from '@/features/place/logic/places';
+import { methodName } from '@/features/prayer-times/logic/methodName';
 import { usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
 import { prefStore } from '@/lib/prefs';
 
@@ -58,17 +59,15 @@ export function useTimetable(
 
 /** The name of the calculation method in use: the person's own, or the usual one of the saved place's country. */
 export function useMethodName(): string {
+  const { t } = useTranslation();
   const place = useSavedPlace();
   const version = usePlaceVersion();
   const rev = usePrayerSettingsRev();
   return useMemo(
-    () => {
-      const id = getCalcMethod();
-      return CALC_METHODS.find((m) => m.id === id)?.label ?? id;
-    },
+    () => methodName(t, getCalcMethod()),
     // Named, so the React Compiler does not keep the first answer: core reads the method from storage.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
-    [place, version, rev]
+    [place, version, rev, t]
   );
 }
 

@@ -1,4 +1,4 @@
-import { ASR_MADHABS, CALC_METHODS, getAsrMadhab, getCalcMethod } from '@bustandeen/core';
+import { getAsrMadhab, getCalcMethod } from '@bustandeen/core';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState, useSyncExternalStore } from 'react';
@@ -20,6 +20,7 @@ import { usePrayerRemindersState } from '@/features/notifications/components/Pra
 import { useReminderSettings } from '@/features/notifications/store';
 import { placeLabel } from '@/features/place/logic/placeLabel';
 import { useSavedPlace } from '@/features/place/store';
+import { asrSchoolName, methodName } from '@/features/prayer-times/logic/methodName';
 import { GoalSheet } from '@/features/zikr/components/GoalSheet';
 import { useZikr, zikrStore } from '@/features/zikr/store';
 import { digits } from '@/lib/format';
@@ -211,10 +212,7 @@ export function MoreScreen() {
         <SettingsRow
           icon="sliders"
           title={t('app.settings.methodAndAsr')}
-          value={join(
-            CALC_METHODS.find((m) => m.id === method)?.label,
-            ASR_MADHABS.find((m) => m.id === madhab)?.label
-          )}
+          value={join(methodName(t, method), asrSchoolName(t, madhab))}
           onPress={() => router.push('/prayer-times?settings=1')}
           testID="settings-method"
         />

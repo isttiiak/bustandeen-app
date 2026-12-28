@@ -20,6 +20,9 @@ export interface ScreenProps {
   scrollRef?: Ref<ScrollViewInstance>;
   /** The screen has text fields: keeps the one being typed in above the keyboard. Use with `scroll`. */
   form?: boolean;
+  /** A note that comes and goes by itself, such as OfflineNote. It sits under the scrolling part, so nothing moves
+   *  under a finger when it appears. Use with `scroll`. */
+  note?: ReactNode;
   testID?: string;
 }
 
@@ -32,6 +35,7 @@ export function Screen({
   refreshControl,
   scrollRef,
   form,
+  note,
   testID,
 }: ScreenProps) {
   const gutter = padded ? 'px-4' : '';
@@ -59,6 +63,9 @@ export function Screen({
       ) : (
         <View className={`w-full max-w-[640px] flex-1 self-center ${gutter}`}>{children}</View>
       )}
+      {note ? (
+        <View className={`w-full max-w-[640px] self-center py-2 ${gutter}`}>{note}</View>
+      ) : null}
     </SafeAreaView>
   );
 }
