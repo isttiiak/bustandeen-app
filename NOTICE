@@ -1,0 +1,61 @@
+Bustandeen app - notices
+========================
+
+The MIT licence in LICENSE covers the source code of this repository. The items
+below are NOT covered by it, or carry terms of their own.
+
+1. Name and logos (all rights reserved)
+   The name "Bustandeen", the logo and the brand artwork (app icons, splash
+   and notification images) are not licensed. You may not use them in a way
+   that suggests your app is ours or endorsed by us. A fork must use its own
+   name, artwork and application id.
+
+2. Quran text and data (Tanzil Project)
+   The Arabic text under assets/quran/uthmani/ is the Tanzil Project's Uthmani
+   text, version 1.1, (c) Tanzil Project, tanzil.net, distributed under the
+   Creative Commons Attribution 3.0 licence. It may be copied and distributed
+   only verbatim: changing it is not allowed. Use in a website or app requires
+   naming the Tanzil Project as the source and linking to https://tanzil.net so
+   users can track changes. Keep this notice with every copy. Full terms:
+   https://tanzil.net/docs/text_license
+   assets/quran/tanzil/quran-data.xml is Tanzil's Quran metadata, under a
+   Creative Commons Attribution licence (https://tanzil.net/docs/quran_metadata).
+
+3. Quran translations (QuranEnc.com)
+   The files under assets/quran/translations/ come from QuranEnc.com: the
+   English translation of Noor International Center and the Bengali
+   translation of Rowwad Translation Center. They stay under QuranEnc's terms
+   (https://quranenc.com/en/home#terms): no change, addition or deletion, and
+   the publisher, QuranEnc.com and the version must be named. The versions are
+   in assets/quran/translations/SOURCE.json.
+
+4. Fonts
+   The fonts under assets/fonts/ are under the SIL Open Font License 1.1. Their
+   licence texts and sources are in assets/fonts/LICENSES/. "Bustandeen Naskh"
+   is a modified copy of Noto Naskh Arabic, not made or endorsed by the Noto
+   project.
+
+5. City list and place names (GeoNames)
+   assets/data/placeIndex.json is made from GeoNames data
+   (https://www.geonames.org), licensed under the Creative Commons Attribution
+   4.0 licence (https://creativecommons.org/licenses/by/4.0/). We chose the
+   cities, rounded the coordinates and changed some names.
+
+6. Outline of Bangladesh (OpenStreetMap)
+   packages/core contains information from OpenStreetMap, (c) OpenStreetMap
+   contributors (https://www.openstreetmap.org/copyright), made available under
+   the Open Database License 1.0
+   (https://opendatacommons.org/licenses/odbl/1-0/).
+
+7. Expo template
+   The project began from Expo's template, Copyright (c) 2015-present 650
+   Industries, Inc. (aka Expo), under the MIT licence. Expo and React logos in
+   assets/images/ belong to their owners.
+
+8. Dependencies
+   Third-party packages keep their own licences. See each package's licence in
+   node_modules.
+
+9. Content from other services
+   Translations, tafsir and recitations loaded at run time stay under the terms
+   of the services they come from. They are not part of this repository.

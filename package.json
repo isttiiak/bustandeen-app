@@ -1,6 +1,7 @@
 {
   "name": "bustandeen-app",
   "version": "1.0.0",
+  "license": "MIT",
   "main": "expo-router/entry",
   "dependencies": {
     "@bustandeen/core": "file:packages/core",
