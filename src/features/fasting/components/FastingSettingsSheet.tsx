@@ -6,6 +6,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
 import { setFastingOnHome, useFastingOnHome } from '@/features/home/sections';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
+import { RemindersNote } from '@/features/rayhanah/components/RemindersNote';
 import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
 import { useLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api';
@@ -57,7 +58,7 @@ export function FastingSettingsSheet({
           </Text>
           <HijriDateSetting onLeave={onClose} />
         </View>
-        <FastingReminderSettings onLeave={onClose} />
+        <FastingReminderSettings onLeave={onClose} note={<RemindersNote />} />
         {/* A new key when the server's count changes, so the draft starts from it. */}
         {fasts ? <QadaOwed key={fasts.entered} fasts={fasts} /> : null}
         <View className="flex-row items-center gap-3">

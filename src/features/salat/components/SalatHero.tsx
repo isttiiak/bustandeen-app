@@ -76,7 +76,8 @@ export function SalatHero({
   lang: Lang;
 }) {
   const { t } = useTranslation();
-  const all = prayed === 5;
+  const excused = marks.every((m) => m.kind === 'excused');
+  const all = prayed === 5 && !excused;
   return (
     <ArchHero testID="salat-hero">
       <View className="flex-row items-center gap-2">
@@ -136,12 +137,14 @@ export function SalatHero({
             fullWidth
             className="mt-3 self-stretch text-center"
           >
-            {all
-              ? t('salatTracker.allCompleted')
-              : t('salatTracker.prayedOfFive', {
-                  done: digits(prayed, lang),
-                  total: digits(5, lang),
-                })}
+            {excused
+              ? t('salatTracker.excusedDay')
+              : all
+                ? t('salatTracker.allCompleted')
+                : t('salatTracker.prayedOfFive', {
+                    done: digits(prayed, lang),
+                    total: digits(5, lang),
+                  })}
           </Text>
         </View>
       )}

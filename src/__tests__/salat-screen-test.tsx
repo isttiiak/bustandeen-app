@@ -47,8 +47,13 @@ const mockAuth: { status: string; verified: boolean; user: { uid: string } | nul
 };
 jest.mock('@/features/auth/store', () => ({
   useAuth: () => mockAuth,
-  authStore: () => ({ get: () => mockAuth, subscribe: () => () => true }),
+  authStore: () => ({
+    get: () => mockAuth,
+    subscribe: () => () => true,
+    retryVerify: mockRetryVerify,
+  }),
 }));
+const mockRetryVerify = jest.fn(async () => undefined);
 let mockParams: { date?: string } = {};
 const mockPush = jest.fn();
 const mockRouter = {
@@ -92,6 +97,8 @@ let server: {
   cycle: unknown;
   /** Her days cannot be read: no connection. */
   cycleDown?: boolean;
+  /** The server answers with an error. */
+  cycleBroken?: boolean;
   stats?: Record<string, unknown>;
   journey?: unknown[];
   discreet: boolean;
@@ -113,7 +120,8 @@ function respond(
   if (path.startsWith('/salat/analytics'))
     return server.stats ?? { last7Days: server.week, calendarData: server.week, perPrayer: {} };
   if (path === '/cycle/summary') {
-    if (server.cycleDown) throw new Error('offline');
+    if (server.cycleBroken) throw new ApiError({ kind: 'http', status: 500 });
+    if (server.cycleDown) throw new ApiError({ kind: 'network' });
     return server.cycle;
   }
   if (path === '/user/prefs')
@@ -255,6 +263,8 @@ describe('her days', () => {
     await open();
     expect(has('excused-day')).toBe(false);
     expect(screen.getAllByLabelText(/Nothing to log/)).toHaveLength(5);
+    expect(screen.getByText(/^An excused day/)).toBeTruthy();
+    expect(screen.queryByText(/All five prayers done/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Fajr.*Miss/ })).toBeNull();
   });
 });
@@ -718,6 +728,29 @@ describe('her days cannot be read', () => {
     expect(has('day-waits')).toBe(false);
   });
 
+  it('a server error does not speak of a connection', async () => {
+    noRetry();
+    server.cycleDown = false;
+    server.cycleBroken = true;
+    mockParams = { date: '2026-12-19' };
+    await open();
+    await failed();
+    expect(screen.getByText('This day could not be loaded. Please try again.')).toBeTruthy();
+    expect(screen.queryByText(/Connect to the internet/)).toBeNull();
+  });
+
+  it('the profile is not on this phone yet: a past day is never "Not logged", and Retry asks for it', async () => {
+    server.cycleDown = false;
+    prefStore.remove(PREF_KEYS.profile);
+    mockParams = { date: '2026-12-19' };
+    await open();
+    expect(has('day-waits')).toBe(true);
+    expect(screen.queryAllByLabelText(/Not logged/)).toHaveLength(0);
+    await fireEvent.press(screen.getByLabelText('Retry'));
+    expect(mockRetryVerify).toHaveBeenCalled();
+    expect(api.request.mock.calls.filter(([p]) => p === '/cycle/summary')).toHaveLength(0);
+  });
+
   it('after Fajr, offline: the day before keeps the answer read that day', async () => {
     noRetry();
     server.cycleDown = false;
@@ -812,6 +845,36 @@ describe('the statistics when days are excused', () => {
     expect(has('prayer-heatmap')).toBe(true);
     expect(screen.queryByText(/Showing/)).toBeNull();
     expect(screen.getAllByText('4/19 days prayed')).toHaveLength(5);
+  });
+
+  const flowers = (on: boolean) => prefStore.setString(PREF_KEYS.calendarFlowers, on ? '1' : '0');
+  it('the days left out are named with the flowers on, never without them or in discreet mode', async () => {
+    flowers(true);
+    await open(SalatAnalyticsScreen);
+    expect(screen.getByText(/^Excused days left out: 5\./)).toBeTruthy();
+    await screen.unmount();
+    forget();
+    server.discreet = true;
+    await open(SalatAnalyticsScreen);
+    expect(screen.queryByText(/Excused/)).toBeNull();
+    await screen.unmount();
+    forget();
+    server.discreet = false;
+    flowers(false);
+    await open(SalatAnalyticsScreen);
+    expect(screen.queryByText(/Excused days/)).toBeNull();
+  });
+
+  it('a window with no prayer due has no rate, not 0%', async () => {
+    server.stats = {
+      ...stats(0),
+      completionRate: 0,
+      completedCount: 0,
+      missedCount: 0,
+      prayedTotal: 0,
+    };
+    await open(SalatAnalyticsScreen);
+    expect(screen.getByText(/total possible prayers over 0 days = -$/)).toBeTruthy();
   });
 
   it('a start or reset is still named', async () => {

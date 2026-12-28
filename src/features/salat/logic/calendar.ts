@@ -61,12 +61,14 @@ export const canOpenDay = (date: string, today: string, start: string | null): b
 export function missedDays(
   counts: Map<string, number>,
   openDay: string,
-  excused: { whole: ReadonlySet<string>; known: boolean },
+  excused: { whole: ReadonlySet<string>; unsettled?: readonly string[]; known: boolean },
   waiting: string | null = null
 ): string[] {
   if (!excused.known) return [];
   return [...counts.entries()]
-    .filter(([d, c]) => d < openDay && c < 5 && !excused.whole.has(d))
+    .filter(
+      ([d, c]) => d < openDay && c < 5 && !excused.whole.has(d) && !excused.unsettled?.includes(d)
+    )
     .filter(([d]) => waiting === null || d < waiting)
     .map(([d]) => d)
     .sort((a, b) => b.localeCompare(a));

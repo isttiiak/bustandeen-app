@@ -8,6 +8,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { fastingWrites, resetFastingWritesForTests } from '@/features/fasting/store';
 import type { FastingLog } from '@/features/fasting/types';
 import { chooseHijri } from '@/features/hijri/store';
+import { applyServerProfile } from '@/features/auth/profile';
+import { RemindersNote } from '@/features/rayhanah/components/RemindersNote';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
 import { FastingReminders } from '@/features/notifications/hooks/useFastingReminderSync';
 import {
@@ -554,6 +556,25 @@ describe('the settings', () => {
     await settle();
     expect(phone.asked).toBe(1);
     expect(screen.getByTestId('remind-blocked')).toBeTruthy();
+  });
+
+  it.each([
+    ['a sister', 'female', '0', true],
+    ['a sister, discreet mode', 'female', '1', false],
+    ['a brother', 'male', '0', false],
+  ])('says that they come on her days too: %s', async (_name, gender, discreet, shown) => {
+    const before = api.request.getMockImplementation()!;
+    api.request.mockImplementation(async (path: string, opts: never) =>
+      path === '/user/prefs'
+        ? { prefs: { bustandeen_discreet_mode: { v: discreet, t: 1 } } }
+        : path === '/cycle/summary'
+          ? { active: null, logs: [], partialDays: [], excusedDays: [] }
+          : before(path, opts)
+    );
+    applyServerProfile('u1', { gender });
+    await render(app(<RemindersNote />));
+    await settle();
+    expect(screen.queryByTestId('reminders-her-days') !== null).toBe(shown);
   });
 
   it('explains late reminders and offers the exact-alarm setting', async () => {

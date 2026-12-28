@@ -132,6 +132,34 @@ export function createOutboxRepo(db: SqlRunner) {
       );
     },
 
+    /** Every refused write of the domain: the person has seen that they were not saved. */
+    forgetAllRefused(owner: string, domain: string): void {
+      db.run(
+        `DELETE FROM outbox WHERE owner_uid = ? AND domain = ? AND state IN ('failed', 'dead')`,
+        [owner, domain]
+      );
+    },
+
+    /** Closes a private write in one step: what was in it goes, with the waiting writes that rest on it. The empty row
+     *  only remembers that the person has to be told. */
+    closeEmptied(
+      id: string,
+      state: 'failed' | 'dead',
+      error: string,
+      now: number,
+      alsoDrop: readonly string[]
+    ): void {
+      db.transaction(() => {
+        db.run(
+          `UPDATE outbox SET state = ?, last_error = ?, next_attempt_at = ?, body = '{}', op_key = NULL,
+           tracking_day = NULL WHERE id = ?`,
+          [state, error, now, id]
+        );
+        for (const other of alsoDrop)
+          db.run(`DELETE FROM outbox WHERE id = ? AND state = 'pending'`, [other]);
+      });
+    },
+
     /** Writes of the domain not yet on the server (waiting or on their way). */
     unsent(owner: string, domain: string): number {
       return (
@@ -182,6 +210,11 @@ export function createOutboxRepo(db: SqlRunner) {
          ORDER BY rowid LIMIT 1`,
         [owner, domain]
       )[0];
+    },
+
+    /** Takes back one waiting op. One already on its way stays. */
+    discard(id: string): void {
+      db.run(`DELETE FROM outbox WHERE id = ? AND state = 'pending'`, [id]);
     },
 
     /** A new body for a waiting op; its id, age, tries and place stay. */

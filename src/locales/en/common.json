@@ -280,7 +280,8 @@
       "journeyDay": "Musafir · day {{day}}",
       "journeyOn": "Your journey is on. You started it on the website; end it there when you are home.",
       "closePrayer": "Close {{prayer}}",
-      "completionFormula": "Completion rate = (on-time + kaza) ÷ total possible prayers ="
+      "completionFormula": "Completion rate = (on-time + kaza) ÷ total possible prayers =",
+      "dayNotLoaded": "This day could not be loaded. Please try again."
     },
     "quranTexts": {
       "tafsir": {
@@ -308,6 +309,9 @@
         "failed": "The transliteration could not be loaded."
       },
       "whyDua": "Why this duʿā"
+    },
+    "reminders": {
+      "herDays": "They come on your Rayhanah days too, so your phone gives nothing away."
     }
   },
   "home": {
@@ -354,7 +358,13 @@
     "timelineKazaAria": "Mark {{prayer}} as Kaza",
     "timelineMarkDone": "Mark Done",
     "timelineOpenSalat": "Open Salat",
-    "excused": "Excused"
+    "excused": "Excused",
+    "rayhanahDay": "Rayhanah day {{n}}: your garden is still growing",
+    "rayhanahStillGoing": "Is it still going? Tap to answer.",
+    "periodToday": "Your period may begin today",
+    "periodIn_one": "Your period may begin in ~{{n}} day",
+    "periodIn_other": "Your period may begin in ~{{n}} days",
+    "periodOpen": "Based on your own rhythm."
   },
   "salatNames": {
     "sunrise": "Sunrise",
@@ -509,7 +519,8 @@
     "legendTasbeehInfo": "Tapping <1>Tasbeeh</1> adds the full after-ṣalāh count to your dhikr automatically, so there is no more logging 33s by hand. Ayatul Kursi adds one. Un-tap to undo.",
     "legendAyatulKursiAutoInfo": "Tapping <1>Ayatul Kursi</1> (in Details) also auto-counts 1 recitation in your dhikr log, the same rule as Tasbeeh. Un-tap to undo.",
     "legendTasbihModeInfo": "Choose <1>33·33·33 + tahlīl</1> (Muslim 597a) or <3>33·33·34</3> (Muslim 596a) in salat settings. Both are authentic.",
-    "legendAutoCountInfo": "Prefer to count by hand? Turn off <1>Auto-count dhikr</1> in salat settings. Tags still mark as done."
+    "legendAutoCountInfo": "Prefer to count by hand? Turn off <1>Auto-count dhikr</1> in salat settings. Tags still mark as done.",
+    "excusedDay": "An excused day: nothing is owed and nothing to make up."
   },
   "prayerTimes": {
     "fajr": "Fajr",
@@ -1042,7 +1053,6 @@
     "oldAndroid": "The live compass needs Android 12 or newer. Use the angle above with a physical compass instead."
   },
   "excusedCard": {
-    "lastDayAccount": "Opens bustandeen.com. Sign in there with the same account as here.",
     "heading": "You are excused today",
     "phrase1": "Rest without guilt. You are obeying Him.",
     "phrase2": "Your light shines without salat",
@@ -1185,7 +1195,9 @@
       "kazaInsightsTitle": "Kaza Insights",
       "kazaInsightsBody": "A closer look at your make-up prayers: which missed prayers you've been carrying longest, how quickly you usually pay them back, and which prayer tends to wait longest. Only counts prayers the tracker knows an exact missed date for."
     },
-    "journeyTabTitle": "Your Journey"
+    "journeyTabTitle": "Your Journey",
+    "calendarTipExcused": "{{date}}: excused",
+    "excusedDaysNote": "Excused days left out: {{days}}. They are not missed, nothing is owed for them, and your streak carries on after them."
   },
   "freshStart": {
     "sinceChip": "Since {{date}}",
@@ -1813,5 +1825,229 @@
       "title": "Keep your prayer record",
       "desc": "Your prayers, kaza and streaks are saved to your account, so they stay safe on every device. It is free and takes a minute."
     }
+  },
+  "rayhanah": {
+    "title": "Rayhanah Cycle",
+    "purity": "Days of purity",
+    "greeting": "Assalamu alaikum, {{name}}",
+    "started": "My period started",
+    "hayd": "Rayhanah days",
+    "nifas": "Nifās: post-natal rest",
+    "dayN": "Day {{n}}",
+    "since": "since {{date}}",
+    "ended": "My period has ended",
+    "endedHelp": "Tap when the bleeding has fully stopped. The ghusl guide opens next.",
+    "loadError": "Couldn't load your cycle data.",
+    "tryAgain": "Try again",
+    "settings": "Rayhanah settings",
+    "editEntry": "Edit entry",
+    "openTracker": "Open tracker",
+    "madeUp": "made up",
+    "start": "Log the start",
+    "expecting": "Expecting",
+    "week": "Week {{n}}",
+    "pregnancyNote": "May Allah grant you ease and a safe delivery. Cycle predictions are paused while you're expecting. Salat and fasting are unaffected by pregnancy alone.",
+    "dueDate": "Expected due date: {{date}}",
+    "reopened": "Cycle reopened. Take your time.",
+    "hanafi": "Ḥanafī",
+    "majority": "Majority",
+    "hello": "Assalamu alaikum",
+    "phrases": {
+      "p0": "Your rest is written by the Most Merciful, and your reward never pauses.",
+      "p1": "Allah lifted the prayer from you these days; He never lifted His love.",
+      "p2": "A heart that remembers Allah blooms in every season.",
+      "p3": "These days are not a gap in your worship. They are a different garden of it.",
+      "p4": "Dhikr, duʿā, gratitude: your garden is still growing.",
+      "p5": "What is with Allah is never lost. He sees every gentle 'SubhanAllah'.",
+      "p6": "Rest, remember Him, and make duʿā in your own words."
+    },
+    "early": {
+      "title": "Ended too early?",
+      "note": "If the flow returned after you marked {{date}} as the end, you can reopen that cycle. All your daily notes stay exactly where they are.",
+      "reopen": "I'm not done yet"
+    },
+    "lastDay": {
+      "ask": "Which was your last excused day?",
+      "todayIs": "Today is day {{n}}.",
+      "lasted": "It lasted {{n}} days.",
+      "longestHanafi": "In the Ḥanafī school the longest is {{n}} days.",
+      "longestMajority": "For the majority (Shāfiʿī, Ḥanbalī, Mālikī) the longest is {{n}} days.",
+      "longestNifas": "For post-natal bleeding Rayhanah counts {{n}} days as the longest.",
+      "differ": "Scholars differ on which days count from here, so the choice is yours. Please confirm with a scholar you trust.",
+      "usual_one": "My usual length, {{n}} day",
+      "usual_other": "My usual length, {{n}} days",
+      "longest": "The longest length, {{n}} days",
+      "other": "Another day",
+      "otherNote": "You choose the date.",
+      "last": "Last day {{date}}.",
+      "countToday": "Prayers count from today.",
+      "countTomorrow": "Prayers count from tomorrow.",
+      "countFrom": "Prayers count from {{date}}.",
+      "countPast_one": "Prayers count from {{date}}: {{n}} past day to log or make up.",
+      "countPast_other": "Prayers count from {{date}}: {{n}} past days to log or make up.",
+      "save": "Save my choice",
+      "until": "Until you choose, nothing is counted as missed.",
+      "yours": "Your last excused day: {{date}}.",
+      "change": "Change my choice",
+      "open": "Prayers are open",
+      "goOn": "You can go on noting the bleeding, day {{n}}. Your last excused day: {{date}}.",
+      "stopped": "The bleeding has stopped"
+    },
+    "still": {
+      "ask": "Is it still going?",
+      "usual_one": "Your period usually lasts {{n}} day.",
+      "usual_other": "Your period usually lasts {{n}} days.",
+      "today": "Today is day {{n}}.",
+      "yes": "Yes, still going",
+      "no": "It has ended",
+      "again": "If it is, we ask again in 2 days."
+    },
+    "school": {
+      "ask": "Which school do you follow?",
+      "why": "It decides the longest number of days, and what we ask about the first and last day.",
+      "hanafiNote": "The longest is 10 days",
+      "majorityNote": "Shāfiʿī, Ḥanbalī, Mālikī: the longest is 15 days",
+      "continue": "Continue",
+      "later": "You can change this later in Rayhanah settings.",
+      "title": "Hayd maximum (madhab)"
+    },
+    "fasts": {
+      "title": "Fasts to make up",
+      "left": "{{n}} left",
+      "year": "Ramadan {{year}}, worked out from your periods",
+      "other": "Other fasts",
+      "entered": "{{n}}, the number you entered",
+      "enteredMadeUp": "{{n}} made up",
+      "follows": "If you correct a period, this list follows.",
+      "after": "Missed Ramadan fasts are made up after ({{source}}).",
+      "beforeRamadan_one": "Ramadan starts in {{days}} day, and {{n}} still to go before then.",
+      "beforeRamadan_other": "Ramadan starts in {{days}} days, and {{n}} still to go before then."
+    },
+    "history": {
+      "title": "Cycle history",
+      "days_one": "{{n}} day",
+      "days_other": "{{n}} days",
+      "ongoing": "ongoing",
+      "past": "Log a past period",
+      "empty": "No cycles logged yet."
+    },
+    "dropped": "A change you made earlier could not be saved. Please check your dates and make it again.",
+    "notSaved": "That could not be saved. Please try again.",
+    "logEnd": "Log the end",
+    "startDay": "Which day did it start?",
+    "endDay": "Which day did it stop?",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "period": "Period (hayd)",
+    "postNatal": "Post-natal (nifās)",
+    "begin": "Begin Rayhanah days",
+    "beginNote": "Salat and fasting pause automatically. Your Noor continues from dhikr, Quran and ṣalawāt.",
+    "save": "Save",
+    "startClash": "Your last period ended on {{date}}. If it came back, use “{{button}}” on your page instead.",
+    "moment": {
+      "askStart": "Before or after which prayer did it start?",
+      "askEnd": "Before or after which prayer did it stop?",
+      "fajr": "In Fajr time (before sunrise)",
+      "morning": "After sunrise, before Dhuhr",
+      "dhuhr": "In Dhuhr time",
+      "asr": "In Asr time",
+      "maghrib": "In Maghrib time",
+      "isha": "In Isha time (night, until Fajr)",
+      "forgotten": "I don't remember",
+      "forgottenNote": "Then the whole day counts as excused.",
+      "prayed": "Had you already prayed {{prayer}} before it started?",
+      "startedEnough": "Had time for at least one rakʿah of {{prayer}} passed before it started?",
+      "endedEnough": "Was there still time to pray at least one rakʿah of {{prayer}} before its time ended?",
+      "endedEnoughHanafi": "Was there still time to take ghusl, dress and begin {{prayer}} before its time ended?",
+      "yes": "Yes",
+      "no": "No",
+      "why": "Your answers decide which of that day's prayers are not owed, following the school chosen in Rayhanah settings. The time you tap is not used.",
+      "keptFast": "The fast of this day had ended by then. Did you complete it?"
+    },
+    "dates": {
+      "order": "The end is before the start.",
+      "long": "That is longer than 60 days. Please check the dates.",
+      "overlap": "These dates overlap a period already in your history."
+    },
+    "edit": {
+      "title": "Edit this cycle",
+      "note": "Adjust the dates, or clear the end date if it hasn't truly finished. Your daily notes belong to their days and are never lost.",
+      "clear": "Clear the end date, this cycle is still ongoing",
+      "reopens": "Saving without an end date reopens the cycle.",
+      "offline": "Correcting a period needs an internet connection.",
+      "saved": "Cycle updated"
+    },
+    "remove": {
+      "button": "Delete entry",
+      "title": "Remove this cycle?",
+      "note": "These become ordinary days again: prayers and fasts you did not log on them can count as missed.",
+      "yes": "Delete entry"
+    },
+    "past": {
+      "started": "Started",
+      "ended": "Ended",
+      "add": "Add to my history",
+      "note": "Add your last 3–6 periods and the predictions become genuinely yours."
+    },
+    "ghusl": {
+      "title": "Welcome back to salat",
+      "intro": "Perform ghusl the way the Prophet ﷺ did",
+      "s0": "Make the intention (niyyah) in your heart to purify yourself",
+      "s1": "Wash both hands, then wash away any traces of blood",
+      "s2": "Perform a complete wuḍū as for prayer",
+      "s3": "Pour water over your head three times, massaging it to the roots of the hair",
+      "s4": "Pour water over your whole body, right side first, then left",
+      "sources": "Also in these steps",
+      "of": {
+        "intention": "the intention",
+        "blood": "washing the blood away",
+        "hair": "rubbing to the roots of the hair after a period",
+        "right": "starting from the right"
+      },
+      "pray": "Then pray the ṣalāt of the time you're now in.",
+      "welcome": "Welcome back",
+      "done": "Alhamdulillah"
+    },
+    "expected": {
+      "next": "Based on your history, your next period is expected around",
+      "average": "avg cycle {{n}} days",
+      "assumed": "Your own rhythm is not known yet, so this counts on a cycle of {{n}} days.",
+      "passed": "Your period was expected around {{date}}. Cycles vary, so log it when it starts.",
+      "today": "Your period may start today",
+      "tomorrow": "Your period may start tomorrow",
+      "inDays": "~{{n}} days until your expected period",
+      "gentle": "You may notice PMS symptoms. Be gentle with yourself; extra dhikr and rest are your friends.",
+      "first": "Log your first cycle and Rayhanah will learn your rhythm to predict the next one."
+    },
+    "plan": {
+      "title": "Planning your Ramadan",
+      "may": "Your period may fall on",
+      "fast": "Fast {{a}} of Ramadan",
+      "fasts": "Fasts {{a}} to {{b}} of Ramadan",
+      "makeUp_one": "That would add about {{n}} fast to make up after Ramadan.",
+      "makeUp_other": "That would add about {{n}} fasts to make up after Ramadan.",
+      "none": "By this estimate, your period does not fall in Ramadan.",
+      "note": "This is an estimate. It can come earlier or later. Prayers and fasts count as usual until you log the start."
+    },
+    "discreet": {
+      "title": "Discreet mode",
+      "note": "For a shared device. Outside this page nothing mentions or hints at Rayhanah: Home has no row for it, the menu says Wellness, and excused prayers look like prayers that are done. Nothing is recorded as prayed, and this page stays as it is."
+    },
+    "flowers": {
+      "title": "Rayhanah days on the prayer calendar",
+      "note": "On: your excused days show a flower in Salat Analytics. Off: they look like full days, so you can show or share the calendar. Your statistics stay the same.",
+      "hidden": "Discreet mode is on, so flowers stay hidden even if you turn this on. Turn discreet mode off to see them.",
+      "always": "Discreet mode always hides the flowers, even when this is on."
+    },
+    "pregnant": {
+      "title": "I'm currently pregnant",
+      "note": "Pauses period predictions and shows a week count instead. Does not change your salat or fasting tracking.",
+      "due": "Expected due date",
+      "failed": "Could not update pregnancy status. Please try again."
+    },
+    "wellness": "Wellness",
+    "startClashOld": "Your last period ended on {{date}}, so a new one starts after that day. To change the old one, use the pencil in your history."
   }
 }

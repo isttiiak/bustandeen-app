@@ -70,10 +70,14 @@ const paths = {
     'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
   sliders:
     'M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4',
+  // The website's DropIcon.
+  drop: 'M12 3.5c3 4 5.5 7.2 5.5 10.5a5.5 5.5 0 0 1-11 0c0-3.3 2.5-6.5 5.5-10.5zM9.5 14.5a2.5 2.5 0 0 0 2.5 2.5',
   // The website's CompassIcon and KaabaIcon (`components/icons/IslamicIcons.tsx`), as single paths.
   compass: 'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM15.5 8.5l-2.3 4.7-4.7 2.3 2.3-4.7z',
   kaaba:
     'M4 8.5L12 5l8 3.5v8L12 20l-8-3.5zM4 8.5L12 12l8-3.5M12 12v8M4 10.8l8 3.5 8-3.5M14.6 13.2v4.4',
+  // The website's LeafIcon.
+  leaf: 'M4 20C4 10 10 4 20 4c0 10-6 16-16 16zM4 20 14 10',
   // The website's DuaHandsIcon: two open hands.
   dua: 'M10.5 20.5 6.8 18a3 3 0 0 1-1.3-2.5V8.5a1.3 1.3 0 0 1 2.6 0V13M8.1 11V6a1.3 1.3 0 0 1 2.6 0v8.5M13.5 20.5l3.7-2.5a3 3 0 0 0 1.3-2.5V8.5a1.3 1.3 0 0 0-2.6 0V13M15.9 11V6a1.3 1.3 0 0 0-2.6 0v8.5',
   lock: 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z',

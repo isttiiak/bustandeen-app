@@ -14,6 +14,18 @@ export interface FastEpisode {
   to: string | null;
 }
 
+/** A period that began after Maghrib leaves that day its fast, unless she said that she did not complete it (server
+ *  `getFastEpisodes`): with that answer still on the phone, the day is added here. */
+export const withBrokenStarts = (
+  episodes: readonly FastEpisode[],
+  lateStarts: readonly string[],
+  broken: (day: string) => boolean
+): FastEpisode[] =>
+  episodes.map((ep) => {
+    const day = addDays(ep.from, -1);
+    return lateStarts.includes(day) && broken(day) ? { ...ep, from: day } : ep;
+  });
+
 export interface FastsToMakeUp {
   /** The missed days of Ramadan, oldest first. */
   dates: { date: string; done: boolean }[];

@@ -145,6 +145,10 @@ export function createFastingWrites(deps: FastingWritesDeps) {
       }
       reload();
       if (op) refresh(uid, op);
+      // Whether she completed the fast of the day her period began decides if it is to be made up: the server has just
+      // been told, so her days are read again. Nobody else has such a query.
+      if (op && op.kind !== 'tarawih')
+        void deps.queryClient().invalidateQueries({ queryKey: ownedKey(uid, 'cycle') });
       return;
     }
     reload();

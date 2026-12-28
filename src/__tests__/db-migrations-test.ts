@@ -48,9 +48,9 @@ const tables = (sqlite: DatabaseSync) =>
     .map((r) => r.name)
     .sort();
 
-const ALL_TABLES = ['meta', 'outbox', 'query_cache', 'zikr_day', 'zikr_unsent'];
+const ALL_TABLES = ['cycle_cache', 'meta', 'outbox', 'query_cache', 'zikr_day', 'zikr_unsent'];
 
-describe('migrations (0000_init, 0001_zikr, 0002_outbox_key)', () => {
+describe('migrations (0000_init, 0001_zikr, 0002_outbox_key, 0003_cycle_cache)', () => {
   it('bundles exactly the SQL files drizzle-kit wrote', () => {
     for (const e of journal.entries) {
       const key = `m${String(e.idx).padStart(4, '0')}` as keyof typeof migrations;

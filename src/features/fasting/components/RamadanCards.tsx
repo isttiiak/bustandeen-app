@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import type { FastingStatus } from '../types';
@@ -152,6 +153,7 @@ export function RamadanSalat({
   rows,
   done,
   excused,
+  discreet,
   tarawih,
   tarawihWaiting,
   tahajjud,
@@ -167,6 +169,8 @@ export function RamadanSalat({
   rows: readonly SalatRow[];
   done: number;
   excused: boolean;
+  /** Discreet mode: every Done prayer is the same short row, as on the Salat tab, so an excused one does not stand out. */
+  discreet: boolean;
   tarawih: boolean;
   tarawihWaiting: boolean;
   tahajjud: boolean;
@@ -183,6 +187,7 @@ export function RamadanSalat({
   lang: Lang;
 }) {
   const { t } = useTranslation();
+  const [opened, setOpened] = useState<PrayerId | null>(null);
   const nightLine =
     night == null
       ? null
@@ -206,43 +211,49 @@ export function RamadanSalat({
         <Text tone="pink">{t('ramadanSalat.excusedMessage')}</Text>
       ) : (
         <View className="gap-2">
-          {rows.map((r) => (
-            <View
-              key={r.id}
-              className={`flex-row items-center gap-2 rounded-control border ps-3 ${r.kind === 'done' ? 'border-data-good/40 bg-data-good/10' : r.kind === 'kaza' ? 'border-gold/40 bg-gold/10' : 'border-border bg-surface/50'}`}
-            >
-              <PrayerMark kind={r.kind} size={22} onHero={false} />
-              <Text weight="semibold" className="min-w-0 flex-1 py-3">
-                {r.name}
-              </Text>
-              {r.kind === 'excused' ? (
-                <Text variant="small" tone="pink" weight="semibold" className="py-3 pe-3">
-                  {t('salatTracker.excusedPrayer')}
+          {rows.map((r) =>
+            discreet && r.kind === 'done' && (r.fixed || opened !== r.id) ? (
+              <DoneRow
+                key={r.id}
+                name={r.name}
+                note={!!r.fixed && opened === r.id}
+                onPress={() => setOpened(opened === r.id ? null : r.id)}
+                testID={`ramadan-prayer-${r.id}`}
+              />
+            ) : (
+              <View
+                key={r.id}
+                className={`flex-row items-center gap-2 rounded-control border ps-3 ${r.kind === 'done' ? 'border-data-good/40 bg-data-good/10' : r.kind === 'kaza' ? 'border-gold/40 bg-gold/10' : 'border-border bg-surface/50'}`}
+              >
+                <PrayerMark kind={r.kind} size={22} onHero={false} />
+                <Text weight="semibold" className="min-w-0 flex-1 py-3">
+                  {r.name}
                 </Text>
-              ) : r.kind === 'locked' ? null : r.fixed ? (
-                <Text variant="small" tone="muted" weight="semibold" className="py-3 pe-3">
-                  {t('salatTracker.done')}
-                </Text>
-              ) : (
-                <>
-                  <Mark
-                    label={t('salatTracker.done')}
-                    name={r.name}
-                    on={r.kind === 'done'}
-                    tone="emerald"
-                    onPress={() => onMark(r.id, 'done')}
-                  />
-                  <Mark
-                    label={t('salatTracker.kaza')}
-                    name={r.name}
-                    on={r.kind === 'kaza'}
-                    tone="gold"
-                    onPress={() => onMark(r.id, 'kaza')}
-                  />
-                </>
-              )}
-            </View>
-          ))}
+                {r.kind === 'excused' ? (
+                  <Text variant="small" tone="pink" weight="semibold" className="py-3 pe-3">
+                    {t('salatTracker.excusedPrayer')}
+                  </Text>
+                ) : r.kind === 'locked' ? null : (
+                  <>
+                    <Mark
+                      label={t('salatTracker.done')}
+                      name={r.name}
+                      on={r.kind === 'done'}
+                      tone="emerald"
+                      onPress={() => onMark(r.id, 'done')}
+                    />
+                    <Mark
+                      label={t('salatTracker.kaza')}
+                      name={r.name}
+                      on={r.kind === 'kaza'}
+                      tone="gold"
+                      onPress={() => onMark(r.id, 'kaza')}
+                    />
+                  </>
+                )}
+              </View>
+            )
+          )}
           {night == null ? null : (
             <NightRow
               name={t('ramadanSalat.tarawih')}
@@ -274,6 +285,49 @@ export function RamadanSalat({
         </View>
       )}
     </Card>
+  );
+}
+
+/** Discreet mode: a Done prayer. A tap opens its buttons, or says that there is nothing to change (the Salat tab's
+ *  words). */
+function DoneRow({
+  name,
+  note,
+  onPress,
+  testID,
+}: {
+  name: string;
+  note: boolean;
+  onPress: () => void;
+  testID: string;
+}) {
+  const { t } = useTranslation();
+  const label = `${name}, ${t('salatTracker.done')}`;
+  return (
+    <PressableScale
+      haptic="select"
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: note }}
+      accessibilityLabel={note ? `${label}, ${t('app.salat.nothingToChange')}` : label}
+      className="min-h-tap rounded-control border border-data-good/40 bg-data-good/10 px-3"
+      testID={testID}
+    >
+      <View className="min-h-tap flex-row items-center gap-2">
+        <PrayerMark kind="done" size={22} onHero={false} />
+        <Text weight="semibold" className="min-w-0 flex-1 py-3">
+          {name}
+        </Text>
+        <Text variant="small" tone="emerald" weight="semibold">
+          {t('salatTracker.done')}
+        </Text>
+      </View>
+      {note ? (
+        <Text variant="small" tone="muted" className="pb-3">
+          {t('app.salat.nothingToChange')}
+        </Text>
+      ) : null}
+    </PressableScale>
   );
 }
 

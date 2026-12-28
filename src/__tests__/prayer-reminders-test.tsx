@@ -78,7 +78,12 @@ const timesOf = (day: string, p = DHAKA) => calcPrayerTimesForDay(p.latitude, p.
 const ids = () =>
   [...phone.waiting.keys()].filter((k) => k.startsWith('prayer:')).map((k) => k.slice(7));
 const waiting = (id: string) => phone.waiting.get(`prayer:${id}`);
-const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 40))));
+/** The days are worked out in steps, one timer turn each: enough turns pass here for all of them, on a machine of any
+ *  speed (a fixed pause was too short on a busy one). */
+const settle = () =>
+  act(async () => {
+    for (let i = 0; i < 100; i++) await new Promise((r) => setTimeout(r, 0));
+  });
 const start = async () => {
   const view = await render(<PrayerReminders />);
   await settle();

@@ -105,10 +105,19 @@ const offline = () => {
 const unavailable = (error: string) => () => {
   throw httpError(503, { ok: false, error }, null);
 };
-const settle = () => act(async () => void (await new Promise((d) => setTimeout(d, 30))));
-const show = async (ui: ReactElement) => {
+const pause = () => act(async () => void (await new Promise((d) => setTimeout(d, 30))));
+const settle = async () => {
+  await pause();
+  // A busy machine needs longer than a fixed pause: the editions are read first, then the text. Quiet twice in a row
+  // means nothing follows; a question that never ends is not waited for.
+  for (let i = 0, quiet = 0; i < 40 && quiet < 2; i++) {
+    quiet = queryClient().isFetching() ? 0 : quiet + 1;
+    await pause();
+  }
+};
+const show = async (ui: ReactElement, wait = settle) => {
   await plainRender(<QueryClientProvider client={queryClient()}>{ui}</QueryClientProvider>);
-  await settle();
+  await wait();
 };
 const press = async (id: string) => {
   await fireEvent.press(screen.getByTestId(id));
@@ -117,8 +126,9 @@ const press = async (id: string) => {
 const time = { study: jest.fn(), touch: jest.fn() };
 const sheet = (surah = 112, ayah = 2) =>
   show(<TafsirSheet spot={{ surah, ayah }} time={time} onClose={jest.fn()} />);
+// A short pause only: one test looks at the page while a question still hangs.
 const read = (surah: number, ayah: number, dua?: string) =>
-  show(<ReaderScreen spot={{ surah, ayah, ...(dua ? { dua } : {}) }} onBack={jest.fn()} />);
+  show(<ReaderScreen spot={{ surah, ayah, ...(dua ? { dua } : {}) }} onBack={jest.fn()} />, pause);
 
 describe('what the server says', () => {
   it('no account goes with a question', async () => {

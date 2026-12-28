@@ -636,6 +636,34 @@ describe('Rayhanah days', () => {
     expect(has('excused-fast')).toBe(false);
     expect(has('ramadan-log')).toBe(false);
   });
+  it('discreet mode: an excused prayer and a prayed one are the same short row', async () => {
+    api.request.mockImplementation(async (path: string, opts) =>
+      path === '/user/prefs'
+        ? { prefs: { bustandeen_discreet_mode: { v: '1', t: 1 } } }
+        : respond(path, opts)
+    );
+    // Her days began at Dhuhr: Fajr was prayed, Dhuhr is excused.
+    server.prayers = { fajr: { status: 'completed' } };
+    server.cycle = {
+      active: { startDate: '2027-02-20' },
+      logs: [{ startDate: '2027-02-20' }],
+      partialDays: [],
+      excusedDays: [{ date: '2027-02-20', excused: ['dhuhr', 'asr', 'maghrib', 'isha'] }],
+    };
+    at('2027-02-20', 13);
+    await open();
+    const label = (id: string) =>
+      screen.getByTestId(`ramadan-prayer-${id}`).props.accessibilityLabel as string;
+    expect(label('fajr')).toBe('Fajr, Done');
+    expect(label('dhuhr')).toBe('Dhuhr, Done');
+    expect(has('ramadan-prayer-asr')).toBe(false);
+    await press('ramadan-prayer-dhuhr');
+    expect(label('dhuhr')).toBe('Dhuhr, Done, Nothing to change for this prayer.');
+    // The prayed one opens its buttons.
+    await press('ramadan-prayer-fajr');
+    expect(has('ramadan-prayer-fajr')).toBe(false);
+    expect(screen.getByLabelText(/Fajr.*Kaza|Kaza.*Fajr/)).toBeTruthy();
+  });
   it('a past excused day is excused, never missed, and today can be logged', async () => {
     server.cycle = {
       active: null,

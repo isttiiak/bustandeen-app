@@ -36,7 +36,8 @@ export function useTodayFast(now: Date) {
     // Until the day is read a tap could overwrite its log. A failed read (offline) is not waited for.
     reading: signedIn && day.isLoading && day.failureCount === 0 && !log,
     // The hero's plain suhoor and iftar line is for a day known to be one; the card gives an open day's times.
-    fasting: !open && isFastingDay(log, rule.level, excused),
+    // In discreet mode a day of Ramadan without it would be a hint; the Ramadan page keeps its times too.
+    fasting: !open && isFastingDay(log, rule.level, excused && !discreet),
   };
 }
 

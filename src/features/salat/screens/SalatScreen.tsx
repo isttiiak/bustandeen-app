@@ -218,7 +218,8 @@ export function SalatScreen() {
     discreet ? shownDone(date, completed) : completed;
   // Before her days are known a past day could be one of them: it is not called unlogged and gets no buttons.
   const reading = useExcuseReading();
-  const waits = signedIn && !isToday && !reading.known;
+  const dayRead = useExcuseReading(selected).known;
+  const waits = signedIn && !isToday && !dayRead;
   const drawnCounts = new Map(
     [...counts].filter(([d]) => reading.known || d === today).map(([d, n]) => [d, drawnDone(d, n)])
   );
@@ -622,8 +623,8 @@ export function SalatScreen() {
       ) : waits && !reading.reading ? (
         <Card testID="day-waits">
           <EmptyState
-            icon="offline"
-            title={t('app.salat.dayNeedsConnection')}
+            icon={reading.failed ? 'warning' : 'offline'}
+            title={t(reading.failed ? 'app.salat.dayNotLoaded' : 'app.salat.dayNeedsConnection')}
             action={
               <Button variant="secondary" label={t('common.retry')} onPress={reading.again} />
             }

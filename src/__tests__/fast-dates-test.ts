@@ -1,4 +1,4 @@
-import { keepFormatters } from '@/platform/fastDates';
+import { bnMonths, keepFormatters } from '@/platform/fastDates';
 
 // The engine's own methods: nothing here binds core, which is what replaces them.
 const ownTime = Date.prototype.toLocaleTimeString;
@@ -36,7 +36,10 @@ describe('kept date formatters', () => {
   it.each(['en-US', 'bn', 'bn-BD'])('write exactly what the engine writes (%s)', (lang) => {
     for (const d of days) {
       for (const o of TIMES) expect(time.call(d, lang, o)).toBe(ownTime.call(d, lang, o));
-      for (const o of DATES) expect(date.call(d, lang, o)).toBe(ownDate.call(d, lang, o));
+      for (const o of DATES)
+        expect(date.call(d, lang, o)).toBe(
+          lang === 'en-US' ? ownDate.call(d, lang, o) : bnMonths(ownDate.call(d, lang, o))
+        );
     }
   });
 
@@ -54,6 +57,14 @@ describe('kept date formatters', () => {
     expect(time.call(d, 'en-US', TIMES[0])).toMatch(/^06:00\sPM$/);
     offset.mockReturnValue(0);
     expect(time.call(d, 'en-US', TIMES[0])).toMatch(/^12:00\sPM$/);
+  });
+
+  it('write the Bangla months as they are spelled today, whichever way the phone builds the letters', () => {
+    const old = jest.fn(() => '৮ ফেব্রুয়ারী ২০২৭') as unknown as typeof ownDate;
+    const write = keepFormatters(old, ['day']);
+    expect(write.call(days[0]!, 'bn-BD').normalize('NFC')).toBe('৮ ফেব্রুয়ারি ২০২৭'.normalize('NFC'));
+    expect(bnMonths('জানুয়ারী'.normalize('NFD'))).toBe('জানুয়ারি'.normalize('NFC'));
+    expect(bnMonths('৮ মার্চ')).toBe('৮ মার্চ');
   });
 
   it('make a formatter once', () => {

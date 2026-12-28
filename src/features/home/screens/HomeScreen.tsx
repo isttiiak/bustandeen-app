@@ -38,6 +38,7 @@ import { formatTime } from '@bustandeen/core';
 import { useAuth } from '@/features/auth/store';
 import { placeOf } from '@/features/place/logic/placeLabel';
 import { useSavedPlace } from '@/features/place/store';
+import { RayhanahHomeRow } from '@/features/rayhanah/components/HomeRow';
 import { useDiscreet, useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useSalatDayLog, useSalatWrites } from '@/features/salat/hooks/useSalatWrites';
 import { prayerDateTimes, salatToday } from '@/features/salat/logic/salatDay';
@@ -240,6 +241,7 @@ function HomeBody() {
         </View>
       </Block>
 
+      <RayhanahHomeRow />
       <UpdateNotice />
 
       {mismatch ? (

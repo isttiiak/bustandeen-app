@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 
 import { civil } from '@/features/events/logic/text';
+import { Flower } from '@/features/rayhanah/components/Flower';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -24,6 +25,7 @@ const GAP = 4;
  */
 export function PrayerHeatmap({
   days,
+  flowers,
   today,
   dayLabels,
   lang,
@@ -31,6 +33,8 @@ export function PrayerHeatmap({
   onOpenDay,
 }: {
   days: readonly SalatDayCount[];
+  /** Her excused days, when she chose to see them here; empty otherwise and in discreet mode. */
+  flowers: ReadonlySet<string>;
   today: string;
   /** Friday first. */
   dayLabels: readonly string[];
@@ -105,6 +109,12 @@ export function PrayerHeatmap({
                       const future = cell.date > today;
                       const isToday = cell.date === today;
                       const logged = cell.logged === true;
+                      const flower = flowers.has(cell.date);
+                      const date = civil(cell.date, lang, {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short',
+                      });
                       return (
                         <PressableScale
                           key={di}
@@ -114,14 +124,14 @@ export function PrayerHeatmap({
                           onPress={() => onOpenDay(cell.date)}
                           accessibilityRole="button"
                           accessibilityState={{ disabled: future }}
-                          accessibilityLabel={t('salatAnalytics.calendarTip', {
-                            date: civil(cell.date, lang, {
-                              weekday: 'short',
-                              day: 'numeric',
-                              month: 'short',
-                            }),
-                            completed: digits(logged ? cell.completed : 0, lang),
-                          })}
+                          accessibilityLabel={
+                            flower
+                              ? t('salatAnalytics.calendarTipExcused', { date })
+                              : t('salatAnalytics.calendarTip', {
+                                  date,
+                                  completed: digits(logged ? cell.completed : 0, lang),
+                                })
+                          }
                           containerClassName={
                             isToday
                               ? 'rounded-lg border-2 border-emerald'
@@ -134,11 +144,13 @@ export function PrayerHeatmap({
                             style={{
                               width: CELL - 2,
                               height: CELL - 2,
-                              ...cellStyle(cell.completed, logged),
+                              ...(flower ? {} : cellStyle(cell.completed, logged)),
                             }}
-                            className="items-center justify-center rounded-md border"
+                            className={`items-center justify-center rounded-md border ${flower ? 'border-pink/40 bg-pink/15' : ''}`}
                           >
-                            {logged ? (
+                            {flower ? (
+                              <Flower size={20} />
+                            ) : logged ? (
                               <Text variant="caption" weight="bold" tabular>
                                 {digits(cell.completed, lang)}
                               </Text>
@@ -174,6 +186,14 @@ export function PrayerHeatmap({
           <Text variant="caption" tone="muted">
             {t('salatAnalytics.prayersPerDay')}
           </Text>
+          {days.some((d) => flowers.has(d.date)) ? (
+            <View className="flex-row items-center gap-1.5" testID="heat-legend-flower">
+              <Flower size={18} />
+              <Text variant="caption" tone="muted">
+                {t('salatTracker.excusedPrayer')}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </Card>
     </View>

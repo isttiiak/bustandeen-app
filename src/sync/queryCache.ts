@@ -13,6 +13,7 @@ import { mayHaveCycle } from '@/features/auth/profile';
 import type { AuthSnapshot } from '@/features/auth/store';
 import {
   KEEP_MS,
+  isHerDays,
   NO_OWNER,
   getCacheOwner,
   isOwnedBy,
@@ -26,11 +27,15 @@ import type { SqlRunner } from './outbox/repo';
 // Cache ownership (doc 03 sections 7-8, doc 04 section 6). Server answers are saved per account in the
 // encrypted `query_cache` table, so the last known data shows at once after a restart, also offline.
 // A sign-out, or another account signing in, empties the cache in memory and deletes that account's saved
-// rows: nobody ever sees another account's data. Answers of memory-only domains (Rayhanah) are never saved, nor a
-// sister's salat statistics, which would tell her excused days.
+// rows: nobody ever sees another account's data. Answers of memory-only domains are never saved, nor a sister's salat
+// statistics, which would tell her excused days. Her days themselves have a table of their own, `cycle_cache` (D56): the
+// newest answer only, with no age limit, so her page opens offline too.
 
 /** Saved rows of another shape are ignored; bump after a breaking change of a cached answer. */
 export const CACHE_VERSION = 1;
+/** The same for her days. */
+export const HER_DAYS_VERSION = 1;
+const HER_DAYS_ROW = 'days';
 const SAVE_DELAY_MS = 2_000;
 
 type SavedQuery = DehydratedState['queries'][number];
@@ -45,6 +50,76 @@ export function createQueryPersister(
   now: () => number,
   cycleOf: (owner: string) => boolean = mayHaveCycle
 ) {
+  /** Her newest answer, as it was read, whatever its age. A damaged row, or one of another shape, is deleted. */
+  const herDays = (owner: string): SavedQuery[] => {
+    const forget = () => db.run('DELETE FROM cycle_cache WHERE owner_uid = ?', [owner]);
+    if (!cycleOf(owner)) {
+      forget();
+      return [];
+    }
+    const row = db.all<{ data: string }>('SELECT data FROM cycle_cache WHERE owner_uid = ?', [
+      owner,
+    ])[0];
+    if (!row) return [];
+    try {
+      const saved = JSON.parse(row.data) as SavedRow;
+      const { queryKey } = saved.query;
+      if (saved.v === HER_DAYS_VERSION && isOwnedBy(queryKey, owner) && isHerDays(queryKey))
+        return [saved.query];
+    } catch {
+      // Deleted below.
+    }
+    forget();
+    return [];
+  };
+
+  /** Replaces the saved answer by the newest in memory, never by an older one. With none in memory the saved one stays. An
+   *  answer whose last refresh failed is still her newest. */
+  const saveHerDays = (owner: string): void => {
+    if (!cycleOf(owner)) {
+      db.run('DELETE FROM cycle_cache WHERE owner_uid = ?', [owner]);
+      return;
+    }
+    const newest = dehydrate(client, {
+      shouldDehydrateQuery: (q) =>
+        q.state.data !== undefined && isOwnedBy(q.queryKey, owner) && isHerDays(q.queryKey),
+    }).queries.sort(
+      (a, b) =>
+        b.state.dataUpdatedAt - a.state.dataUpdatedAt ||
+        String(b.queryKey.at(-1)).localeCompare(String(a.queryKey.at(-1)))
+    )[0];
+    if (!newest) return;
+    const { data, dataUpdatedAt } = newest.state;
+    const row: SavedRow = {
+      v: HER_DAYS_VERSION,
+      query: {
+        queryKey: newest.queryKey,
+        queryHash: newest.queryHash,
+        dehydratedAt: newest.dehydratedAt,
+        state: {
+          data,
+          dataUpdatedAt,
+          dataUpdateCount: 1,
+          error: null,
+          errorUpdateCount: 0,
+          errorUpdatedAt: 0,
+          fetchFailureCount: 0,
+          fetchFailureReason: null,
+          fetchMeta: null,
+          isInvalidated: false,
+          status: 'success',
+          fetchStatus: 'idle',
+        },
+      },
+    };
+    db.run(
+      `INSERT INTO cycle_cache (owner_uid, key, data, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (owner_uid, key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
+       WHERE excluded.updated_at >= cycle_cache.updated_at`,
+      [owner, HER_DAYS_ROW, JSON.stringify(row), dataUpdatedAt]
+    );
+  };
+
   return {
     /** Puts the account's saved answers (younger than a day) into the cache; drops the older ones. */
     restore(owner: string): void {
@@ -54,7 +129,7 @@ export function createQueryPersister(
       );
       const oldest = now() - KEEP_MS;
       const cycle = cycleOf(owner);
-      const queries: SavedQuery[] = [];
+      const queries: SavedQuery[] = herDays(owner);
       for (const row of rows) {
         if (row.updated_at < oldest) continue;
         try {
@@ -98,12 +173,22 @@ export function createQueryPersister(
             query.state.dataUpdatedAt,
           ]);
         }
+        saveHerDays(owner);
       });
+    },
+
+    /** Deletes what is saved for anyone but this account (all of it for a guest): a sign-out this run of the app did not
+     *  see, because it was killed or the database would not open, left its rows behind. */
+    keepOnly(owner: string | null): void {
+      for (const table of ['query_cache', 'cycle_cache'])
+        if (owner === null) db.run(`DELETE FROM ${table}`);
+        else db.run(`DELETE FROM ${table} WHERE owner_uid <> ?`, [owner]);
     },
 
     /** Deletes everything saved for the account. */
     forget(owner: string): void {
       db.run('DELETE FROM query_cache WHERE owner_uid = ?', [owner]);
+      db.run('DELETE FROM cycle_cache WHERE owner_uid = ?', [owner]);
     },
   };
 }
@@ -137,6 +222,7 @@ export function bindQueryCache({
   later = defaultLater,
 }: CacheBindingDeps) {
   let cancelSave: (() => void) | null = null;
+  let known = false;
 
   const saveNow = () => {
     cancelSave?.();
@@ -154,6 +240,10 @@ export function bindQueryCache({
     const next = cacheOwnerOf(auth.get());
     if (next === undefined) return;
     const prev = getCacheOwner();
+    if (!known) {
+      known = true;
+      persister.keepOnly(next);
+    }
     if (next === prev) return;
     cancelSave?.();
     cancelSave = null;

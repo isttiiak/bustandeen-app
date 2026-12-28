@@ -37,7 +37,9 @@ export type TextTone =
   | 'danger'
   | 'onColor'
   | 'hero'
-  | 'heroGold';
+  | 'heroGold'
+  | 'heroPink'
+  | 'heroGood';
 export type TextWeight = 'regular' | 'medium' | 'semibold' | 'bold';
 export type TextScript = 'latin' | 'bangla';
 
@@ -88,6 +90,10 @@ const toneClass: Record<TextTone, string> = {
   hero: 'text-hero-ink',
   /** Gold on the hero card (the page gold can be too dark or too light there). */
   heroGold: 'text-hero-gold',
+  /** Her days on the hero card. */
+  heroPink: 'text-hero-pink',
+  /** Green on the hero card. */
+  heroGood: 'text-hero-good',
 };
 
 const weightValue: Record<TextWeight, TextStyle['fontWeight']> = {

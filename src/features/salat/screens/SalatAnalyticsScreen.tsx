@@ -32,6 +32,7 @@ import {
   WeekdayCard,
 } from '../components/analytics/Patterns';
 import { PerPrayerCards } from '../components/analytics/PerPrayerCards';
+import { useCalendarFlowers } from '@/features/rayhanah/hooks/useHerChoices';
 import { PrayerHeatmap } from '../components/analytics/PrayerHeatmap';
 import { KazaDebtChart, MosqueTrendChart } from '../components/analytics/TrendCharts';
 import {
@@ -55,6 +56,8 @@ const DAY_KEYS = ['dayFri', 'daySat', 'daySun', 'dayMon', 'dayTue', 'dayWed', 'd
  * they began. Stats: summary, per prayer, patterns, kaza, mosque and the 90-day heatmap. Journey: phases and
  * the reset tracker. The server counts everything; the screen draws it.
  */
+const NO_DAYS: ReadonlySet<string> = new Set();
+
 export function SalatAnalyticsScreen() {
   const { t } = useTranslation();
   const lang = useLang();
@@ -88,6 +91,7 @@ export function SalatAnalyticsScreen() {
   const excusedDates = useExcusedDates();
   const shownDone = useShownDone(now);
   const discreet = useDiscreet();
+  const flowers = useCalendarFlowers();
   const excused = excusedDates.known
     ? excusedInWindow(excusedDates.whole, { days: span.days, until: span.until ?? today })
     : null;
@@ -200,6 +204,7 @@ export function SalatAnalyticsScreen() {
                     sister={sister}
                     excused={excused}
                     discreet={discreet}
+                    flowers={flowers}
                     lang={lang}
                   />
                   <PerPrayerCards data={data} discreet={discreet} lang={lang} />
@@ -227,6 +232,7 @@ export function SalatAnalyticsScreen() {
                         completed: shownDone(d.date, d.completed),
                         logged: d.logged || excusedDates.whole.has(d.date),
                       }))}
+                      flowers={flowers ? excusedDates.whole : NO_DAYS}
                       today={today}
                       dayLabels={dayLabels}
                       lang={lang}

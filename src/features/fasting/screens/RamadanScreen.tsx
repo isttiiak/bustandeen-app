@@ -458,6 +458,7 @@ export function RamadanScreen() {
           rows={rows}
           done={done}
           excused={salatOff}
+          discreet={discreet}
           tarawih={tarawihDone}
           tarawihWaiting={ops.some((o) => o.kind === 'tarawih' && o.body.night === night)}
           tahajjud={tahajjudDone}

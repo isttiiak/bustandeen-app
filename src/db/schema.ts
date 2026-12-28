@@ -2,7 +2,8 @@ import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlit
 
 // Drizzle schema for the encrypted local database (doc 04 section 3). Tables are added through
 // migrations only. Migration 0000_init: `meta`, `outbox`, `query_cache`; 0001_zikr: zikr counts;
-// 0002_outbox_key: `outbox.op_key`. Content, Quran and cycle tables arrive with the features that need them.
+// 0002_outbox_key: `outbox.op_key`; 0003_cycle_cache: her days. Content and Quran tables arrive with the features that
+// need them.
 
 /** Schema and content versions, owner uid. */
 export const meta = sqliteTable('meta', {
@@ -40,6 +41,21 @@ export const outbox = sqliteTable(
 /** Server data kept for offline reads, one row per owner and key. */
 export const queryCache = sqliteTable(
   'query_cache',
+  {
+    ownerUid: text('owner_uid').notNull(),
+    key: text('key').notNull(),
+    data: text('data').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.ownerUid, t.key] })]
+);
+
+// Migration 0003_cycle_cache (task P8-03, D56).
+
+/** Rayhanah only, apart from every other answer: the newest answer about her days, one row per owner. Deleted at sign-out
+ *  and at account deletion. Never read by anything outside `src/sync/queryCache.ts`. */
+export const cycleCache = sqliteTable(
+  'cycle_cache',
   {
     ownerUid: text('owner_uid').notNull(),
     key: text('key').notNull(),

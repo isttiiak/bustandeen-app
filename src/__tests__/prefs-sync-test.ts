@@ -153,7 +153,7 @@ async function phone(init: Record<string, string> = {}) {
 describe('which settings', () => {
   it('are all on the website list', () => {
     expect(SYNCED_KEYS.filter((k) => !WEB_KEYS.includes(k))).toEqual([]);
-    expect(new Set(SYNCED_KEYS).size).toBe(33);
+    expect(new Set(SYNCED_KEYS).size).toBe(34);
   });
 
   it.each([
@@ -493,7 +493,7 @@ describe('two accounts on one phone', () => {
     expect(p.puts).toEqual([]);
   });
 
-  it('discreet mode leaves at sign-out, comes back at sign-in, and is never sent', async () => {
+  it('discreet mode leaves at sign-out, comes back at sign-in, and is sent when she changes it here', async () => {
     const D = PREF_KEYS.discreetMode;
     const p = await phone();
     p.server = { [D]: { v: '1', t: 50 } };
@@ -503,7 +503,33 @@ describe('two accounts on one phone', () => {
     expect(p.data.get(D)).toBeUndefined();
     await p.signIn('a');
     expect(p.data.get(D)).toBe('1');
-    p.server = {};
+    expect(p.puts).toEqual([]);
+    p.choose(D, '0');
+    await p.push();
+    expect(p.server[D]?.v).toBe('0');
+  });
+
+  it('discreet mode chosen offline is on again at the next sign-in, before it was ever sent', async () => {
+    const D = PREF_KEYS.discreetMode;
+    const p = await phone();
+    p.server = { [D]: { v: '0', t: 50 } };
+    await p.signIn('a');
+    p.online = false;
+    p.choose(D, '1');
+    await p.push();
+    await p.signOut();
+    expect(p.data.get(D)).toBeUndefined();
+    p.online = true;
+    await p.signIn('a');
+    expect(p.data.get(D)).toBe('1');
+  });
+
+  it('a discreet mode that cannot be read is not overwritten by an older choice of this phone', async () => {
+    const D = PREF_KEYS.discreetMode;
+    const p = await phone();
+    p.server = { [D]: { v: '0', t: 50 } };
+    await p.signIn('a');
+    p.server = { [D]: { v: '1', t: 0 } };
     await p.pull();
     expect(p.puts).toEqual([]);
   });

@@ -25,6 +25,7 @@ const METHODS: Record<string, SignInMethod> = { password: 'password', 'google.co
 const toUser = (u: User): AuthUser => ({
   uid: u.uid,
   email: u.email,
+  name: u.displayName,
   emailVerified: u.emailVerified,
   methods: u.providerData.flatMap((p) => METHODS[p.providerId] ?? []),
 });
