@@ -14,6 +14,7 @@
     "save": "Save"
   },
   "app": {
+    "rayhanahDot": "{{title}}, something to answer",
     "update": {
       "neededTitle": "Time for an update",
       "neededBody": "This version of Bustandeen can no longer be used. Please update it from Google Play to continue.",

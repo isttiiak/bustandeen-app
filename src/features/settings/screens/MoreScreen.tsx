@@ -5,9 +5,6 @@ import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { Flower } from '@/features/rayhanah/components/Flower';
-import { useDiscreet } from '@/features/rayhanah/hooks/useRayhanahExcuse';
-import { useAccountGender } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
 import { CalendarSettingsSheet } from '@/features/events/components/CalendarSettingsSheet';
 import { useCalendarCountry } from '@/features/events/hooks/useCalendar';
@@ -17,6 +14,7 @@ import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriAnswers, useHijriChoice, useHijriToday } from '@/features/hijri/store';
 import { setOnHome, useOnHome, type HomeSection } from '@/features/home/sections';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
+import { RayhanahMoreRow } from '@/features/rayhanah/components/MoreRow';
 import { RemindersNote } from '@/features/rayhanah/components/RemindersNote';
 import { usePrayerRemindersState } from '@/features/notifications/components/PrayerRemindersRow';
 import { useReminderSettings } from '@/features/notifications/store';
@@ -103,34 +101,6 @@ function TrackerTile(props: {
         </Text>
       </Card>
     </View>
-  );
-}
-
-/** For sisters. Discreet mode names it "Wellness", without the flower. */
-function RayhanahRow() {
-  const signedIn = useAuth().status === 'signed_in';
-  const female = useAccountGender() === 'female';
-  return signedIn && female ? <RayhanahTile /> : null;
-}
-
-function RayhanahTile() {
-  const { t } = useTranslation();
-  const router = useRouter();
-  const discreet = useDiscreet();
-  const title = t(discreet ? 'rayhanah.wellness' : 'rayhanah.title');
-  return (
-    <Card
-      onPress={() => router.push('/rayhanah')}
-      accessibilityLabel={title}
-      testID="more-rayhanah"
-      className="min-h-14 flex-row items-center gap-2.5 p-3"
-    >
-      {discreet ? <Icon name="leaf" size={22} color="emerald" /> : <Flower size={22} />}
-      <Text weight="bold" className="flex-1">
-        {title}
-      </Text>
-      <Icon name="chevron-end" size={18} mirrorInRtl />
-    </Card>
   );
 }
 
@@ -221,7 +191,7 @@ export function MoreScreen() {
           testID="more-ramadan"
         />
       </View>
-      <RayhanahRow />
+      <RayhanahMoreRow />
 
       <SettingsGroup title={t('app.settings.home')}>
         <HomeSwitch icon="moon" section="fasting" title={t('home.quick.fasting')} />

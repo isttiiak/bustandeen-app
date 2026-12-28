@@ -75,6 +75,12 @@ export function asksStillGoing(record: CycleRecord, today: string): boolean {
   return !active.stillGoingOn || daysFrom(active.stillGoingOn, today) >= ASK_AFTER;
 }
 
+/** A question on her page that she has not answered: her last excused day, or "Is it still going?". */
+export function questionWaits(record: CycleRecord, today: string): boolean {
+  const lastDay = lastDayQuestion(record, today);
+  return (!!lastDay && lastDay.log.lastExcusedDay === null) || asksStillGoing(record, today);
+}
+
 /** The newest ended period, for "Ended too early?": offered for three days, while nothing goes on. */
 export function endedLately(record: CycleRecord, today: string): CycleLog | null {
   const log = record.logs.find((l) => l.endDate !== null);

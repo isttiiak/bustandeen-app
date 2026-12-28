@@ -14,6 +14,7 @@
     "save": "সংরক্ষণ"
   },
   "app": {
+    "rayhanahDot": "{{title}}, একটি উত্তর বাকি আছে",
     "update": {
       "neededTitle": "আপডেট করার সময় হয়েছে",
       "neededBody": "Bustandeen-এর এই সংস্করণটি আর ব্যবহার করা যাবে না। চালিয়ে যেতে Google Play থেকে আপডেট করুন।",
