@@ -1,22 +1,26 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { ApiError, setSessionProvider } from '@/lib/api';
+import { ApiError, setAccountClosedListener, setSessionProvider } from '@/lib/api';
+import type { ClosedAccount } from '@/lib/api/errors';
 
 import type { AuthBackend, AuthUser } from './logic/backend';
-import type { DeleteOutcome, Proof } from './logic/deleteAccount';
+import type { CloseOutcome, DeleteOutcome, Proof } from './logic/deleteAccount';
 
 // Who is signed in. The app renders from Firebase's local session at once and talks to the server in the
 // background, like the web (`App.tsx` `onUser`).
 
 export interface AuthSnapshot {
-  /** `loading` until Firebase has read its saved session. */
-  status: 'loading' | 'guest' | 'unverified' | 'signed_in';
+  /** `loading` until Firebase has read its saved session. `closed`: signed in, but the account waits to be deleted, so
+   *  the app treats the person as a guest and shows the way back (ClosedAccountGate). */
+  status: 'loading' | 'guest' | 'unverified' | 'signed_in' | 'closed';
   user: AuthUser | null;
   /** The server accepted this sign-in. False while offline; tried again when the app returns. */
   verified: boolean;
   /** Why the server ended the sign-in, until the next one. */
   ended: 'disabled' | 'refused' | null;
+  /** With `closed`: the day, and whether the person can undo it. */
+  closed?: ClosedAccount;
 }
 
 export interface AuthDeps {
@@ -30,11 +34,19 @@ export interface AuthDeps {
     proof: Proof,
     onGone: () => void
   ) => Promise<DeleteOutcome>;
+  close?: (backend: AuthBackend, uid: string, proof: Proof) => Promise<CloseOutcome>;
+  reopen?: (uid: string) => Promise<unknown>;
+  /** What this phone remembers of closed accounts (`sync/closedAccounts.ts`). */
+  notes?: {
+    get: (uid: string) => ClosedAccount | null;
+    closed: (uid: string, closed: ClosedAccount) => void;
+    back: (uid: string) => void;
+  };
 }
 
 const GUEST: AuthSnapshot = { status: 'guest', user: null, verified: false, ended: null };
 
-export function createAuthStore({ backend, verify, remove }: AuthDeps) {
+export function createAuthStore({ backend, verify, remove, close, reopen, notes }: AuthDeps) {
   const listeners = new Set<() => void>();
   let snap: AuthSnapshot = { ...GUEST, status: 'loading' };
   /** Deleted, while the sign-out may still be on its way: a sign-in answer that waited must not write again. */
@@ -43,6 +55,8 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
   let failed = 0;
   let nextTry = 0;
   let verifying: { uid: string; run: Promise<void> } | null = null;
+  /** Goes up when the person brings the account back: a check from before it must not close it again. */
+  let round = 0;
 
   const emit = (next: AuthSnapshot) => {
     snap = next;
@@ -52,13 +66,16 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
   /** One check at a time per account; a second caller waits for the one that is running. */
   function verifyNow(): Promise<void> {
     const { user } = snap;
-    if (snap.status !== 'signed_in' || !user || snap.verified) return Promise.resolve();
+    // A closed one is asked too: it may have been brought back on another device.
+    const mayAsk = snap.status === 'signed_in' || snap.status === 'closed';
+    if (!mayAsk || !user || snap.verified) return Promise.resolve();
     if (verifying?.uid === user.uid) return verifying.run;
     const mine = { uid: user.uid, run: Promise.resolve() };
     verifying = mine;
     mine.run = verifyUser(user.uid).finally(() => {
       if (verifying !== mine) return;
       verifying = null;
+      if (snap.verified) failed = 0;
       if (snap.status !== 'signed_in' || snap.verified) return;
       nextTry = Date.now() + (FIRST_RETRIES_MS[failed] ?? RETRY_VERIFY_MS);
       failed += 1;
@@ -67,15 +84,28 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
   }
 
   async function verifyUser(uid: string): Promise<void> {
-    const stillMe = () => snap.status === 'signed_in' && snap.user?.uid === uid && deleted !== uid;
+    const mine = round;
+    const stillMe = () =>
+      (snap.status === 'signed_in' || snap.status === 'closed') &&
+      snap.user?.uid === uid &&
+      deleted !== uid &&
+      round === mine;
     try {
       await verify(uid, stillMe);
-      if (stillMe()) emit({ ...snap, verified: true });
+      if (!stillMe()) return;
+      // Before anything is sent: writes from before it was closed may be older than usual.
+      notes?.back(uid);
+      emit({ ...snap, status: 'signed_in', closed: undefined, verified: true });
     } catch (e) {
       // Only a real refusal ends the session: not a rate limit, a server error or no network.
       // Confirmed a moment ago, with a token from before: not a refusal (recheckEmail gets a new token).
       if (e instanceof ApiError && e.serverError === 'email_not_verified') {
         if (stillMe()) emit({ ...snap, status: 'unverified' });
+        return;
+      }
+      // Never undone from here: this may be an old session. The person stays signed in and is asked.
+      if (e instanceof ApiError && e.closed) {
+        if (stillMe()) shut(uid, e.closed);
         return;
       }
       const refused =
@@ -88,6 +118,11 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
     }
   }
 
+  function shut(uid: string, closed: ClosedAccount): void {
+    notes?.closed(uid, closed);
+    emit({ ...snap, status: 'closed', closed, verified: false });
+  }
+
   function onUser(user: AuthUser | null): void {
     if (snap.user?.uid !== user?.uid) failed = 0;
     if (!user) {
@@ -96,10 +131,13 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
       return;
     }
     const same = snap.user?.uid === user.uid;
+    // Known from before: without a connection the server cannot say it again.
+    const closed = (user.emailVerified && notes?.get(user.uid)) || undefined;
     emit({
-      status: user.emailVerified ? 'signed_in' : 'unverified',
+      status: closed ? 'closed' : user.emailVerified ? 'signed_in' : 'unverified',
       user,
-      verified: same && snap.verified,
+      closed,
+      verified: same && !closed && snap.verified,
       ended: null,
     });
     // The server keeps no account for an unconfirmed email, so it is not asked (web).
@@ -129,6 +167,12 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
     retryVerify: verifyNow,
     /** The wait after the last failed try is over. */
     retryDue: () => Date.now() >= nextTry,
+    /** A call was refused because the account is closed: ask the sign-in check, which knows the day. */
+    accountClosed(): void {
+      if (snap.status !== 'signed_in' || !snap.verified) return;
+      emit({ ...snap, verified: false });
+      void verifyNow();
+    },
     recheckEmail(): Promise<boolean> {
       rechecking ??= lookAgain().finally(() => {
         rechecking = null;
@@ -147,6 +191,38 @@ export function createAuthStore({ backend, verify, remove }: AuthDeps) {
         deleted = uid;
       });
     },
+    /** Closes the account; the server deletes it after 30 days. On success the person is signed out. */
+    async closeAccount(proof: Proof): Promise<CloseOutcome> {
+      const uid = snap.user?.uid;
+      if (!uid || !close) return { problem: 'settings.toast.deleteAccountFailed' };
+      const outcome = await close(backend, uid, proof);
+      // The sign-out failed: the closed screen has its own.
+      if ('closed' in outcome && snap.status === 'signed_in' && snap.user?.uid === uid)
+        shut(uid, outcome.closed);
+      return outcome;
+    },
+    /** Brings a closed account back. Only for the person's own tap. Answers why it did not work, as an i18n key. */
+    async reopenAccount(): Promise<null | 'authSignIn.errNetwork' | 'closedAccount.failed'> {
+      const uid = snap.user?.uid;
+      const here = () => snap.status === 'closed' && snap.user?.uid === uid;
+      if (!uid || !reopen || !here()) return 'closedAccount.failed';
+      try {
+        await reopen(uid);
+      } catch (e) {
+        // The answer may have been lost, or its day has come: the server says how it stands now.
+        await verifyNow();
+        if (!here()) return null;
+        const offline = e instanceof ApiError && (e.kind === 'network' || e.kind === 'timeout');
+        return offline ? 'authSignIn.errNetwork' : 'closedAccount.failed';
+      }
+      if (!here()) return null;
+      round += 1;
+      verifying = null;
+      notes?.back(uid);
+      emit({ ...snap, status: 'signed_in', closed: undefined, verified: false });
+      await verifyNow();
+      return null;
+    },
   };
 }
 
@@ -161,15 +237,25 @@ export function authStore(): AuthStore {
     const { firebaseBackend } =
       require('@/platform/firebaseAuth') as typeof import('@/platform/firebaseAuth');
     const { verifyAccount } = require('./api/verify') as typeof import('./api/verify');
-    const { removeAccount } =
+    const { removeAccount, reopenAccount, shutAccount } =
       require('./api/deleteAccount') as typeof import('./api/deleteAccount');
+    const { closedNote, noteBack, noteClosed } =
+      require('@/sync/closedAccounts') as typeof import('@/sync/closedAccounts');
     /* eslint-enable @typescript-eslint/no-require-imports */
     setSessionProvider(firebaseBackend.session);
     shared = createAuthStore({
       backend: firebaseBackend,
       verify: verifyAccount,
       remove: removeAccount,
+      close: shutAccount,
+      reopen: reopenAccount,
+      notes: {
+        get: (uid) => closedNote(uid),
+        closed: (uid, c) => noteClosed(uid, c),
+        back: (uid) => noteBack(uid),
+      },
     });
+    setAccountClosedListener(shared.accountClosed);
   }
   return shared;
 }
@@ -191,7 +277,9 @@ export function useAuthStart(store: AuthStore = authStore()): void {
     });
     // Back online without leaving the app: nothing else asks again, and sync waits for the answer.
     const timer = setInterval(() => {
-      if (AppState.currentState === 'active' && store.retryDue()) void store.retryVerify();
+      // A closed account is asked about on opening and on return, not every half minute.
+      if (AppState.currentState !== 'active' || store.get().status === 'closed') return;
+      if (store.retryDue()) void store.retryVerify();
     }, 1000);
     return () => {
       stop();

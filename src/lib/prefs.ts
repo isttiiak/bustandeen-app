@@ -122,6 +122,9 @@ export const PREF_KEYS = {
    *  account they belong to. */
   prefsTs: 'bustandeen_prefs_ts',
   prefsUid: 'bustandeen_prefs_uid',
+  /** App-only, this phone: accounts that are closed or came back, JSON by uid (`sync/closedAccounts.ts`). It outlives the
+   *  sign-out on purpose: it says when what is left of the account here must go. */
+  closedAccounts: 'device_closed_accounts',
   /** App-only, this phone, never synced (doc 07 1.1): the suhoor reminder's minutes before the end ('0' or absent:
    *  off), and '1' for the iftar reminder. */
   notifSuhoor: 'device_notif_suhoor',

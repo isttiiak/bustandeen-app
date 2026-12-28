@@ -12,8 +12,12 @@ export const MAX_OP_AGE_MS = 14 * 24 * 3_600_000;
 /** A refused or too old write is deleted this long after it was given up; the person was told then. */
 export const KEEP_REFUSED_MS = 30 * 24 * 3_600_000;
 
-export const isTooOld = (createdAt: number, now: number): boolean =>
-  now - createdAt > MAX_OP_AGE_MS;
+/** For writes from before a closed account came back: nothing could be sent while it was closed, up to 30 days. Not
+ *  longer, because the server recognises a repeated op id for 30 days. */
+export const MAX_OP_AGE_RETURNED_MS = 28 * 24 * 3_600_000;
+
+export const isTooOld = (createdAt: number, now: number, maxAge = MAX_OP_AGE_MS): boolean =>
+  now - createdAt > maxAge;
 
 /** 30 s, 60 s, 2 min ... up to 15 min; a `Retry-After` in seconds counts within the same cap. `noAnswer`: the phone was
  *  offline, and the write should go soon after the connection is back. */
@@ -30,7 +34,7 @@ export type Outcome =
   | 'pause_auth'
   /** Keep it, stop, ask the person to fix the phone's date. No timer. */
   | 'pause_clock'
-  /** Keep it and stop: nobody, or somebody else, is signed in, or this build has no server. */
+  /** Keep it and stop: nobody, or somebody else, is signed in, the account is closed, or this build has no server. */
   | 'stop'
   /** The server refused this write for good. */
   | 'failed'
@@ -54,6 +58,8 @@ export function outcomeOf(error: unknown): Outcome {
       break;
   }
   const status = error.status ?? 0;
+  // It waits until the person brings the account back; the auth store hears of it from the API client.
+  if (status === 403 && error.serverError === 'account_closed') return 'stop';
   if (status === 401) return 'pause_auth';
   if (status === 400 && error.code === 'client_day_mismatch') return 'pause_clock';
   if (status === 422 && error.serverError === 'op_id_reused') return 'dead';

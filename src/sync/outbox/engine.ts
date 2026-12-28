@@ -18,6 +18,8 @@ export interface OutboxDeps {
   beforeRun?: (owner: string) => void;
   /** While true nothing is sent and nothing ages out; every write stays queued. */
   held?: () => boolean;
+  /** How long this write may wait; left out: `MAX_OP_AGE_MS`. */
+  maxAgeMs?: (op: OutboxOp) => number;
   /** For a private domain: the waiting writes that must not be sent once `op` is refused. The refused write itself is
    *  then emptied at once, whether or not a screen listens. Null: an ordinary write, kept as it is. */
   emptied?: (op: OutboxOp, waiting: readonly OutboxOp[]) => readonly string[] | null;
@@ -106,7 +108,7 @@ export function createOutbox(deps: OutboxDeps) {
         const op = repo.next(owner, domain);
         if (!op) break;
         const now = deps.now();
-        if (isTooOld(op.createdAt, now)) {
+        if (isTooOld(op.createdAt, now, deps.maxAgeMs?.(op))) {
           giveUp(op, 'dead', 'too_old');
           continue;
         }

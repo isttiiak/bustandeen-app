@@ -4,9 +4,16 @@ import { DatabaseSync } from 'node:sqlite';
 
 import type { RequestOptions } from '@/lib/api/client';
 import { ApiError, httpError } from '@/lib/api/errors';
+import { maxOpAge, noteBack, noteClosed } from '@/sync/closedAccounts';
 import { createOutbox } from '@/sync/outbox/engine';
-import { createOutboxRepo, type NewOp, type SqlRunner } from '@/sync/outbox/repo';
-import { KEEP_REFUSED_MS, MAX_OP_AGE_MS, backoffMs, outcomeOf } from '@/sync/outbox/rules';
+import { createOutboxRepo, type NewOp, type OutboxOp, type SqlRunner } from '@/sync/outbox/repo';
+import {
+  KEEP_REFUSED_MS,
+  MAX_OP_AGE_MS,
+  MAX_OP_AGE_RETURNED_MS,
+  backoffMs,
+  outcomeOf,
+} from '@/sync/outbox/rules';
 
 function openDb(): SqlRunner {
   const db = new DatabaseSync(':memory:');
@@ -37,7 +44,7 @@ const write = (over: Partial<NewOp> = {}): NewOp => ({
 const http = (status: number, body: unknown = {}, retryAfter: string | null = null) =>
   httpError(status, body, retryAfter);
 
-function setup(db: SqlRunner = openDb()) {
+function setup(db: SqlRunner = openDb(), maxAgeMs?: (op: OutboxOp) => number) {
   const state = { now: 1_000_000, owner: 'u1' as string | null };
   const sent: { path: string; opts: RequestOptions }[] = [];
   const replies: (unknown | (() => void))[] = [];
@@ -55,6 +62,7 @@ function setup(db: SqlRunner = openDb()) {
     owner: () => state.owner,
     newId: () => `op-${String(++n).padStart(8, '0')}`,
     now: () => state.now,
+    maxAgeMs,
     onSent: (op) => events.push(`sent ${op.id}`),
     onGivenUp: (op, s) => events.push(`${s} ${op.id}`),
     onPaused: (why) => events.push(`paused ${why}`),
@@ -168,6 +176,45 @@ describe('outbox', () => {
     await t.outbox.flush();
     expect(t.repo.list('u1')[0]).toMatchObject({ id, state: 'dead', lastError: 'too_old' });
     expect(t.events).toEqual([`dead ${id}`]);
+  });
+
+  it('keeps every write while the account is closed, and sends them all once it is back on day 20', async () => {
+    const store = new Map<string, string>();
+    const prefs = {
+      getString: (k: string) => store.get(k),
+      setString: (k: string, v: string) => void store.set(k, v),
+      remove: (k: string) => void store.delete(k),
+    };
+    const DAY = 24 * 3_600_000;
+    const t = setup(undefined, (op) => maxOpAge(op, prefs));
+    const ids = [t.outbox.enqueue(write({ body: 1 })), t.outbox.enqueue(write({ body: 2 }))];
+    t.outbox.enqueue(write({ domain: 'salat', path: '/salat/prayer', method: 'PATCH' }));
+    t.replies.push(http(403, { error: 'account_closed' }));
+    await t.outbox.flush();
+    // One refusal stops the whole round, and does not count as a try.
+    expect(t.sent).toHaveLength(1);
+    expect(t.repo.list('u1').map((o) => [o.state, o.attempts])).toEqual(
+      Array(3).fill(['pending', 0])
+    );
+
+    t.state.owner = null; // the closed screen: nobody to send as
+    noteClosed('u1', { deleteAfter: '2027-01-27T10:00:00.000Z', canReopen: true }, prefs);
+    t.state.now += 20 * DAY;
+    await t.outbox.flush();
+    expect(t.repo.list('u1')).toHaveLength(3);
+
+    noteBack('u1', t.state.now, prefs);
+    t.state.owner = 'u1';
+    await t.outbox.flush();
+    expect(t.events.filter((e) => e.startsWith('dead'))).toEqual([]);
+    expect(t.repo.list('u1')).toEqual([]);
+    expect(t.sent.slice(1, 3).map((s) => s.opts.opId)).toEqual(ids);
+
+    // A write made after the return has the usual 14 days; one from before has 28, and no more.
+    const later = { ownerUid: 'u1', createdAt: t.state.now + 1 };
+    expect(maxOpAge(later, prefs)).toBe(MAX_OP_AGE_MS);
+    expect(maxOpAge({ ...later, createdAt: 0 }, prefs)).toBe(MAX_OP_AGE_RETURNED_MS);
+    expect(maxOpAge({ ownerUid: 'u2', createdAt: 0 }, prefs)).toBe(MAX_OP_AGE_MS);
   });
 
   it('deletes a refused write 30 days after it was refused, never a waiting one or a kept path', async () => {
