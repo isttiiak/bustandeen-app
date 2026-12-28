@@ -770,6 +770,10 @@ describe('her Rayhanah days', () => {
     it('the rest card asks, opens her page, and reads her days again on the way back', async () => {
       await open();
       expect(screen.getByText('Which was your last excused day? Tap to answer.')).toBeTruthy();
+      // The browser may be signed in as someone else.
+      const account = 'Opens bustandeen.com. Sign in there with the same account as here.';
+      expect(screen.getByText(account)).toBeTruthy();
+      expect(screen.getByTestId('last-day-ask').props.accessibilityHint).toBe(account);
       const reads = () => api.request.mock.calls.filter(([p]) => p === '/cycle/summary').length;
       const before = reads();
       await press('last-day-ask');

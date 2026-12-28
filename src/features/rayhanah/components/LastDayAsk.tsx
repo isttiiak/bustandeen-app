@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { openBrowserAsync } from 'expo-web-browser';
 import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppState } from 'react-native';
+import { AppState, View } from 'react-native';
 
 import { ownedKey, useCacheOwner } from '@/lib/query';
 import { Icon } from '@/ui/Icon';
@@ -66,13 +66,20 @@ function Ask() {
       onPress={() => void open()}
       accessibilityRole="link"
       accessibilityLabel={t('home.rayhanahLastDay')}
+      accessibilityHint={t('excusedCard.lastDayAccount')}
       containerClassName="self-stretch"
       className="min-h-tap flex-row items-center gap-3 rounded-control border border-gold/40 bg-gold/10 px-4 py-3"
       testID="last-day-ask"
     >
-      <Text variant="small" weight="bold" className="flex-1">
-        {t('home.rayhanahLastDay')}
-      </Text>
+      <View className="flex-1 gap-1">
+        <Text variant="small" weight="bold">
+          {t('home.rayhanahLastDay')}
+        </Text>
+        {/* The browser may be signed in as someone else: her answer would go into that person's record. */}
+        <Text variant="caption" tone="muted">
+          {t('excusedCard.lastDayAccount')}
+        </Text>
+      </View>
       <Icon name="chevron-end" size={16} color="gold" mirrorInRtl />
     </PressableScale>
   );
