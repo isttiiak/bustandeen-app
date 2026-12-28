@@ -8,7 +8,9 @@ import { useNow } from '@/features/home/hooks';
 import { applySim, useProto } from '@/features/home/proto';
 import { PrayerRemindersRow } from '@/features/notifications/components/PrayerRemindersRow';
 import { PlacePicker } from '@/features/place/components/PlacePicker';
+import { usePickerScreen } from '@/features/place/hooks/usePickerScreen';
 import { useRenameRawPlace } from '@/features/place/hooks/usePlacePicker';
+import { placeLabel } from '@/features/place/logic/placeLabel';
 import { useLang } from '@/features/settings/langStore';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
@@ -16,7 +18,6 @@ import { calendarDay, noonOf } from '@/lib/days';
 import { IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Inputs';
-import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
@@ -37,7 +38,7 @@ export function PrayerTimesScreen() {
   const { t } = useTranslation();
   const lang = useLang();
   const router = useRouter();
-  const toast = useToast();
+  const { scrollRef, onSuggested, saySaved } = usePickerScreen();
   const params = useLocalSearchParams<{ settings?: string }>();
   const proto = useProto();
   const sim = (d: Date) => applySim(d, proto.simMinutes, proto.simAt);
@@ -67,7 +68,7 @@ export function PrayerTimesScreen() {
   const hijri = formatHijri(hijriToday.hijri, lang, hijriToday.named) ?? t('app.hijriFallback');
 
   return (
-    <Screen scroll testID="prayer-times-screen">
+    <Screen scroll form scrollRef={scrollRef} testID="prayer-times-screen">
       <View className="flex-row items-center gap-2">
         <IconButton icon="chevron-start" label={t('common.back')} onPress={back} />
         <IconButton
@@ -79,7 +80,7 @@ export function PrayerTimesScreen() {
         <View className="flex-1 flex-row justify-end">
           {day ? (
             <Chip
-              label={day.place.name}
+              label={placeLabel(day.place.name, lang)}
               onPress={() => setSettingsOpen(true)}
               testID="pt-place-chip"
             />
@@ -98,7 +99,7 @@ export function PrayerTimesScreen() {
       {!day ? (
         <Card className="gap-3 p-4">
           <Text weight="semibold">{t('prayerTimes.setLocationPrompt')}</Text>
-          <PlacePicker onSaved={(p) => toast.show(t('place.saved', { name: p.name }), 'success')} />
+          <PlacePicker onSaved={saySaved} onSuggested={onSuggested} />
         </Card>
       ) : null}
 

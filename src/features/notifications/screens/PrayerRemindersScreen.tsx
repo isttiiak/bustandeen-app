@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 
 import { useNow, useZoneMismatch } from '@/features/home/hooks';
+import { placeLabel } from '@/features/place/logic/placeLabel';
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
 import { PRAYER_NAME_KEY } from '@/features/prayer-times/logic/timeline';
 import { usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
@@ -171,7 +172,7 @@ export function PrayerRemindersScreen() {
           <SectionTitle icon="clock">{t('prayerReminders.which')}</SectionTitle>
           {place ? (
             <Text variant="small" tone="muted">
-              {t('prayerReminders.timesFor', { place: place.name })}
+              {t('prayerReminders.timesFor', { place: placeLabel(place.name, lang) })}
             </Text>
           ) : null}
           {PRAYERS.map((p) => {

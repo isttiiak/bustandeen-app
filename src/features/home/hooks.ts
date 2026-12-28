@@ -1,13 +1,9 @@
-import {
-  dismissZoneMismatch,
-  formatTime,
-  placeShortName,
-  placeZone,
-  zoneMismatch,
-} from '@bustandeen/core';
+import { dismissZoneMismatch, formatTime, placeZone, zoneMismatch } from '@bustandeen/core';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { placeLabel, placeShortLabel } from '@/features/place/logic/placeLabel';
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
+import { useLang } from '@/features/settings/langStore';
 import { usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
 
 import { buildHomeDay, type HomeDay } from './schedule';
@@ -46,17 +42,22 @@ export function useHomeDay(now: Date): HomeDay | null {
   }, [place, minute, version, rev]);
 }
 
-/** "Dhaka" for the saved place, for the chip under the date; null with no place. */
+/** "Dhaka" or "ঢাকা" for the saved place, for the chip under the date; null with no place. */
 export function usePlaceLabel(): string | null {
+  const lang = useLang();
   const place = useSavedPlace();
   usePlaceVersion();
   if (!place) return null;
-  return placeShortName(place, placeZone(place.latitude, place.longitude)) || place.name;
+  return (
+    placeShortLabel(place, placeZone(place.latitude, place.longitude), lang) ||
+    placeLabel(place.name, lang)
+  );
 }
 
 /** The website's zone-mismatch card: the saved place's zone when the phone is on another one and this pair
  *  was not kept; `keep` remembers the pair (core's dismissZoneMismatch). */
 export function useZoneMismatch(now: Date) {
+  const lang = useLang();
   const place = useSavedPlace();
   const version = usePlaceVersion();
   const [kept, setKept] = useState(0);
@@ -73,7 +74,7 @@ export function useZoneMismatch(now: Date) {
   }, [mismatch]);
   if (!mismatch || !place) return null;
   return {
-    place: placeShortName(place, mismatch.zone) || place.name,
+    place: placeShortLabel(place, mismatch.zone, lang) || placeLabel(place.name, lang),
     time: formatTime(now),
     keep,
   };

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { PlacePicker } from '@/features/place/components/PlacePicker';
+import { usePickerScreen } from '@/features/place/hooks/usePickerScreen';
 import { usePlacePicker } from '@/features/place/hooks/usePlacePicker';
 import { useSavedPlace } from '@/features/place/store';
 import { useLang } from '@/features/settings/langStore';
@@ -14,7 +15,6 @@ import { ArchHero } from '@/ui/Art';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
-import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
@@ -39,7 +39,7 @@ export function QiblaScreen() {
   const { t } = useTranslation();
   const lang = useLang();
   const router = useRouter();
-  const toast = useToast();
+  const { scrollRef, onSuggested, saySaved } = usePickerScreen();
   const place = useSavedPlace();
   const picker = usePlacePicker();
   const n = (v: number) => digits(String(Math.round(v) % 360), lang);
@@ -61,7 +61,7 @@ export function QiblaScreen() {
   const bearingText = bearing != null ? t('qibla.bearingLabel', { deg: n(bearing) }) : '';
 
   return (
-    <Screen scroll testID="qibla-screen">
+    <Screen scroll form scrollRef={scrollRef} testID="qibla-screen">
       <View className="flex-row items-center">
         <IconButton icon="chevron-start" label={t('common.back')} onPress={back} />
       </View>
@@ -118,7 +118,7 @@ export function QiblaScreen() {
       {!place ? (
         <Card className="gap-3 p-4">
           <Text weight="semibold">{t('qibla.needLocation')}</Text>
-          <PlacePicker onSaved={(p) => toast.show(t('place.saved', { name: p.name }), 'success')} />
+          <PlacePicker onSaved={saySaved} onSuggested={onSuggested} />
         </Card>
       ) : null}
 

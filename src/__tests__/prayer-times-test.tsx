@@ -407,6 +407,9 @@ describe('Prayer Times screen', () => {
     // 13:00 in Dhaka is 07:00 in London.
     expect(screen.getByTestId('prayer-times-clock')).toHaveTextContent('07:00:00 AM');
     expect(screen.getByText('London time')).toBeOnTheScreen();
+    await act(async () => setLang('bn'));
+    expect(screen.getByText('London-এর সময়')).toBeOnTheScreen();
+    await act(async () => setLang('en'));
   });
 
   it('Bangla: Bangla digits on the clock and the times', async () => {

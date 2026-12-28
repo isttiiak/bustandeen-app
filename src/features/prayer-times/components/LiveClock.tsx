@@ -1,7 +1,6 @@
 import {
   foreignPlaceZone,
   formatTime,
-  placeShortName,
   type DayTimelineEntry,
   type PrayerTimesResult,
 } from '@bustandeen/core';
@@ -12,6 +11,7 @@ import { View } from 'react-native';
 import { useNow } from '@/features/home/hooks';
 import { PRAYER_KEY } from '@/features/home/schedule';
 import type { StoredPlace } from '@/features/place/logic/places';
+import { placeLabel, placeOf, placeShortLabel } from '@/features/place/logic/placeLabel';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { ArchHero } from '@/ui/Art';
@@ -91,7 +91,12 @@ export function LiveClock({
         </Text>
         {zone ? (
           <Text variant="caption" tone="heroGold" weight="medium" className="text-center">
-            {t('home.placeClock', { place: placeShortName(place, zone) || place?.name || '' })}
+            {t('home.placeClock', {
+              place: placeOf(
+                placeShortLabel(place, zone, lang) || placeLabel(place?.name ?? '', lang),
+                lang
+              ),
+            })}
           </Text>
         ) : null}
         {!place ? (

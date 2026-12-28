@@ -1,16 +1,11 @@
-import {
-  calcPrayerTimesForDay,
-  foreignPlaceZone,
-  formatTime,
-  placeShortName,
-  prayerDate,
-} from '@bustandeen/core';
+import { calcPrayerTimesForDay, foreignPlaceZone, formatTime, prayerDate } from '@bustandeen/core';
 import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState } from 'react-native';
 
 import type { StoredPlace } from '@/features/place/logic/places';
+import { placeShortLabel } from '@/features/place/logic/placeLabel';
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
 import { PRAYER_NAME_KEY } from '@/features/prayer-times/logic/timeline';
 import { usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
@@ -47,7 +42,7 @@ export function prayerReminderTitle(
   // The phone's clock is on another zone, and the time is the place's: say whose time it is.
   const zone = foreignPlaceZone(r.fireAt);
   return zone
-    ? t('prayerReminders.notifyAt', { name, time, place: placeShortName(place, zone) })
+    ? t('prayerReminders.notifyAt', { name, time, place: placeShortLabel(place, zone, lang) })
     : t('prayerReminders.notify', { name, time });
 }
 

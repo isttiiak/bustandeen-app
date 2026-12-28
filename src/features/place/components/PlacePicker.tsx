@@ -1,6 +1,8 @@
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { View, type ViewInstance } from 'react-native';
 
+import { useLang } from '@/features/settings/langStore';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Option } from '@/ui/Inputs';
@@ -8,16 +10,29 @@ import { Text } from '@/ui/Text';
 import { TextField } from '@/ui/TextField';
 
 import { usePlacePicker } from '../hooks/usePlacePicker';
-import type { StoredPlace } from '../logic/places';
+import { placeLabel } from '../logic/placeLabel';
+import { PLACE_INDEX, type StoredPlace } from '../logic/places';
+import { prepareSearch } from '../logic/placeSearch';
 
 /**
  * "Use my location" or a city search, side by side, before any permission prompt (the website's
  * LocationPicker). The permission is asked only when "Use my location" is tapped; a refusal points to the
  * search, which always works.
  */
-export function PlacePicker({ onSaved }: { onSaved?: (place: StoredPlace) => void }) {
+export function PlacePicker({
+  onSaved,
+  onSuggested,
+}: {
+  onSaved?: (place: StoredPlace) => void;
+  /** Cities are offered under the field: time to bring both above the keyboard. */
+  onSuggested?: (field: ViewInstance) => void;
+}) {
   const { t } = useTranslation();
+  const lang = useLang();
   const p = usePlacePicker(onSaved);
+  const field = useRef<ViewInstance>(null);
+  useEffect(() => prepareSearch(PLACE_INDEX), []);
+  const onlyClose = p.suggestions.every((s) => s.match === 'close');
 
   return (
     <View className="gap-3">
@@ -46,16 +61,34 @@ export function PlacePicker({ onSaved }: { onSaved?: (place: StoredPlace) => voi
         <View className="h-px flex-1 bg-border" />
       </View>
 
-      <TextField
-        label={t('prayerTimes.citySearchDesc')}
-        value={p.query}
-        onChangeText={p.setQuery}
-        placeholder={t('prayerTimes.cityPlaceholder')}
-        autoCapitalize="words"
-        returnKeyType="search"
-        onSubmitEditing={() => void p.search()}
-        testID="place-query"
-      />
+      <View ref={field} collapsable={false}>
+        <TextField
+          label={t('prayerTimes.citySearchDesc')}
+          value={p.query}
+          onChangeText={p.type}
+          placeholder={t('prayerTimes.cityPlaceholder')}
+          autoCapitalize="words"
+          returnKeyType="search"
+          onSubmitEditing={() => void p.search()}
+          testID="place-query"
+        />
+      </View>
+      {p.suggestions.length > 0 ? (
+        <View className="gap-2" onLayout={() => field.current && onSuggested?.(field.current)}>
+          <Text variant="small" tone="muted" accessibilityLiveRegion="polite">
+            {onlyClose ? t('prayerTimes.pickCloseCity') : t('prayerTimes.pickCity')}
+          </Text>
+          {p.suggestions.map((s, i) => (
+            <Option
+              key={`${s.latitude},${s.longitude}`}
+              label={placeLabel(s.name, lang)}
+              selected={false}
+              onPress={() => p.pick(s)}
+              testID={`place-suggestion-${i}`}
+            />
+          ))}
+        </View>
+      ) : null}
       <Button
         label={t('prayerTimes.search')}
         variant="secondary"
@@ -70,23 +103,6 @@ export function PlacePicker({ onSaved }: { onSaved?: (place: StoredPlace) => voi
           {p.searchError}
         </Text>
       ) : null}
-      {p.suggestions.length > 0 ? (
-        <View className="gap-2">
-          <Text variant="small" tone="muted">
-            {t('prayerTimes.pickCity')}
-          </Text>
-          {p.suggestions.map((s, i) => (
-            <Option
-              key={`${s.name}-${i}`}
-              label={s.name}
-              selected={false}
-              onPress={() => p.pick(s)}
-              testID={`place-suggestion-${i}`}
-            />
-          ))}
-        </View>
-      ) : null}
-
       <Card className="gap-2 p-3">
         <Text variant="small" weight="bold">
           {t('prayerTimes.placeLookupTitle')}
