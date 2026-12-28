@@ -81,7 +81,7 @@ const DAY_START_LABEL = {
   maghrib: 'settings.dayStartMaghrib',
 } as const;
 
-/** The two trackers without a tab of their own. */
+/** A tracker without a tab or a card on Home. */
 function TrackerTile(props: {
   icon: IconName;
   title: string;
@@ -178,13 +178,8 @@ export function MoreScreen() {
           testID="settings-sign-in"
         />
       </Card>
+      {/* Until the phone test is over; then Ramadan is on Home only, in its month (owner, D62). */}
       <View className="flex-row gap-3">
-        <TrackerTile
-          icon="moon"
-          title={t('fasting.title')}
-          onPress={() => router.push('/fasting')}
-          testID="more-fasting"
-        />
         <TrackerTile
           icon="mosque"
           title={t('ramadan.title')}
@@ -195,7 +190,6 @@ export function MoreScreen() {
       <RayhanahMoreRow />
 
       <SettingsGroup title={t('app.settings.home')}>
-        <HomeSwitch icon="moon" section="fasting" title={t('home.quick.fasting')} />
         <HomeSwitch icon="mosque" section="today" title={t('home.timelineTitle')} />
         <HomeSwitch icon="book" section="verse" title={t('app.verseOfDay')} />
       </SettingsGroup>

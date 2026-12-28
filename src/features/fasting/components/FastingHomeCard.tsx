@@ -13,19 +13,22 @@ import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
 import { useToast } from '@/ui/Overlays';
 import { PressableScale } from '@/ui/PressableScale';
-import { Text } from '@/ui/Text';
+import { Text, type TextTone } from '@/ui/Text';
 
 import { useFastTimes, useNextSunnahFast, useRamadanWindow } from '../hooks/useFastDayRule';
 import { useFastingNotices } from '../hooks/useFastingNotices';
 import { useFastingSummary } from '../hooks/useFastingReads';
 import { useFastingWrites } from '../hooks/useFastingWrites';
 import { useFastsToMakeUp } from '../hooks/useFastsToMakeUp';
+import { useRamadanSoFar } from '../hooks/useRamadanSoFar';
 import type { TodayFast } from '../hooks/useTodayFast';
 import { cautionsToConfirm } from '../logic/dayRules';
+import { fastProgress, RAMADAN_NAMED_FROM, ramadanDaysLeft } from '../logic/homeCard';
 import { qadaNoticeDays } from '../logic/page';
 import { quickFastPlan } from '../logic/quick';
 import { fastingWrites } from '../store';
 import type { FastingLog } from '../types';
+import { FastArch } from './FastArch';
 import { haramTitle, openNote, WillSync } from './parts';
 import { QadaNotice } from './QadaNotice';
 
@@ -33,8 +36,35 @@ import { QadaNotice } from './QadaNotice';
 const dayBefore = (day: string, today: string, log: FastingLog | undefined) =>
   addDays(today, 1) === day ? log?.status : undefined;
 
-/** Home's fasting card (web `FastingQuickCard` with the Ramadan pill of `HomeGoals`), and the make-up notice above it
- *  in the last 30 days before Ramadan (approved for Home in the app; the website shows it on the Fasting page). */
+/** One of the three facts at the foot of the card. */
+function Fact(props: {
+  value: string;
+  label: string;
+  tone: TextTone;
+  /** What a screen reader says, when it is more than the two. */
+  spoken?: string;
+  testID?: string;
+}) {
+  return (
+    <View
+      className="min-w-[88px] flex-1 items-center"
+      accessible
+      accessibilityLabel={props.spoken ?? `${props.label}: ${props.value}`}
+      testID={props.testID}
+    >
+      <Text variant="title" display weight="bold" tone={props.tone} tight>
+        {props.value}
+      </Text>
+      <Text variant="caption" tone="muted" className="text-center">
+        {props.label}
+      </Text>
+    </View>
+  );
+}
+
+/** Home's fasting card (D62, picture approved 2026-12-29; web `FastingQuickCard`): fasting's place in the app, so it is
+ *  always there. In Ramadan it is the Ramadan card. The make-up notice stands above it in the last 30 days before
+ *  Ramadan (approved for Home in the app; the website shows it on the Fasting page). */
 export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -64,6 +94,8 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
 
   const ask = t(fast.tomorrow ? 'app.fasting.tomorrowAsk' : 'home.quick.fastingToday');
   const plan = quickFastPlan(rule);
+  const ramadan = !open && plan.kind === 'ramadan' && (!excused || discreet);
+  const soFar = useRamadanSoFar(ramadan ? month : null, now, log);
   const on = log?.status === 'intended' || log?.status === 'completed';
   const broken = log?.status === 'broken';
   // A logged fast says what it is; on a disliked day with nothing logged there is no kind to suggest.
@@ -96,12 +128,42 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
     save({ category, voluntaryKind, vowId, note, status: 'broken' });
   };
 
-  const sub =
-    excused && !discreet
-      ? t('home.excused')
-      : !signedIn || summary
-        ? t('home.quick.fastsThisMonth', { n: num(summary?.stats.thisMonth ?? 0) })
-        : null;
+  const clock = (d: Date) => num(formatTime(d));
+  const openPage = () => router.push(ramadan ? '/ramadan' : '/fasting');
+  // Said to be hers only outside discreet mode; then the card says nothing else.
+  const resting = excused && !discreet;
+  // In discreet mode her day has no question. A day of Ramadan looks as it does for everyone, or it would be a hint.
+  const asks = !excused && !open && (plan.kind === 'log' || plan.kind === 'caution');
+  const following = ramadan || (asks && on && !fast.tomorrow);
+  const progress = following && todayTimes ? fastProgress(now, todayTimes) : null;
+  const over = following && !!todayTimes && now >= todayTimes.maghrib;
+  const left = progress
+    ? progress.hours
+      ? t('app.fasting.leftHours', { h: num(progress.hours), m: num(progress.minutes) })
+      : t('app.fasting.leftMinutes', { m: num(progress.minutes) })
+    : null;
+  const day = month?.todayNumber ?? 0;
+  const pill = !month
+    ? null
+    : open === 'thirtieth'
+      ? t('ramadan.possibleDay', { day: num(30) })
+      : month.active
+        ? t('ramadan.dayLabel', { day: num(day) })
+        : month.daysUntil > 0 && month.daysUntil <= RAMADAN_NAMED_FROM
+          ? t('home.ramadanIn', { days: num(month.daysUntil) })
+          : null;
+  const [fewest, most] = ramadanDaysLeft(day, month?.days.length ?? 30, !!month?.possible30);
+  const amount = (n: number | null | undefined) => (n === null || n === undefined ? '-' : num(n));
+  const title = t(ramadan ? 'ramadan.title' : 'home.quick.fasting');
+  const yesWord = t(
+    broken
+      ? 'home.quick.broken'
+      : fast.tomorrow
+        ? 'app.fasting.yesTomorrow'
+        : on
+          ? 'app.fasting.on'
+          : 'app.fasting.yesToday'
+  );
 
   return (
     <View className="gap-4">
@@ -111,45 +173,48 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
       <Card className="gap-3 p-4" testID="home-fasting">
         <View className="flex-row flex-wrap items-center gap-2">
           <PressableScale
-            onPress={() => router.push('/fasting')}
+            onPress={openPage}
             accessibilityRole="button"
-            accessibilityLabel={[t('app.openCard', { name: t('home.quick.fasting') }), sub]
+            accessibilityLabel={[
+              t('app.openCard', { name: title }),
+              resting ? t('home.excused') : null,
+            ]
               .filter(Boolean)
               .join(', ')}
             containerClassName="min-w-[140px] flex-1"
             className="min-h-tap flex-row items-center gap-2"
             testID="home-fasting-open"
           >
-            <Icon name="moon" size={18} color="gold" />
-            <View className="shrink">
-              <Text variant="small" tone="muted" weight="semibold">
-                {t('home.quick.fasting')}
+            <Icon name="moon" size={20} color="gold" />
+            <View className="flex-1">
+              <Text variant="lead" display weight="bold">
+                {title}
               </Text>
-              {sub ? (
+              {resting ? (
                 <Text variant="caption" tone="muted">
-                  {sub}
+                  {t('home.excused')}
                 </Text>
               ) : null}
             </View>
-            <Icon name="chevron-end" size={14} color="gold-dim" mirrorInRtl />
+            {pill && !resting ? null : (
+              <Icon name="chevron-end" size={16} color="gold-dim" mirrorInRtl />
+            )}
           </PressableScale>
-          {month && (!excused || discreet) ? (
+          {pill && !resting ? (
             <PressableScale
               onPress={() => router.push('/ramadan')}
               accessibilityRole="button"
+              accessibilityLabel={ramadan ? t('home.ramadanDay', { day: num(day) }) : pill}
               className="min-h-tap justify-center rounded-control border border-gold/40 bg-gold/10 px-3"
               testID="home-ramadan"
             >
               <Text variant="caption" tone="gold" weight="bold" tight>
-                {open === 'thirtieth'
-                  ? t('ramadan.possibleDay', { day: num(30) })
-                  : month.active
-                    ? t('home.ramadanDay', { day: num(month.todayNumber ?? 0) })
-                    : t('home.ramadanIn', { days: num(month.daysUntil) })}
+                {pill}
               </Text>
             </PressableScale>
           ) : null}
         </View>
+
         {excused ? null : open ? (
           <View className="gap-2" testID="home-fasting-open-day">
             <Text variant="small" weight="semibold">
@@ -160,8 +225,8 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
                 {todayTimes ? (
                   <Text variant="small" tone="muted">
                     {`${t('ramadan.sheetPossible30')}: ${t('app.suhoorIftar', {
-                      fajr: num(formatTime(todayTimes.sehri)),
-                      maghrib: num(formatTime(todayTimes.maghrib)),
+                      fajr: clock(todayTimes.sehri),
+                      maghrib: clock(todayTimes.maghrib),
                     })}`}
                   </Text>
                 ) : null}
@@ -179,45 +244,97 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
           <Text variant="small" tone="danger" weight="semibold" testID="home-fasting-haram">
             {haramTitle(t, plan.id, hijri.day, lang)}
           </Text>
-        ) : plan.kind === 'ramadan' ? (
+        ) : null}
+
+        {ramadan || asks ? (
+          <FastArch at={over ? 1 : (progress?.at ?? null)}>
+            {progress ? (
+              <View
+                accessible
+                accessibilityLabel={`${left} ${t(progress.next === 'iftar' ? 'app.fasting.untilIftar' : 'app.fasting.untilSuhoor')}`}
+                className="items-center"
+                testID="home-fasting-left"
+              >
+                <Text variant="h2" tabular tight className="text-center">
+                  {left}
+                </Text>
+                <Text variant="small" tone="muted" className="text-center">
+                  {[
+                    t(
+                      progress.next === 'iftar'
+                        ? 'app.fasting.untilIftar'
+                        : 'app.fasting.untilSuhoor'
+                    ),
+                    ramadan ? null : kind,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              </View>
+            ) : ramadan ? (
+              <Text variant="h2" tight className="text-center">
+                {t('ramadan.dayLabel', { day: num(day) })}
+              </Text>
+            ) : (
+              <PressableScale
+                onPress={() => router.push('/fasting')}
+                accessibilityRole="button"
+                accessibilityLabel={[ask, kind, t('home.quick.change')].filter(Boolean).join(', ')}
+                className="min-h-tap items-center justify-center"
+                testID="home-fasting-change"
+              >
+                <Text variant="h2" tight className="text-center">
+                  {ask}
+                </Text>
+                {kind ? (
+                  <Text variant="small" tone="muted" className="text-center">
+                    {`${kind} · `}
+                    <Text variant="small" tone="gold" className="underline">
+                      {t('home.quick.change')}
+                    </Text>
+                  </Text>
+                ) : null}
+              </PressableScale>
+            )}
+          </FastArch>
+        ) : null}
+
+        {todayTimes && !resting && !open && plan.kind !== 'haram' ? (
+          <View className="flex-row flex-wrap justify-between gap-2" testID="home-fasting-times">
+            <DayTime label={t('app.suhoorEnds')} time={clock(todayTimes.sehri)} />
+            <DayTime label={t('fasting.iftar')} time={clock(todayTimes.maghrib)} end />
+          </View>
+        ) : null}
+
+        {ramadan ? (
           <Button
             label={t('home.quick.openRamadan')}
-            variant="secondary"
             onPress={() => router.push('/ramadan')}
             fill
             testID="home-open-ramadan"
           />
-        ) : (
-          <View className="flex-row flex-wrap items-center gap-2">
-            <PressableScale
-              onPress={() => router.push('/fasting')}
-              accessibilityRole="button"
-              accessibilityLabel={[ask, kind, t('home.quick.change')].filter(Boolean).join(', ')}
-              containerClassName="min-w-[140px] flex-1"
-              className="min-h-tap justify-center"
-            >
-              <Text weight="semibold">{ask}</Text>
-              {kind ? (
-                <Text variant="caption" tone="muted">
-                  {`${kind} · `}
-                  <Text variant="caption" tone="gold" className="underline">
-                    {t('home.quick.change')}
-                  </Text>
-                </Text>
-              ) : null}
-            </PressableScale>
+        ) : asks ? (
+          <View className="flex-row flex-wrap gap-2.5">
             <PressableScale
               haptic="select"
               onPress={yes}
               disabled={reading}
               accessibilityRole="button"
               accessibilityState={{ selected: on, disabled: reading }}
-              accessibilityLabel={`${ask} ${t(broken ? 'home.quick.broken' : 'home.quick.yes')}`}
-              className={`min-h-tap min-w-tap items-center justify-center rounded-control border px-4 ${on ? 'border-emerald-dim bg-emerald-dim' : 'border-border bg-surface/50'}`}
+              accessibilityLabel={`${yesWord}. ${ask}`}
+              containerClassName="min-w-[150px] flex-[2]"
+              className={`min-h-tap flex-row items-center justify-center gap-2 rounded-control border px-4 ${
+                on
+                  ? 'border-emerald bg-emerald/10'
+                  : broken
+                    ? 'border-border bg-surface/50'
+                    : 'border-emerald-dim bg-emerald-dim'
+              }`}
               testID="home-fasting-yes"
             >
-              <Text variant="small" weight="bold" tone={on ? 'onColor' : 'ink'} tight>
-                {t(broken ? 'home.quick.broken' : 'home.quick.yes')}
+              {on ? <Icon name="check" size={18} color="emerald" /> : null}
+              <Text weight="bold" tone={on ? 'emerald' : broken ? 'ink' : 'onColor'} tight>
+                {yesWord}
               </Text>
             </PressableScale>
             {log?.status === 'intended' && !fast.tomorrow ? (
@@ -226,43 +343,105 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
                 onPress={broke}
                 accessibilityRole="button"
                 accessibilityLabel={t('home.quick.broke')}
-                className="min-h-tap min-w-tap items-center justify-center rounded-control border border-warm/50 px-4"
+                containerClassName="min-w-[96px] flex-1"
+                className="min-h-tap items-center justify-center rounded-control border border-warm/50 px-3"
                 testID="home-fasting-broke"
               >
-                <Text variant="small" weight="bold" tone="warm" tight>
+                <Text weight="bold" tone="warm" tight>
                   {t('home.quick.broke')}
                 </Text>
               </PressableScale>
             ) : null}
           </View>
-        )}
-        {waiting && !excused ? <WillSync /> : null}
-        {next && (!excused || discreet) ? (
-          <Text variant="caption" tone="muted" testID="home-next-fast">
-            {[
-              next.kind === 'mon_thu'
-                ? t('home.quick.nextSunnahDay', { day: civil(next.day, lang, { weekday: 'long' }) })
-                : t('home.quick.nextSunnah', {
-                    day: civil(next.day, lang, { weekday: 'long' }),
-                    kind: t(`fastingRules.voluntary.${next.kind}`),
-                  }),
-              ...(nextTimes
-                ? [
-                    t('app.suhoorIftar', {
-                      fajr: num(formatTime(nextTimes.sehri)),
-                      maghrib: num(formatTime(nextTimes.maghrib)),
-                    }),
-                  ]
-                : []),
-            ].join(' · ')}
-          </Text>
         ) : null}
-        {fridayAlone && (!excused || discreet) ? (
+        {waiting && !excused ? <WillSync /> : null}
+
+        {resting ? null : (
+          <View className="flex-row flex-wrap gap-2 border-t border-border pt-3">
+            {ramadan ? (
+              <>
+                <Fact
+                  value={amount(soFar.fasted)}
+                  label={t('app.fasting.fasted')}
+                  tone="emerald"
+                  testID="home-ramadan-fasted"
+                />
+                <Fact
+                  value={amount(soFar.tarawih)}
+                  label={t('ramadanSalat.tarawih')}
+                  tone="gold"
+                  testID="home-ramadan-tarawih"
+                />
+                <Fact
+                  value={fewest === most ? num(most) : num(`${fewest}-${most}`)}
+                  label={t('app.fasting.daysLeft')}
+                  tone="info"
+                  testID="home-ramadan-left"
+                />
+              </>
+            ) : (
+              <>
+                <Fact
+                  value={amount(signedIn ? summary?.stats.thisMonth : 0)}
+                  label={t('fasting.thisMonth')}
+                  tone="emerald"
+                  testID="home-fasting-month"
+                />
+                <Fact
+                  value={amount(!signedIn ? 0 : fasts.known ? fasts.left : null)}
+                  label={t('fasting.qadaLeft')}
+                  tone="gold"
+                  testID="home-fasting-qada"
+                />
+                {next ? (
+                  <Fact
+                    value={civil(next.day, lang, { weekday: 'short' })}
+                    label={t('app.fasting.nextSunnah')}
+                    tone="info"
+                    spoken={[
+                      next.kind === 'mon_thu'
+                        ? t('home.quick.nextSunnahDay', {
+                            day: civil(next.day, lang, { weekday: 'long' }),
+                          })
+                        : t('home.quick.nextSunnah', {
+                            day: civil(next.day, lang, { weekday: 'long' }),
+                            kind: t(`fastingRules.voluntary.${next.kind}`),
+                          }),
+                      ...(nextTimes
+                        ? [
+                            t('app.suhoorIftar', {
+                              fajr: clock(nextTimes.sehri),
+                              maghrib: clock(nextTimes.maghrib),
+                            }),
+                          ]
+                        : []),
+                    ].join(' · ')}
+                    testID="home-next-fast"
+                  />
+                ) : null}
+              </>
+            )}
+          </View>
+        )}
+        {fridayAlone && !resting && !ramadan ? (
           <Text variant="caption" tone="muted" testID="home-friday-note">
             {t('fastingRules.dislikedDetail.friday_alone')}
           </Text>
         ) : null}
       </Card>
+    </View>
+  );
+}
+
+function DayTime({ label, time, end = false }: { label: string; time: string; end?: boolean }) {
+  return (
+    <View className={end ? 'items-end' : ''} accessible accessibilityLabel={`${label} ${time}`}>
+      <Text variant="caption" tone="muted">
+        {label}
+      </Text>
+      <Text weight="bold" tabular>
+        {time}
+      </Text>
     </View>
   );
 }

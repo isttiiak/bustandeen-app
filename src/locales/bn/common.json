@@ -325,7 +325,17 @@
       "edit": "এই রোজা সম্পাদনা করুন",
       "todaysFast": "আজকের রোজা",
       "thisDay": "এই দিনের",
-      "tomorrowAsk": "আগামীকাল রোজা রাখবেন?"
+      "tomorrowAsk": "আগামীকাল রোজা রাখবেন?",
+      "yesToday": "হ্যাঁ, রাখছি",
+      "yesTomorrow": "হ্যাঁ, আগামীকাল",
+      "on": "রোজা আছি",
+      "leftHours": "{{h}} ঘ {{m}} মি",
+      "leftMinutes": "{{m}} মি",
+      "untilIftar": "ইফতার পর্যন্ত",
+      "untilSuhoor": "সাহরি শেষ হওয়া পর্যন্ত",
+      "fasted": "রোজা রেখেছেন",
+      "daysLeft": "দিন বাকি",
+      "nextSunnah": "পরবর্তী সুন্নাহ রোজা"
     },
     "prayerTimes": {
       "backToToday": "আজকে ফিরে যান"

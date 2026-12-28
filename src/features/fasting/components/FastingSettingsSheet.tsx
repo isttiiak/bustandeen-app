@@ -4,7 +4,6 @@ import { TextInput, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
-import { setOnHome, useOnHome } from '@/features/home/sections';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
 import { RemindersNote } from '@/features/rayhanah/components/RemindersNote';
 import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
@@ -13,7 +12,6 @@ import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
 import { banglaFont } from '@/theme/fonts';
 import { Button, IconButton } from '@/ui/Button';
-import { Switch } from '@/ui/Inputs';
 import { Sheet } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
 
@@ -37,7 +35,6 @@ export function FastingSettingsSheet({
   fasts: ShownFasts | null;
 }) {
   const { t } = useTranslation();
-  const onHome = useOnHome('fasting');
   const keyboard = useKeyboardHeight();
   return (
     <Sheet
@@ -61,17 +58,6 @@ export function FastingSettingsSheet({
         <FastingReminderSettings onLeave={onClose} note={<RemindersNote />} />
         {/* A new key when the server's count changes, so the draft starts from it. */}
         {fasts ? <QadaOwed key={fasts.entered} fasts={fasts} /> : null}
-        <View className="flex-row items-center gap-3">
-          <Text weight="semibold" className="min-w-0 flex-1">
-            {t('fasting.onHome')}
-          </Text>
-          <Switch
-            value={onHome}
-            onValueChange={(on) => setOnHome('fasting', on)}
-            label={t('fasting.onHome')}
-            testID="fasting-on-home"
-          />
-        </View>
       </ScrollView>
     </Sheet>
   );

@@ -325,7 +325,17 @@
       "edit": "Edit this fast",
       "todaysFast": "Today's fast",
       "thisDay": "this day",
-      "tomorrowAsk": "Fasting tomorrow?"
+      "tomorrowAsk": "Fasting tomorrow?",
+      "yesToday": "Yes, I'm fasting",
+      "yesTomorrow": "Yes, tomorrow",
+      "on": "Fasting",
+      "leftHours": "{{h}} h {{m}} m",
+      "leftMinutes": "{{m}} m",
+      "untilIftar": "until iftar",
+      "untilSuhoor": "until suhoor ends",
+      "fasted": "Fasted",
+      "daysLeft": "Days left",
+      "nextSunnah": "Next sunnah fast"
     },
     "prayerTimes": {
       "backToToday": "Back to today"
