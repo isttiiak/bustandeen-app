@@ -180,6 +180,10 @@ describe('what stays on the phone', () => {
         [uid]
       );
       db.run(
+        `INSERT INTO cycle_cache (owner_uid, key, data, updated_at) VALUES (?, 'days', '{}', 1)`,
+        [uid]
+      );
+      db.run(
         `INSERT INTO zikr_day (owner_uid, day, zikr_type, updated_at) VALUES (?, '2026-12-14', 'SubhanAllah', 1)`,
         [uid]
       );
@@ -189,7 +193,7 @@ describe('what stays on the phone', () => {
       );
     }
     wipeAccountRows(db, 'u1');
-    for (const table of ['outbox', 'query_cache', 'zikr_day', 'zikr_unsent']) {
+    for (const table of ['outbox', 'query_cache', 'cycle_cache', 'zikr_day', 'zikr_unsent']) {
       const left = db.all<{ o: string }>(`SELECT owner_uid AS o FROM ${table} ORDER BY owner_uid`);
       expect(left.map((r) => r.o)).toEqual(['guest', 'u2']);
     }

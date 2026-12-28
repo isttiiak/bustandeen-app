@@ -1,13 +1,18 @@
 import { fetchPrefs } from '@/features/settings/api/prefs';
 import { api } from '@/lib/api';
 import { PREF_KEYS } from '@/lib/prefs';
+import { appOutbox } from '@/sync/appOutbox';
+import { PREFS_DOMAIN, type PrefsMap } from '@/sync/prefsSync';
 
 import type { PrayerId } from '@/features/salat/types';
 import { PRAYER_IDS } from '@/features/salat/types';
 
-// Rayhanah before its own wave (P4-06, owner 2026-12-07): the Salat tab only needs to know which prayers her days
-// excuse, as on the website (`useCycleActive`, `useExcusedPrayers`). Only those fields are kept from the answer;
-// the rest of her record is dropped here and never stored, logged or sent anywhere (CLAUDE.md rule 7).
+import type { CycleRecord } from '../types';
+import { readRecord } from './record';
+
+// What the other screens need of her days: which prayers and fasts they excuse, as on the website (`useCycleActive`,
+// `useExcusedPrayers`). Her own page reads `record` from the same answer. Anything else in the answer is dropped here. The
+// newest answer is kept in the encrypted `cycle_cache` (D56) and never logged or sent anywhere (CLAUDE.md rule 7).
 
 interface ExcusedDay {
   date: string;
@@ -87,17 +92,33 @@ export function readExcuse(res: unknown): Omit<RayhanahExcuse, 'discreet'> {
 /** From the synced settings, read again with her days. */
 async function fetchDiscreet(uid: string): Promise<boolean | null> {
   try {
+    // Her own choice that is still to be sent counts before the account's.
+    for (const op of (await appOutbox()).unsentOps(uid, PREFS_DOMAIN).reverse()) {
+      const mine = (JSON.parse(op.body) as { prefs?: PrefsMap }).prefs?.[PREF_KEYS.discreetMode];
+      if (mine) return mine.v === '1';
+    }
+  } catch {
+    // No database: nothing can be waiting in it.
+  }
+  try {
     return (await fetchPrefs(uid))[PREF_KEYS.discreetMode]?.v === '1';
   } catch {
     return null;
   }
 }
 
+/** One read of her days: what the other screens use, and her record for her own page. */
+export interface HerDays extends RayhanahExcuse {
+  /** The prayer date it was read on. */
+  day: string;
+  record: CycleRecord;
+}
+
 /** `GET /api/cycle/summary?today=` with the prayer date, as the website asks. */
-export async function fetchRayhanahExcuse(uid: string, today: string): Promise<RayhanahExcuse> {
+export async function fetchRayhanahExcuse(uid: string, today: string): Promise<HerDays> {
   const [res, discreet] = await Promise.all([
     api.request<unknown>('/cycle/summary', { query: { today }, asUid: uid }),
     fetchDiscreet(uid),
   ]);
-  return { ...readExcuse(res), discreet };
+  return { ...readExcuse(res), discreet, day: today, record: readRecord(res) };
 }

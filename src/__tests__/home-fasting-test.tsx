@@ -441,6 +441,17 @@ describe('discreet mode (a shared phone)', () => {
     expect(has('home-fasting-yes')).toBe(false);
     expect(has('home-next-fast')).toBe(true);
   });
+  it.each([
+    ['on', '1', true],
+    ['off', '0', false],
+  ])('%s: a day of Ramadan, the plain iftar line (without it a hint)', async (_name, v, shown) => {
+    at('2027-02-20', 13);
+    applyServerProfile('u1', { gender: 'female' } as never);
+    server.cycle = { active: { startDate: '2027-02-18' }, logs: [{ startDate: '2027-02-18' }] };
+    prefs(() => ({ prefs: { bustandeen_discreet_mode: { v, t: 1 } } }));
+    await open();
+    expect(has('hero-line')).toBe(shown);
+  });
   it('off: it says she is excused', async () => {
     hers();
     prefs(() => ({ prefs: { bustandeen_discreet_mode: { v: '0', t: 1 } } }));

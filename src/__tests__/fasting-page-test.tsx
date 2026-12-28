@@ -1,7 +1,6 @@
 import { loadZoneLookup, type RamadanWindow } from '@bustandeen/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState } from 'react-native';
 
 import { applyServerProfile } from '@/features/auth/profile';
 import { cautionsToConfirm } from '@/features/fasting/logic/dayRules';
@@ -57,10 +56,6 @@ const mockAuth: { status: string; verified: boolean; user: { uid: string } | nul
 jest.mock('@/features/auth/store', () => ({
   useAuth: () => mockAuth,
   authStore: () => ({ get: () => mockAuth, subscribe: () => () => true }),
-}));
-const mockBrowser = jest.fn(async (_url: string, _options?: object) => ({ type: 'cancel' }));
-jest.mock('expo-web-browser', () => ({
-  openBrowserAsync: (url: string, options?: object) => mockBrowser(url, options),
 }));
 const mockPush = jest.fn();
 const mockRouter = {
@@ -760,42 +755,16 @@ describe('her Rayhanah days', () => {
 
   describe('past the longest days, before she chose', () => {
     beforeEach(() => {
-      mockBrowser.mockClear();
       server.cycle = {
         active: { startDate: '2026-12-02', beyondMax: true, lastExcusedDay: null },
         logs: [{ startDate: '2026-12-02' }],
         fastEpisodes: [{ from: '2026-12-02', to: null }],
       };
     });
-    it('the rest card asks, opens her page, and reads her days again on the way back', async () => {
-      await open();
-      expect(screen.getByText('Which was your last excused day? Tap to answer.')).toBeTruthy();
-      // The browser may be signed in as someone else.
-      const account = 'Opens bustandeen.com. Sign in there with the same account as here.';
-      expect(screen.getByText(account)).toBeTruthy();
-      expect(screen.getByTestId('last-day-ask').props.accessibilityHint).toBe(account);
-      const reads = () => api.request.mock.calls.filter(([p]) => p === '/cycle/summary').length;
-      const before = reads();
-      await press('last-day-ask');
-      // Left out of Android's recent apps, and nothing about her in the address.
-      expect(mockBrowser).toHaveBeenCalledWith('https://bustandeen.com/cycle', {
-        useProxyActivity: false,
-      });
-      expect(reads()).toBeGreaterThan(before);
-    });
-    it('on Android every return reads her days again, also after a first look at the app', async () => {
-      const listen = AppState.addEventListener as jest.Mock;
-      listen.mockClear();
-      mockBrowser.mockResolvedValueOnce({ type: 'opened' });
+    it('her answer is given on her own page in the app', async () => {
       await open();
       await press('last-day-ask');
-      const reads = () => api.request.mock.calls.filter(([p]) => p === '/cycle/summary').length;
-      for (let i = 0; i < 2; i++) {
-        const before = reads();
-        await act(async () => listen.mock.calls.forEach(([, l]) => l('active')));
-        await settle();
-        expect(reads()).toBeGreaterThan(before);
-      }
+      expect(mockPush).toHaveBeenCalledWith('/rayhanah');
     });
     it('never in discreet mode', async () => {
       discreetOn();

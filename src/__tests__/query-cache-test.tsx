@@ -21,7 +21,8 @@ import { bindQueryCache, createQueryPersister } from '@/sync/queryCache';
 
 function openDb(): SqlRunner {
   const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(join(__dirname, '../db/migrations/0000_init.sql'), 'utf8'));
+  for (const m of ['0000_init', '0003_cycle_cache'])
+    db.exec(readFileSync(join(__dirname, `../db/migrations/${m}.sql`), 'utf8'));
   return {
     run: (sql, params = []) => void db.prepare(sql).run(...params),
     all: <T,>(sql: string, params: readonly (string | number | null)[] = []) =>
@@ -217,14 +218,128 @@ describe('query cache per account', () => {
     again.binding.stop();
   });
 
-  it('never writes Rayhanah (cycle) answers to the phone', () => {
+  it('never writes Rayhanah (cycle) answers to the ordinary cache', () => {
     const db = openDb();
     const { client, binding } = start(db, fakeAuth('signed_in', 'A'));
     client.setQueryData(['A', 'cycle', 'summary'], { active: null });
+    client.setQueryData(['A', 'cycle', 'excuse', '2026-12-07'], { day: '2026-12-07' });
     client.setQueryData(['A', 'salat', 'debt'], { totalOwed: 0 });
     binding.saveNow();
     expect(rows(db).map((r) => r.key)).toEqual([JSON.stringify(['A', 'salat', 'debt'])]);
     binding.stop();
+  });
+
+  describe('her days, in a table of their own (D56)', () => {
+    const herRows = (db: SqlRunner) =>
+      db.all<{ owner_uid: string; data: string }>('SELECT owner_uid, data FROM cycle_cache');
+    const key = (day: string, uid = 'A') => [uid, 'cycle', 'excuse', day];
+
+    beforeEach(() => applyServerProfile('A', { gender: 'female' }));
+
+    it('only the newest answer is kept, and it is back after a restart weeks later', () => {
+      const db = openDb();
+      const first = start(db, fakeAuth('signed_in', 'A'));
+      first.client.setQueryData(key('2026-12-06'), { day: '2026-12-06' }, { updatedAt: clock - 9 });
+      first.client.setQueryData(key('2026-12-07'), { day: '2026-12-07' }, { updatedAt: clock });
+      first.binding.saveNow();
+      first.binding.stop();
+      expect(herRows(db)).toHaveLength(1);
+
+      clock += 20 * KEEP_MS;
+      setCacheOwner(null);
+      const again = start(db, fakeAuth('signed_in', 'A'));
+      expect(again.client.getQueryData(key('2026-12-07'))).toEqual({ day: '2026-12-07' });
+      expect(again.client.getQueryData(key('2026-12-06'))).toBeUndefined();
+      again.binding.stop();
+    });
+
+    it('a save with nothing of hers in memory keeps the saved answer', () => {
+      const db = openDb();
+      const { client, binding } = start(db, fakeAuth('signed_in', 'A'));
+      client.setQueryData(key('2026-12-07'), { day: '2026-12-07' });
+      binding.saveNow();
+      client.removeQueries({ queryKey: key('2026-12-07') });
+      binding.saveNow();
+      expect(herRows(db)).toHaveLength(1);
+      binding.stop();
+    });
+
+    it.each([['guest'], ['another account']])('a sign-out deletes it (then %s)', (then) => {
+      const db = openDb();
+      const auth = fakeAuth('signed_in', 'A');
+      const { client, binding } = start(db, auth);
+      client.setQueryData(key('2026-12-07'), { day: '2026-12-07' });
+      binding.saveNow();
+      if (then === 'guest') auth.set('guest');
+      else auth.set('signed_in', 'B');
+      expect(herRows(db)).toHaveLength(0);
+      expect(client.getQueryCache().getAll()).toHaveLength(0);
+      binding.stop();
+    });
+
+    it("a brother's account keeps none, also one saved before the phone knew", () => {
+      const db = openDb();
+      const first = start(db, fakeAuth('signed_in', 'A'));
+      first.client.setQueryData(key('2026-12-07'), { day: '2026-12-07' });
+      first.binding.saveNow();
+      first.binding.stop();
+      applyServerProfile('A', { gender: 'male' });
+      setCacheOwner(null);
+      const again = start(db, fakeAuth('signed_in', 'A'));
+      expect(again.client.getQueryData(key('2026-12-07'))).toBeUndefined();
+      expect(herRows(db)).toHaveLength(0);
+      again.binding.stop();
+    });
+
+    it('a failed refresh does not put an older answer in place of the newest one', async () => {
+      const db = openDb();
+      const { client, binding } = start(db, fakeAuth('signed_in', 'A'));
+      client.setQueryData(key('2026-12-06'), { day: '2026-12-06' }, { updatedAt: clock - 9 });
+      client.setQueryData(key('2026-12-07'), { day: '2026-12-07' }, { updatedAt: clock });
+      await client
+        .fetchQuery({
+          queryKey: key('2026-12-07'),
+          queryFn: () => Promise.reject(new Error('offline')),
+          retry: false,
+          staleTime: 0,
+        })
+        .catch(() => undefined);
+      expect(client.getQueryState(key('2026-12-07'))?.status).toBe('error');
+      binding.saveNow();
+      const { query } = JSON.parse(herRows(db)[0]!.data) as { query: { state: object } };
+      expect(query.state).toMatchObject({ data: { day: '2026-12-07' }, status: 'success' });
+      // Nor when only the older one is left in memory.
+      client.removeQueries({ queryKey: key('2026-12-07') });
+      binding.saveNow();
+      expect(herRows(db)[0]!.data).toContain('2026-12-07');
+      binding.stop();
+    });
+
+    it.each([[null], ['B']])(
+      'left by a sign-out this run did not see: deleted at the next start (as %s)',
+      (next) => {
+        const db = openDb();
+        const first = start(db, fakeAuth('signed_in', 'A'));
+        first.client.setQueryData(key('2026-12-07'), { day: '2026-12-07' });
+        first.client.setQueryData(['A', 'salat', 'x'], 1);
+        first.binding.saveNow();
+        first.binding.stop();
+        setCacheOwner(null);
+        const again = start(db, next ? fakeAuth('signed_in', next) : fakeAuth('guest'));
+        expect(herRows(db)).toHaveLength(0);
+        expect(rows(db)).toHaveLength(0);
+        again.binding.stop();
+      }
+    );
+
+    it('a damaged row is deleted, not shown', () => {
+      const db = openDb();
+      db.run("INSERT INTO cycle_cache VALUES ('A', 'days', 'not json', 1)");
+      const { client, binding } = start(db, fakeAuth('signed_in', 'A'));
+      expect(client.getQueryCache().getAll()).toHaveLength(0);
+      expect(herRows(db)).toHaveLength(0);
+      binding.stop();
+    });
   });
 
   it('never writes Quran Foundation texts to the phone, whoever is signed in', () => {

@@ -15,6 +15,7 @@ export const SYNCED_KEYS = [
   PREF_KEYS.zikrHidden,
   PREF_KEYS.lang,
   PREF_KEYS.discreetMode,
+  PREF_KEYS.calendarFlowers,
   PREF_KEYS.musafir,
   PREF_KEYS.homeSectionsOff,
   PREF_KEYS.tasbihBreakdown,
@@ -45,7 +46,13 @@ export const SYNCED_KEYS = [
 
 const SYNCED: ReadonlySet<string> = new Set(SYNCED_KEYS);
 /** Chosen on the website only: taken, never sent. */
-const TAKE_ONLY: ReadonlySet<string> = new Set([PREF_KEYS.discreetMode, PREF_KEYS.musafir]);
+const TAKE_ONLY: ReadonlySet<string> = new Set([PREF_KEYS.musafir]);
+/** They say something about the person, so they leave the phone with the account. */
+const PERSONAL: readonly string[] = [
+  PREF_KEYS.discreetMode,
+  PREF_KEYS.calendarFlowers,
+  PREF_KEYS.musafir,
+];
 
 /** The journey as this phone keeps it: only what "Auto-mark prayers" needs, never where the person is going or for how
  *  long. Always an entry, so that no journey is known apart from settings not read yet. */
@@ -71,6 +78,8 @@ export type PrefsMap = Record<string, PrefEntry>;
 export const PREFS_DOMAIN = 'prefs';
 /** A value nobody chose while signed in: older than any real change (web `LEGACY_TS`). */
 const UNSTAMPED = 1;
+/** The time of a setting the server sent in a form this version cannot read (`api/prefs.ts`). */
+const UNREADABLE = 0;
 const PUSH_DELAY_MS = 1200;
 /** On return to the app, as the website on focus. */
 const AGAIN_MS = 30_000;
@@ -224,12 +233,21 @@ export function createPrefsSync(deps: PrefsSyncDeps) {
       const local = store.getString(key);
       const localT = local === undefined ? 0 : (ts[key] ?? UNSTAMPED);
       const remote = server[key];
+      const mine = waiting[key];
+      // A choice that left the phone at sign-out before it was sent: it is still the newest.
+      if (mine && local === undefined && (!remote || mine.t > remote.t)) {
+        pulled.set(key, mine.v);
+        ts[key] = mine.t;
+        continue;
+      }
       if (remote && remote.v === local) {
         // The same on both sides: the server's time counts (it cuts off one from a clock that is ahead).
         ts[key] = remote.t;
       } else if (remote && remote.t > localT) {
         pulled.set(key, remote.v);
         ts[key] = remote.t;
+      } else if (key === PREF_KEYS.discreetMode && remote?.t === UNREADABLE) {
+        // She chose something on the website that cannot be read here: not overwritten by an older choice.
       } else if (local !== undefined && !TAKE_ONLY.has(key) && (!remote || localT > remote.t)) {
         if (waiting[key]?.t !== localT && local.length <= MAX_VALUE) {
           send[key] = { v: local, t: localT };
@@ -304,8 +322,8 @@ export function createPrefsSync(deps: PrefsSyncDeps) {
       if (uid) adopt(uid);
       else {
         dirty.clear();
-        // They say something about the person, so they leave with the account (also when the session ended on its own).
-        deps.asApp(() => TAKE_ONLY.forEach((k) => store.remove(k)));
+        // Also when the session ended on its own.
+        deps.asApp(() => PERSONAL.forEach((k) => store.remove(k)));
       }
       const now = deps.account();
       if (now && now !== confirmed) void sync();

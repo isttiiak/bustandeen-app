@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 
@@ -26,10 +27,13 @@ import { askPhone, ReminderNotice } from './ReminderNotice';
 export function FastingReminderSettings({
   onLeave,
   heading = true,
+  note,
 }: {
   onLeave: () => void;
   /** False where the sheet's own title says it. */
   heading?: boolean;
+  /** A line of the screen's own under the explanation. */
+  note?: ReactNode;
 }) {
   const { t } = useTranslation();
   const lang = useLang();
@@ -52,9 +56,10 @@ export function FastingReminderSettings({
           {t('fasting.remindersTitle')}
         </Text>
       ) : null}
-      <Text variant="small" tone="muted">
+      <Text variant="small" tone="muted" fullWidth>
         {t('fasting.remindersScope')}
       </Text>
+      {note}
       <View>
         <Text weight="semibold">{t('fasting.suhoorReminder')}</Text>
         <Text variant="small" tone="muted">

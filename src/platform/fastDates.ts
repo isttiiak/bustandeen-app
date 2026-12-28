@@ -6,6 +6,22 @@
 const TIME_FIELDS = ['hour', 'minute', 'second', 'dayPeriod', 'fractionalSecondDigits'] as const;
 const DATE_FIELDS = ['weekday', 'year', 'month', 'day'] as const;
 
+// The phone still writes the old spelling; Bangla Academy's, and the website's, ends in a short i.
+const BN_MONTHS: readonly (readonly [string, string])[] = [
+  ['জানুয়ারী', 'জানুয়ারি'],
+  ['ফেব্রুয়ারী', 'ফেব্রুয়ারি'],
+];
+
+/** The month names of a Bangla date as they are written today. The phone may write য় as one character or as two. */
+export function bnMonths(text: string): string {
+  const nfc = text.normalize('NFC');
+  const out = BN_MONTHS.reduce(
+    (s, [old, now]) => s.replaceAll(old.normalize('NFC'), now.normalize('NFC')),
+    nfc
+  );
+  return out === nfc ? text : out;
+}
+
 type Method = 'toLocaleTimeString' | 'toLocaleDateString';
 type Args = [locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions];
 
@@ -15,7 +31,7 @@ export function keepFormatters(
   fields: readonly (keyof Intl.DateTimeFormatOptions)[]
 ): (this: Date, ...args: Args) => string {
   const kept = new Map<string, Intl.DateTimeFormat>();
-  return function (this: Date, locales, options) {
+  const format = function (this: Date, ...[locales, options]: Args): string {
     const ms = this.getTime();
     if (
       typeof locales !== 'string' ||
@@ -35,6 +51,10 @@ export function keepFormatters(
     // With no zone asked for, the phone's own clock is written as if it were UTC's: a formatter kept for the phone's zone
     // would go on in the old one after a journey.
     return f.format(options.timeZone ? ms : ms - this.getTimezoneOffset() * 60_000);
+  };
+  return function (this: Date, locales, options) {
+    const text = format.call(this, locales, options);
+    return typeof locales === 'string' && locales.startsWith('bn') ? bnMonths(text) : text;
   };
 }
 

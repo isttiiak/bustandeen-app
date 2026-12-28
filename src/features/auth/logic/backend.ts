@@ -3,6 +3,8 @@ import type { Session } from '@/lib/api/client';
 export interface AuthUser {
   uid: string;
   email: string | null;
+  /** As Firebase keeps it on the phone, for a greeting. */
+  name?: string | null;
   emailVerified: boolean;
   /** How this account can sign in. Left out: a password. */
   methods?: readonly SignInMethod[];

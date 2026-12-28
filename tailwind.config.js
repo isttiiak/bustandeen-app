@@ -36,6 +36,8 @@ const names = [
   'hero-ink',
   'hero-gold',
   'hero-danger',
+  'hero-pink',
+  'hero-good',
 ];
 
 /** @type {import('tailwindcss').Config} */

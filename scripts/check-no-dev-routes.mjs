@@ -13,6 +13,7 @@ const MARKERS = [
   'Crash test (dev)',
   'Golden vectors (dev)',
   'Quran prototype (dev)',
+  'Rayhanah preview (dev)',
 ];
 
 const out = mkdtempSync(join(tmpdir(), 'bustandeen-export-'));

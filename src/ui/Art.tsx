@@ -26,9 +26,12 @@ const ARCH_BOTTOM = 28;
  */
 export function ArchHero({
   children,
+  edge = 'border-border',
   testID,
 }: {
   children?: ReactNode | ((inset: number) => ReactNode);
+  /** The border's colour class. */
+  edge?: string;
   testID?: string;
 }) {
   const theme = useTheme();
@@ -45,7 +48,7 @@ export function ArchHero({
     <View
       testID={testID}
       onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-      className="overflow-hidden border border-border bg-hero px-5 pb-5"
+      className={`overflow-hidden border ${edge} bg-hero px-5 pb-5`}
       style={{
         paddingTop: inset,
         borderTopStartRadius: r,

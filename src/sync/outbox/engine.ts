@@ -17,6 +17,9 @@ export interface OutboxDeps {
   beforeRun?: (owner: string) => void;
   /** While true nothing is sent and nothing ages out; every write stays queued. */
   held?: () => boolean;
+  /** For a private domain: the waiting writes that must not be sent once `op` is refused. The refused write itself is
+   *  then emptied at once, whether or not a screen listens. Null: an ordinary write, kept as it is. */
+  emptied?: (op: OutboxOp, waiting: readonly OutboxOp[]) => readonly string[] | null;
   onSent?: (op: OutboxOp) => void;
   /** The write will not go through: undo its optimistic effect and tell the person. */
   onGivenUp?: (op: OutboxOp, state: 'failed' | 'dead') => void;
@@ -42,7 +45,10 @@ export function createOutbox(deps: OutboxDeps) {
   };
 
   const giveUp = (op: OutboxOp, state: 'failed' | 'dead', why: string) => {
-    repo.close(op.id, state, why, deps.now());
+    const waiting = repo.unsentOps(op.ownerUid, op.domain).filter((o) => o.id !== op.id);
+    const alsoDrop = deps.emptied?.(op, waiting) ?? null;
+    if (alsoDrop) repo.closeEmptied(op.id, state, why, deps.now(), alsoDrop);
+    else repo.close(op.id, state, why, deps.now());
     tell(() => deps.onGivenUp?.(op, state));
   };
 
@@ -146,6 +152,12 @@ export function createOutbox(deps: OutboxDeps) {
     /** Drops the refused writes of one thing. */
     forgetRefused: (owner: string, domain: string, key: string) =>
       repo.forgetRefused(owner, domain, key),
+
+    /** Drops every refused write of the domain. */
+    forgetAllRefused: (owner: string, domain: string) => repo.forgetAllRefused(owner, domain),
+
+    /** Takes back one waiting write (one already on its way stays). */
+    discard: (id: string) => repo.discard(id),
 
     /** A new body for a waiting write, which keeps its age and place (see `beforeRun`). */
     rewrite: (id: string, body: unknown) => repo.rewrite(id, body),

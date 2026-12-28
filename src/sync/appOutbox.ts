@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { openSqlRunner } from '@/db/runner';
 import { authStore } from '@/features/auth/store';
 import { NOTES_PATH } from '@/features/quran/logic/writes';
+import { dropsWithRefused } from '@/features/rayhanah/logic/writes';
 import { BATCH_PATH } from '@/features/zikr/data/sync';
 import { api } from '@/lib/api';
 
@@ -84,6 +85,7 @@ export function appOutbox(): Promise<Outbox> {
       now: () => Date.now(),
       beforeRun: (owner) => beforeListeners.forEach((l) => l(outbox, owner)),
       held: () => held,
+      emptied: dropsWithRefused,
       onSent: (op) => emit({ type: 'sent', op }),
       onGivenUp: (op, state) => emit({ type: 'given_up', op, state }),
       // Every flush (a feature's write, the start, the return to the app) sets the retry timer.
