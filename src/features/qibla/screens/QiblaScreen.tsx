@@ -87,6 +87,7 @@ export function QiblaScreen() {
                   label={t('qibla.enableCompass')}
                   icon="compass"
                   onPress={compass.enable}
+                  center
                   testID="qibla-enable"
                 />
                 <Text variant="caption" tone="hero" className="text-center opacity-75">
@@ -190,6 +191,7 @@ export function QiblaScreen() {
                 label={t('qibla.openSettings')}
                 variant="secondary"
                 onPress={compass.enable}
+                center
                 testID="qibla-open-settings"
               />
             </View>
@@ -201,6 +203,7 @@ export function QiblaScreen() {
             icon="location"
             loading={picker.locating}
             onPress={() => void refresh()}
+            center
             testID="qibla-refresh"
           />
           {refreshError ? (

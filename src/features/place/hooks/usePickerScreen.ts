@@ -9,7 +9,8 @@ import { placeLabel, placeOf } from '../logic/placeLabel';
 import type { StoredPlace } from '../logic/places';
 
 /** What every screen with a PlacePicker does: say which place was saved, and bring the search field with the offered
- *  cities to the top, above the keyboard. The screen is a `<Screen scroll form scrollRef={scrollRef}>`. */
+ *  cities to the top, above the keyboard. The screen is a `<Screen scroll form scrollRef={scrollRef}>`; a sheet gives its scroll view the ref and the
+ *  keyboard's height as bottom padding. */
 export function usePickerScreen() {
   const { t } = useTranslation();
   const lang = useLang();

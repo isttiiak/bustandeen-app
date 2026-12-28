@@ -12,7 +12,7 @@ import {
   useShownDone,
 } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useLang } from '@/features/settings/langStore';
-import { IconButton } from '@/ui/Button';
+import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Skeleton } from '@/ui/Feedback';
 import { Segmented } from '@/ui/Inputs';
@@ -114,6 +114,13 @@ export function SalatAnalyticsScreen() {
           icon="cloud"
           title={t('salatTracker.guestTitle')}
           message={t('salatTracker.guestBody')}
+          action={
+            <Button
+              label={t('common.signIn')}
+              onPress={() => router.push('/sign-in')}
+              testID="analytics-sign-in"
+            />
+          }
         />
       ) : (
         <View className="gap-4 pb-8">

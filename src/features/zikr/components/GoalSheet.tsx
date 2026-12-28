@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TextInput, View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 
+import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { banglaFont } from '@/theme/fonts';
@@ -32,6 +34,7 @@ export function GoalSheet({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const keyboard = useKeyboardHeight();
   // The draft starts from the saved goal each time the sheet opens (a new key remounts it).
   const [target, setTarget] = useState(goal.dailyTarget);
   const [typed, setTyped] = useState('');
@@ -55,7 +58,12 @@ export function GoalSheet({
       title={t('zikrAnalytics.setDailyGoal')}
       closeLabel={t('app.closeSheet')}
     >
-      <View className="gap-3 pb-2">
+      {/* The keyboard lies over a sheet: without this room it hides the button. */}
+      <ScrollView
+        style={{ marginBottom: keyboard }}
+        contentContainerStyle={{ gap: 12, paddingBottom: 8 }}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text variant="small" weight="semibold">
           {t('zikrAnalytics.dailyTarget')}
         </Text>
@@ -116,7 +124,7 @@ export function GoalSheet({
           </Text>
         </View>
         <Button label={t('zikrAnalytics.saveGoal')} onPress={save} fill testID="goal-save" />
-      </View>
+      </ScrollView>
     </Sheet>
   );
 }

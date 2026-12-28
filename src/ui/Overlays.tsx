@@ -3,6 +3,8 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -154,6 +156,7 @@ export function Sheet({
         ) : (
           <GestureDetector gesture={pan}>{panel(top)}</GestureDetector>
         )}
+        <ModalToasts visible={visible} />
       </GestureHandlerRootView>
     </Modal>
   );
@@ -239,6 +242,7 @@ export function Dialog({
             ))}
           </View>
         </Animated.View>
+        <ModalToasts visible={visible} />
       </View>
     </Modal>
   );
@@ -254,6 +258,14 @@ interface ToastApi {
   show: (message: string, kind?: ToastKind) => void;
 }
 const ToastContext = createContext<ToastApi>({ show: () => undefined });
+/** What the places that draw the messages need, apart from `show`, so that a message re-renders only them. */
+const ToastItemsContext = createContext<{
+  items: readonly ToastItem[];
+  /** The open sheets and dialogs, the newest last: a modal lies over the whole app, so the top one draws the messages. */
+  modals: readonly string[];
+  /** A modal opens; returns how to close it again. */
+  open: (id: string) => () => void;
+}>({ items: [], modals: [], open: () => () => undefined });
 
 export function useToast(): ToastApi {
   return useContext(ToastContext);
@@ -261,12 +273,53 @@ export function useToast(): ToastApi {
 
 const TOAST_MS = 3200;
 
+function ToastList({ items, above = 0 }: { items: readonly ToastItem[]; above?: number }) {
+  const insets = useSafeAreaInsets();
+  const reduce = useReduceMotion();
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute inset-x-0 items-center gap-2 px-4"
+      style={{ bottom: insets.bottom + 24 + above }}
+    >
+      {items.map((t) => (
+        <Animated.View
+          key={t.id}
+          entering={reduce ? FadeIn.duration(duration.fast) : FadeInDown.duration(duration.base)}
+          exiting={FadeOut.duration(duration.fast)}
+          accessibilityLiveRegion="polite"
+          accessibilityRole="alert"
+          className="max-w-md flex-row items-center gap-2 rounded-full border border-border bg-deep px-4 py-3"
+        >
+          <Icon
+            name={t.kind === 'success' ? 'check' : t.kind === 'warning' ? 'warning' : 'info'}
+            size={18}
+            color={t.kind === 'success' ? 'emerald' : t.kind === 'warning' ? 'warm' : 'gold'}
+          />
+          <Text variant="small" weight="medium" className="shrink">
+            {t.message}
+          </Text>
+        </Animated.View>
+      ))}
+    </View>
+  );
+}
+
+/** The messages inside a modal, which would hide the app's own. Put it last in every `Modal`; `visible` is the modal's
+ *  wish to be open, so a message sent while it closes already goes to what lies under it.
+ *  `above`: room for the buttons at the bottom. */
+export function ModalToasts({ visible, above }: { visible: boolean; above?: number }) {
+  const { items, modals, open } = useContext(ToastItemsContext);
+  const id = useId();
+  useLayoutEffect(() => (visible ? open(id) : undefined), [visible, open, id]);
+  return modals.at(-1) === id ? <ToastList items={items} above={above} /> : null;
+}
+
 /** Short status messages that fade in, wait, and leave. Mount once near the root. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
+  const [modals, setModals] = useState<string[]>([]);
   const next = useRef(1);
-  const insets = useSafeAreaInsets();
-  const reduce = useReduceMotion();
 
   const show = useCallback((message: string, kind: ToastKind = 'info') => {
     const id = next.current++;
@@ -275,37 +328,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     if (kind === 'warning') haptic('warning');
     setTimeout(() => setItems((cur) => cur.filter((t) => t.id !== id)), TOAST_MS);
   }, []);
+  const open = useCallback((id: string) => {
+    setModals((cur) => [...cur, id]);
+    return () => setModals((cur) => cur.filter((m) => m !== id));
+  }, []);
 
   const api = useMemo(() => ({ show }), [show]);
+  const list = useMemo(() => ({ items, modals, open }), [items, modals, open]);
 
   return (
     <ToastContext.Provider value={api}>
-      {children}
-      <View
-        pointerEvents="none"
-        className="absolute inset-x-0 items-center gap-2 px-4"
-        style={{ bottom: insets.bottom + 24 }}
-      >
-        {items.map((t) => (
-          <Animated.View
-            key={t.id}
-            entering={reduce ? FadeIn.duration(duration.fast) : FadeInDown.duration(duration.base)}
-            exiting={FadeOut.duration(duration.fast)}
-            accessibilityLiveRegion="polite"
-            accessibilityRole="alert"
-            className="max-w-md flex-row items-center gap-2 rounded-full border border-border bg-deep px-4 py-3"
-          >
-            <Icon
-              name={t.kind === 'success' ? 'check' : t.kind === 'warning' ? 'warning' : 'info'}
-              size={18}
-              color={t.kind === 'success' ? 'emerald' : t.kind === 'warning' ? 'warm' : 'gold'}
-            />
-            <Text variant="small" weight="medium" className="shrink">
-              {t.message}
-            </Text>
-          </Animated.View>
-        ))}
-      </View>
+      <ToastItemsContext.Provider value={list}>
+        {children}
+        {modals.length ? null : <ToastList items={items} />}
+      </ToastItemsContext.Provider>
     </ToastContext.Provider>
   );
 }

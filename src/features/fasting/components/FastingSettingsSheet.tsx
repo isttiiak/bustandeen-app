@@ -6,6 +6,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
 import { setFastingOnHome, useFastingOnHome } from '@/features/home/sections';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
+import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
 import { useLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
@@ -21,7 +22,7 @@ import { MAX_QADA, parseOwed } from '../logic/page';
 
 /**
  * Fasting settings (owner, 2026-12-23): the Hijri date first, because every day on the page rests on it. It is the
- * same setting as on the More screen and the calendar, with one more door. Then the reminders (P7-10) and the qada fasts owed (web
+ * same setting as on the Settings screen and the calendar, with one more door. Then the reminders (P7-10) and the qada fasts owed (web
  * `FastingSettingsSheet`); kaffarah and vows are set up on the website until after the beta (D40).
  */
 export function FastingSettingsSheet({
@@ -36,6 +37,7 @@ export function FastingSettingsSheet({
 }) {
   const { t } = useTranslation();
   const onHome = useFastingOnHome();
+  const keyboard = useKeyboardHeight();
   return (
     <Sheet
       visible={visible}
@@ -44,6 +46,7 @@ export function FastingSettingsSheet({
       closeLabel={t('app.closeSheet')}
     >
       <ScrollView
+        style={{ marginBottom: keyboard }}
         contentContainerStyle={{ gap: 20, paddingBottom: 12 }}
         keyboardShouldPersistTaps="handled"
         testID="fasting-settings"

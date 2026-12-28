@@ -546,6 +546,14 @@ describe('"Auto-mark prayers" (turned on at the website)', () => {
 });
 
 describe('parity rows of P4-14', () => {
+  it('a guest on Salat Analytics can go to sign in from there', async () => {
+    Object.assign(mockAuth, { status: 'guest', verified: false, user: null });
+    await open(SalatAnalyticsScreen);
+    // By role: a button inside an accessible group would not be found, nor reached by a screen reader.
+    await act(async () => fireEvent.press(screen.getByRole('button', { name: 'Sign In' })));
+    expect(mockPush).toHaveBeenCalledWith('/sign-in');
+  });
+
   it('a guest who taps Done is asked to sign in, and nothing is saved', async () => {
     Object.assign(mockAuth, { status: 'guest', verified: false, user: null });
     setCacheOwner(null);

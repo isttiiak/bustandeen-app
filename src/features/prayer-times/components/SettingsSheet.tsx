@@ -20,8 +20,10 @@ import { ScrollView } from 'react-native-gesture-handler';
 
 import { countryNameIn } from '@/features/hijri/logic/format';
 import { PlacePicker } from '@/features/place/components/PlacePicker';
+import { usePickerScreen } from '@/features/place/hooks/usePickerScreen';
 import { placeLabel } from '@/features/place/logic/placeLabel';
 import { useSavedPlace } from '@/features/place/store';
+import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
 import { useLang } from '@/features/settings/langStore';
 import { subscribePrefs } from '@/lib/prefs';
 import { Button } from '@/ui/Button';
@@ -43,6 +45,8 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
   const lang = useLang();
   const toast = useToast();
   const { height } = useWindowDimensions();
+  const keyboard = useKeyboardHeight();
+  const { scrollRef, onSuggested } = usePickerScreen();
   const place = useSavedPlace();
   // Read from the phone, so the "usual times" card and settings sync show here too.
   const method = useSyncExternalStore(subscribePrefs, getCalcMethod);
@@ -79,13 +83,12 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
     bumpPrayerSettings();
     toast.show(t('salatSettings.timesUpdated'), 'success');
   };
+  // Tapping the one already selected saves it too, as on the website: a default follows the place, a choice does not.
   const chooseMethod = (m: CalculationMethodId) => {
-    if (m === method) return;
     setCalcMethod(m);
     updated();
   };
   const chooseMadhab = (m: AsrMadhab) => {
-    if (m === madhab) return;
     setAsrMadhab(m);
     updated();
   };
@@ -99,8 +102,9 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
     >
       {/* Plain style props: NativeWind class names are not wired to the gesture-handler ScrollView. */}
       <ScrollView
+        ref={scrollRef}
         style={{ maxHeight: height * 0.66 }}
-        contentContainerStyle={{ gap: 24, paddingBottom: 12 }}
+        contentContainerStyle={{ gap: 24, paddingBottom: 12 + keyboard }}
         keyboardShouldPersistTaps="handled"
       >
         <View className="gap-2">
@@ -111,8 +115,11 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
           {changingPlace ? (
             <View className="gap-2">
               <PlacePicker
+                onSuggested={onSuggested}
                 onSaved={() => {
                   setChangingPlace(false);
+                  // The new place is named at the top.
+                  scrollRef.current?.scrollTo({ y: 0, animated: false });
                   toast.show(t('prayerTimeSettings.locationUpdated'), 'success');
                 }}
               />
