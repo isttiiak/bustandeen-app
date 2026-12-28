@@ -520,10 +520,11 @@
     "cityNotFound": "City not found. Try a different name.",
     "searchFailed": "Search failed. Check your internet connection.",
     "pickCity": "Pick your city:",
+    "pickCloseCity": "Did you mean:",
     "placeLookupTitle": "Finding place names",
     "placeLookupDevice": "On this device",
     "placeLookupOsm": "OpenStreetMap",
-    "placeLookupDeviceHint": "Private, ~1,450 cities",
+    "placeLookupDeviceHint": "Private, ~1,480 cities",
     "placeLookupOsmHint": "Any town or village",
     "placeLookupDeviceNote": "Your location never leaves this device. Place names come from a city list inside the app.",
     "placeLookupOsmNote": "To name your place, its location rounded to about 1 km (or the city you type) is sent to OpenStreetMap's free Nominatim service. Prayer times are still calculated on this device and nothing is sent to Bustandeen.",
@@ -933,7 +934,7 @@
     "storedOnPhoneNamed": "{{name}}, stored only on this phone",
     "notSet": "Not set",
     "saved": "Prayer times set for {{name}}",
-    "credit": "City names: GeoNames (CC BY 4.0).",
+    "credit": "City names: GeoNames (CC BY 4.0), with some names changed.",
     "borderCredit": "The border of Bangladesh: © OpenStreetMap contributors, under the Open Database License (ODbL)."
   },
   "prayerTimeSettings": {

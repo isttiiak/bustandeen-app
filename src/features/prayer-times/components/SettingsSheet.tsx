@@ -20,6 +20,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 
 import { countryNameIn } from '@/features/hijri/logic/format';
 import { PlacePicker } from '@/features/place/components/PlacePicker';
+import { placeLabel } from '@/features/place/logic/placeLabel';
 import { useSavedPlace } from '@/features/place/store';
 import { useLang } from '@/features/settings/langStore';
 import { subscribePrefs } from '@/lib/prefs';
@@ -125,7 +126,7 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
             <View className="flex-row items-center gap-2 rounded-control border border-border bg-surface/50 p-3">
               <Icon name="location" size={18} color="emerald" />
               <Text className="flex-1" numberOfLines={1}>
-                {place?.name || t('prayerTimeSettings.noLocation')}
+                {placeLabel(place?.name ?? '', lang) || t('prayerTimeSettings.noLocation')}
               </Text>
               <Button
                 label={place ? t('prayerTimes.change') : t('prayerTimes.setLocation')}

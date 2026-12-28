@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { useLang } from '@/features/settings/langStore';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
@@ -9,9 +10,11 @@ import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
-import { BorderCredit } from '../components/BorderCredit';
+import { PlaceCredits } from '../components/PlaceCredits';
 import { PlacePicker } from '../components/PlacePicker';
+import { usePickerScreen } from '../hooks/usePickerScreen';
 import { useRenameRawPlace } from '../hooks/usePlacePicker';
+import { placeLabel } from '../logic/placeLabel';
 import { clearPlace, useSavedPlace } from '../store';
 
 /**
@@ -22,12 +25,14 @@ export function PlaceScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
+  const lang = useLang();
   const place = useSavedPlace();
   useRenameRawPlace();
+  const { scrollRef, onSuggested, saySaved } = usePickerScreen();
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   return (
-    <Screen scroll>
+    <Screen scroll form scrollRef={scrollRef}>
       <View className="flex-row items-center gap-2">
         <IconButton icon="chevron-start" label={t('common.back')} onPress={back} />
         <Text variant="title" display weight="bold" className="flex-1">
@@ -39,7 +44,7 @@ export function PlaceScreen() {
         <Card className="flex-row items-center gap-3 p-3">
           <Icon name="location" size={22} color="emerald" />
           <View className="flex-1">
-            <Text weight="semibold">{place.name}</Text>
+            <Text weight="semibold">{placeLabel(place.name, lang)}</Text>
             <Text variant="caption" tone="muted">
               {t('place.storedOnPhone')}
             </Text>
@@ -60,15 +65,13 @@ export function PlaceScreen() {
 
       <PlacePicker
         onSaved={(p) => {
-          toast.show(t('place.saved', { name: p.name }), 'success');
+          saySaved(p);
           back();
         }}
+        onSuggested={onSuggested}
       />
 
-      <Text variant="caption" tone="faint">
-        {t('place.credit')}
-      </Text>
-      <BorderCredit />
+      <PlaceCredits />
     </Screen>
   );
 }

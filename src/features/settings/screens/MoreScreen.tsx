@@ -9,6 +9,7 @@ import { useCalendarCountry } from '@/features/events/hooks/useCalendar';
 import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
 import { useCalendarPrefs } from '@/features/events/store';
 import { PrayerRemindersRow } from '@/features/notifications/components/PrayerRemindersRow';
+import { placeLabel } from '@/features/place/logic/placeLabel';
 import { useSavedPlace } from '@/features/place/store';
 import { GoalSheet } from '@/features/zikr/components/GoalSheet';
 import { useZikr, zikrStore } from '@/features/zikr/store';
@@ -149,7 +150,11 @@ export function MoreScreen() {
       {/* The website's SavedLocationRow; the place screen has the Clear button. */}
       <ListItem
         title={t('settings.prayerLocation')}
-        subtitle={place ? t('place.storedOnPhoneNamed', { name: place.name }) : t('place.notSet')}
+        subtitle={
+          place
+            ? t('place.storedOnPhoneNamed', { name: placeLabel(place.name, lang) })
+            : t('place.notSet')
+        }
         leading={<Icon name="location" size={20} color="emerald" />}
         onPress={() => router.push('/place')}
         testID="settings-place"

@@ -10,11 +10,10 @@ import {
   coordinatesLabel,
   countryLabel,
   looksLikeRawCoordinates,
-  nearestPlaceIn,
   parseStoredPlace,
   PLACE_INDEX,
-  searchPlacesIn,
 } from '@/features/place/logic/places';
+import { nearestPlaceIn, searchPlacesIn, type PlaceRow } from '@/features/place/logic/placeSearch';
 import { PlaceScreen } from '@/features/place/screens/PlaceScreen';
 import { clearPlace, getSavedPlace, savePlace } from '@/features/place/store';
 import { setLang } from '@/features/settings/langStore';
@@ -50,13 +49,13 @@ beforeEach(() => {
 });
 
 describe('the city index', () => {
-  it("is the website's file, byte for byte (D32)", () => {
-    const bytes = readFileSync(join(__dirname, '..', '..', 'assets', 'data', 'placeIndex.json'));
-    // sha256 of frontend/src/data/placeIndex.generated.json at web d346e550.
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe(
-      '7ae96eed1b7087e70d02173c8bb44a75558287425cad297ddee6622292f0538e'
-    );
-    expect(PLACE_INDEX.length).toBe(1445);
+  it.each([
+    // sha256 of frontend/src/data/<name>.generated.json at web 64b58642 (v5.238.0).
+    ['placeIndex', '168bb12793ea23f5de0eebe4bc333798598b18340b72459c749c930c7de6b67f'],
+    ['bdPlaceNames', '036b26ce27abdc7276abf1e38111c2b399d792729b757b501f99e399100214ed'],
+  ])("%s is the website's file, byte for byte (D32)", (name, hash) => {
+    const bytes = readFileSync(join(__dirname, '..', '..', 'assets', 'data', `${name}.json`));
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(hash);
   });
 
   it("names every country as the website's browser does (Intl.DisplayNames, missing on Hermes)", () => {
@@ -71,7 +70,7 @@ describe('naming a place on the phone (web geocode.ts rules)', () => {
   it('finds a city by name, accents and commas ignored, largest first', () => {
     const r = searchPlacesIn(PLACE_INDEX, 'dhaka');
     expect(r[0]?.name.startsWith('Dhaka')).toBe(true);
-    expect(searchPlacesIn(PLACE_INDEX, 'Chíttagong')[0]?.name.startsWith('Chittagong')).toBe(true);
+    expect(searchPlacesIn(PLACE_INDEX, 'Chíttagong')[0]?.name.startsWith('Chattogram')).toBe(true);
     expect(searchPlacesIn(PLACE_INDEX, 'sylhet, bangladesh')[0]?.name.startsWith('Sylhet')).toBe(
       true
     );
@@ -80,11 +79,11 @@ describe('naming a place on the phone (web geocode.ts rules)', () => {
   });
 
   it('names a fix by the largest city in the metro, "Near" further out, nothing past 200 km', () => {
-    expect(nearestPlaceIn(PLACE_INDEX, 23.78, 90.4)?.name.startsWith('Dhaka')).toBe(true);
-    const mid = nearestPlaceIn(PLACE_INDEX, 0, -30); // the middle of the Atlantic
+    expect(nearestPlaceIn(PLACE_INDEX, 23.78, 90.4, 'BD')?.name.startsWith('Dhaka')).toBe(true);
+    const mid = nearestPlaceIn(PLACE_INDEX, 0, -30, null); // the middle of the Atlantic
     expect(mid).toBeNull();
-    const rows = [['Town', 'BD', 24, 90] as [string, string, number, number]];
-    expect(nearestPlaceIn(rows, 24.6, 90)?.name.startsWith('Near Town')).toBe(true);
+    const rows: PlaceRow[] = [['Town', 'BD', 24, 90]];
+    expect(nearestPlaceIn(rows, 24.6, 90, 'BD')?.name.startsWith('Near Town')).toBe(true);
   });
 
   it('falls back to coordinates and recognises them later', () => {

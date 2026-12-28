@@ -36,6 +36,7 @@ import { verseOfDay } from '../verses';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '@bustandeen/core';
 import { useAuth } from '@/features/auth/store';
+import { placeOf } from '@/features/place/logic/placeLabel';
 import { useSavedPlace } from '@/features/place/store';
 import { useDiscreet, useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { useSalatDayLog, useSalatWrites } from '@/features/salat/hooks/useSalatWrites';
@@ -221,7 +222,7 @@ function HomeBody() {
             </Text>
             {day?.placeClockZone && placeLabel ? (
               <Text variant="caption" tone="gold" weight="medium">
-                {t('home.placeClock', { place: placeLabel })}
+                {t('home.placeClock', { place: placeOf(placeLabel, lang) })}
               </Text>
             ) : null}
           </View>
