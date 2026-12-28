@@ -226,7 +226,7 @@ export function CalendarSettingsSheet({
           ))}
         </View>
 
-        {/* The Hijri date: the same setting as on the More screen, as on the website. */}
+        {/* The Hijri date: the same setting as on the Settings screen, as on the website. */}
         <View className="gap-2">
           <SectionTitle>{t('settings.hijriSection')}</SectionTitle>
           <Text variant="small" tone="muted">

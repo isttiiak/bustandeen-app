@@ -3,6 +3,8 @@ import { configureCore, type CoreEnv, type ZoneLookup } from '@bustandeen/core';
 import { i18n } from '@/lib/i18n';
 import { prefStore } from '@/lib/prefs';
 
+import { installDateFormatters } from './fastDates';
+
 // Binds @bustandeen/core to the phone (docs/03-ARCHITECTURE.md section 5). Imported for its effect by
 // `src/lib/days.ts`, the app's door to core's days; later core callers import it the same way. Core reads its
 // settings under the website's key names (`bustandeen_day_start_mode`, `bustandeen_calc_method`, the saved
@@ -31,4 +33,5 @@ export const appCoreEnv: CoreEnv = {
     }),
 };
 
+installDateFormatters();
 configureCore(appCoreEnv);

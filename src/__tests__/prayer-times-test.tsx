@@ -231,6 +231,26 @@ describe('Prayer Times screen', () => {
     await act(async () => setAsrMadhab(before));
   });
 
+  it('tapping the method or ʿAṣr school already selected saves it as the choice (web PrayerTimeSettings)', async () => {
+    prefStore.remove('bustandeen_calc_method');
+    prefStore.remove('bustandeen_asr_madhab');
+    await renderPage();
+    await fireEvent.press(screen.getByTestId('pt-settings'));
+    const [method, madhab] = [getCalcMethod(), getAsrMadhab()];
+    await fireEvent.press(screen.getByTestId(`pt-method-${method}`));
+    await fireEvent.press(screen.getByTestId(`pt-asr-${madhab}`));
+    expect(prefStore.getString('bustandeen_calc_method')).toBe(method);
+    expect(prefStore.getString('bustandeen_asr_madhab')).toBe(madhab);
+    // Saved: moving to London keeps the choice instead of London's usual ones.
+    await act(async () => savePlace(LONDON));
+    expect([getCalcMethod(), getAsrMadhab()]).toEqual([method, madhab]);
+    await act(async () => {
+      prefStore.remove('bustandeen_calc_method');
+      prefStore.remove('bustandeen_asr_madhab');
+    });
+    expect(getCalcMethod()).not.toBe(method);
+  });
+
   it("after ʿIshāʾ begins, this morning's Fajr is not marked next (tomorrow's is not in the list)", async () => {
     jest.setSystemTime(dhakaAt(19, 48));
     await renderPage();

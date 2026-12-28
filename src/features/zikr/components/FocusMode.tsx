@@ -6,6 +6,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/ui/Icon';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
+import { ModalToasts } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
 
 import { CounterDial, type DialBeat } from './CounterDial';
@@ -100,6 +101,7 @@ export function FocusMode({
             />
           </View>
         </SafeAreaView>
+        <ModalToasts visible={visible} above={56} />
       </SafeAreaProvider>
     </Modal>
   );

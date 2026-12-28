@@ -84,22 +84,25 @@ export function EmptyState({
   icon?: IconName;
 }) {
   return (
-    <View
-      className="items-center gap-3 px-6 py-8"
-      accessible
-      accessibilityLabel={message ? `${title}. ${message}` : title}
-    >
-      <View className="h-16 w-16 items-center justify-center rounded-full bg-surface">
-        <Icon name={icon} size={30} color="gold" />
-      </View>
-      <Text variant="title" display weight="bold" className="text-center">
-        {title}
-      </Text>
-      {message ? (
-        <Text tone="muted" className="text-center">
-          {message}
+    <View className="items-center gap-3 px-6 py-8">
+      {/* Read as one, without the action: a button inside an accessible group cannot be reached. */}
+      <View
+        className="items-center gap-3"
+        accessible
+        accessibilityLabel={message ? `${title}. ${message}` : title}
+      >
+        <View className="h-16 w-16 items-center justify-center rounded-full bg-surface">
+          <Icon name={icon} size={30} color="gold" />
+        </View>
+        <Text variant="title" display weight="bold" className="text-center">
+          {title}
         </Text>
-      ) : null}
+        {message ? (
+          <Text tone="muted" className="text-center">
+            {message}
+          </Text>
+        ) : null}
+      </View>
       {action ? <View className="flex-row justify-center">{action}</View> : null}
     </View>
   );

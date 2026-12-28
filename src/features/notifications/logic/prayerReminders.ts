@@ -21,8 +21,11 @@ export interface PlannedPrayer {
   last: boolean;
 }
 
-/** The reminders still to come, in time order. `from`: today's prayer date; the day before is looked at too, because far
- *  north its Isha can begin after midnight. */
+/** The prayer dates the plan looks at: from the day before `from`, because far north its Isha can begin after midnight. */
+export const prayerReminderDays = (from: string, days = PRAYER_HORIZON_DAYS): string[] =>
+  Array.from({ length: days + 1 }, (_, i) => addDays(from, i - 1));
+
+/** The reminders still to come, in time order. `from`: today's prayer date. */
 export function planPrayerReminders({
   now,
   from,
@@ -43,8 +46,7 @@ export function planPrayerReminders({
 }): PlannedPrayer[] {
   if (prayers.length === 0) return [];
   const out: (PlannedPrayer & { day: string })[] = [];
-  for (let i = -1; i < days; i += 1) {
-    const day = addDays(from, i);
+  for (const day of prayerReminderDays(from, days)) {
     const times = timesOf(day);
     for (const prayer of prayers) {
       const fireAt = times[prayer];

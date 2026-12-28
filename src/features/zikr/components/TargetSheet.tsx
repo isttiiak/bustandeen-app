@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TextInput, View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 
+import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { banglaFont } from '@/theme/fonts';
@@ -31,6 +33,7 @@ export function TargetSheet({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const keyboard = useKeyboardHeight();
   const [draft, setDraft] = useState('');
   const [invalid, setInvalid] = useState(false);
   const isPreset = (TARGET_PRESETS as readonly number[]).includes(target);
@@ -59,7 +62,12 @@ export function TargetSheet({
       title={t('zikr.tasbihTargetLabel')}
       closeLabel={t('app.closeSheet')}
     >
-      <View className="gap-2 pb-2">
+      {/* The keyboard lies over a sheet: without this room it hides the button. */}
+      <ScrollView
+        style={{ marginBottom: keyboard }}
+        contentContainerStyle={{ gap: 8, paddingBottom: 8 }}
+        keyboardShouldPersistTaps="handled"
+      >
         <Option
           label={t('app.zikr.noTarget')}
           selected={!targetOn}
@@ -108,7 +116,7 @@ export function TargetSheet({
             {t('app.zikr.customHint')}
           </Text>
         ) : null}
-      </View>
+      </ScrollView>
     </Sheet>
   );
 }

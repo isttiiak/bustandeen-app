@@ -34,6 +34,8 @@ export interface ButtonProps {
   disabled?: boolean;
   /** Stretch to the parent's width. */
   fill?: boolean;
+  /** In the middle of the parent's width instead of at its start. */
+  center?: boolean;
   /** Must start with the visible label (doc 06 section 9). Default: the label. */
   accessibilityLabel?: string;
   accessibilityRole?: 'button' | 'link';
@@ -51,6 +53,7 @@ export function Button({
   loading,
   disabled,
   fill,
+  center,
   accessibilityLabel = label,
   accessibilityRole = 'button',
   accessibilityHint,
@@ -59,7 +62,7 @@ export function Button({
   const theme = useTheme();
   const inactive = disabled || loading;
   return (
-    <View className={fill ? 'self-stretch' : 'max-w-full self-start'}>
+    <View className={fill ? 'self-stretch' : `max-w-full ${center ? 'self-center' : 'self-start'}`}>
       <PressableScale
         onPress={onPress}
         disabled={inactive}

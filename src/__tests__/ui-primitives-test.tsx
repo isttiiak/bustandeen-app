@@ -1,5 +1,7 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
+import { useState } from 'react';
+import { View } from 'react-native';
 
 import { ArchHero } from '@/ui/Art';
 import { Button, IconButton } from '@/ui/Button';
@@ -249,5 +251,79 @@ describe('overlays', () => {
     });
     expect(screen.queryByText('Saved')).toBeNull();
     jest.useRealTimers();
+  });
+
+  it('a message is drawn once, by the open sheet or dialog on top', async () => {
+    function Page() {
+      const toast = useToast();
+      const [sheet, setSheet] = useState(false);
+      const [dialog, setDialog] = useState(false);
+      return (
+        <>
+          <Button label="Open" onPress={() => setSheet(true)} />
+          <Sheet visible={sheet} onClose={() => setSheet(false)} closeLabel="Close">
+            <View testID="in-sheet">
+              <Button label="Say" onPress={() => toast.show('Saved')} />
+              <Button label="Ask" onPress={() => setDialog(true)} />
+            </View>
+          </Sheet>
+          <Dialog
+            visible={dialog}
+            onClose={() => setDialog(false)}
+            title="Sure?"
+            actions={[{ label: 'Yes', onPress: () => toast.show('Asked') }]}
+          />
+        </>
+      );
+    }
+    await render(
+      <ToastProvider>
+        <Page />
+      </ToastProvider>
+    );
+    /** Which surface draws the message. */
+    const modalOf = (message: string) => {
+      // Beside the modal's own panel, which on iOS hides its neighbours from a screen reader.
+      const all = screen.getAllByText(message, { includeHiddenElements: true });
+      expect(all).toHaveLength(1);
+      let n = all[0]!.parent;
+      while (n && n.type !== 'Modal' && n.type !== 'RCTModalHostView') n = n.parent;
+      return n ? (within(n).queryByTestId('in-sheet') ? 'sheet' : 'dialog') : 'page';
+    };
+    const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+    await press('Open');
+    await press('Say');
+    expect(modalOf('Saved')).toBe('sheet');
+    await press('Ask');
+    await press('Yes');
+    expect(modalOf('Asked')).toBe('dialog');
+  });
+
+  it('a message sent while its sheet closes is drawn by the page', async () => {
+    function Page() {
+      const toast = useToast();
+      const [open, setOpen] = useState(true);
+      return (
+        <Sheet visible={open} onClose={() => setOpen(false)} closeLabel="Close">
+          <Button
+            label="Done"
+            onPress={() => {
+              setOpen(false);
+              toast.show('Closed');
+            }}
+          />
+        </Sheet>
+      );
+    }
+    await render(
+      <ToastProvider>
+        <Page />
+      </ToastProvider>
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getAllByText('Closed')).toHaveLength(1);
+    let n = screen.getByText('Closed').parent;
+    while (n && n.type !== 'Modal' && n.type !== 'RCTModalHostView') n = n.parent;
+    expect(n).toBeNull();
   });
 });

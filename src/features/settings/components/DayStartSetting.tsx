@@ -105,7 +105,7 @@ export function DayStartSetting() {
         <View className="flex-row gap-2" testID="day-start-nudge">
           <Icon name="warning" size={18} color="gold" />
           <Text variant="small" tone="gold" className="flex-1">
-            {t('settings.dayStartLocationNudge')}
+            {t('app.settings.dayStartNudge')}
           </Text>
         </View>
       ) : null}

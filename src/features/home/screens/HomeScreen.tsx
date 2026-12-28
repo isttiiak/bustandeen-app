@@ -70,7 +70,11 @@ function HomeBody() {
   const router = useRouter();
   const toast = useToast();
   const proto = useProto();
-  const now = applySim(useNow(), proto.simMinutes, proto.simAt);
+  // Only the countdown and the sun's place need the second. All other times are whole minutes, so the rest of the page
+  // is worked out once a minute.
+  const second = applySim(useNow(), proto.simMinutes, proto.simAt);
+  const minute = Math.floor(second.getTime() / 60_000);
+  const now = useMemo(() => new Date(minute * 60_000), [minute]);
 
   // The real salat day (P4-15): the prayer date's log with queued marks laid over it, as on the Salat tab.
   const auth = useAuth();
@@ -117,13 +121,13 @@ function HomeBody() {
   const fastingOnHome = useFastingOnHome();
   const clock = (d: Date) => num(formatTime(d));
   const info = useMemo(
-    () => (day ? heroInfo(day, now, t, lang, fast.fasting) : null),
-    [day, now, t, lang, fast.fasting]
+    () => (day ? heroInfo(day, second, t, lang, fast.fasting) : null),
+    [day, second, t, lang, fast.fasting]
   );
   const prayers = day?.prayers ?? [];
   const tracked = prayers.filter((p) => p.tracked);
   // Minutes on the display clock, counted from the prayer date's midnight (schedule.ts); drawing only.
-  const nowMinutes = day ? day.nowMinutes + now.getSeconds() / 60 : 0;
+  const nowMinutes = day ? day.nowMinutes + second.getSeconds() / 60 : 0;
   // The current prayer's window on the arc: from its start to where core ends it (Fajr ends at sunrise).
   const end = day?.widget.currentMandatoryEnd;
   const current =
