@@ -39,6 +39,10 @@ export const PREF_KEYS = {
   /** App-only, this phone: profile fields the server sent at sign-in (`/auth/verify`), JSON `{ uid, gender }`.
    *  Gender decides Jumu'ah on a Friday and whether Rayhanah days are read (as on the website). */
   profile: 'bustandeen_app_profile',
+  /** App-only, this phone, never sent: the accounts that left "brother or sister?" unanswered, a JSON list of uids. It
+   *  outlives the sign-out on purpose, so nobody is asked again; it says nothing about the person. Goes when the account
+   *  is deleted (`sync/wipeAccount.ts`). */
+  genderSkipped: 'device_gender_skipped',
   /** Web key: the Home sections switched off, a JSON array of habits. */
   homeSectionsOff: 'bustandeen_home_sections_off',
   /** App-only, this phone: what Home shows, JSON `{ fasting, today, verse }` (true or false). */

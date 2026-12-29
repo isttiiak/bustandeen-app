@@ -272,6 +272,7 @@ describe('what stays on the phone', () => {
       [PREF_KEYS.zikrAccount, '{"uid":"u1"}'],
       [PREF_KEYS.zikrGuestKept, 'u1:abc'],
       [PREF_KEYS.kazaNoteSeen, '["u1","u2"]'],
+      [PREF_KEYS.genderSkipped, '["u1","u2"]'],
       [PREF_KEYS.salatDhikrCredited, '{"date":"2026-12-14","credited":{}}'],
       [PREF_KEYS.lang, 'bn'],
     ]);
@@ -283,6 +284,7 @@ describe('what stays on the phone', () => {
     wipeAccountPrefs('u1', store);
     expect([...saved]).toEqual([
       [PREF_KEYS.kazaNoteSeen, '["u2"]'],
+      [PREF_KEYS.genderSkipped, '["u2"]'],
       [PREF_KEYS.lang, 'bn'],
     ]);
   });

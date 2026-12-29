@@ -1,8 +1,6 @@
 import { api } from '@/lib/api';
 import type { Lang } from '@/lib/i18n';
 
-import type { Gender } from '../profile';
-
 // Account emails come from our server, with links to bustandeen.com (web `useAuthEmails.ts`). The answers to the
 // first two are the same whether or not the email has an account.
 
@@ -10,7 +8,6 @@ export interface SignUpInput {
   firstName: string;
   lastName: string;
   email: string;
-  gender: Gender;
 }
 
 /** Emails a link. The account is made only when that link is opened and a password chosen. */
