@@ -46,6 +46,23 @@
       "deleteYes": "Delete vow",
       "deleteFail": "Could not delete the vow. Please try again."
     },
+    "herCalendar": {
+      "hayd": "Period",
+      "nifas": "Post-natal",
+      "expected": "Expected",
+      "fertile": "Fertile days, estimate",
+      "haydDay": "Period, day {{n}}.",
+      "nifasDay": "Post-natal days, day {{n}}.",
+      "expectedDay": "Expected period, only an estimate.",
+      "fertileDay": "Possible fertile day, only an estimate.",
+      "ovulationDay": "Estimated ovulation.",
+      "cycleDay": "Day {{n}} of your cycle.",
+      "nothing": "Nothing noted for this day.",
+      "next": "Your next period may begin around {{date}}.",
+      "fertileTitle": "Show fertile days",
+      "fertileNote": "An estimate from your own past periods. Do not rely on it to avoid or plan a pregnancy.",
+      "fertileWaits": "There is not enough to estimate them right now."
+    },
     "rayhanahDot": "{{title}}, something to answer",
     "update": {
       "neededTitle": "Time for an update",

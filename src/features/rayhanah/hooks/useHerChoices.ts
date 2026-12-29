@@ -61,6 +61,16 @@ export function useCalendarFlowersChoice(): ChoiceState {
   return [on, set];
 }
 
+/** Fertile days on her own calendar: off at first. This choice stays on this phone. */
+export function useFertileDaysChoice(): ChoiceState {
+  const on = useSaved(PREF_KEYS.fertileDays);
+  const set = useCallback(
+    (next: boolean) => prefStore.setString(PREF_KEYS.fertileDays, next ? '1' : '0'),
+    []
+  );
+  return [on, set];
+}
+
 /** Whether the prayer calendar marks her excused days: her choice, off at first. Discreet mode always hides them. */
 export function useCalendarFlowers(): boolean {
   const on = useSaved(PREF_KEYS.calendarFlowers);

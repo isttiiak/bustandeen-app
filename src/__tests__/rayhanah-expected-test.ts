@@ -1,6 +1,7 @@
 import type { RamadanWindow } from '@bustandeen/core';
 
 import { FORGOTTEN, pastBody, spanProblem, startAnswered } from '@/features/rayhanah/logic/answers';
+import { calendarMarks, cycleDay, monthRange } from '@/features/rayhanah/logic/calendar';
 import { expectedPeriod, ramadanPlan } from '@/features/rayhanah/logic/expected';
 import type { CycleLog, CycleRecord } from '@/features/rayhanah/types';
 import { addDays } from '@/lib/days';
@@ -170,5 +171,74 @@ describe('what must be answered', () => {
     // Opened again, it runs until today; the period itself is no clash.
     expect(spanProblem(logs, '2027-01-17', null, today, logs[0])).toBeNull();
     expect(spanProblem(logs, '2026-12-20', null, today, logs[1])).toBe('overlap');
+  });
+});
+
+describe('the month calendar', () => {
+  const marksOf = (r: CycleRecord, today: string, fertile = true) =>
+    calendarMarks(r, expectedPeriod(r, today), fertile, today);
+  const days = (m: Map<string, string>, kind: string) =>
+    [...m]
+      .filter(([, k]) => k === kind)
+      .map(([d]) => d)
+      .sort();
+
+  it('marks noted days, three expected periods, and the fertile days before each', () => {
+    const m = marksOf(record(), '2027-02-04');
+    expect(days(m, 'hayd')).toHaveLength(14);
+    expect(days(m, 'expected')).toHaveLength(21);
+    expect(days(m, 'expected')[0]).toBe('2027-02-14');
+    expect(days(m, 'ovulation')).toEqual(['2027-01-31', '2027-02-28', '2027-03-28']);
+    expect(days(m, 'fertile').slice(0, 4)).toEqual([
+      '2027-01-29',
+      '2027-01-30',
+      '2027-02-01',
+      '2027-02-02',
+    ]);
+    expect(monthRange(record(), m, '2027-02-04')).toEqual({ first: '2026-12', last: '2027-04' });
+  });
+  it.each([
+    ['she did not ask', record(), '2027-02-04', false, 21],
+    [
+      'the 28 days are assumed',
+      record({ prediction: { nextStart: '2027-02-14', cycleDays: 28, basedOn: 0 } }),
+      '2027-02-04',
+      true,
+      21,
+    ],
+    ['the expected day has passed', record(), '2027-02-15', true, 0],
+    ['she is expecting', record({ pregnancy: { dueDate: null } }), '2027-02-04', true, 0],
+    [
+      'the last was a birth',
+      record({ logs: [log('2027-01-01', '2027-01-30', { type: 'nifas' })] }),
+      '2027-02-04',
+      true,
+      0,
+    ],
+  ])('no fertile days when %s', (_, r, today, fertile, expected) => {
+    const m = marksOf(r, today, fertile);
+    expect(days(m, 'fertile')).toEqual([]);
+    expect(days(m, 'ovulation')).toEqual([]);
+    expect(days(m, 'expected')).toHaveLength(expected);
+  });
+  it('a noted day wins over an estimate', () => {
+    const short = record({ prediction: { nextStart: '2027-02-05', cycleDays: 19, basedOn: 2 } });
+    expect(marksOf(short, '2027-02-04').get('2027-01-22')).toBe('hayd');
+  });
+  it('a running period is marked to today only', () => {
+    const r = record({ prediction: null, logs: [log('2027-02-14', null)] });
+    expect(days(marksOf(r, '2027-02-16'), 'hayd')).toEqual([
+      '2027-02-14',
+      '2027-02-15',
+      '2027-02-16',
+    ]);
+  });
+  it('the day of the cycle counts from the last start, never ahead', () => {
+    const r = record();
+    expect(cycleDay(r, '2027-01-17', '2027-02-04')).toBe(1);
+    expect(cycleDay(r, '2027-02-04', '2027-02-04')).toBe(19);
+    expect(cycleDay(r, '2027-02-05', '2027-02-04')).toBeNull();
+    expect(cycleDay(r, '2026-12-19', '2027-02-04')).toBeNull();
+    expect(cycleDay(r, '2027-03-18', '2027-04-01')).toBeNull();
   });
 });
