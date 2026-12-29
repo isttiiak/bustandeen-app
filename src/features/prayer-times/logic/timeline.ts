@@ -9,6 +9,8 @@ import type {
   DayTimelinePrayerId,
 } from '@bustandeen/core';
 
+import type { IconName } from '@/ui/Icon';
+
 export interface WindowWords {
   label: string;
   note: string;
@@ -45,13 +47,17 @@ export const FORBIDDEN_WORDS: Record<DayTimelineForbiddenId, WindowWords> = {
   },
 };
 
-export const NAFL_WORDS: Record<DayTimelineNaflId, WindowWords & { arabic: string }> = {
+export const NAFL_WORDS: Record<
+  DayTimelineNaflId,
+  WindowWords & { arabic: string; icon: IconName }
+> = {
   'ishraq-duha': {
     label: 'prayerTimes.ishraqDuha',
     note: 'prayerTimes.ishraqDuhaNote',
     hadith: 'prayerTimes.ishraqDuhaHadith',
     url: 'https://sunnah.com/tirmidhi:586',
     arabic: 'صلاة الإشراق / صلاة الضحى',
+    icon: 'sun',
   },
   awwabin: {
     label: 'prayerTimes.awwabin',
@@ -59,6 +65,7 @@ export const NAFL_WORDS: Record<DayTimelineNaflId, WindowWords & { arabic: strin
     hadith: 'prayerTimes.awwabinHadith',
     url: 'https://sunnah.com/ibnmajah:1167',
     arabic: 'صلاة الأوابين',
+    icon: 'moon',
   },
   tahajjud: {
     label: 'prayerTimes.tahajjud',
@@ -66,6 +73,7 @@ export const NAFL_WORDS: Record<DayTimelineNaflId, WindowWords & { arabic: strin
     hadith: 'prayerTimes.tahajjudHadith',
     url: 'https://sunnah.com/bukhari:1145',
     arabic: 'صلاة التهجد',
+    icon: 'moon',
   },
 };
 

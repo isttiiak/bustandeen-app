@@ -238,7 +238,7 @@ export function LiveClock({
           testID="prayer-times-nafl-now"
           accessible
         >
-          <Icon name="sparkles" size={20} color="hero-gold" />
+          <Icon name={NAFL_WORDS[state.nafl.id].icon} size={20} color="hero-gold" />
           <View className="flex-1">
             <Text variant="small" tone="hero" weight="bold">
               {`${t(NAFL_WORDS[state.nafl.id].label)} ${t('prayerTimes.time')}`}

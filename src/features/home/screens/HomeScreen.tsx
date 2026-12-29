@@ -306,10 +306,6 @@ function HomeBody() {
         )}
       </Block>
 
-      <Block index={2}>
-        <FastingHomeCard now={now} fast={cardFast} />
-      </Block>
-
       {todayOnHome && day && timeline.length ? (
         <Block index={2}>
           <TodayTimeline
@@ -408,6 +404,10 @@ function HomeBody() {
             </QuickCard>
           </View>
         </View>
+      </Block>
+
+      <Block index={5}>
+        <FastingHomeCard now={now} fast={cardFast} />
       </Block>
     </Screen>
   );

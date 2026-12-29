@@ -353,6 +353,25 @@ describe('"Auto-mark prayers" (turned on at the website)', () => {
     expect(has('kaza-jump-2026-12-23')).toBe(false);
   });
 
+  it('a past day the server has counted: what it left unmarked is not owed, and says so', async () => {
+    server.prayers = { fajr: { status: 'missed', auto: true }, dhuhr: { status: 'pending' } };
+    mockParams = { date: '2026-12-22' };
+    await open();
+    expect(screen.getByText('Not logged, counted as owed')).toBeTruthy();
+    expect(screen.getAllByText('Not marked, not in your kaza debt')).toHaveLength(4);
+    expect(screen.queryByText('Not logged')).toBeNull();
+  });
+
+  it('no answer from the server for a past day: it never says it is not owed', async () => {
+    api.request.mockImplementation(async (path: string, opts) => {
+      if (path === '/salat') throw new ApiError({ kind: 'network' });
+      return respond(path, opts);
+    });
+    mockParams = { date: '2026-12-22' };
+    await open();
+    expect(screen.queryByText('Not marked, not in your kaza debt')).toBeNull();
+  });
+
   it.each([false, true])(
     'her excused prayers never carry the label (discreet: %s)',
     async (discreet) => {

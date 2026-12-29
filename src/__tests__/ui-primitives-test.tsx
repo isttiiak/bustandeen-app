@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react-n
 import * as Haptics from 'expo-haptics';
 import { useState, type ReactNode } from 'react';
 // eslint-disable-next-line no-restricted-imports -- Android has its own haptics, and Jest runs as iOS
-import { Platform, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { ArchHero } from '@/ui/Art';
 import { Button, IconButton } from '@/ui/Button';
@@ -224,6 +224,27 @@ describe('layout and feedback', () => {
     expect(screen.getByLabelText('Nothing yet. Come back later')).toBeOnTheScreen();
     expect(screen.getByRole('alert', { name: 'Saved data' })).toBeOnTheScreen();
     expect(screen.getByText('Hero')).toBeOnTheScreen();
+  });
+
+  it('a short arch is still as tall as its dome, so the top is never cut flat', async () => {
+    await render(
+      <ArchHero testID="arch">
+        <Text>Two words</Text>
+      </ArchHero>
+    );
+    const style = () =>
+      StyleSheet.flatten(screen.getByTestId('arch').props.style) as Record<string, number>;
+    const fits = () =>
+      expect(style().minHeight).toBeGreaterThanOrEqual(
+        style().borderTopStartRadius! + style().borderBottomStartRadius!
+      );
+    fits();
+    for (const width of [288, 328, 380, 720]) {
+      await fireEvent(screen.getByTestId('arch'), 'layout', {
+        nativeEvent: { layout: { width, height: 90, x: 0, y: 0 } },
+      });
+      fits();
+    }
   });
 });
 

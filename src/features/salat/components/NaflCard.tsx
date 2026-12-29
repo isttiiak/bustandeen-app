@@ -4,6 +4,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
+import { useChosen } from '@/ui/chosen';
 import { Icon } from '@/ui/Icon';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
@@ -45,6 +46,7 @@ export function NaflCard({
   lang: Lang;
 }) {
   const shadow = useCardShadow();
+  const on = useChosen()('info');
   const { t } = useTranslation();
   const reduce = useReduceMotion();
   const name = (id: NaflType) => t(`salatNames.${id}`);
@@ -101,11 +103,11 @@ export function NaflCard({
           accessibilityRole="button"
           accessibilityState={{ selected: done }}
           accessibilityLabel={`${t('salatTracker.naflPrayer')}, ${done ? t('salatTracker.done') : t('salatTracker.markDoneBtn')}`}
-          className={`min-h-[48px] flex-row items-center gap-1 rounded-control border px-3 ${done ? 'border-info bg-info/10' : 'border-border bg-deep'}`}
+          className={`min-h-[48px] flex-row items-center gap-1 rounded-control border px-3 ${done ? on.box : 'border-border bg-deep'}`}
           testID="nafl-done"
         >
-          {done ? <Icon name="check" size={14} color="info" /> : null}
-          <Text variant="small" weight="bold" tone={done ? 'info' : 'muted'} tight>
+          {done ? <Icon name="check" size={14} color={on.icon} /> : null}
+          <Text variant="small" weight="bold" tone={done ? on.text : 'muted'} tight>
             {done ? t('salatTracker.done') : t('salatTracker.markDoneBtn')}
           </Text>
         </PressableScale>
@@ -132,17 +134,20 @@ export function NaflCard({
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: selected }}
                     accessibilityLabel={`${name(m.id)}, ${t(`salatTracker.naflNote.${m.id}`)}`}
-                    className={`min-h-[48px] gap-1 rounded-control border p-2.5 ${selected ? 'border-info/50 bg-info/15' : 'border-border bg-deep'}`}
+                    className={`min-h-[48px] gap-1 rounded-control border p-2.5 ${selected ? on.box : 'border-border bg-deep'}`}
                     testID={`nafl-type-${m.id}`}
                   >
                     <View className="flex-row items-start justify-between">
-                      <Icon name={m.icon} size={18} color={selected ? 'info' : 'ink'} />
-                      {selected ? <Icon name="check" size={14} color="info" /> : null}
+                      <Icon name={m.icon} size={18} color={selected ? on.icon : 'ink'} />
+                      {selected ? <Icon name="check" size={14} color={on.icon} /> : null}
                     </View>
-                    <Text variant="small" weight="bold" tone={selected ? 'info' : 'ink'}>
+                    <Text variant="small" weight="bold" tone={selected ? on.text : 'ink'}>
                       {name(m.id)}
                     </Text>
-                    <Text variant="caption" tone="muted">
+                    <Text
+                      variant="caption"
+                      tone={selected && on.text === 'onColor' ? 'onColor' : 'muted'}
+                    >
                       {t(`salatTracker.naflNote.${m.id}`)}
                     </Text>
                   </PressableScale>

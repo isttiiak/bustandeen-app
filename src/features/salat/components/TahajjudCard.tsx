@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
+import { useChosen } from '@/ui/chosen';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
 import { useCardShadow } from '@/ui/raised';
@@ -36,6 +37,7 @@ export function TahajjudCard({
   lang: Lang;
 }) {
   const shadow = useCardShadow();
+  const on = useChosen()('info');
   const { t } = useTranslation();
   const title = t('salatNames.tahajjud');
   return (
@@ -77,11 +79,11 @@ export function TahajjudCard({
           accessibilityRole="button"
           accessibilityState={{ selected: done }}
           accessibilityLabel={`${title}, ${heading}, ${done ? t('salatTracker.done') : t('salatTracker.markDone')}`}
-          className={`min-h-[48px] flex-row items-center gap-1 rounded-control border px-3 ${done ? 'border-info bg-info/10' : 'border-border bg-deep'}`}
+          className={`min-h-[48px] flex-row items-center gap-1 rounded-control border px-3 ${done ? on.box : 'border-border bg-deep'}`}
           testID="tahajjud-done"
         >
-          {done ? <Icon name="check" size={14} color="info" /> : null}
-          <Text variant="small" weight="bold" tone={done ? 'info' : 'muted'} tight>
+          {done ? <Icon name="check" size={14} color={on.icon} /> : null}
+          <Text variant="small" weight="bold" tone={done ? on.text : 'muted'} tight>
             {done ? t('salatTracker.done') : t('salatTracker.markDone')}
           </Text>
         </PressableScale>

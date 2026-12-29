@@ -49,6 +49,30 @@ describe('a prayer row on a past day', () => {
     expect(pressedStatus(kind)).toBeNull();
   });
 
+  it('unmarked after the server counted the day: not owed, and it says so', () => {
+    for (const ctx of [past(), { ...past(), firstDayOpen: true }]) {
+      const kind = rowKind({ status: 'pending' }, { ...ctx, settled: true });
+      expect(kind).toBe('notCounted');
+      expect(readsOwed(kind)).toBe(false);
+      expect(pressedStatus(kind)).toBeNull();
+      expect(countsAsPrayed(kind)).toBe(false);
+      expect(hasDetails(kind)).toBe(false);
+    }
+  });
+
+  it('a mark taken back says neither until the server has it: the prayer may be owed again', () => {
+    expect(rowKind({ status: 'pending' }, { ...past(), settled: true, waiting: true })).toBe(
+      'notLogged'
+    );
+  });
+
+  it('never "not counted" with counting off, or on a date that still waits for an answer', () => {
+    expect(rowKind(undefined, { ...past(false), settled: true })).toBe('notLogged');
+    expect(
+      rowKind(undefined, { isToday: false, isPastDay: false, counting: true, settled: true })
+    ).toBe('notLogged');
+  });
+
   it("a new person's first-day prayer is not owed", () => {
     expect(rowKind(undefined, { ...past(), firstDayOpen: true })).toBe('notLogged');
   });

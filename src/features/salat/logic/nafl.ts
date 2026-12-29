@@ -24,7 +24,7 @@ export const NAFL_TYPES: readonly NaflTypeMeta[] = [
   { id: 'duha', icon: 'sun', defaultRakat: 2 },
   { id: 'awwabin', icon: 'star', defaultRakat: 6, fixed: true },
   { id: 'witr', icon: 'moon', defaultRakat: 2 },
-  { id: 'tahiyyat_wudu', icon: 'sparkles', defaultRakat: 2 },
+  { id: 'tahiyyat_wudu', icon: 'drop', defaultRakat: 2 },
   { id: 'tahiyyat_masjid', icon: 'mosque', defaultRakat: 2 },
   { id: 'hajat', icon: 'heart', defaultRakat: 2 },
   { id: 'istikharah', icon: 'compass', defaultRakat: 2 },
