@@ -453,7 +453,7 @@ describe('Home screen', () => {
     await renderHome();
     expect(screen.queryByTestId('timeline-done-dhuhr')).toBeNull();
     expect(screen.queryByTestId('timeline-kaza-fajr')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Open Salat' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Open the Prayer page' })).toBeOnTheScreen();
   });
 
   it('timeline at 1 AM: Isha of the evening before, written on that date', async () => {
