@@ -384,6 +384,30 @@
       "eidTomorrow": "{{eid}} is tomorrow",
       "eidToday": "Eid Mubarak! Today is {{eid}}",
       "eidBody": "By the date in your app. Ask your mosque for the prayer time."
+    },
+    "ramadanDay": {
+      "now": "now",
+      "suhoor": "Suhoor",
+      "quran": "Quran",
+      "iftar": "Iftar",
+      "suhoorTitle": "Time for suhoor",
+      "tahajjudTime": "There is time until Fajr",
+      "reminderOn": "{{n}} minutes before suhoor ends",
+      "off": "Off",
+      "khatamTitle": "Finish the Quran by Eid",
+      "pages": "{{done}} of {{target}} pages today",
+      "pagesDone": "Today's pages are done.",
+      "perPrayer": "About {{n}} after each prayer, and today is done.",
+      "pagesLeft": "{{n}} left for today.",
+      "read": "Continue reading",
+      "khatamInvite": "Begin a khatam, and the app shares its pages over the days of Ramadan.",
+      "begin": "Begin a khatam",
+      "iftarTitle": "Almost iftar",
+      "iftarQuiet": "Leave the rest for a moment. Ask Allah, the Most Forgiving, the Most Merciful, for forgiveness and for Jannah.",
+      "afterIsha": "After Isha",
+      "tenNights": "Filled: you prayed tarawih. Gold ring: an odd night.",
+      "night30": "Night 30 comes only if Ramadan has 30 days.",
+      "suhoorEndsIn": "Suhoor ends in"
     }
   },
   "home": {
