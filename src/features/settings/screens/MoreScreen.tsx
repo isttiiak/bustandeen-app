@@ -1,4 +1,4 @@
-import { ASR_MADHABS, CALC_METHODS, getAsrMadhab, getCalcMethod } from '@bustandeen/core';
+import { getAsrMadhab, getCalcMethod } from '@bustandeen/core';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState, useSyncExternalStore } from 'react';
@@ -20,6 +20,7 @@ import { usePrayerRemindersState } from '@/features/notifications/components/Pra
 import { useReminderSettings } from '@/features/notifications/store';
 import { placeLabel } from '@/features/place/logic/placeLabel';
 import { useSavedPlace } from '@/features/place/store';
+import { asrSchoolName, methodName } from '@/features/prayer-times/logic/methodName';
 import { GoalSheet } from '@/features/zikr/components/GoalSheet';
 import { useZikr, zikrStore } from '@/features/zikr/store';
 import { digits } from '@/lib/format';
@@ -80,7 +81,7 @@ const DAY_START_LABEL = {
   maghrib: 'settings.dayStartMaghrib',
 } as const;
 
-/** The two trackers without a tab of their own. */
+/** A tracker without a tab or a card on Home. */
 function TrackerTile(props: {
   icon: IconName;
   title: string;
@@ -177,13 +178,8 @@ export function MoreScreen() {
           testID="settings-sign-in"
         />
       </Card>
+      {/* Until the phone test is over; then Ramadan is on Home only, in its month (owner, D62). */}
       <View className="flex-row gap-3">
-        <TrackerTile
-          icon="moon"
-          title={t('fasting.title')}
-          onPress={() => router.push('/fasting')}
-          testID="more-fasting"
-        />
         <TrackerTile
           icon="mosque"
           title={t('ramadan.title')}
@@ -194,7 +190,6 @@ export function MoreScreen() {
       <RayhanahMoreRow />
 
       <SettingsGroup title={t('app.settings.home')}>
-        <HomeSwitch icon="moon" section="fasting" title={t('home.quick.fasting')} />
         <HomeSwitch icon="mosque" section="today" title={t('home.timelineTitle')} />
         <HomeSwitch icon="book" section="verse" title={t('app.verseOfDay')} />
       </SettingsGroup>
@@ -211,10 +206,7 @@ export function MoreScreen() {
         <SettingsRow
           icon="sliders"
           title={t('app.settings.methodAndAsr')}
-          value={join(
-            CALC_METHODS.find((m) => m.id === method)?.label,
-            ASR_MADHABS.find((m) => m.id === madhab)?.label
-          )}
+          value={join(methodName(t, method), asrSchoolName(t, madhab))}
           onPress={() => router.push('/prayer-times?settings=1')}
           testID="settings-method"
         />

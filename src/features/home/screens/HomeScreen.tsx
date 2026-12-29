@@ -119,7 +119,6 @@ function HomeBody() {
   // Today's fast (P7-08): the hero's suhoor or iftar line, and the fasting card.
   const fast = useTodayFast(now);
   const cardFast = useCardFast(now, fast);
-  const fastingOnHome = useOnHome('fasting');
   const todayOnHome = useOnHome('today');
   const verseOnHome = useOnHome('verse');
   const clock = (d: Date) => num(formatTime(d));
@@ -307,12 +306,6 @@ function HomeBody() {
         )}
       </Block>
 
-      {fastingOnHome ? (
-        <Block index={2}>
-          <FastingHomeCard now={now} fast={cardFast} />
-        </Block>
-      ) : null}
-
       {todayOnHome && day && timeline.length ? (
         <Block index={2}>
           <TodayTimeline
@@ -411,6 +404,10 @@ function HomeBody() {
             </QuickCard>
           </View>
         </View>
+      </Block>
+
+      <Block index={5}>
+        <FastingHomeCard now={now} fast={cardFast} />
       </Block>
     </Screen>
   );

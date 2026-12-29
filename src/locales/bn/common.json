@@ -284,6 +284,7 @@
     "salat": {
       "countsFromStart": "আপনি ট্র্যাকিং শুরু করার বা সর্বশেষ রিসেটের তারিখ থেকেই বিশ্লেষণ গণনা হয়।",
       "dayNeedsConnection": "এই দিনটি দেখতে ইন্টারনেট সংযোগ লাগবে।",
+      "notCounted": "চিহ্ন দেওয়া হয়নি, কাযা ঋণে নেই",
       "nothingToChange": "এই নামাযে পরিবর্তনের কিছু নেই।",
       "journeyDay": "মুসাফির · দিন {{day}}",
       "journeyOn": "আপনার সফর চালু আছে। এটি ওয়েবসাইটে শুরু করেছেন; বাড়ি ফিরলে সেখানেই শেষ করুন।",
@@ -325,10 +326,38 @@
       "edit": "এই রোজা সম্পাদনা করুন",
       "todaysFast": "আজকের রোজা",
       "thisDay": "এই দিনের",
-      "tomorrowAsk": "আগামীকাল রোজা রাখবেন?"
+      "tomorrowAsk": "আগামীকাল রোজা রাখবেন?",
+      "yesToday": "হ্যাঁ, রেখেছি",
+      "yesTomorrow": "হ্যাঁ, আগামীকাল",
+      "on": "রোজা আছি",
+      "leftHours": "{{h}} ঘ {{m}} মি",
+      "leftMinutes": "{{m}} মি",
+      "untilIftar": "ইফতার পর্যন্ত",
+      "untilSuhoor": "সাহরি শেষ হওয়া পর্যন্ত",
+      "fasted": "রোজা রেখেছেন",
+      "daysLeft": "দিন বাকি",
+      "nextSunnah": "পরবর্তী সুন্নাহ রোজা"
     },
     "prayerTimes": {
       "backToToday": "আজকে ফিরে যান"
+    },
+    "calcMethods": {
+      "MoonsightingCommittee": "মুনসাইটিং কমিটি",
+      "MuslimWorldLeague": "মুসলিম ওয়ার্ল্ড লীগ",
+      "Egyptian": "মিশরীয় জেনারেল অথরিটি অব সার্ভে",
+      "Karachi": "ইউনিভার্সিটি অব ইসলামিক সায়েন্সেস, করাচি",
+      "UmmAlQura": "উম্মুল কুরা, মক্কা",
+      "Dubai": "দুবাই",
+      "NorthAmerica": "ইসনা (উত্তর আমেরিকা)",
+      "Kuwait": "কুয়েত",
+      "Qatar": "কাতার",
+      "Singapore": "সিঙ্গাপুর (মুইস)",
+      "Tehran": "তেহরান বিশ্ববিদ্যালয়",
+      "Turkey": "দিয়ানেত (তুরস্ক)"
+    },
+    "asrSchools": {
+      "standard": "সাধারণ",
+      "hanafi": "হানাফী"
     }
   },
   "home": {
@@ -342,7 +371,7 @@
       "broken": "ভেঙেছে",
       "change": "বদলান",
       "fasting": "রোজা",
-      "fastingToday": "আজ রোজা রাখছেন?",
+      "fastingToday": "আজ রোজা রেখেছেন?",
       "fastsThisMonth": "এ মাসে {{n}}টি রোজা",
       "nextSunnah": "পরবর্তী সুন্নাহ রোজা: {{day}}, {{kind}}",
       "nextSunnahDay": "পরবর্তী সুন্নাহ রোজা: {{day}}",

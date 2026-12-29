@@ -204,6 +204,8 @@ describe('place screen', () => {
     await act(async () => fireEvent.press(screen.getByTestId('place-search')));
     const url = String(fetchSpy.mock.calls[0]?.[0]);
     expect(url.startsWith('https://nominatim.openstreetmap.org/search?q=Rajshahi&')).toBe(true);
+    // The saved name is always the English one, whatever language the place or the phone speaks.
+    expect(url).toContain('accept-language=en');
     expect(getSavedPlace()).toEqual({
       latitude: 24.37,
       longitude: 88.6,
@@ -233,7 +235,7 @@ describe('place screen', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0] as [string, { headers: Record<string, string> }];
     expect(url).toBe(
-      'https://nominatim.openstreetmap.org/reverse?lat=23.81&lon=90.41&format=json&zoom=10'
+      'https://nominatim.openstreetmap.org/reverse?lat=23.81&lon=90.41&format=json&zoom=10&accept-language=en'
     );
     expect(Object.keys(init.headers).sort()).toEqual(['Accept', 'User-Agent']);
     // The saved place keeps the fix itself, on the phone only, as on the website.

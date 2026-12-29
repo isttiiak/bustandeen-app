@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { IconButton } from '@/ui/Button';
+import { useChosen } from '@/ui/chosen';
 import { Icon, type IconName } from '@/ui/Icon';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
@@ -36,29 +37,25 @@ const BUTTONS: {
   s: Mark;
   icon: IconName;
   key: string;
-  on: string;
-  iconOn: 'emerald' | 'gold' | 'danger';
+  tone: 'emerald' | 'gold' | 'danger';
 }[] = [
   {
     s: 'completed',
     icon: 'check',
     key: 'salatTracker.done',
-    on: 'border-emerald bg-emerald/15',
-    iconOn: 'emerald',
+    tone: 'emerald',
   },
   {
     s: 'kaza',
     icon: 'clock',
     key: 'salatTracker.kaza',
-    on: 'border-gold bg-gold/15',
-    iconOn: 'gold',
+    tone: 'gold',
   },
   {
     s: 'missed',
     icon: 'close',
     key: 'salatTracker.miss',
-    on: 'border-danger bg-danger/10',
-    iconOn: 'danger',
+    tone: 'danger',
   },
 ];
 
@@ -124,7 +121,7 @@ function DrawerChip({
   tone: 'emerald' | 'danger';
   onPress: () => void;
 }) {
-  const on = tone === 'emerald' ? 'border-emerald bg-emerald/15' : 'border-danger bg-danger/10';
+  const on = useChosen()(tone);
   return (
     <PressableScale
       haptic="select"
@@ -132,10 +129,15 @@ function DrawerChip({
       accessibilityRole="radio"
       accessibilityState={{ selected, checked: selected }}
       accessibilityLabel={note ? `${label}, ${note}` : label}
-      className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border px-3 ${selected ? on : 'border-border bg-surface/50'}`}
+      className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border px-3 ${selected ? on.box : 'border-border bg-surface/50'}`}
     >
-      {icon ? <Icon name={icon} size={16} color={selected ? tone : 'ink'} /> : null}
-      <Text variant="small" tight weight={selected ? 'bold' : 'medium'}>
+      {icon ? <Icon name={icon} size={16} color={selected ? on.icon : 'ink'} /> : null}
+      <Text
+        variant="small"
+        tight
+        weight={selected ? 'bold' : 'medium'}
+        tone={selected && on.text === 'onColor' ? 'onColor' : 'ink'}
+      >
         {label}
       </Text>
     </PressableScale>
@@ -156,7 +158,7 @@ function TickChip({
   checked: boolean;
   onPress: () => void;
 }) {
-  const on = tone === 'emerald' ? 'border-emerald bg-emerald/15' : 'border-gold bg-gold/15';
+  const on = useChosen()(tone);
   return (
     <PressableScale
       haptic="select"
@@ -164,10 +166,15 @@ function TickChip({
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={label}
-      className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border px-3 ${checked ? on : 'border-border bg-surface/50'}`}
+      className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border px-3 ${checked ? on.box : 'border-border bg-surface/50'}`}
     >
-      <Icon name={checked ? 'check' : icon} size={16} color={checked ? tone : 'ink'} />
-      <Text variant="small" tight weight={checked ? 'bold' : 'medium'}>
+      <Icon name={checked ? 'check' : icon} size={16} color={checked ? on.icon : 'ink'} />
+      <Text
+        variant="small"
+        tight
+        weight={checked ? 'bold' : 'medium'}
+        tone={checked && on.text === 'onColor' ? 'onColor' : 'ink'}
+      >
         {label}
       </Text>
     </PressableScale>
@@ -217,6 +224,7 @@ export interface PrayerCardProps {
  */
 export function PrayerCard(p: PrayerCardProps) {
   const shadow = useCardShadow();
+  const chosen = useChosen();
   const { t } = useTranslation();
   const reduce = useReduceMotion();
   const { kind, timing } = p;
@@ -299,9 +307,11 @@ export function PrayerCard(p: PrayerCardProps) {
   const details = hasDetails(kind) && !(kind === 'done' && p.placeFixed && !p.jumuah);
   const owedLabel = auto
     ? t('salatTracker.autoMissed')
-    : kind === 'notLogged' || kind === 'owedUnlogged'
-      ? t('salatTracker.notLogged')
-      : null;
+    : kind === 'notCounted'
+      ? t('app.salat.notCounted')
+      : kind === 'notLogged' || kind === 'owedUnlogged'
+        ? t('salatTracker.notLogged')
+        : null;
 
   return (
     <View
@@ -432,6 +442,7 @@ export function PrayerCard(p: PrayerCardProps) {
             {BUTTONS.map((b) => {
               const on = pressed === b.s;
               const label = t(b.key);
+              const look = chosen(b.tone, auto || autoDone);
               return (
                 <PressableScale
                   key={b.s}
@@ -453,16 +464,16 @@ export function PrayerCard(p: PrayerCardProps) {
                   containerClassName="flex-1"
                   className={`min-h-[48px] flex-row items-center justify-center gap-1.5 rounded-control border px-1 ${
                     on
-                      ? `${b.on} ${auto || autoDone ? 'border-dashed' : 'border-solid'}`
+                      ? `${look.box} ${auto || autoDone ? 'border-dashed' : 'border-solid'}`
                       : 'border-solid border-border bg-surface/40'
                   }`}
                 >
-                  <Icon name={b.icon} size={16} color={on ? b.iconOn : 'ink'} />
+                  <Icon name={b.icon} size={16} color={on ? look.icon : 'ink'} />
                   <Text
                     variant="small"
                     tight
                     weight={on ? 'bold' : 'medium'}
-                    tone={on ? b.iconOn : 'muted'}
+                    tone={on ? look.text : 'muted'}
                   >
                     {label}
                   </Text>

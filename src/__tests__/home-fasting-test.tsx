@@ -5,9 +5,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { applyServerProfile } from '@/features/auth/profile';
 import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
 import { useTodayFast } from '@/features/fasting/hooks/useTodayFast';
+import { fastProgress, ramadanDaysLeft } from '@/features/fasting/logic/homeCard';
 import { isFastingDay } from '@/features/fasting/logic/quick';
 import { bumpPrayerSettings } from '@/features/prayer-times/settingsStore';
-import { isOnHome, setOnHome } from '@/features/home/sections';
+import { HOME_SECTIONS, isOnHome, setOnHome } from '@/features/home/sections';
 import { resetFastingWritesForTests } from '@/features/fasting/store';
 import type { FastingLog } from '@/features/fasting/types';
 import { clearPlace, savePlace } from '@/features/place/store';
@@ -166,6 +167,8 @@ const text = (id: string) => {
         : flat((n as { children?: unknown[] })?.children ?? '');
   return flat(screen.getByTestId(id).children.map((c) => (typeof c === 'string' ? c : c.children)));
 };
+/** What a screen reader says for it. */
+const said = (id: string) => String(screen.getByTestId(id).props.accessibilityLabel);
 const MONDAY = '2026-12-21';
 
 beforeAll(() => {
@@ -258,8 +261,8 @@ describe('the end of Ramadan, before the moon is announced', () => {
     for (const id of ['home-fasting-haram', 'home-fasting-yes', 'hero-line'])
       expect(has(id)).toBe(false);
     // Thursday 11 March may be Eid, so it is not offered, nor Friday, whose caution says to join it with Thursday.
-    expect(text('home-next-fast')).toMatch(/^Next sunnah fast: Saturday/);
-    expect(text('home-fasting')).not.toMatch(/Thursday/);
+    expect(said('home-next-fast')).toMatch(/^Next sunnah fast: Saturday/);
+    expect(text('home-fasting')).not.toMatch(/Thu/);
   });
   it('the day after offers no fast either', async () => {
     records(rec(9, '2027-02-09'));
@@ -278,7 +281,7 @@ describe('the end of Ramadan, before the moon is announced', () => {
       records(...all);
       await open();
       expect(has('home-fasting-yes')).toBe(true);
-      expect(text('home-next-fast')).toMatch(/^Next sunnah fast: Saturday/);
+      expect(said('home-next-fast')).toMatch(/^Next sunnah fast: Saturday/);
       await kill();
     }
   });
@@ -287,7 +290,7 @@ describe('the end of Ramadan, before the moon is announced', () => {
     records(rec(12, '2027-05-08'));
     at('2027-05-20');
     await open();
-    expect(text('home-next-fast')).toMatch(/^Next sunnah fast: Friday/);
+    expect(said('home-next-fast')).toMatch(/^Next sunnah fast: Friday/);
   });
   it('once announced: Eid as before, or a Ramadan day', async () => {
     records(rec(9, '2027-02-09'), rec(10, '2027-03-10'));
@@ -391,15 +394,24 @@ describe('the kind of day', () => {
     at('2027-02-20');
     await open();
     expect(has('home-fasting-yes')).toBe(false);
-    expect(screen.getByText('Ramadan · Day 13')).toBeTruthy();
+    expect(text('home-ramadan')).toBe('Day 13');
+    expect(said('home-ramadan')).toBe('Ramadan · Day 13');
     expect(has('hero-line')).toBe(true);
     await press('home-open-ramadan');
     await press('home-ramadan');
     expect(mockPush.mock.calls).toEqual([['/ramadan'], ['/ramadan']]);
   });
-  it('before Ramadan the pill counts the days', async () => {
+  it('Ramadan is named from 30 days before it, not earlier (owner, D62)', async () => {
+    at('2027-01-09');
     await open();
-    expect(screen.getByText('Ramadan in 49d')).toBeTruthy();
+    expect(text('home-ramadan')).toBe('Ramadan in 30d');
+    await kill();
+    for (const day of ['2027-01-08', MONDAY]) {
+      at(day);
+      await open();
+      expect(has('home-ramadan')).toBe(false);
+      await kill();
+    }
   });
   it('her days: excused, and nothing else', async () => {
     applyServerProfile('u1', { gender: 'female' } as never);
@@ -409,9 +421,16 @@ describe('the kind of day', () => {
       partialDays: [],
     };
     await open();
-    for (const id of ['home-fasting-yes', 'home-ramadan', 'home-next-fast', 'hero-line'])
+    for (const id of [
+      'home-fasting-yes',
+      'home-ramadan',
+      'home-next-fast',
+      'hero-line',
+      'home-fasting-month',
+      'home-fasting-times',
+      'home-fasting-left',
+    ])
       expect(has(id)).toBe(false);
-    expect(screen.queryByText(/fasts this month/)).toBeNull();
   });
 });
 
@@ -437,7 +456,7 @@ describe('discreet mode (a shared phone)', () => {
     prefs(answer);
     await open();
     expect(screen.queryByText(/excused/i)).toBeNull();
-    expect(screen.getByText(/fasts this month/)).toBeTruthy();
+    expect(has('home-fasting-month')).toBe(true);
     expect(has('home-fasting-yes')).toBe(false);
     expect(has('home-next-fast')).toBe(true);
   });
@@ -451,6 +470,9 @@ describe('discreet mode (a shared phone)', () => {
     prefs(() => ({ prefs: { bustandeen_discreet_mode: { v, t: 1 } } }));
     await open();
     expect(has('hero-line')).toBe(shown);
+    // The card too is the one everyone sees that day, or the difference would be a hint.
+    for (const id of ['home-open-ramadan', 'home-fasting-left', 'home-ramadan-fasted'])
+      expect(has(id)).toBe(shown);
   });
   it('off: it says she is excused', async () => {
     hers();
@@ -478,23 +500,97 @@ describe('the fasting card on Home', () => {
       remove: (k: string) => void m.delete(k),
     } as PrefStore;
   };
-  it('fasting is shown until switched off; today and the verse only once switched on', () => {
+  it('today and the verse only once switched on; a fasting switch of an older version changes nothing', () => {
     const store = memory();
-    expect(isOnHome('fasting', store)).toBe(true);
+    store.setString(PREF_KEYS.appHome, '{"fasting":false}');
     expect(isOnHome('today', store)).toBe(false);
     expect(isOnHome('verse', store)).toBe(false);
-    setOnHome('fasting', false, store);
     setOnHome('verse', true, store);
-    expect(isOnHome('fasting', store)).toBe(false);
     expect(isOnHome('verse', store)).toBe(true);
     expect(isOnHome('today', store)).toBe(false);
+    expect(HOME_SECTIONS).not.toContain('fasting');
   });
-  it("the website's own choice for its Home does not hide it", () => {
+  it("the website's own choice for its Home, or a broken value, does not count", () => {
     const store = memory();
-    store.setString(PREF_KEYS.homeSectionsOff, '["quran","fasting"]');
-    expect(isOnHome('fasting', store)).toBe(true);
+    store.setString(PREF_KEYS.homeSectionsOff, '["today"]');
+    setOnHome('today', true, store);
+    expect(isOnHome('today', store)).toBe(true);
     store.setString(PREF_KEYS.appHome, 'not json');
-    expect(isOnHome('fasting', store)).toBe(true);
+    expect(isOnHome('today', store)).toBe(false);
+  });
+});
+
+describe('the day of a fast (D62)', () => {
+  const times = { sehri: dhaka(MONDAY, 5, 16), maghrib: dhaka(MONDAY, 17, 24) };
+  it('counts to the end of suhoor, then to iftar, then no more; never 0 before the time', () => {
+    expect(fastProgress(dhaka(MONDAY, 4, 16), times)).toEqual({
+      next: 'suhoor',
+      hours: 0,
+      minutes: 59,
+      at: 0,
+    });
+    expect(fastProgress(times.sehri, times)).toMatchObject({
+      next: 'iftar',
+      hours: 12,
+      minutes: 7,
+      at: 0,
+    });
+    expect(fastProgress(dhaka(MONDAY, 14), times)).toMatchObject({ hours: 3, minutes: 23 });
+    const last = new Date(+times.maghrib - 1000);
+    expect(fastProgress(last, times)).toMatchObject({ hours: 0, minutes: 1 });
+    expect(fastProgress(times.maghrib, times)).toBeNull();
+  });
+  it('the days left are two numbers while the length is open', () => {
+    expect(ramadanDaysLeft(12, 30, false)).toEqual([18, 18]);
+    expect(ramadanDaysLeft(12, 29, false)).toEqual([17, 17]);
+    expect(ramadanDaysLeft(12, 30, true)).toEqual([17, 18]);
+    expect(ramadanDaysLeft(29, 30, true)).toEqual([0, 1]);
+  });
+  it('asks until a fast is marked, then counts to iftar with its kind', async () => {
+    await open();
+    expect(has('home-fasting-left')).toBe(false);
+    expect(text('home-fasting-change')).toMatch(/^Fasting today\?Monday/);
+    await press('home-fasting-yes');
+    expect(said('home-fasting-left')).toMatch(/^\d+ h \d+ m until iftar$/);
+    expect(text('home-fasting-left')).toMatch(/until iftar · Monday/);
+    expect(has('home-fasting-change')).toBe(false);
+    await press('home-fasting-broke');
+    expect(has('home-fasting-left')).toBe(false);
+  });
+  it('in Ramadan: the countdown, and the month as on the Ramadan page', async () => {
+    at('2027-02-20');
+    for (const day of ['2027-02-18', '2027-02-19'])
+      server.logs.set(
+        day,
+        fastLog(day, { category: 'ramadan', voluntaryKind: undefined, status: 'completed' })
+      );
+    // A fast of another kind on a Ramadan date is not one of them.
+    server.logs.set('2027-02-17', fastLog('2027-02-17', { status: 'completed' }));
+    api.request.mockImplementation(async (path: string, opts) => {
+      if (path === '/fasting/history') return { logs: [...server.logs.values()] };
+      if (path.startsWith('/fasting/tarawih')) return { nights: ['2027-02-18', '2026-02-20'] };
+      return respond(path, opts);
+    });
+    await open();
+    expect(said('home-fasting-left')).toMatch(/until iftar$/);
+    expect(text('home-ramadan-fasted')).toBe('2Fasted');
+    expect(text('home-ramadan-tarawih')).toBe('1Tarawih');
+    expect(has('home-fasting-qada')).toBe(false);
+    await press('home-fasting-open');
+    expect(mockPush).toHaveBeenCalledWith('/ramadan');
+  });
+  it('without a place there is no countdown and no times, and the question stays', async () => {
+    clearPlace();
+    await open();
+    await press('home-fasting-yes');
+    for (const id of ['home-fasting-left', 'home-fasting-times']) expect(has(id)).toBe(false);
+    expect(has('home-fasting-change')).toBe(true);
+  });
+  it('fasts to make up are not shown as 0 before they are read', async () => {
+    server.hang = true;
+    await open();
+    expect(text('home-fasting-qada')).toMatch(/^-/);
+    expect(text('home-fasting-month')).toMatch(/^-/);
   });
 });
 
@@ -502,30 +598,30 @@ describe('the next sunnah fast, with its own times', () => {
   it.each([
     ['2026-12-20', /^Next sunnah fast: Monday · /],
     ['2026-12-21', /^Next sunnah fast: Tuesday, .*B/],
-  ])('from %s', async (day, said) => {
+  ])('from %s', async (day, words) => {
     at(day);
     await open();
-    expect(text('home-next-fast')).toMatch(said);
-    expect(text('home-next-fast')).toMatch(/\d\d?:\d\d AM.*\d\d?:\d\d PM$/);
+    expect(said('home-next-fast')).toMatch(words);
+    expect(said('home-next-fast')).toMatch(/\d\d?:\d\d AM.*\d\d?:\d\d PM$/);
   });
   it('no lone Friday beside a Saturday that may be Eid: its note would say to join them', async () => {
     at('2027-05-13');
     await open();
-    expect(text('home-next-fast')).not.toMatch(/Friday|Saturday/);
+    expect(said('home-next-fast')).not.toMatch(/Friday|Saturday/);
     expect(has('home-friday-note')).toBe(false);
   });
   it('Arafah only once Dhul Ḥijjah is known: it may be Eid where the month began a day early', async () => {
     at('2027-05-14');
     prefStore.setString(PREF_KEYS.hijriCountry, 'GB');
     await open();
-    expect(text('home-next-fast')).not.toMatch(/Saturday|Araf/);
+    expect(said('home-next-fast')).not.toMatch(/Saturday|Araf/);
     await kill();
     prefStore.setString(
       PREF_KEYS.moonSighting,
       JSON.stringify([{ country: 'GB', hijriYear: 1448, hijriMonth: 12, startDate: '2027-05-07' }])
     );
     await open();
-    expect(text('home-next-fast')).toMatch(/^Next sunnah fast: Saturday, .*Araf/);
+    expect(said('home-next-fast')).toMatch(/^Next sunnah fast: Saturday, .*Araf/);
     prefStore.remove(PREF_KEYS.moonSighting);
     prefStore.remove(PREF_KEYS.hijriCountry);
   });
@@ -533,7 +629,7 @@ describe('the next sunnah fast, with its own times', () => {
   it('a Friday that would be fasted alone comes with the note', async () => {
     at('2027-05-06');
     await open();
-    expect(text('home-next-fast')).toMatch(/^Next sunnah fast: Friday/);
+    expect(said('home-next-fast')).toMatch(/^Next sunnah fast: Friday/);
     expect(text('home-friday-note')).toMatch(/^Do not fast Friday by itself/);
     await press('home-fasting-yes'); // Thursday fasted too: joined
     expect(has('home-friday-note')).toBe(false);
@@ -541,7 +637,7 @@ describe('the next sunnah fast, with its own times', () => {
   it('no note for a Friday with its own virtue, nor for another day', async () => {
     at('2027-06-17'); // Friday the 18th is a white day
     await open();
-    expect(text('home-next-fast')).toMatch(/^Next sunnah fast: Friday/);
+    expect(said('home-next-fast')).toMatch(/^Next sunnah fast: Friday/);
     expect(has('home-friday-note')).toBe(false);
     await kill();
     at('2026-12-20');
@@ -550,19 +646,19 @@ describe('the next sunnah fast, with its own times', () => {
   });
   it('follows a change of the prayer time settings while Home is open', async () => {
     await open();
-    const before = text('home-next-fast');
+    const before = said('home-next-fast');
     await act(async () => {
       prefStore.setString('bustandeen_calc_method', 'MuslimWorldLeague');
       bumpPrayerSettings();
     });
     await settle();
-    expect(text('home-next-fast')).not.toBe(before);
+    expect(said('home-next-fast')).not.toBe(before);
     prefStore.remove('bustandeen_calc_method');
   });
   it('without a place it gives no times', async () => {
     clearPlace();
     await open();
-    expect(text('home-next-fast')).not.toMatch(/\d:\d\d/);
+    expect(said('home-next-fast')).not.toMatch(/\d:\d\d/);
   });
 });
 

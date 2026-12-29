@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 
 import { ZIKR_DISPLAY_BN } from '@/features/zikr/content';
 import { digits } from '@/lib/format';
@@ -72,7 +73,7 @@ export function SalatSettingsSheet({
         title={t('salatSettings.title')}
         closeLabel={t('salatSettings.close')}
       >
-        <View className="mb-2 gap-3" testID="salat-settings">
+        <ScrollView contentContainerStyle={{ gap: 12, paddingBottom: 12 }} testID="salat-settings">
           {notice ? <OfflineNote message={notice} /> : null}
 
           <SectionTitle icon="counter">{t('salatSettings.autoCountTitle')}</SectionTitle>
@@ -189,7 +190,7 @@ export function SalatSettingsSheet({
               />
             </Card>
           ) : null}
-        </View>
+        </ScrollView>
       </Sheet>
       <Dialog
         visible={confirm}

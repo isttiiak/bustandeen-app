@@ -201,7 +201,7 @@ export function SalatScreen() {
 
   const writes = salatWrites();
   const { ops, dropped } = useSalatWrites(writes);
-  const { data: log, isLoading, isError } = useSalatDayLog(selected, writes);
+  const { data: log, isLoading, isError, dataUpdatedAt } = useSalatDayLog(selected, writes);
   const { data: debt } = useSalatDebt();
   // Dates that wait for an auto-mark check-in are neither done nor missed (web `waits`).
   const { data: autoMark } = useAutoMark();
@@ -267,6 +267,10 @@ export function SalatScreen() {
 
   const pastDay = isPastDay(selected, salatOpenDay(now), debt, waitsFrom);
   const counting = isCounting(debt);
+  // The day was over when the server answered: it had counted it by then. Without an answer this is 1970.
+  const settled = selected < salatOpenDay(new Date(dataUpdatedAt));
+  const waiting = (id: PrayerId) =>
+    ops.some((o) => o.kind === 'prayer' && o.body.date === selected && o.body.prayer === id);
 
   const kinds = Object.fromEntries(
     PRAYER_IDS.map((id) => {
@@ -276,6 +280,8 @@ export function SalatScreen() {
         isToday,
         isPastDay: pastDay,
         counting,
+        settled,
+        waiting: waiting(id),
         firstDayOpen: firstDayOpen(debt, selected, id),
         timing,
         excused: hers && !discreet,
@@ -300,6 +306,7 @@ export function SalatScreen() {
       miss: t('salatTracker.miss'),
       autoMiss: t('salatTracker.autoMissed'),
       owedUnlogged: t('salatTracker.notLogged'),
+      notCounted: t('app.salat.notCounted'),
       notLogged: t('salatTracker.notLogged'),
       open: t('salatTracker.nowTag'),
     })[k];
@@ -501,11 +508,12 @@ export function SalatScreen() {
         ? t('salatTracker.yesterday')
         : civil(date, lang, { weekday: 'short', day: 'numeric', month: 'short' });
 
-  const waiting = (id: PrayerId) =>
-    ops.some((o) => o.kind === 'prayer' && o.body.date === selected && o.body.prayer === id);
-
   return (
-    <Screen scroll edges={EDGES}>
+    <Screen
+      scroll
+      edges={EDGES}
+      note={signedIn && isError && !log ? <OfflineNote message={t('salatWrites.offline')} /> : null}
+    >
       <View className="flex-row items-center gap-3">
         <Text variant="h1" className="flex-1">
           {t('app.tabSalat')}
@@ -538,8 +546,6 @@ export function SalatScreen() {
           />
         ) : null}
       </View>
-
-      {signedIn && isError && !log ? <OfflineNote message={t('salatWrites.offline')} /> : null}
 
       <Block index={0}>
         <SalatHero

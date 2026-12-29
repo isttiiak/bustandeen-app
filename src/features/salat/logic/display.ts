@@ -19,6 +19,11 @@ export interface RowContext {
   counting: boolean;
   /** A new person's first day: this prayer had begun before they started, so it is not counted. */
   firstDayOpen?: boolean;
+  /** The server's answer for this day is from after the day was over. It counts on every read, so what it still calls
+   *  pending is not owed (web v5.248.2). */
+  settled?: boolean;
+  /** The person's change has not reached the server, which may make the prayer owed again. */
+  waiting?: boolean;
   /** Today only. */
   timing?: PrayerTiming;
   /** Excused by Rayhanah days (display only; rule 7). */
@@ -40,7 +45,9 @@ export type RowKind =
   | 'autoMiss'
   /** Past and unmarked with counting on: the server will count it (its sweep has not run yet). */
   | 'owedUnlogged'
-  /** Past and unmarked, nothing counted: neutral. */
+  /** Past and unmarked, and the server has not counted it: neutral, and it says so. */
+  | 'notCounted'
+  /** Past and unmarked, nothing counted, or not known yet: neutral. */
   | 'notLogged'
   /** Today, its time has come, unmarked. */
   | 'open';
@@ -55,7 +62,11 @@ export function rowKind(entry: PrayerEntry | undefined, ctx: RowContext): RowKin
   if (status === 'kaza') return 'kaza';
   if (status === 'missed') return entry?.auto === true ? 'autoMiss' : 'miss';
   if (ctx.isToday) return 'open';
-  if (ctx.isPastDay && ctx.counting && !ctx.firstDayOpen) return 'owedUnlogged';
+  if (ctx.waiting) return 'notLogged';
+  if (ctx.isPastDay && ctx.counting) {
+    if (ctx.settled) return 'notCounted';
+    if (!ctx.firstDayOpen) return 'owedUnlogged';
+  }
   return 'notLogged';
 }
 

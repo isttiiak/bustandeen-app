@@ -315,7 +315,12 @@ export function FastingScreen() {
   const stat = (n: number | undefined) => (n === undefined ? (signedIn ? '-' : num(0)) : num(n));
 
   return (
-    <Screen scroll>
+    <Screen
+      scroll
+      note={
+        signedIn && isError && !summary ? <OfflineNote message={t('salatWrites.offline')} /> : null
+      }
+    >
       <View className="flex-row items-center gap-2">
         <IconButton
           icon="chevron-start"
@@ -382,7 +387,6 @@ export function FastingScreen() {
           <Icon name="chevron-end" size={18} mirrorInRtl />
         </Card>
       ) : null}
-      {signedIn && isError && !summary ? <OfflineNote message={t('salatWrites.offline')} /> : null}
       {signedIn ? null : <GuestCard onSignIn={() => router.push('/sign-in')} />}
 
       {excused && discreet ? (

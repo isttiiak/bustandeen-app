@@ -341,11 +341,17 @@ export function RamadanScreen() {
     n === undefined && signedIn ? '-' : goal ? `${num(n ?? 0)}/${num(goal)}` : num(n ?? 0);
 
   return (
-    <Screen key="in" scroll scrollRef={scroll}>
+    <Screen
+      key="in"
+      scroll
+      scrollRef={scroll}
+      note={
+        signedIn && salatError && !salatLog ? (
+          <OfflineNote message={t('salatWrites.offline')} />
+        ) : null
+      }
+    >
       {header}
-      {signedIn && salatError && !salatLog ? (
-        <OfflineNote message={t('salatWrites.offline')} />
-      ) : null}
       <Block index={0}>
         <RamadanArch
           title={

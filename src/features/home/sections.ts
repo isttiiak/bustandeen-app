@@ -2,15 +2,16 @@ import { useSyncExternalStore } from 'react';
 
 import { PREF_KEYS, prefStore, subscribePrefs, type PrefStore } from '@/lib/prefs';
 
-// What Home shows besides the arch and the four cards. Kept on this phone under a key of the app's own: the website's
-// `bustandeen_home_sections_off` starts with fasting off and is synced, so the fasting card stayed hidden in the app for
-// anyone who had changed the website's Home (owner's phone test, 2026-12-28).
+// What Home shows besides the arch, the fasting card and the four cards; those are always there (owner, D62).
+// Kept on this phone under a key of the app's own, not the website's synced `bustandeen_home_sections_off`: a choice made
+// for the website's Home once hid parts here (owner's phone test, 2026-12-28). A `fasting` saved by an older version is
+// ignored.
 
-export const HOME_SECTIONS = ['fasting', 'today', 'verse'] as const;
+export const HOME_SECTIONS = ['today', 'verse'] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 
-/** Until the person chooses: a clean page with the fasting card (owner, 2026-12-28). */
-const SHOWN: Record<HomeSection, boolean> = { fasting: true, today: false, verse: false };
+/** Until the person chooses: a clean page (owner, 2026-12-28). */
+const SHOWN: Record<HomeSection, boolean> = { today: false, verse: false };
 
 function read(store: PrefStore): Partial<Record<HomeSection, unknown>> {
   try {

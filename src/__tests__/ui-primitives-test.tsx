@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 // eslint-disable-next-line no-restricted-imports -- Android has its own haptics, and Jest runs as iOS
-import { Platform, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { ArchHero } from '@/ui/Art';
 import { Button, IconButton } from '@/ui/Button';
@@ -12,6 +12,7 @@ import { Chip, Option, Segmented, Switch } from '@/ui/Inputs';
 import { EmptyState, ListItem, OfflineNote } from '@/ui/Layout';
 import { Dialog, Sheet, ToastProvider, useToast } from '@/ui/Overlays';
 import { haptic, setHapticsEnabled } from '@/ui/haptics';
+import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 jest.mock('expo-haptics', () => ({
@@ -223,6 +224,46 @@ describe('layout and feedback', () => {
     expect(screen.getByLabelText('Nothing yet. Come back later')).toBeOnTheScreen();
     expect(screen.getByRole('alert', { name: 'Saved data' })).toBeOnTheScreen();
     expect(screen.getByText('Hero')).toBeOnTheScreen();
+  });
+
+  it('a short arch is still as tall as its dome, so the top is never cut flat', async () => {
+    await render(
+      <ArchHero testID="arch">
+        <Text>Two words</Text>
+      </ArchHero>
+    );
+    const style = () =>
+      StyleSheet.flatten(screen.getByTestId('arch').props.style) as Record<string, number>;
+    const fits = () =>
+      expect(style().minHeight).toBeGreaterThanOrEqual(
+        style().borderTopStartRadius! + style().borderBottomStartRadius!
+      );
+    fits();
+    for (const width of [288, 328, 380, 720]) {
+      await fireEvent(screen.getByTestId('arch'), 'layout', {
+        nativeEvent: { layout: { width, height: 90, x: 0, y: 0 } },
+      });
+      fits();
+    }
+  });
+});
+
+describe('the screen', () => {
+  it('keeps a note that comes by itself out of the scrolling part, so nothing moves under a finger', async () => {
+    const page = (note?: ReactNode) => (
+      <Screen scroll note={note} testID="page">
+        <Text>First card</Text>
+      </Screen>
+    );
+    await render(page());
+    expect(screen.queryByRole('alert')).toBeNull();
+    await screen.rerender(page(<OfflineNote message="Offline" />));
+    const inScroll = (node: ReturnType<typeof screen.getByText>) => {
+      for (let n = node.parent; n; n = n.parent) if (/ScrollView/.test(String(n.type))) return true;
+      return false;
+    };
+    expect(inScroll(screen.getByText('First card'))).toBe(true);
+    expect(inScroll(screen.getByText('Offline'))).toBe(false);
   });
 });
 

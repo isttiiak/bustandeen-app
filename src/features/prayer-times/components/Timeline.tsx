@@ -201,7 +201,7 @@ export function Timeline({
               className="min-h-tap flex-row items-center gap-3 px-4 py-3"
             >
               <Icon
-                name={forbidden ? 'ban' : 'sparkles'}
+                name={e.kind === 'forbidden' ? 'ban' : NAFL_WORDS[e.id].icon}
                 size={20}
                 color={forbidden ? 'danger' : 'emerald'}
               />

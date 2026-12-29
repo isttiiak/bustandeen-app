@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 
 import { Button } from '@/ui/Button';
 import { Icon, type IconName } from '@/ui/Icon';
@@ -74,10 +75,10 @@ export function InfoSheet({ topic, onClose }: { topic: InfoTopic | null; onClose
       closeLabel={t('app.closeSheet')}
     >
       {topic ? (
-        <View className="gap-4">
+        <ScrollView contentContainerStyle={{ gap: 16 }}>
           <Text tone="muted">{t(`salatAnalytics.info.${topic}Body`)}</Text>
           <Button label={t('app.closeSheet')} variant="secondary" onPress={onClose} fill />
-        </View>
+        </ScrollView>
       ) : null}
     </Sheet>
   );

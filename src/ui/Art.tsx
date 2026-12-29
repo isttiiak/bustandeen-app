@@ -53,8 +53,10 @@ export function ArchHero({
     <View
       testID={testID}
       onLayout={(e) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
-      className={`overflow-hidden border ${edge} bg-hero px-5 pb-5`}
+      className={`justify-center overflow-hidden border ${edge} bg-hero px-5 pb-5`}
       style={{
+        // On a shorter card the system shrinks the corners to fit, and the dome gets a flat top.
+        minHeight: r + ARCH_BOTTOM,
         paddingTop: inset,
         borderTopStartRadius: r,
         borderTopEndRadius: r,

@@ -95,12 +95,12 @@ export function PrayerMark({
         strokeDasharray={
           kind === 'autoMiss'
             ? '2.6 2.2'
-            : kind === 'notLogged' || kind === 'owedUnlogged'
+            : kind === 'notLogged' || kind === 'notCounted' || kind === 'owedUnlogged'
               ? '1 2.4'
               : undefined
         }
         strokeLinecap="round"
-        opacity={kind === 'notLogged' ? 0.5 : 1}
+        opacity={kind === 'notLogged' || kind === 'notCounted' ? 0.5 : 1}
       />
       {kind === 'done' ? (
         <Path d={VEIN} stroke={c('void')} strokeWidth={1.3} strokeLinecap="round" opacity={0.55} />

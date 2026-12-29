@@ -21,12 +21,16 @@ const cap = (name: string) => name.slice(0, MAX_NAME);
 
 const wait = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
+/** The saved name is always the English one (`logic/placeLabel.ts`). Without this the answer comes in the place's own
+ *  language: "ঢাকা, বাংলাদেশ" while the app is in English. */
+const ENGLISH = 'accept-language=en';
+
 /** "City, Country" for a fix, or null. Never throws. */
 export async function osmReverse(lat: number, lon: number): Promise<string | null> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const r = await fetch(
-        `${HOST}/reverse?lat=${roundForOsm(lat)}&lon=${roundForOsm(lon)}&format=json&zoom=10`,
+        `${HOST}/reverse?lat=${roundForOsm(lat)}&lon=${roundForOsm(lon)}&format=json&zoom=10&${ENGLISH}`,
         { headers: headers() }
       );
       if (!r.ok) throw new Error('osm');
@@ -51,9 +55,12 @@ export async function osmSearch(
 ): Promise<{ latitude: number; longitude: number; name: string }[]> {
   let r: Response;
   try {
-    r = await fetch(`${HOST}/search?q=${encodeURIComponent(query)}&format=json&limit=5`, {
-      headers: headers(),
-    });
+    r = await fetch(
+      `${HOST}/search?q=${encodeURIComponent(query)}&format=json&limit=5&${ENGLISH}`,
+      {
+        headers: headers(),
+      }
+    );
   } catch {
     // A plain error: the request's URL (the typed place) never reaches an error report.
     throw new Error('osm search failed');

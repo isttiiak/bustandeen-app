@@ -50,7 +50,16 @@ export function RayhanahPage({ record, today, name, busy, ...p }: RayhanahPagePr
   const lately = record ? endedLately(record, today) : null;
   const { onStart, onEnd, onStillGoing, onLastDay, onEditActive } = p;
   return (
-    <Screen scroll refreshControl={p.refreshControl} testID="rayhanah-page">
+    <Screen
+      scroll
+      refreshControl={p.refreshControl}
+      note={
+        p.offline && record ? (
+          <OfflineNote message={t(p.waiting ? 'salatWrites.offline' : 'rayhanah.edit.offline')} />
+        ) : null
+      }
+      testID="rayhanah-page"
+    >
       <View className="flex-row items-center gap-2">
         <IconButton icon="chevron-start" label={t('common.back')} onPress={p.onBack} />
         <Text
@@ -70,9 +79,6 @@ export function RayhanahPage({ record, today, name, busy, ...p }: RayhanahPagePr
           testID="rayhanah-settings"
         />
       </View>
-      {p.offline && record ? (
-        <OfflineNote message={t(p.waiting ? 'salatWrites.offline' : 'rayhanah.edit.offline')} />
-      ) : null}
       {record ? (
         <>
           <RayhanahArch

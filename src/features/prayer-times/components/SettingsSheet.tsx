@@ -33,6 +33,7 @@ import { SectionTitle } from '@/ui/Layout';
 import { Sheet, useToast } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
 
+import { asrSchoolName, methodName } from '../logic/methodName';
 import { bumpPrayerSettings } from '../settingsStore';
 
 /**
@@ -66,6 +67,8 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
   const usual = country
     ? t('salatSettings.usualIn', { country: countryNameIn(country, lang) })
     : null;
+  const withUsual = (name: string, isUsual: boolean) =>
+    usual && isUsual ? `${name} · ${usual}` : name;
   // Where the place's country default is matched to its official timetable, say so. The country core's times take
   // their minutes from: Bangladesh within 500 m of its border, on both sides.
   const placeCountry = place ? timetableCountryAt(place.latitude, place.longitude) : null;
@@ -153,7 +156,7 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
           {CALC_METHODS.map((m) => (
             <Option
               key={m.id}
-              label={usual && m.id === region.method ? `${m.label} · ${usual}` : m.label}
+              label={withUsual(methodName(t, m.id), m.id === region.method)}
               description={m.id === method ? m.detail : undefined}
               selected={m.id === method}
               onPress={() => chooseMethod(m.id)}
@@ -175,7 +178,7 @@ export function SettingsSheet({ visible, onClose }: { visible: boolean; onClose:
           {ASR_MADHABS.map((m) => (
             <Option
               key={m.id}
-              label={usual && m.id === region.asr ? `${m.label} · ${usual}` : m.label}
+              label={withUsual(asrSchoolName(t, m.id), m.id === region.asr)}
               description={m.detail}
               selected={m.id === madhab}
               onPress={() => chooseMadhab(m.id)}
