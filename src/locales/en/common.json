@@ -78,7 +78,7 @@
       "maintenanceBody": "You can keep using the app. What you mark is saved on this phone and sent when we are done.",
       "maintenanceGuest": "You can keep using the app. Signing in may not work until we are done."
     },
-    "tabSalat": "Salat",
+    "tabSalat": "Prayer",
     "tabMore": "Settings",
     "nextPrayer": "Next prayer",
     "timeLeft": "Time left",
@@ -504,7 +504,7 @@
     "timelineMiss": "Miss",
     "timelineKazaAria": "Mark {{prayer}} as Kaza",
     "timelineMarkDone": "Mark Done",
-    "timelineOpenSalat": "Open Salat",
+    "timelineOpenSalat": "Open the Prayer page",
     "excused": "Excused",
     "rayhanahDay": "Rayhanah day {{n}}: your garden is still growing",
     "rayhanahStillGoing": "Is it still going? Tap to answer.",
@@ -586,7 +586,7 @@
     "kazaCountingOnHint": "A prayer not logged by the end of its day is counted as owed. You can change it in one tap.",
     "kazaCountingOffHint": "Nothing is counted for you. A prayer you do not log stays open until you mark it.",
     "willSync": "Will sync",
-    "guestTitle": "Sign in to keep your salat log",
+    "guestTitle": "Sign in to keep your prayer log",
     "guestBody": "Your marks are saved to your account, so they stay with you on every device.",
     "guestTap": "Sign in to save your prayers.",
     "tooEarly": "This prayer's time hasn't arrived yet.",
@@ -604,14 +604,14 @@
     "kazaDebtResetting": "Resetting…",
     "kazaDebtResetDone": "Kaza debt reset. Counting fresh from today.",
     "kazaDebtResetFail": "Could not reset. Please try again.",
-    "kazaDebtResetPointer": "Reset it in Salat settings",
+    "kazaDebtResetPointer": "Reset it in Prayer settings",
     "kazaCountingFromToday": "Turning it back on counts from that day on. Earlier days are never added.",
     "kazaCountingFail": "Could not change this. Please try again.",
     "needsConnection": "You're offline. Connect and try again.",
-    "kazaCountingNote": "Kaza debt is counted for you: a prayer not logged by the end of its day is added as owed. You can turn this off in Salat settings.",
-    "kazaCountingNoteOpen": "Open Salat settings",
+    "kazaCountingNote": "Kaza debt is counted for you: a prayer not logged by the end of its day is added as owed. You can turn this off in Prayer settings.",
+    "kazaCountingNoteOpen": "Open Prayer settings",
     "kazaCountingNoteClose": "Got it",
-    "afterSalat": "After salat",
+    "afterSalat": "After prayer",
     "tasbeeh": "Tasbeeh",
     "ayatulKursi": "Ayatul Kursi",
     "dhikrAdded": "{{label}} added to your dhikr",
@@ -665,8 +665,8 @@
     "legendNaflDesc": "mark voluntary prayers and pick type + rak'ahs",
     "legendTasbeehInfo": "Tapping <1>Tasbeeh</1> adds the full after-ṣalāh count to your dhikr automatically, so there is no more logging 33s by hand. Ayatul Kursi adds one. Un-tap to undo.",
     "legendAyatulKursiAutoInfo": "Tapping <1>Ayatul Kursi</1> (in Details) also auto-counts 1 recitation in your dhikr log, the same rule as Tasbeeh. Un-tap to undo.",
-    "legendTasbihModeInfo": "Choose <1>33·33·33 + tahlīl</1> (Muslim 597a) or <3>33·33·34</3> (Muslim 596a) in salat settings. Both are authentic.",
-    "legendAutoCountInfo": "Prefer to count by hand? Turn off <1>Auto-count dhikr</1> in salat settings. Tags still mark as done.",
+    "legendTasbihModeInfo": "Choose <1>33·33·33 + tahlīl</1> (Muslim 597a) or <3>33·33·34</3> (Muslim 596a) in prayer settings. Both are authentic.",
+    "legendAutoCountInfo": "Prefer to count by hand? Turn off <1>Auto-count dhikr</1> in prayer settings. Tags still mark as done.",
     "excusedDay": "An excused day: nothing is owed and nothing to make up."
   },
   "prayerTimes": {
@@ -1173,8 +1173,8 @@
     "asrTitle": "ʿAṣr timing (madhab)",
     "asrDesc": "Madhabs differ on when ʿAṣr begins. Because Ẓuhr lasts until ʿAṣr starts, this moves both. Follow your local mosque.",
     "using": "Using",
-    "title": "Salat settings",
-    "close": "Close salat settings",
+    "title": "Prayer settings",
+    "close": "Close prayer settings",
     "kazaDebtResetDesc": "Fallen behind for a while? A running total can feel discouraging rather than useful, so reset it and count fresh from today. Your prayer history isn't affected, and you can always add debt back on the tracker if you need to.",
     "autoCountTitle": "Auto-count dhikr",
     "autoCountDesc": "When on, tapping Tasbīḥ or Ayatul Kursi on a prayer adds the counts straight to your dhikr counter. Turn it off to just mark them as done, and count them yourself with Tasbih mode on the Zikr counter.",
@@ -1217,9 +1217,9 @@
   "excusedCard": {
     "heading": "You are excused today",
     "phrase1": "Rest without guilt. You are obeying Him.",
-    "phrase2": "Your light shines without salat",
+    "phrase2": "Your light shines without prayer",
     "phrase3": "He knows, and He has excused you",
-    "salatExplanation": "Allah has lifted salat from you during this time. Your Noor keeps shining from dhikr, Quran, and ṣalawāt.",
+    "salatExplanation": "Allah has lifted prayer from you during this time. Your Noor keeps shining from dhikr, Quran, and ṣalawāt.",
     "source": "Ṣaḥīḥ Muslim 335",
     "fastingExplanation": "Fasting is not required during your period. The days in Ramadan join your list of fasts to make up."
   },
@@ -1328,7 +1328,7 @@
     "mosqueTrendHint": "Weekly mosque attendance rate: the share of completed and kaza fard prayers prayed at the mosque, week by week.",
     "mosqueTrendHoverHint": "Hover or tap a point to see that week's numbers",
     "tasbeehStat": "{{count}} tasbeeh",
-    "title": "Salat Analytics",
+    "title": "Prayer Analytics",
     "totalSummary": "{{days}} days · {{total}} total prayers",
     "viewStats": "Stats",
     "viewJourney": "Journey",
@@ -1353,7 +1353,7 @@
       "prayerCalendarTitle": "Prayer Calendar",
       "prayerCalendarBody": "Every day in the window, coloured by how many of your 5 daily prayers were completed that day, from red (0) to full green (all 5). Today has a green ring. A faint cell means no data at all for that day (nothing logged, or it hasn't happened yet), which is different from a red cell (logged, but nothing done).",
       "journeyTitle": "Journey",
-      "journeyBody": "Your tracking history split into phases. A new phase starts each time you start Salat fresh (Settings, Fresh start). Each phase shows how many days it covered and your completion rate across them. The current phase updates live and already includes today's progress so far. Under the phases, the reset tracker lists your Salat fresh starts and your Kaza debt resets, with dates.",
+      "journeyBody": "Your tracking history split into phases. A new phase starts each time you start your prayers fresh (Settings, Fresh start). Each phase shows how many days it covered and your completion rate across them. The current phase updates live and already includes today's progress so far. Under the phases, the reset tracker lists your fresh starts in Prayer and your Kaza debt resets, with dates.",
       "kazaInsightsTitle": "Kaza Insights",
       "kazaInsightsBody": "A closer look at your make-up prayers: which missed prayers you've been carrying longest, how quickly you usually pay them back, and which prayer tends to wait longest. Only counts prayers the tracker knows an exact missed date for."
     },
@@ -1365,7 +1365,7 @@
     "sinceChip": "Since {{date}}",
     "sinceNote": "Totals and streaks count from your fresh start. History shows every day.",
     "area": {
-      "salat": "Salat",
+      "salat": "Prayer",
       "kaza": "Kaza debt"
     }
   },
@@ -1404,7 +1404,7 @@
     "expectedBasisForecast": "Based on the latest moon sighting in {{country}}. The start may still change by a day.",
     "expectedBasisManual": "By the Umm al-Qura calendar, with your own day adjustment.",
     "expectedBasisUmmAlQura": "By the Umm al-Qura calendar. The start depends on the moon sighting where you live.",
-    "fardSalat": "Fard salat",
+    "fardSalat": "Fard prayers",
     "fastedTarawihSummary": "{{fasted}} fasted · {{tarawih}} tarawih nights",
     "fastingHadith": "\"When Ramadan begins, the gates of Paradise are opened, the gates of Hell are closed, and the devils are chained.\"",
     "gatesHadith": "The gates open for you",
@@ -1661,8 +1661,8 @@
     "saved": "Saved"
   },
   "ramadanSalat": {
-    "todaysSalat": "Today's Salat",
-    "excusedMessage": "Salat is lifted from you today. Your Noor flows from dhikr, Quran and ṣalawāt.",
+    "todaysSalat": "Today's Prayers",
+    "excusedMessage": "Prayer is lifted from you today. Your Noor flows from dhikr, Quran and ṣalawāt.",
     "tarawih": "Tarawih",
     "tarawihNight": "Night {{night}} of Ramadan"
   },
@@ -2007,7 +2007,7 @@
     "start": "Log the start",
     "expecting": "Expecting",
     "week": "Week {{n}}",
-    "pregnancyNote": "May Allah grant you ease and a safe delivery. Cycle predictions are paused while you're expecting. Salat and fasting are unaffected by pregnancy alone.",
+    "pregnancyNote": "May Allah grant you ease and a safe delivery. Cycle predictions are paused while you're expecting. Prayer and fasting are unaffected by pregnancy alone.",
     "dueDate": "Expected due date: {{date}}",
     "reopened": "Cycle reopened. Take your time.",
     "hanafi": "Ḥanafī",
@@ -2104,7 +2104,7 @@
     "period": "Period (hayd)",
     "postNatal": "Post-natal (nifās)",
     "begin": "Begin Rayhanah days",
-    "beginNote": "Salat and fasting pause automatically. Your Noor continues from dhikr, Quran and ṣalawāt.",
+    "beginNote": "Prayer and fasting pause automatically. Your Noor continues from dhikr, Quran and ṣalawāt.",
     "save": "Save",
     "startClash": "Your last period ended on {{date}}. If it came back, use “{{button}}” on your page instead.",
     "moment": {
@@ -2153,7 +2153,7 @@
       "note": "Add your last 3–6 periods and the predictions become genuinely yours."
     },
     "ghusl": {
-      "title": "Welcome back to salat",
+      "title": "Welcome back to prayer",
       "intro": "Perform ghusl the way the Prophet ﷺ did",
       "s0": "Make the intention (niyyah) in your heart to purify yourself",
       "s1": "Wash both hands, then wash away any traces of blood",
@@ -2167,7 +2167,7 @@
         "hair": "rubbing to the roots of the hair after a period",
         "right": "starting from the right"
       },
-      "pray": "Then pray the ṣalāt of the time you're now in.",
+      "pray": "Then pray the prayer whose time it is now.",
       "welcome": "Welcome back",
       "done": "Alhamdulillah"
     },
@@ -2198,13 +2198,13 @@
     },
     "flowers": {
       "title": "Rayhanah days on the prayer calendar",
-      "note": "On: your excused days show a flower in Salat Analytics. Off: they look like full days, so you can show or share the calendar. Your statistics stay the same.",
+      "note": "On: your excused days show a flower in Prayer Analytics. Off: they look like full days, so you can show or share the calendar. Your statistics stay the same.",
       "hidden": "Discreet mode is on, so flowers stay hidden even if you turn this on. Turn discreet mode off to see them.",
       "always": "Discreet mode always hides the flowers, even when this is on."
     },
     "pregnant": {
       "title": "I'm currently pregnant",
-      "note": "Pauses period predictions and shows a week count instead. Does not change your salat or fasting tracking.",
+      "note": "Pauses period predictions and shows a week count instead. Does not change your prayer or fasting tracking.",
       "due": "Expected due date",
       "failed": "Could not update pregnancy status. Please try again."
     },

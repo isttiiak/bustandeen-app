@@ -6,6 +6,7 @@ import { calmText, plainText } from '@/features/fasting/logic/dayRules';
 import { RamadanDayAfter, RamadanDayOffer } from '@/features/fasting/components/RamadanDayCards';
 import { setLang } from '@/features/settings/langStore';
 import bn from '@/locales/bn/common.json';
+import en from '@/locales/en/common.json';
 
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(() => Promise.resolve()),
@@ -103,5 +104,18 @@ describe('the approved wording (owner, 2026-12-23)', () => {
     const all = JSON.stringify(bn);
     expect(all).not.toMatch(/রমযান|রোযা/);
     expect(all.match(/রামাদান[^"]{0,8}/g)).toEqual(['রামাদান মুবারক!']);
+  });
+  it('one word for prayer: নামাজ and Prayer; names of prayers and quoted hadith keep theirs', () => {
+    const other = (o: object, word: RegExp): string[] =>
+      Object.entries(o).flatMap(([key, v]) =>
+        typeof v === 'object'
+          ? other(v, word)
+          : word.test(v) && !key.endsWith('Hadith')
+            ? [key]
+            : []
+      );
+    const names = ['hajat', 'ishraqDuha', 'awwabin'];
+    expect(other(bn, /নামায|সালাত/)).toEqual(names);
+    expect(other(en, /\b[sṣ]al[aā]t\b/iu)).toEqual(names.slice(1));
   });
 });
