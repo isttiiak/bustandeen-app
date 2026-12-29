@@ -64,7 +64,7 @@ describe('what her days mean', () => {
     expect(screen.getByTestId('rayhanah-days')).toBeTruthy();
     expect(screen.getByText(title)).toBeTruthy();
     for (const line of [
-      /^Allah has lifted prayer/,
+      /^Allah has lifted salat/,
       /join your list of fasts to make up/,
       /^Your statistics leave these days out/,
       /listening keeps your Quran connection/,

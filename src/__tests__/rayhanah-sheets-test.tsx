@@ -241,12 +241,12 @@ it('a past period: another date clears the answer that belonged to the old one',
   });
 });
 
-it('ghusl: the steps, their sources, and never "no past prayers to make up" (B6)', async () => {
+it('ghusl: the steps, their sources, and never "no past (salat|prayers) to make up" (B6)', async () => {
   await render(<GhuslSheet visible onClose={jest.fn()} />);
   await press('ghusl-s0');
   expect(screen.getByTestId('ghusl-s0').props.accessibilityState.checked).toBe(true);
   expect(screen.getByText(/Muslim 332c/)).toBeTruthy();
-  expect(screen.queryByText(/no past prayers/)).toBeNull();
+  expect(screen.queryByText(/no past (salat|prayers)/)).toBeNull();
 });
 
 it('ghusl in discreet mode: the sources are named but open no browser, which keeps a history', async () => {

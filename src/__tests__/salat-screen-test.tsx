@@ -274,7 +274,7 @@ describe('her days', () => {
     await open();
     expect(rest()).toBe(true);
     noCard();
-    expect(screen.queryByText(/All five prayers done/)).toBeNull();
+    expect(screen.queryByText(/All five salat done/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Fajr.*Miss/ })).toBeNull();
   });
 });
@@ -597,7 +597,7 @@ describe('parity rows of P4-14', () => {
     setCacheOwner(null);
     await open();
     await fireEvent.press(screen.getByTestId('mark-fajr-completed'));
-    expect(screen.getByText('Keep your prayer record')).toBeTruthy();
+    expect(screen.getByText('Keep your salat record')).toBeTruthy();
     expect(server.sent).toEqual([]);
     await fireEvent.press(screen.getByText('Create free account'));
     expect(mockPush).toHaveBeenCalledWith('/sign-up');
@@ -608,7 +608,7 @@ describe('parity rows of P4-14', () => {
     expect(has('salat-legend')).toBe(false);
     await fireEvent.press(screen.getByTestId('salat-legend-toggle'));
     const legend = within(screen.getByTestId('salat-legend'));
-    expect(legend.getByText(/Future prayers are locked/)).toBeTruthy();
+    expect(legend.getByText(/Future salat are locked/)).toBeTruthy();
     expect(legend.queryByText(/Read now|al-Kahf|ʿAṣr school/)).toBeNull();
   });
 
@@ -705,7 +705,7 @@ describe('discreet mode: every Done prayer is the same short row (owner, 2026-12
 
     await fireEvent.press(screen.getByTestId('prayer-fajr'));
     expect(has('mark-fajr-completed')).toBe(false);
-    expect(said('prayer-fajr')).toBe('Fajr, Done, Nothing to change for this prayer.');
+    expect(said('prayer-fajr')).toBe('Fajr, Done, Nothing to change for this salat.');
     expect(screen.queryByText(/excused|rayhanah/i)).toBeNull();
     expect(server.sent).toHaveLength(1);
   });
@@ -901,7 +901,7 @@ describe('the statistics when days are excused', () => {
       prayedTotal: 0,
     };
     await open(SalatAnalyticsScreen);
-    expect(screen.getByText(/total possible prayers over 0 days = -$/)).toBeTruthy();
+    expect(screen.getByText(/total possible salat over 0 days = -$/)).toBeTruthy();
   });
 
   it('a start or reset is still named', async () => {
@@ -915,7 +915,7 @@ describe('the statistics when days are excused', () => {
     server.stats = stats(10);
     await open(SalatAnalyticsScreen);
     expect(screen.getByText(/^Analytics count only from/)).toBeTruthy();
-    expect(screen.getByText(/total possible prayers = 80%/)).toBeTruthy();
+    expect(screen.getByText(/total possible salat = 80%/)).toBeTruthy();
     expect(screen.queryByText(/10 of|over 10|\/10 |10 days/)).toBeNull();
     await fireEvent.press(screen.getByText('Journey'));
     await settle();

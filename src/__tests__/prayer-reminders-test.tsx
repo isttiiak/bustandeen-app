@@ -433,7 +433,7 @@ describe('the page', () => {
     await render(<PrayerRemindersRow testID="row" />);
     expect(screen.getByText('Off until you turn them on')).toBeOnTheScreen();
     await act(async () => choosePrayerReminders(true));
-    expect(screen.getByText('On for all five prayers')).toBeOnTheScreen();
+    expect(screen.getByText('On for all five salat')).toBeOnTheScreen();
     await act(async () => {
       for (const p of ['fajr', 'dhuhr', 'asr'] as const) choosePrayerReminder(p, false);
     });

@@ -291,7 +291,7 @@ describe('Home screen', () => {
   it('layout A: current prayer with start and end, next prayer, iftar, verse and the five cards', async () => {
     await renderHome();
     expect(screen.getByTestId('hero')).toBeOnTheScreen();
-    expect(screen.getByText('Current prayer')).toBeOnTheScreen();
+    expect(screen.getByText('Current salat')).toBeOnTheScreen();
     // Dhaka's Dhuhr to Asr on 2026-12-21, as core recorded them, on the website's clock format.
     expect(screen.getByText('11:57 AM - 03:40 PM')).toBeOnTheScreen();
     expect(screen.getByText('Next · Asr')).toBeOnTheScreen();
@@ -317,7 +317,7 @@ describe('Home screen', () => {
     await atClock(6, 40); // sunrise 06:36, forbidden until 06:56
     await renderHome();
     expect(screen.getByText('Forbidden time')).toBeOnTheScreen();
-    expect(screen.queryByText('Current prayer')).toBeNull();
+    expect(screen.queryByText('Current salat')).toBeNull();
   });
 
   it('shows suhoor before Fajr and no fasting line when not fasting', async () => {
@@ -379,7 +379,7 @@ describe('Home screen', () => {
     await renderHome();
     expect(screen.getByRole('button', { name: 'Fajr, Done' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Dhuhr, Done' })).toBeOnTheScreen();
-    expect(screen.getByRole('progressbar', { name: 'Prayers today: 2/5' })).toBeOnTheScreen();
+    expect(screen.getByRole('progressbar', { name: 'Salat today: 2/5' })).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Asr' }));
     expect(mockNavigate).toHaveBeenCalledWith('/salat');
     expect(mockMark).not.toHaveBeenCalled();
@@ -453,7 +453,7 @@ describe('Home screen', () => {
     await renderHome();
     expect(screen.queryByTestId('timeline-done-dhuhr')).toBeNull();
     expect(screen.queryByTestId('timeline-kaza-fajr')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Open the Prayer page' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Open the Salat page' })).toBeOnTheScreen();
   });
 
   it('timeline at 1 AM: Isha of the evening before, written on that date', async () => {
@@ -513,7 +513,7 @@ describe('Home screen', () => {
       expect(screen.getByText(now)).toBeOnTheScreen();
       // One spoken sentence, time first, then the pill and the name: not announced on its own every minute.
       expect(
-        screen.getByLabelText(new RegExp(`^Time now ${now}\\. Current prayer: Asr\\.`))
+        screen.getByLabelText(new RegExp(`^Time now ${now}\\. Current salat: Asr\\.`))
       ).toBeOnTheScreen();
       await r.unmount();
     }
