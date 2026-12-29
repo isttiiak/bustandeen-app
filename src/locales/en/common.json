@@ -407,7 +407,9 @@
       "afterIsha": "After Isha",
       "tenNights": "Filled: you prayed tarawih. Gold ring: an odd night.",
       "night30": "Night 30 comes only if Ramadan has 30 days.",
-      "suhoorEndsIn": "Suhoor ends in"
+      "suhoorEndsIn": "Suhoor ends in",
+      "tonight": "Tonight",
+      "tonightDot": "Dot: tonight."
     }
   },
   "home": {

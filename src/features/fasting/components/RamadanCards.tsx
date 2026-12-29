@@ -438,6 +438,7 @@ export function LastTen({
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const shownTonight = isNight && night >= LAST_TEN[0] && night <= total;
   return (
     <Card className="gap-2 border-info/40 p-4" testID="ramadan-last-ten">
       <CardTitle mark={<Star size={20} color="info" />}>{t('ramadan.lastTenNights')}</CardTitle>
@@ -458,13 +459,15 @@ export function LastTen({
               accessible
               accessibilityLabel={[
                 t('ramadanSalat.tarawihNight', { night: digits(n, lang) }),
+                ...(tonight ? [t('app.ramadanDay.tonight')] : []),
                 ...(prayed ? [`${t('ramadanSalat.tarawih')}: ${t('salatTracker.done')}`] : []),
                 ...(maybe ? [t('ramadan.sheetPossible30')] : []),
               ].join(', ')}
               testID={`ramadan-night-${n}`}
             >
               <View
-                className={`h-11 w-11 items-center justify-center rounded-full ${tonight ? 'bg-info/25' : prayed ? 'bg-emerald' : 'bg-surface/50'}`}
+                className={`h-11 w-11 items-center justify-center rounded-full ${prayed ? 'bg-emerald' : 'bg-surface/50'}`}
+                testID={prayed ? `ramadan-prayed-${n}` : undefined}
                 style={{
                   borderWidth: n % 2 ? 2.5 : 1,
                   borderColor: theme.color(n % 2 ? 'gold' : 'border'),
@@ -477,19 +480,23 @@ export function LastTen({
                   tabular
                   tight
                   maxFontSizeMultiplier={LABEL_MAX_SCALE}
-                  style={prayed && !tonight ? { color: theme.color('void') } : undefined}
+                  style={prayed ? { color: theme.color('void') } : undefined}
                 >
                   {digits(n, lang)}
                 </Text>
               </View>
+              {/* Tonight is a dot, never a fill: the fill says tarawih was prayed. Its room is kept for every night. */}
+              <View className={`mt-1 h-1.5 w-1.5 rounded-full ${tonight ? 'bg-info' : ''}`} />
             </View>
           );
         })}
       </View>
       <Text variant="caption" tone="muted">
-        {[t('app.ramadanDay.tenNights'), ...(open30 ? [t('app.ramadanDay.night30')] : [])].join(
-          ' '
-        )}
+        {[
+          t('app.ramadanDay.tenNights'),
+          ...(shownTonight ? [t('app.ramadanDay.tonightDot')] : []),
+          ...(open30 ? [t('app.ramadanDay.night30')] : []),
+        ].join(' ')}
       </Text>
       <Text variant="small">{calmText(t('ramadan.laylatalQadrNote'))}</Text>
       <Text variant="small" tone="muted">

@@ -663,9 +663,24 @@ describe('the thing of the hour', () => {
     const night = (n: number) =>
       screen.queryByTestId(`ramadan-night-${n}`)?.props.accessibilityLabel as string | undefined;
     expect(night(21)).toBe('Night 21 of Ramadan, Tarawih: Done');
+    // Tonight is named, and looks prayed only once tarawih is logged.
     expect(night(22)).toBe('Night 22 of Ramadan');
+    expect(night(23)).toBe('Night 23 of Ramadan, Tonight');
+    expect(has('ramadan-prayed-21')).toBe(true);
+    expect(has('ramadan-prayed-23')).toBe(false);
+    expect(screen.getByText(/Dot: tonight\./)).toBeTruthy();
     expect(night(29)).toBe('Night 29 of Ramadan');
     expect(night(30)).toBe('Night 30 of Ramadan, If Ramadan has 30 days');
+    await press('ramadan-now-tarawih');
+    await sync();
+    expect(night(23)).toBe('Night 23 of Ramadan, Tonight, Tarawih: Done');
+    expect(has('ramadan-prayed-23')).toBe(true);
+    // By day no night is tonight.
+    await kill();
+    at('2027-03-02', 13);
+    await open();
+    expect(night(23)).toBe('Night 23 of Ramadan, Tarawih: Done');
+    expect(screen.queryByText(/Dot: tonight\./)).toBeNull();
   });
   it('without a place there are no hours, so no card and no steps', async () => {
     clearPlace();
