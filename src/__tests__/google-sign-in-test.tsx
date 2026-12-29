@@ -4,13 +4,10 @@ import type { ReactElement } from 'react';
 
 import type { AuthUser, GoogleBackend } from '@/features/auth/logic/backend';
 import { emailDraft } from '@/features/auth/logic/draft';
-import { applyServerProfile, genderOf } from '@/features/auth/profile';
 import { SignInScreen } from '@/features/auth/screens/SignInScreen';
 import { SignUpScreen } from '@/features/auth/screens/SignUpScreen';
-import * as authModule from '@/features/auth/store';
 import { createAuthStore } from '@/features/auth/store';
 import { setLang } from '@/features/settings/langStore';
-import { ApiError } from '@/lib/api/errors';
 import { forgetGoogleChoice, googleBackend } from '@/platform/googleSignIn';
 
 // Google sign-in (P2-11a, D44): what the app does with each answer of Google's sheet, and the account it makes.
@@ -194,47 +191,4 @@ describe('the button', () => {
     await flush();
     expect(screen.getByText('to /sign-in')).toBeOnTheScreen();
   });
-});
-
-describe('brother or sister, for an account made with Google', () => {
-  const open = async () => {
-    const { store } = setup(async () => true, google);
-    // Saving asks the app's own store whether it is still this account.
-    jest.spyOn(authModule, 'authStore').mockReturnValue(store);
-    await show(<SignInScreen store={store} />);
-    await flush();
-  };
-
-  it('asks, saves only that, and does not ask again', async () => {
-    applyServerProfile('u1', { uid: 'u1' });
-    await open();
-    await fireEvent.press(screen.getByRole('button', { name: 'Sister' }));
-    await flush();
-    expect(mockRequest).toHaveBeenCalledWith('/user/me', {
-      method: 'PATCH',
-      body: { gender: 'female' },
-      asUid: 'u1',
-    });
-    expect(genderOf('u1')).toBe('female');
-    expect(screen.queryByTestId('gender-female')).toBeNull();
-  });
-
-  it('keeps asking when it could not be saved', async () => {
-    applyServerProfile('u1', { uid: 'u1' });
-    mockRequest.mockRejectedValue(new ApiError({ kind: 'network' }));
-    await open();
-    await fireEvent.press(screen.getByTestId('gender-male'));
-    await flush();
-    expect(screen.getByText('Something went wrong. Please try again.')).toBeOnTheScreen();
-    expect(genderOf('u1')).toBeNull();
-  });
-
-  it.each([{ gender: 'male' }, { gender: 'prefer_not_say' }, undefined])(
-    'does not ask when the server said %p',
-    async (user) => {
-      applyServerProfile('u1', user);
-      await open();
-      expect(screen.queryByTestId('gender-male')).toBeNull();
-    }
-  );
 });

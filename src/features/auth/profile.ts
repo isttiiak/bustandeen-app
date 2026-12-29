@@ -84,10 +84,35 @@ export function useProfileKnown(): boolean {
   return useSyncExternalStore(subscribe, () => uid === null || read()?.uid === uid);
 }
 
-/** The server knows this account and has no gender for it. */
-export function useGenderMissing(uid: string): boolean {
+function skippedBy(store: PrefStore): string[] {
+  try {
+    const v: unknown = JSON.parse(store.getString(PREF_KEYS.genderSkipped) ?? '[]');
+    return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** This account leaves the question unanswered: it is not asked again on this phone. */
+export function skipGender(uid: string, store: PrefStore = prefStore): void {
+  const rest = skippedBy(store).filter((x) => x !== uid);
+  store.setString(PREF_KEYS.genderSkipped, JSON.stringify([...rest, uid]));
+  listeners.forEach((l) => l());
+}
+
+/** For an account that was deleted. */
+export function forgetGenderSkip(uid: string, store: PrefStore = prefStore): void {
+  const all = skippedBy(store);
+  const rest = all.filter((x) => x !== uid);
+  if (rest.length === all.length) return;
+  if (rest.length) store.setString(PREF_KEYS.genderSkipped, JSON.stringify(rest));
+  else store.remove(PREF_KEYS.genderSkipped);
+}
+
+/** The server knows this account and has no gender for it, and the person has not skipped the question. */
+export function useAskGender(uid: string): boolean {
   return useSyncExternalStore(subscribe, () => {
     const saved = read();
-    return saved?.uid === uid && saved.missing === true;
+    return saved?.uid === uid && saved.missing === true && !skippedBy(prefStore).includes(uid);
   });
 }

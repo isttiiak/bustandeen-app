@@ -6,15 +6,16 @@ import { Card } from '@/ui/Card';
 import { Text } from '@/ui/Text';
 
 import { useSaveGender } from '../hooks/useSaveGender';
-import { useGenderMissing } from '../profile';
+import { skipGender, useAskGender } from '../profile';
 import { ErrorNote } from './parts';
 
-/** Asks an account without a gender, such as one made with Google (web `GenderGate`). Nothing waits for the answer. */
+/** Asks an account without a gender once, after sign-in: the sign-up does not ask (web `GenderGate`). Nothing waits for
+ *  the answer, and it can be skipped for good. */
 export function GenderCard({ uid }: { uid: string }) {
   const { t } = useTranslation();
-  const missing = useGenderMissing(uid);
+  const ask = useAskGender(uid);
   const save = useSaveGender(uid);
-  if (!missing) return null;
+  if (!ask) return null;
   return (
     <Card className="gap-3 p-4">
       <Text>{t('genderGate.bannerPrompt')}</Text>
@@ -33,6 +34,14 @@ export function GenderCard({ uid }: { uid: string }) {
           </View>
         ))}
       </View>
+      <Button
+        fill
+        variant="quiet"
+        label={t('genderGate.skip')}
+        onPress={() => skipGender(uid)}
+        disabled={save.isPending}
+        testID="gender-skip"
+      />
     </Card>
   );
 }
