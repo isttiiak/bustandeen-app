@@ -4,8 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Linking, View } from 'react-native';
 
 import { getSurah, SURAHS } from '@/content/quran/text';
-import { useAccountGender } from '@/features/auth/profile';
-import { useDiscreet } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { useCacheOwner } from '@/lib/query';
@@ -40,8 +38,6 @@ export function ListenScreen({ onBack }: { onBack: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
   const signedIn = useCacheOwner() !== null;
-  const her = useAccountGender() === 'female';
-  const discreet = useDiscreet();
   const { listening, state } = useListening();
   const { speed, counts } = useListenPrefs();
   const today = useListenedToday(state.todaySec, listening.isOwnSession);
@@ -159,11 +155,6 @@ export function ListenScreen({ onBack }: { onBack: () => void }) {
         {counts ? (
           <Text variant="caption" tone="muted">
             {t('quranListen.listeningCounts')}
-          </Text>
-        ) : null}
-        {her && !discreet ? (
-          <Text variant="caption" tone="muted" testID="listen-rayhanah">
-            {t('quranAudioPlayer.rayhanahNote')}
           </Text>
         ) : null}
         <PressableScale

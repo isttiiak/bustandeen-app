@@ -65,6 +65,15 @@ export function clockState(
   };
 }
 
+/** How much of the current prayer's time has passed, 0 to 1; null when there is nothing to measure: between two prayers, or
+ *  before Fajr, when it began on the evening before. */
+export function spentShare(state: ClockState, times: PrayerTimesResult, now: Date): number | null {
+  if (!state.currentTrackable || !state.currentEnd) return null;
+  const from = +times[state.current];
+  const to = +state.currentEnd;
+  return +now >= from && to > from ? Math.min(1, (+now - from) / (to - from)) : null;
+}
+
 export interface NextFast {
   /** True after Maghrib: the times are tomorrow's. */
   tomorrow: boolean;

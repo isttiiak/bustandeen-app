@@ -31,7 +31,7 @@ export function PrayerMark({
 }: {
   kind: MarkKind;
   size?: number;
-  /** On the arch the hero's own ink is used for faint marks. */
+  /** On the arch the hero's own colours are used: the page's ones do not show on the brown arch of Sand. */
   onHero?: boolean;
 }) {
   const theme = useTheme();
@@ -50,12 +50,12 @@ export function PrayerMark({
           <Path
             key={deg}
             d="M12 12c-2.2-1.6-2.6-5.2 0-8 2.6 2.8 2.2 6.4 0 8z"
-            fill={c('pink')}
+            fill={c(onHero ? 'hero-pink' : 'pink')}
             opacity={0.85}
             transform={`rotate(${deg} 12 12)`}
           />
         ))}
-        <Circle cx={12} cy={12} r={2} fill={c('gold')} />
+        <Circle cx={12} cy={12} r={2} fill={c(onHero ? 'hero-gold' : 'gold')} />
       </Svg>
     );
   }
@@ -64,7 +64,14 @@ export function PrayerMark({
       <View style={{ width: size, height: size }} className="items-center justify-center">
         <Svg width={size} height={size} viewBox="0 0 24 24" {...hidden}>
           {kind === 'open' ? (
-            <Circle cx={12} cy={12} r={6} stroke={c('emerald')} strokeWidth={2} fill="none" />
+            <Circle
+              cx={12}
+              cy={12}
+              r={6}
+              stroke={c(onHero ? 'hero-good' : 'emerald')}
+              strokeWidth={2}
+              fill="none"
+            />
           ) : (
             <Circle cx={12} cy={12} r={2.5} fill={faint} opacity={0.35} />
           )}
@@ -76,7 +83,7 @@ export function PrayerMark({
   const owed = kind === 'miss' || kind === 'autoMiss' || kind === 'owedUnlogged';
   const stroke =
     kind === 'done'
-      ? c('data-good')
+      ? c(onHero ? 'hero-good' : 'data-good')
       : kind === 'kaza'
         ? c('data-mid')
         : owed

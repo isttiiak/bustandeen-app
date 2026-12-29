@@ -141,10 +141,12 @@ describe('Settings', () => {
   it('has the suhoor and iftar reminders beside those of the prayers', async () => {
     await renderSettings();
     const row = screen.getByTestId('settings-fasting-reminders');
-    expect(row).toHaveAccessibleName('Suhoor and iftar reminders: Off');
+    expect(row).toHaveAccessibleName('Fasting reminders: Off');
     await fireEvent.press(row);
     await fireEvent.press(screen.getByTestId('remind-suhoor-30'));
     await fireEvent.press(screen.getByTestId('remind-iftar'));
     expect(row).toHaveAccessibleName(/Suhoor reminder: 30 min · Iftar reminder: On$/);
+    await fireEvent(screen.getByTestId('remind-monThu'), 'press');
+    expect(row).toHaveAccessibleName(/On · Mondays and Thursdays$/);
   });
 });

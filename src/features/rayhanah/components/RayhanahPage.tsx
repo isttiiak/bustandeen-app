@@ -10,9 +10,10 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import type { RamadanPlan } from '../logic/expected';
-import { endedLately } from '../logic/record';
+import { endedLately, excusesOn } from '../logic/record';
 import type { CycleLog, CycleRecord, School } from '../types';
 import { SchoolQuestion } from './School';
+import { DaysCard } from './DaysCard';
 import { RamadanPlanCard } from './ExpectedCards';
 import { RayhanahArch, type ArchActions } from './RayhanahArch';
 import { EndedLately, FastsCard, HistoryCard, LastDayCard, type FastsShown } from './RayhanahCards';
@@ -48,6 +49,7 @@ export interface RayhanahPageProps extends ArchActions {
 export function RayhanahPage({ record, today, name, busy, ...p }: RayhanahPageProps) {
   const { t } = useTranslation();
   const lately = record ? endedLately(record, today) : null;
+  const excused = !!record?.active && excusesOn(record.active, today);
   const { onStart, onEnd, onStillGoing, onLastDay, onEditActive } = p;
   return (
     <Screen
@@ -97,6 +99,8 @@ export function RayhanahPage({ record, today, name, busy, ...p }: RayhanahPagePr
           {lately ? (
             <EndedLately log={lately} busy={busy} onReopen={() => p.onReopen(lately)} />
           ) : null}
+          {/* On an excused day it stands high; otherwise it is only to look up, at the end. */}
+          {excused ? <DaysCard excused /> : null}
           {p.plan ? <RamadanPlanCard plan={p.plan} today={today} /> : null}
           {p.fasts ? (
             <FastsCard fasts={p.fasts} ramadanIn={p.ramadanIn} onOpen={p.onFasting} />
@@ -108,6 +112,7 @@ export function RayhanahPage({ record, today, name, busy, ...p }: RayhanahPagePr
             onEdit={p.onEdit}
             onPast={p.onPast}
           />
+          {excused ? null : <DaysCard excused={false} />}
         </>
       ) : p.offline ? (
         <Card className="items-center gap-3 p-6">

@@ -1,6 +1,6 @@
 import type { OpenRamadan } from '@/features/hijri/logic/openDay';
 
-import type { FastTimes, RamadanBasis } from './ramadan';
+import type { FastTimes } from './ramadan';
 
 // The month timetable (R5 item B, web `utils/ramadanSheet.ts`): which rows it has and what each one is. The dates are the
 // Ramadan page's own window and the times core's own, so it always shows the same day and minute as that page. Pure.
@@ -58,7 +58,3 @@ export function timetableTens(
     return { from: i * 10 + 1, to: i * 10 + sure.length, days, current: i === now };
   });
 }
-
-/** Whether the month's first day is known: announced by the person's country, or answered by them for this Ramadan. */
-export const datesKnown = (basis: RamadanBasis): boolean =>
-  basis.kind === 'announced' || basis.kind === 'own';

@@ -204,7 +204,6 @@ export function SalatAnalyticsScreen() {
                     sister={sister}
                     excused={excused}
                     discreet={discreet}
-                    flowers={flowers}
                     lang={lang}
                   />
                   <PerPrayerCards data={data} discreet={discreet} lang={lang} />

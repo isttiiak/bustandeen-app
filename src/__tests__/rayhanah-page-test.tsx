@@ -53,6 +53,25 @@ const show = async (state: PreviewState, over: Partial<RayhanahPageProps> = {}) 
 
 afterEach(() => setLang('en'));
 
+describe('what her days mean', () => {
+  it.each([
+    ['on an excused day', STATES['on-days'], 'You are excused today'],
+    ['on another day', STATES['off-days'], 'On your Rayhanah days'],
+  ] as const)('%s', async (_name, state, title) => {
+    await show(state);
+    expect(screen.getByTestId('rayhanah-days')).toBeTruthy();
+    expect(screen.getByText(title)).toBeTruthy();
+    for (const line of [
+      /^Allah has lifted salat/,
+      /join your list of fasts to make up/,
+      /^Your statistics leave these days out/,
+      /listening keeps your Quran connection/,
+      /^Reminders come on your Rayhanah days too/,
+    ])
+      expect(screen.getByText(line)).toBeTruthy();
+  });
+});
+
 describe('her page', () => {
   it('not on her days: she can start, reopen for three days, and correct an earlier period', async () => {
     const on = await show(STATES['off-days']);

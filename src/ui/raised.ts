@@ -21,7 +21,7 @@ const rgba = (theme: Parameters<typeof isLightTheme>[0], name: ColorName, a: num
  * surface contrast; on the near-black Night page that alone was too faint, so the owner asked for more contrast
  * and a shadow (2026-12-05). `glow` tints the shadow for the lit card (current prayer, an open window).
  */
-export function useRaised(glow?: 'emerald' | 'danger'): Raised {
+export function useRaised(glow?: 'emerald' | 'danger' | 'hero-gold'): Raised {
   const { theme } = useTheme();
   const light = isLightTheme(theme);
   const shadow: ViewStyle = glow

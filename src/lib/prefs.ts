@@ -143,6 +143,10 @@ export const PREF_KEYS = {
    *  reminder of that question. */
   hijriEveryMonth: 'device_hijri_every_month',
   notifMonth: 'device_notif_month',
+  /** App-only, this phone: '1' each for the Monday and Thursday, odd night and Eid reminders. */
+  notifMonThu: 'device_notif_mon_thu',
+  notifOddNights: 'device_notif_odd_nights',
+  notifEid: 'device_notif_eid',
   /** App-only, this phone: '1' for reminders at the prayer times; and the prayers taken out of them, "fajr,isha". */
   notifPrayers: 'device_notif_prayers',
   notifPrayersOff: 'device_notif_prayers_off',

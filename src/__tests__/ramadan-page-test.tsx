@@ -13,6 +13,7 @@ import {
 import { RamadanScreen } from '@/features/fasting/screens/RamadanScreen';
 import { resetFastingWritesForTests } from '@/features/fasting/store';
 import type { FastingLog } from '@/features/fasting/types';
+import { GUEST_SUMMARY } from '@/features/quran/logic/khatam';
 import { chooseHijri } from '@/features/hijri/store';
 import { clearPlace, savePlace } from '@/features/place/store';
 import { resetSalatWritesForTests } from '@/features/salat/store';
@@ -86,6 +87,10 @@ let server: {
   prayers: Record<string, { status: string }>;
   cycle: unknown;
   down: boolean;
+  /** The night of the last tahajjud saved. */
+  tahajjud?: string;
+  /** Āyāt of the khatam read in order, and today; absent before one has begun. */
+  khatam?: { read: number; today: number };
   sent: Sent[];
 };
 const ramadanLog = (date: string, over: Partial<FastingLog> = {}): FastingLog => ({
@@ -109,11 +114,20 @@ function respond(
     else if (path.startsWith('/fasting/log?')) server.logs.delete(path.split('date=')[1] ?? '');
     else if (path === '/fasting/tarawih')
       server.nights[body.tarawih ? 'add' : 'delete'](body.night as string);
+    else if (path === '/salat/tahajjud')
+      server.tahajjud = body.done ? (body.night as string) : undefined;
     else if (path === '/salat/prayer')
       server.prayers[body.prayer as string] = { status: body.status as string };
     return { ok: true };
   }
   if (path === '/fasting') return { log: server.logs.get(opts.query?.date ?? '') ?? null };
+  if (path === '/salat/tahajjud' && server.tahajjud)
+    return {
+      nights: 1,
+      currentStreak: 1,
+      bestStreak: 1,
+      entry: server.tahajjud === opts.query?.night ? { rakat: 2 } : null,
+    };
   if (path === '/fasting/history') return { logs: [...server.logs.values()] };
   if (path === '/fasting/tarawih') return { nights: [...server.nights] };
   if (path === '/fasting/summary')
@@ -126,7 +140,18 @@ function respond(
     };
   if (path === '/salat')
     return { log: { date: opts.query?.date, prayers: server.prayers, nafl: { completed: false } } };
-  if (path === '/quran/summary') return { todayAyat: 12, profile: { dailyGoalAyat: 20 } };
+  if (path === '/quran/summary')
+    return {
+      ...GUEST_SUMMARY,
+      todayAyat: 12,
+      todayByTrack: { khatam: server.khatam?.today ?? 0, read: 12, listen: 0 },
+      profile: {
+        ...GUEST_SUMMARY.profile,
+        dailyGoalAyat: 20,
+        currentAyah: server.khatam?.read ?? 0,
+        khatamStartedAt: server.khatam ? '2027-02-08T04:00:00.000Z' : null,
+      },
+    };
   if (path === '/cycle/summary') return server.cycle;
   if (path === '/user/prefs') return { ok: true, prefs: {} };
   return {};
@@ -571,11 +596,102 @@ describe('the nights', () => {
   });
 });
 
+describe('the thing of the hour', () => {
+  const NOW = ['suhoor', 'khatam', 'iftar', 'night'];
+  const shown = () => NOW.filter((id) => has(`ramadan-now-${id}`));
+  const step = (id: string) => screen.getByTestId(`ramadan-step-${id}`).props.accessibilityLabel;
+
+  it.each([
+    [1, 0, ['night']],
+    [4, 30, ['suhoor']],
+    [13, 0, ['khatam']],
+    [17, 40, ['iftar']],
+    [19, 0, ['night']],
+  ])('at %i:%i: %s only', async (h, m, cards) => {
+    at('2027-02-20', h, m);
+    await open();
+    expect(shown()).toEqual(cards);
+    expect(has('ramadan-sky')).toBe(true);
+  });
+  it('before Fajr there is no fast to log yet; tahajjud is kept for this night', async () => {
+    at('2027-02-20', 4, 30);
+    await open();
+    expect(has('ramadan-log')).toBe(false);
+    await press('ramadan-now-tahajjud');
+    await sync();
+    expect(step('tahajjud')).toBe('Tahajjud, Done');
+    expect(server.sent.map((s) => s.body)).toEqual([
+      expect.objectContaining({ night: '2027-02-20' }),
+    ]);
+  });
+  it('the pages of today, shared over the days left and the prayers left', async () => {
+    // 20 February to 8 March are 17 fasts; the first page of 604 is read.
+    server.khatam = { read: 7, today: 7 };
+    await open();
+    expect(screen.getByText('1 of 36 pages today')).toBeTruthy();
+    // From Dhuhr on: Dhuhr, Asr, Maghrib and Isha.
+    expect(screen.getByText('About 9 after each prayer, and today is done.')).toBeTruthy();
+    await press('ramadan-now-read');
+    expect(mockPush).toHaveBeenLastCalledWith('/quran/khatam-read');
+  });
+  it('a khatam is offered, never begun by itself', async () => {
+    await open();
+    await press('ramadan-now-begin');
+    expect(mockPush).toHaveBeenLastCalledWith('/quran/khatam');
+    expect(server.sent).toEqual([]);
+  });
+  it('after Maghrib the steps are those of the next fast, and tahajjud waits for Isha', async () => {
+    server.logs.set('2027-02-20', ramadanLog('2027-02-20'));
+    at('2027-02-20', 17, 40);
+    await open();
+    expect(step('iftar')).toBe('Iftar, Done');
+    await kill();
+    at('2027-02-20', 18, 20);
+    await open();
+    expect(step('iftar')).toBe('Iftar');
+    expect(step('tarawih')).toBe('Tarawih, now');
+    expect(has('ramadan-now-tahajjud')).toBe(false);
+    await press('ramadan-now-tarawih');
+    await sync();
+    expect([...server.nights]).toEqual(['2027-02-21']);
+    expect(step('tarawih')).toBe('Tarawih, Done');
+  });
+  it('the ten nights: tarawih that was logged, and no 30th that is not known', async () => {
+    server.nights.add('2027-02-28');
+    at('2027-03-01', 19);
+    await open();
+    const night = (n: number) =>
+      screen.queryByTestId(`ramadan-night-${n}`)?.props.accessibilityLabel as string | undefined;
+    expect(night(21)).toBe('Night 21 of Ramadan, Tarawih: Done');
+    expect(night(22)).toBe('Night 22 of Ramadan');
+    expect(night(29)).toBe('Night 29 of Ramadan');
+    expect(night(30)).toBe('Night 30 of Ramadan, If Ramadan has 30 days');
+  });
+  it('without a place there are no hours, so no card and no steps', async () => {
+    clearPlace();
+    await open();
+    expect(shown()).toEqual([]);
+    expect(has('ramadan-steps')).toBe(false);
+  });
+  it.each([4, 13, 19])('on her whole Rayhanah day nothing is asked, at %i:00', async (h) => {
+    applyServerProfile('u1', { gender: 'female' });
+    server.cycle = {
+      active: { startDate: '2027-02-18' },
+      logs: [{ startDate: '2027-02-18' }],
+      partialDays: [],
+    };
+    at('2027-02-20', h, 30);
+    await open();
+    expect(shown()).toEqual([]);
+    expect(has('ramadan-steps')).toBe(false);
+  });
+});
+
 describe('Rayhanah days', () => {
   beforeEach(() => {
     applyServerProfile('u1', { gender: 'female' } as never);
   });
-  it('today excused: the excused card, nothing to log, salat lifted', async () => {
+  it('today excused: one word, nothing to log, and no card or note about her days', async () => {
     server.cycle = {
       active: { startDate: '2027-02-18' },
       logs: [{ startDate: '2027-02-18' }],
@@ -583,11 +699,14 @@ describe('Rayhanah days', () => {
     };
     await open();
     expect(has('excused-fast')).toBe(true);
+    expect(
+      screen.queryByText(/Rayhanah|You are excused|lifted|make up|qaḍā|excused day/i)
+    ).toBeNull();
     for (const id of ['ramadan-log', 'ramadan-tarawih', 'ramadan-tahajjud'])
       expect(has(id)).toBe(false);
-    for (const n of [11, 12, 13]) expect(cell(n)).toContain('excused');
+    for (const n of [11, 12, 13]) expect(cell(n)).toContain('Excused');
   });
-  it('past the longest days it asks for her last excused day, and after that day she can log again', async () => {
+  it('past the longest days there is still nothing to log, and after her last excused day she can log again', async () => {
     const cycle = (lastExcusedDay: string | null) => ({
       active: { startDate: '2027-02-08', beyondMax: true, lastExcusedDay },
       logs: [{ startDate: '2027-02-08' }],
@@ -597,14 +716,14 @@ describe('Rayhanah days', () => {
     server.cycle = cycle(null);
     await open();
     expect(has('excused-fast')).toBe(true);
-    expect(has('last-day-ask')).toBe(true);
+    expect(screen.queryByText(/last excused day/)).toBeNull();
     await kill();
     server.cycle = cycle('2027-02-17');
     await open();
     expect(has('excused-fast')).toBe(false);
     expect(has('ramadan-log')).toBe(true);
-    expect(cell(10)).toContain('excused');
-    expect(cell(11)).not.toContain('excused');
+    expect(cell(10)).toContain('Excused');
+    expect(cell(11)).not.toContain('Excused');
   });
   it('the day it starts, the prayers before it stay hers to mark', async () => {
     server.cycle = {
@@ -671,7 +790,7 @@ describe('Rayhanah days', () => {
       partialDays: [],
     };
     await open();
-    for (const n of [3, 4, 5]) expect(cell(n)).toContain('excused');
+    for (const n of [3, 4, 5]) expect(cell(n)).toContain('Excused');
     expect(cell(6)).toContain('Not logged');
     expect(has('ramadan-log')).toBe(true);
   });

@@ -230,14 +230,25 @@ const herDays = () => {
 };
 
 describe('her days', () => {
-  it('today: the calm card, and the days in the strip read Excused', async () => {
+  /** No card, reason or question about her days outside her own page (owner, 2026-12-29). */
+  const noCard = () => {
+    expect(
+      screen.queryByText(/Rayhanah|You are excused|lifted|last excused day|nothing is owed/i)
+    ).toBeNull();
+    expect(screen.queryByLabelText(/Rayhanah/i)).toBeNull();
+  };
+  const rest = () =>
+    screen.queryAllByLabelText(/^(Fajr|Dhuhr|Asr|Maghrib|Isha), Excused$/).length === 5;
+  it('today: each prayer says Excused with nothing to log, and what it means is on her page only', async () => {
     herDays();
     await open();
-    expect(has('excused-day')).toBe(true);
+    expect(screen.getAllByLabelText(/, Excused$/).length).toBeGreaterThanOrEqual(5);
+    expect(screen.queryByRole('button', { name: /Fajr.*Miss/ })).toBeNull();
+    noCard();
     for (const d of ['18', '19', '23']) expect(hint(`week-day-2026-12-${d}`)).toBe('Excused');
     expect(hint('week-day-2026-12-21')).toBe('4 of 5 prayed');
   });
-  it('past the longest days it asks for her last excused day; after that day the prayers are open', async () => {
+  it('past the longest days she still has nothing to log; after her last excused day the prayers are open', async () => {
     const cycle = (lastExcusedDay: string | null, ...days: string[]) => ({
       active: { startDate: '2026-12-10', beyondMax: true, lastExcusedDay },
       logs: [{ startDate: '2026-12-10' }],
@@ -247,13 +258,13 @@ describe('her days', () => {
     server.cycle = cycle(null, '2026-12-23', '2026-12-24');
     server.week = [day('2026-12-23', 0), day('2026-12-24', 0)];
     await open();
-    expect(has('excused-day')).toBe(true);
-    expect(has('last-day-ask')).toBe(true);
+    expect(rest()).toBe(true);
+    noCard();
     await screen.unmount();
     forget();
     server.cycle = cycle('2026-12-23', '2026-12-23');
     await open();
-    expect(has('excused-day')).toBe(false);
+    expect(rest()).toBe(false);
     expect(has('prayer-fajr')).toBe(true);
     expect(hint('week-day-2026-12-23')).toBe('Excused');
   });
@@ -261,9 +272,8 @@ describe('her days', () => {
     herDays();
     mockParams = { date: '2026-12-19' };
     await open();
-    expect(has('excused-day')).toBe(false);
-    expect(screen.getAllByLabelText(/Nothing to log/)).toHaveLength(5);
-    expect(screen.getByText(/^An excused day/)).toBeTruthy();
+    expect(rest()).toBe(true);
+    noCard();
     expect(screen.queryByText(/All five prayers done/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Fajr.*Miss/ })).toBeNull();
   });
@@ -277,7 +287,6 @@ describe('discreet mode (a shared phone)', () => {
   const silent = () => {
     expect(screen.queryByText(/excused|rayhanah/i)).toBeNull();
     expect(screen.queryByLabelText(/excused|nothing to log/i)).toBeNull();
-    expect(has('excused-day')).toBe(false);
   };
   it('today: the prayers that have begun look done, the others not yet, and nothing is written', async () => {
     await open();
@@ -653,7 +662,7 @@ describe('parity rows of P4-14', () => {
   it('on a whole Rayhanah day the help is hidden, as on the website', async () => {
     herDays();
     await open();
-    expect(has('excused-day')).toBe(true);
+    expect(screen.getAllByLabelText(/, Excused$/).length).toBeGreaterThanOrEqual(5);
     expect(has('salat-legend-toggle')).toBe(false);
   });
 });
@@ -867,21 +876,20 @@ describe('the statistics when days are excused', () => {
   });
 
   const flowers = (on: boolean) => prefStore.setString(PREF_KEYS.calendarFlowers, on ? '1' : '0');
-  it('the days left out are named with the flowers on, never without them or in discreet mode', async () => {
-    flowers(true);
-    await open(SalatAnalyticsScreen);
-    expect(screen.getByText(/^Excused days left out: 5\./)).toBeTruthy();
-    await screen.unmount();
-    forget();
-    server.discreet = true;
-    await open(SalatAnalyticsScreen);
-    expect(screen.queryByText(/Excused/)).toBeNull();
-    await screen.unmount();
-    forget();
-    server.discreet = false;
-    flowers(false);
-    await open(SalatAnalyticsScreen);
-    expect(screen.queryByText(/Excused days/)).toBeNull();
+  it('no note says that days were left out, with her flowers on, off or in discreet mode', async () => {
+    for (const [on, discreet] of [
+      [true, false],
+      [false, false],
+      [true, true],
+    ] as const) {
+      flowers(on);
+      server.discreet = discreet;
+      await open(SalatAnalyticsScreen);
+      expect(has('analytics-summary')).toBe(true);
+      expect(screen.queryByText(/Excused days|left out|Rayhanah/)).toBeNull();
+      await screen.unmount();
+      forget();
+    }
   });
 
   it('a window with no prayer due has no rate, not 0%', async () => {

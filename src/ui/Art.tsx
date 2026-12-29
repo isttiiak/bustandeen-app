@@ -29,11 +29,14 @@ const SCREEN_PAD = 16;
 export function ArchHero({
   children,
   edge = 'border-border',
+  glow = 'hero-ink',
   testID,
 }: {
   children?: ReactNode | ((inset: number) => ReactNode);
   /** The border's colour class. */
   edge?: string;
+  /** The colour of the quiet light behind the words. */
+  glow?: 'hero-ink' | 'hero-gold';
   testID?: string;
 }) {
   const theme = useTheme();
@@ -75,8 +78,12 @@ export function ArchHero({
         >
           <Defs>
             <RadialGradient id="glow" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={ink} stopOpacity="0.2" />
-              <Stop offset="1" stopColor={ink} stopOpacity="0" />
+              <Stop
+                offset="0"
+                stopColor={theme.color(glow)}
+                stopOpacity={glow === 'hero-gold' ? 0.45 : 0.2}
+              />
+              <Stop offset="1" stopColor={theme.color(glow)} stopOpacity="0" />
             </RadialGradient>
             <LinearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={ink} stopOpacity="0.28" />

@@ -389,8 +389,8 @@ export function FastingScreen() {
       ) : null}
       {signedIn ? null : <GuestCard onSignIn={() => router.push('/sign-in')} />}
 
-      {excused && discreet ? (
-        // A shared phone: the day only, with nothing to log and no reason.
+      {excused ? (
+        // The day only, with nothing to log; in discreet mode without the word either.
         <ArchHero testID="fasting-plain">
           <Text variant="h2" tone="hero" fullWidth className="self-stretch text-center">
             {dayName(selected)}
@@ -403,9 +403,12 @@ export function FastingScreen() {
           >
             {civil(selected, lang, { weekday: 'long', day: 'numeric', month: 'long' })}
           </Text>
+          {discreet ? null : (
+            <View className="mt-3">
+              <ExcusedFast />
+            </View>
+          )}
         </ArchHero>
-      ) : excused ? (
-        <ExcusedFast ask={her.fast} />
       ) : (
         <Block index={0}>
           <ArchHero testID="fasting-arch">

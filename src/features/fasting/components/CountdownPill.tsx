@@ -24,7 +24,7 @@ export function CountdownPill({
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const label = t(next === 'suhoor' ? 'ramadan.suhoorIn' : 'ramadan.iftarIn');
+  const label = t(next === 'suhoor' ? 'app.ramadanDay.suhoorEndsIn' : 'ramadan.iftarIn');
   const left = digits(formatCountdown(until.getTime() - now), lang);
   return (
     <View

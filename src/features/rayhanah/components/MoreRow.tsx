@@ -27,8 +27,8 @@ function Row() {
   const discreet = useDiscreet();
   const { record, today } = useRayhanah();
   const title = t(discreet ? 'rayhanah.wellness' : 'rayhanah.title');
-  // In discreet mode Home, Salat and Fasting do not say that a question waits, so a plain dot does here (owner, 2026-12-29).
-  const dot = discreet && !!record && questionWaits(record, today);
+  // Nothing outside her page says that a question waits, so a plain dot does here (owner, 2026-12-29).
+  const dot = !!record && questionWaits(record, today);
   return (
     <Card
       onPress={() => router.push('/rayhanah')}

@@ -1,11 +1,4 @@
-import {
-  calcPrayerTimesForDay,
-  fastDate,
-  fastingDay,
-  formatTime,
-  resolveHijriDay,
-  type HijriYmd,
-} from '@bustandeen/core';
+import { calcPrayerTimesForDay, fastDate, formatTime } from '@bustandeen/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState } from 'react-native';
@@ -14,25 +7,17 @@ import { useAuth } from '@/features/auth/store';
 import { historySpan } from '@/features/fasting/hooks/useFastingReads';
 import { useFastHistory, useFastingWrites } from '@/features/fasting/hooks/useFastingWrites';
 import { historyAsShown } from '@/features/fasting/logic/writes';
-import { earlyEid } from '@/features/hijri/logic/answers';
-import { readDisputedEid, readHijriInputs, readUnsettledEid } from '@/features/hijri/logic/inputs';
-import { openDay } from '@/features/hijri/logic/openDay';
 import { useHijriRev } from '@/features/hijri/store';
 import type { StoredPlace } from '@/features/place/logic/places';
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
 import { usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
 import { useLang } from '@/features/settings/langStore';
-import { noonOf } from '@/lib/days';
 import { digits } from '@/lib/format';
 import { prefStore } from '@/lib/prefs';
 import { setReminders } from '@/platform/reminders';
 
-import {
-  isReminderOff,
-  planFastingReminders,
-  type FastDayFacts,
-  type ReminderLevel,
-} from '../logic/fastingReminders';
+import { reminderDays } from '../logic/dayLevel';
+import { isReminderOff, planFastingReminders, type FastDayFacts } from '../logic/fastingReminders';
 import { useReminderPermissions, useReminderSettings } from '../store';
 
 const TITLE = {
@@ -44,23 +29,9 @@ const TITLE = {
 /** What kind of day a fast date is for the person's Hijri settings, and its times at the saved place, worked out
  *  on the phone (rule 6). */
 function factsAt(place: StoredPlace): (day: string) => FastDayFacts {
-  const inputs = readHijriInputs(prefStore);
-  const unsettled = readUnsettledEid(prefStore);
-  const disputed = readDisputedEid(prefStore);
-  const levelOn = (day: string, hijri: HijriYmd): ReminderLevel => {
-    const open = openDay(inputs, day);
-    if (open) return open;
-    const { level } = fastingDay(hijri, noonOf(day).getDay());
-    // Eid only if the month began a day before Umm al-Qura's. In Ramadan most people fast that day, so the reminder says
-    // "if" (owner, 2026-12-27); outside it there is none.
-    const early = level === 'haram' ? null : earlyEid(inputs, day);
-    if (early === 'fitr' && level === 'ramadan' && !disputed(day)) return 'fastOrEid';
-    // May be Eid although the person's dates say otherwise: nothing asks for a fast.
-    return early || unsettled(day) ? 'maybeEid' : level;
-  };
+  const levelOf = reminderDays(prefStore);
   return (day) => {
-    const { hijri } = resolveHijriDay({ ...inputs, day });
-    const level = levelOn(day, hijri);
+    const { level } = levelOf(day);
     try {
       const { sehri, maghrib } = calcPrayerTimesForDay(place.latitude, place.longitude, day);
       const known = !Number.isNaN(+sehri) && !Number.isNaN(+maghrib);

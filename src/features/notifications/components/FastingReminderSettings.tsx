@@ -1,5 +1,4 @@
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 
@@ -13,12 +12,24 @@ import { Text } from '@/ui/Text';
 
 import { INEXACT_LEAD, SUHOOR_LEADS } from '../logic/fastingReminders';
 import {
+  chooseDayReminder,
   chooseIftarReminder,
   chooseSuhoorReminder,
+  useDayReminders,
   useReminderPermissions,
   useReminderSettings,
 } from '../store';
 import { askPhone, ReminderNotice } from './ReminderNotice';
+
+const DAYS = [
+  { id: 'monThu', title: 'app.dayReminders.monThu', detail: 'app.dayReminders.monThuDetail' },
+  {
+    id: 'oddNights',
+    title: 'app.dayReminders.oddNights',
+    detail: 'app.dayReminders.oddNightsDetail',
+  },
+  { id: 'eid', title: 'app.dayReminders.eid', detail: 'app.dayReminders.eidDetail' },
+] as const;
 
 /**
  * Suhoor and iftar reminders in Fasting settings and in Settings (P7-10; the choices as approved in P7-05). Turning one on is when the
@@ -27,13 +38,10 @@ import { askPhone, ReminderNotice } from './ReminderNotice';
 export function FastingReminderSettings({
   onLeave,
   heading = true,
-  note,
 }: {
   onLeave: () => void;
   /** False where the sheet's own title says it. */
   heading?: boolean;
-  /** A line of the screen's own under the explanation. */
-  note?: ReactNode;
 }) {
   const { t } = useTranslation();
   const lang = useLang();
@@ -41,11 +49,13 @@ export function FastingReminderSettings({
   const { suhoor, iftar } = useReminderSettings();
   const allowed = useReminderPermissions();
   const place = useSavedPlace();
-  const on = suhoor > 0 || iftar;
+  const days = useDayReminders();
+  const on = suhoor > 0 || iftar || days.monThu || days.oddNights || days.eid;
 
-  const askIfNeeded = () => {
+  const askIfNeeded = (group: 'fasting' | 'days' = 'fasting') => {
     if (allowed?.notifications !== 'granted') {
-      void askPhone(() => askNotifications('fasting', t('fasting.remindersTitle')));
+      const name = t(group === 'days' ? 'app.dayReminders.channel' : 'fasting.remindersTitle');
+      void askPhone(() => askNotifications(group, name));
     }
   };
 
@@ -59,7 +69,6 @@ export function FastingReminderSettings({
       <Text variant="small" tone="muted" fullWidth>
         {t('fasting.remindersScope')}
       </Text>
-      {note}
       <View>
         <Text weight="semibold">{t('fasting.suhoorReminder')}</Text>
         <Text variant="small" tone="muted">
@@ -112,6 +121,28 @@ export function FastingReminderSettings({
           testID="remind-iftar"
         />
       </View>
+      <Text weight="bold" accessibilityRole="header" className="mt-2">
+        {t('app.dayReminders.heading')}
+      </Text>
+      {DAYS.map(({ id, title, detail }) => (
+        <View key={id} className="flex-row items-center gap-3">
+          <View className="flex-1">
+            <Text weight="semibold">{t(title)}</Text>
+            <Text variant="small" tone="muted">
+              {t(detail)}
+            </Text>
+          </View>
+          <Switch
+            value={days[id]}
+            onValueChange={(v) => {
+              chooseDayReminder(id, v);
+              if (v) askIfNeeded('days');
+            }}
+            label={t(title)}
+            testID={`remind-${id}`}
+          />
+        </View>
+      ))}
       {!on ? null : !place ? (
         <ReminderNotice
           text={t('ramadan.setLocationPrompt')}

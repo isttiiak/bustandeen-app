@@ -8,6 +8,7 @@ import { useAccountGender } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
 import { usePlaceLabel } from '@/features/home/hooks';
 import { useSavedPlace } from '@/features/place/store';
+import { useReminderSettings } from '@/features/notifications/store';
 import { useQuranToday } from '@/features/quran/hooks/useQuranToday';
 import {
   useDiscreet,
@@ -37,7 +38,7 @@ import { salatWrites } from '@/features/salat/store';
 import { PRAYER_IDS, type PrayerId } from '@/features/salat/types';
 import { useLang } from '@/features/settings/langStore';
 import { useZikr, zikrStore } from '@/features/zikr/store';
-import { addDays } from '@/lib/days';
+import { addDays, counterDay } from '@/lib/days';
 import { digits } from '@/lib/format';
 import { IconButton } from '@/ui/Button';
 import { haptic } from '@/ui/haptics';
@@ -50,6 +51,7 @@ import { Text } from '@/ui/Text';
 import { FastingSettingsSheet } from '../components/FastingSettingsSheet';
 import { basisText, GuestCard, openNote, SourcesNote } from '../components/parts';
 import { RamadanArch } from '../components/RamadanArch';
+import { DaySteps, IftarCard, KhatamCard, NightCard, SuhoorCard } from '../components/RamadanDay';
 import {
   LastTen,
   RamadanMonth,
@@ -78,6 +80,7 @@ import {
 import { useMinute } from '../hooks/useMinute';
 import { logsByDate } from '../logic/page';
 import { daysWhere, fastClock, ramadanFasts, ramadanMoment } from '../logic/ramadan';
+import { dayPart, khatamPace, skyAt, stepNow, type DayStep } from '../logic/ramadanDay';
 import { fastingWrites } from '../store';
 
 function Block({
@@ -156,6 +159,10 @@ export function RamadanScreen() {
 
   const todayTimes = useFastTimes(today);
   const tomorrowTimes = useFastTimes(addDays(today, 1));
+  const yesterdayTimes = useFastTimes(addDays(today, -1));
+  const part = todayTimes ? dayPart(now, todayTimes) : null;
+  const sky = todayTimes ? skyAt(now, todayTimes, yesterdayTimes, tomorrowTimes) : null;
+  const { suhoor: suhoorLead } = useReminderSettings();
   const clock = todayTimes ? fastClock(now, todayTimes, tomorrowTimes) : null;
   const shownTimes = clock?.tomorrow ? tomorrowTimes : todayTimes;
   const isNight = !!todayTimes && (now >= todayTimes.maghrib || now < todayTimes.fajr);
@@ -223,6 +230,7 @@ export function RamadanScreen() {
       place={placeLabel}
       onSetPlace={() => router.push('/place')}
       lang={lang}
+      showBasis={moment.kind !== 'before'}
     />
   );
 
@@ -340,6 +348,61 @@ export function RamadanScreen() {
   const amount = (n: number | undefined, goal: number) =>
     n === undefined && signedIn ? '-' : goal ? `${num(n ?? 0)}/${num(goal)}` : num(n ?? 0);
 
+  // The one thing of this hour. On her days nothing is asked of the fast or the salat (discreet mode looks as always).
+  const fastOff = excusedToday && !discreet;
+  const tahajjudTonight = tahajjudOf.night === night;
+  const daysLeft = month.days.filter(
+    (d) => d.date >= counterDay(now) && d.date !== month.possible30
+  ).length;
+  const khatam = quran?.khatam;
+  const pace = khatam ? khatamPace(khatam.read, khatam.today, daysLeft) : null;
+  const prayersLeft = PRAYER_IDS.filter((id) => {
+    const timing = prayerTiming(id, prayers, now);
+    return timing === 'future' || timing === 'current';
+  }).length;
+  const step =
+    part && nightNo !== null && !fastOff && !salatOff ? stepNow(part, tarawihDone) : null;
+  const stepsDone = new Set<DayStep>();
+  if (tarawihDone) stepsDone.add('tarawih');
+  if (tahajjudTonight && tahajjudDone) stepsDone.add('tahajjud');
+  // From Maghrib the steps are the next day's: its reading and its iftar have not come.
+  if (part !== 'night' || !isNight) {
+    if (pace && pace.done >= pace.target) stepsDone.add('quran');
+    if (fasts.get(fast) === 'completed') stepsDone.add('iftar');
+  }
+  const nowCard =
+    part === 'suhoor' && !fastOff ? (
+      <SuhoorCard
+        tahajjud={salatOff || !tahajjudTonight ? null : tahajjudDone}
+        onTahajjud={toggleTahajjud}
+        lead={suhoorLead}
+        onReminder={() => setSettings(true)}
+        lang={lang}
+      />
+    ) : part === 'day' && !fastOff && (quran || !signedIn) ? (
+      <KhatamCard
+        pace={pace}
+        prayersLeft={prayersLeft}
+        onRead={() => router.push('/quran/khatam-read')}
+        onBegin={() => router.push('/quran/khatam')}
+        lang={lang}
+      />
+    ) : part === 'iftar' && !fastOff ? (
+      <IftarCard />
+    ) : part === 'night' && nightNo !== null && !salatOff ? (
+      <NightCard
+        title={
+          nightOnly30
+            ? t('ramadan.sheetPossible30')
+            : t('ramadanSalat.tarawihNight', { night: num(nightNo) })
+        }
+        tarawih={tarawihDone}
+        onTarawih={toggleTarawih}
+        tahajjud={tahajjudOf.tonight && tahajjudTonight ? tahajjudDone : null}
+        onTahajjud={toggleTahajjud}
+      />
+    ) : null;
+
   return (
     <Screen
       key="in"
@@ -372,11 +435,16 @@ export function RamadanScreen() {
           year={month.hijriYear ?? 0}
           fasted={[...fasts.values()].filter((s) => s === 'completed').length}
           tarawih={tarawih.size}
-          excusedCount={discreet ? 0 : excused.length}
           // The evening after the last fast has no suhoor to count to.
           times={
             clock && shownTimes && nightNo !== null
-              ? { suhoor: clockText(shownTimes.sehri), iftar: clockText(shownTimes.maghrib), clock }
+              ? {
+                  suhoor: clockText(shownTimes.sehri),
+                  iftar: clockText(shownTimes.maghrib),
+                  clock,
+                  sky,
+                  nearIftar: part === 'iftar',
+                }
               : null
           }
           only30={nightOnly30 && !onThe30th}
@@ -391,7 +459,10 @@ export function RamadanScreen() {
                   ? 'fasted'
                   : reading
                     ? 'reading'
-                    : 'open'
+                    : // Before Fajr today's fast has not begun: nothing to log yet.
+                      todayTimes && now < todayTimes.fajr
+                      ? 'hidden'
+                      : 'open'
           }
           waiting={ops.some((o) => o.kind !== 'tarawih' && o.body.date === today)}
           doneText={
@@ -405,6 +476,20 @@ export function RamadanScreen() {
           lang={lang}
         />
       </Block>
+      {step ? <DaySteps now={step} done={stepsDone} /> : null}
+      {nowCard}
+      {nightNo !== null && nightNo >= 21 ? (
+        <Block index={3}>
+          <LastTen
+            night={nightNo}
+            isNight={isNight}
+            total={month.days.length}
+            open30={!!month.possible30}
+            tarawih={tarawih}
+            lang={lang}
+          />
+        </Block>
+      ) : null}
       {signedIn ? null : <GuestCard onSignIn={() => router.push('/sign-in')} />}
       <Block index={1}>
         <WorshipStrip
@@ -484,11 +569,6 @@ export function RamadanScreen() {
           lang={lang}
         />
       </Block>
-      {nightNo !== null && nightNo >= 21 ? (
-        <Block index={3}>
-          <LastTen night={nightNo} isNight={isNight} lang={lang} />
-        </Block>
-      ) : null}
       <Block index={4}>{timetable}</Block>
       <Block index={5}>
         <RamadanMonth
@@ -510,7 +590,6 @@ export function RamadanScreen() {
           RAMADAN_REFS.decree,
           RAMADAN_REFS.oddNights,
           RAMADAN_REFS.nightDua,
-          RAMADAN_REFS.excusedQada,
         ]}
       />
       {sheet}

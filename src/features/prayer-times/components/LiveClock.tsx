@@ -16,9 +16,10 @@ import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { ArchHero } from '@/ui/Art';
 import { Icon } from '@/ui/Icon';
+import { useRaised } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
-import { clockState, formatCountdown, nextFast } from '../logic/clock';
+import { clockState, formatCountdown, nextFast, spentShare } from '../logic/clock';
 import { NAFL_WORDS, FORBIDDEN_WORDS } from '../logic/timeline';
 
 /** The clock as the website shows it: `hh:mm:ss AM`, on the saved place's clock when the phone is on another zone. */
@@ -66,6 +67,8 @@ export function LiveClock({
     [times, place, afterMaghrib]
   );
 
+  const glow = useRaised('hero-gold');
+  const spent = state && times ? spentShare(state, times, now) : null;
   const endMs = state?.currentEnd ? state.currentEnd.getTime() - now.getTime() : null;
   const counting = endMs !== null && endMs > 0;
   const countdown = state
@@ -108,7 +111,7 @@ export function LiveClock({
 
       {state ? (
         <View
-          className="mt-4 gap-3 rounded-control border border-hero-ink/20 bg-hero-ink/5 p-3"
+          className="mt-4 gap-2"
           accessible
           accessibilityLabel={[
             `${state.currentTrackable ? t('prayerTimes.current') : t('prayerTimes.after')} ${currentName}`,
@@ -116,63 +119,68 @@ export function LiveClock({
             `${t('prayerTimes.next')} ${nextName} ${t('prayerTimes.startsAt')} ${time(state.nextTime)}`,
           ].join('. ')}
         >
-          <View className="flex-row items-center justify-between gap-2">
-            <View className="flex-1">
-              <Text
-                variant="caption"
-                tone="hero"
-                weight="semibold"
-                className="uppercase opacity-70"
-              >
-                {state.currentTrackable ? t('prayerTimes.current') : t('prayerTimes.after')}
-              </Text>
-              <Text variant="body" tone="hero" weight="bold">
-                {currentName}
-              </Text>
+          {/* The one thing to see first: the prayer whose time it is, lit and larger than the rest (owner's phone test of
+              build 010). Between two prayers nothing is lit. */}
+          <View
+            className={`gap-3 rounded-card border-2 px-4 py-3.5 ${
+              state.currentTrackable
+                ? 'border-hero-gold bg-hero-gold/20'
+                : 'border-hero-ink/20 bg-hero-ink/5'
+            }`}
+            style={state.currentTrackable ? glow.shadow : undefined}
+            testID="prayer-times-current"
+          >
+            <View className="flex-row flex-wrap items-end justify-between gap-x-3 gap-y-1">
+              <View>
+                <Text
+                  variant="caption"
+                  tone={state.currentTrackable ? 'heroGold' : 'hero'}
+                  weight="bold"
+                  className="uppercase"
+                >
+                  {state.currentTrackable ? t('prayerTimes.current') : t('prayerTimes.after')}
+                </Text>
+                <Text variant="h1" tone="hero" weight="bold">
+                  {currentName}
+                </Text>
+              </View>
+              <View className="items-end">
+                <Text variant="caption" tone="hero" weight="semibold" className="uppercase">
+                  {counting ? t('prayerTimes.endsIn') : t('prayerTimes.nextIn')}
+                </Text>
+                <Text
+                  variant="title"
+                  tone="heroGold"
+                  weight="bold"
+                  tabular
+                  testID="prayer-times-countdown"
+                >
+                  {n(countdown)}
+                </Text>
+              </View>
             </View>
-            <View className="items-end">
-              <Text
-                variant="caption"
-                tone="hero"
-                weight="semibold"
-                className="uppercase opacity-70"
+            {spent !== null ? (
+              <View
+                className="h-1.5 overflow-hidden rounded-full bg-hero-ink/20"
+                testID="prayer-times-spent"
               >
-                {counting ? t('prayerTimes.endsIn') : t('prayerTimes.nextIn')}
-              </Text>
-              <Text
-                variant="lead"
-                tone="heroGold"
-                weight="bold"
-                tabular
-                testID="prayer-times-countdown"
-              >
-                {n(countdown)}
-              </Text>
-            </View>
+                <View
+                  className="h-full rounded-full bg-hero-gold"
+                  style={{ width: `${Math.round(spent * 100)}%` }}
+                />
+              </View>
+            ) : null}
           </View>
-          <View className="h-px bg-hero-ink/20" />
-          <View className="flex-row items-center justify-between gap-2">
-            <View className="flex-1">
-              <Text
-                variant="caption"
-                tone="hero"
-                weight="semibold"
-                className="uppercase opacity-70"
-              >
-                {t('prayerTimes.next')}
-              </Text>
-              <Text variant="body" tone="hero" weight="bold">
+          <View className="flex-row items-center justify-between gap-2 px-4 py-1">
+            <Text variant="small" tone="hero" className="flex-1">
+              {`${t('prayerTimes.next')}: `}
+              <Text variant="small" tone="hero" weight="bold">
                 {nextName}
               </Text>
-            </View>
-            <View className="items-end">
-              <Text variant="caption" tone="hero" className="opacity-70">
-                {t('prayerTimes.startsAt')}
-              </Text>
-              <Text variant="small" tone="hero" weight="semibold" tabular>
-                {time(state.nextTime)}
-              </Text>
-            </View>
+            </Text>
+            <Text variant="small" tone="hero" weight="semibold" tabular>
+              {`${t('prayerTimes.startsAt')} ${time(state.nextTime)}`}
+            </Text>
           </View>
         </View>
       ) : null}

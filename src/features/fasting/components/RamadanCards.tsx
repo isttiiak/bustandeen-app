@@ -14,7 +14,8 @@ import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
 import { ListItem } from '@/ui/Layout';
 import { PressableScale } from '@/ui/PressableScale';
-import { Text } from '@/ui/Text';
+import { useTheme } from '@/theme/ThemeProvider';
+import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
 
 import { calmText } from '../logic/dayRules';
 import { GIVING, type Giving } from '../logic/ramadan';
@@ -208,7 +209,7 @@ export function RamadanSalat({
         )}
       </View>
       {excused ? (
-        <Text tone="pink">{t('ramadanSalat.excusedMessage')}</Text>
+        <Text tone="pink">{t('home.excused')}</Text>
       ) : (
         <View className="gap-2">
           {rows.map((r) =>
@@ -413,53 +414,87 @@ function Mark({
   );
 }
 
-const ODD_NIGHTS = [21, 23, 25, 27, 29] as const;
+const LAST_TEN = [21, 22, 23, 24, 25, 26, 27, 28, 29, 30] as const;
 
-/** The last ten nights (web `RamadanLastTen`): from the iftar of the 20th fast. */
+/** The last ten nights (web `RamadanLastTen`), all in one row: from the iftar of the 20th fast. */
 export function LastTen({
   night,
   isNight,
+  total,
+  open30,
+  tarawih,
   lang,
 }: {
   night: number;
   /** Between Maghrib and Fajr. By day `night` is the one that has passed. */
   isNight: boolean;
+  /** The nights this Ramadan has, or may have. */
+  total: number;
+  /** Whether there is a 30th night is not known yet. */
+  open30: boolean;
+  /** The nights tarawih was logged. */
+  tarawih: ReadonlySet<number>;
   lang: Lang;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   return (
     <Card className="gap-2 border-info/40 p-4" testID="ramadan-last-ten">
       <CardTitle mark={<Star size={20} color="info" />}>{t('ramadan.lastTenNights')}</CardTitle>
-      <Text variant="small">{calmText(t('ramadan.laylatalQadrNote'))}</Text>
-      <Text variant="small" tone="muted">
-        {t('ramadan.nightBeginsNote')}
-      </Text>
       {isNight && night % 2 === 1 ? (
         <Text variant="small" tone="info" weight="bold">
           {t('ramadan.tonightOddNight', { night: digits(night, lang) })}
         </Text>
       ) : null}
-      <View
-        className="mt-1 flex-row gap-1.5"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      >
-        {ODD_NIGHTS.map((n) => (
-          <View
-            key={n}
-            className={`min-w-0 flex-1 items-center rounded-control border py-2.5 ${n === night ? 'border-info bg-info/30' : n < night ? 'border-border bg-surface/50' : 'border-info/40 bg-info/10'}`}
-          >
-            <Text
-              weight="bold"
-              tone={n === night ? 'ink' : n < night ? 'muted' : 'info'}
-              tabular
-              tight
+      <View className="my-1 flex-row flex-wrap justify-between gap-y-2">
+        {LAST_TEN.filter((n) => n <= total).map((n) => {
+          const prayed = tarawih.has(n);
+          const tonight = isNight && n === night;
+          const maybe = open30 && n === 30;
+          return (
+            <View
+              key={n}
+              className="w-[18%] items-center"
+              accessible
+              accessibilityLabel={[
+                t('ramadanSalat.tarawihNight', { night: digits(n, lang) }),
+                ...(prayed ? [`${t('ramadanSalat.tarawih')}: ${t('salatTracker.done')}`] : []),
+                ...(maybe ? [t('ramadan.sheetPossible30')] : []),
+              ].join(', ')}
+              testID={`ramadan-night-${n}`}
             >
-              {digits(n, lang)}
-            </Text>
-          </View>
-        ))}
+              <View
+                className={`h-11 w-11 items-center justify-center rounded-full ${tonight ? 'bg-info/25' : prayed ? 'bg-emerald' : 'bg-surface/50'}`}
+                style={{
+                  borderWidth: n % 2 ? 2.5 : 1,
+                  borderColor: theme.color(n % 2 ? 'gold' : 'border'),
+                  borderStyle: maybe ? 'dashed' : 'solid',
+                }}
+              >
+                <Text
+                  weight="bold"
+                  tone="ink"
+                  tabular
+                  tight
+                  maxFontSizeMultiplier={LABEL_MAX_SCALE}
+                  style={prayed && !tonight ? { color: theme.color('void') } : undefined}
+                >
+                  {digits(n, lang)}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
       </View>
+      <Text variant="caption" tone="muted">
+        {[t('app.ramadanDay.tenNights'), ...(open30 ? [t('app.ramadanDay.night30')] : [])].join(
+          ' '
+        )}
+      </Text>
+      <Text variant="small">{calmText(t('ramadan.laylatalQadrNote'))}</Text>
+      <Text variant="small" tone="muted">
+        {t('ramadan.nightBeginsNote')}
+      </Text>
     </Card>
   );
 }
@@ -523,7 +558,7 @@ export function RamadanMonth({
     completed: t('ramadan.legendFasted'),
     intended: t('fasting.intended'),
     broken: t('ramadan.legendBroken'),
-    excused: t('ramadan.legendExcusedQada'),
+    excused: t('home.excused'),
     none: t('salatTracker.notLogged'),
     ahead: null,
   };
@@ -638,20 +673,15 @@ export function RamadanMonth({
       <View className="flex-row flex-wrap gap-x-4 gap-y-1.5">
         <Legend mark={<Icon name="check" size={14} color="data-good" />} text="legendFasted" />
         <Legend mark={<Icon name="close" size={14} color="danger" />} text="legendBroken" />
-        {discreet ? null : (
+        {!discreet && excused.length ? (
           <Legend
             mark={<PrayerMark kind="excused" size={14} onHero={false} />}
-            text="legendExcusedQada"
+            label={t('home.excused')}
           />
-        )}
+        ) : null}
         <Legend mark={<Icon name="mosque" size={14} color="info" />} text="legendTarawih" />
         <Legend mark={<Star size={14} color="info" />} text="legendGlowing" />
       </View>
-      {discreet ? null : (
-        <Text variant="caption" tone="muted">
-          {calmText(t('ramadan.rayhanahAutoQadaNote'))}
-        </Text>
-      )}
     </Card>
   );
 }
@@ -659,16 +689,18 @@ export function RamadanMonth({
 function Legend({
   mark,
   text,
+  label,
 }: {
   mark: React.ReactNode;
-  text: 'legendFasted' | 'legendBroken' | 'legendExcusedQada' | 'legendTarawih' | 'legendGlowing';
+  text?: 'legendFasted' | 'legendBroken' | 'legendTarawih' | 'legendGlowing';
+  label?: string;
 }) {
   const { t } = useTranslation();
   return (
     <View className="flex-row items-center gap-1.5">
       {mark}
       <Text variant="caption" tone="muted">
-        {t(`ramadan.${text}`)}
+        {text ? t(`ramadan.${text}`) : label}
       </Text>
     </View>
   );

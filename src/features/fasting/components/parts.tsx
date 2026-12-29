@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 
-import { LastDayAsk } from '@/features/rayhanah/components/LastDayAsk';
+import { PrayerMark } from '@/features/salat/components/PrayerMark';
 import { useLang } from '@/features/settings/langStore';
 import { translateReference } from '@/lib/reference';
 import type { OpenDay } from '@/features/hijri/logic/openDay';
@@ -254,10 +254,6 @@ export function CardTitle({ children, mark }: { children: string; mark: ReactNod
   );
 }
 
-/**
- * Her Rayhanah days: the Salat tab's excused card with the fasting line. The source is the one the website gives for
- * making the days up (Sahih Muslim 335).
- */
 /** A change that is not on the server yet. */
 export function WillSync({ onHero = false, testID }: { onHero?: boolean; testID?: string }) {
   const { t } = useTranslation();
@@ -275,28 +271,15 @@ export function WillSync({ onHero = false, testID }: { onHero?: boolean; testID?
   );
 }
 
-export function ExcusedFast({ ask = true }: { ask?: boolean }) {
+/** Her day on the Fasting and Ramadan pages: one word and nothing to log. What it means is on her own page (owner, 2026-12-29). */
+export function ExcusedFast() {
   const { t } = useTranslation();
   return (
-    <View
-      className="items-center gap-3 rounded-card border border-pink/40 bg-deep p-5"
-      testID="excused-fast"
-    >
-      <View className="items-center gap-3 self-stretch" accessible>
-        <Text variant="title" weight="bold" className="text-center">
-          {t('excusedCard.heading')}
-        </Text>
-        <Text weight="semibold" tone="pink" className="text-center">
-          {t('excusedCard.phrase1')}
-        </Text>
-        <Text variant="small" tone="muted" className="text-center">
-          {t('excusedCard.fastingExplanation')}
-        </Text>
-        <Text variant="caption" tone="muted" className="text-center">
-          {t('excusedCard.source')}
-        </Text>
-      </View>
-      {ask ? <LastDayAsk /> : null}
+    <View className="flex-row items-center justify-center gap-2" accessible testID="excused-fast">
+      <PrayerMark kind="excused" size={22} />
+      <Text tone="hero" weight="semibold">
+        {t('home.excused')}
+      </Text>
     </View>
   );
 }

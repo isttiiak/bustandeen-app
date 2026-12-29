@@ -102,10 +102,15 @@ export function WeekStrip({
   };
   const list = useRef<FlatList<SalatDayCount>>(null);
   const screen = useWindowDimensions();
-  const [width, setWidth] = useState(screen.width - PAGE_PADDING);
+  /** `at`: the day in the middle when the width was measured. */
+  const [{ width, at: opensAt }, setSize] = useState({
+    width: screen.width - PAGE_PADDING,
+    at: -1,
+  });
   const newestFirst = [...days].reverse();
   const index = newestFirst.findIndex((d) => d.date === selected);
   const [first] = useState(Math.max(0, index));
+  const from = opensAt < 0 ? first : opensAt;
   /** So that the first and the last day can stand in the middle too. */
   const side = Math.max(0, (width - STEP) / 2);
 
@@ -170,7 +175,13 @@ export function WeekStrip({
 
   if (days.length === 0) return null;
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} testID="week-strip">
+    <View
+      onLayout={(e) => {
+        const w = e.nativeEvent.layout.width;
+        if (Math.abs(w - width) >= 1) setSize({ width: w, at: middle.current });
+      }}
+      testID="week-strip"
+    >
       {/* The place of the chosen day, lifted off the page. A day older than the wheel is not in it. */}
       {index >= 0 ? (
         <View pointerEvents="none" className="absolute inset-0 items-center">
@@ -183,6 +194,8 @@ export function WeekStrip({
         </View>
       ) : null}
       <Animated.FlatList
+        // A new width is a new list: Android keeps the old space at the sides, and no day stood in the middle.
+        key={width}
         ref={list}
         horizontal
         inverted
@@ -190,8 +203,8 @@ export function WeekStrip({
         keyExtractor={(d) => d.date}
         getItemLayout={(_, i) => ({ length: STEP, offset: side + STEP * i, index: i })}
         contentContainerStyle={{ paddingHorizontal: side, paddingVertical: 6 }}
-        contentOffset={{ x: first * STEP, y: 0 }}
-        initialNumToRender={first + 10}
+        contentOffset={{ x: from * STEP, y: 0 }}
+        initialNumToRender={from + 10}
         snapToInterval={STEP}
         decelerationRate="fast"
         showsHorizontalScrollIndicator={false}

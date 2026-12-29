@@ -245,13 +245,13 @@ export function PrayerCard(p: PrayerCardProps) {
       <View
         className="flex-row items-center gap-3 rounded-card border border-pink/40 bg-pink/10 px-4 py-3"
         accessible
-        accessibilityLabel={`${p.name}, ${t('salatTracker.excusedPrayerNote')}`}
+        accessibilityLabel={`${p.name}, ${t('salatTracker.excusedPrayer')}`}
       >
         <PrayerMark kind="excused" size={28} onHero={false} />
         <View className="flex-1">
           <Text weight="bold">{p.name}</Text>
           <Text variant="small" tone="muted">
-            {t('salatTracker.excusedPrayerNote')}
+            {t('salatTracker.excusedPrayer')}
           </Text>
         </View>
       </View>

@@ -12,6 +12,7 @@ import { Text } from '@/ui/Text';
 
 import type { FastClock } from '../logic/ramadan';
 import { CountdownPill } from './CountdownPill';
+import { RamadanSky } from './RamadanSky';
 import { ExcusedFast, HeroLink, Medallion, ProgressLine, WillSync } from './parts';
 
 export interface RamadanTimes {
@@ -19,6 +20,10 @@ export interface RamadanTimes {
   suhoor: string;
   iftar: string;
   clock: FastClock;
+  /** Where the sun or the moon stands; null when it cannot be drawn. */
+  sky: { at: number; night: boolean } | null;
+  /** The last minutes before iftar: a warm light. */
+  nearIftar: boolean;
 }
 
 /** The Ramadan page's one arch (web `RamadanDayArch`): the day, the countdown, the month so far, the times and
@@ -30,7 +35,6 @@ export function RamadanArch({
   year,
   fasted,
   tarawih,
-  excusedCount,
   times,
   only30 = false,
   longTitle,
@@ -50,7 +54,6 @@ export function RamadanArch({
   year: number;
   fasted: number;
   tarawih: number;
-  excusedCount: number;
   times: RamadanTimes | null;
   /** The times are for a day that comes only if Ramadan has 30 days: they say so, and nothing counts down to it. */
   only30?: boolean;
@@ -71,12 +74,12 @@ export function RamadanArch({
   const { t } = useTranslation();
   const [confirm, setConfirm] = useState(false);
   const num = (n: number) => digits(n, lang);
-  const summary = [
-    t('ramadan.fastedTarawihSummary', { fasted: num(fasted), tarawih: num(tarawih) }),
-    ...(excusedCount ? [t('ramadan.excusedAutoQada', { count: num(excusedCount) as never })] : []),
-  ].join(' · ');
+  const summary = t('ramadan.fastedTarawihSummary', {
+    fasted: num(fasted),
+    tarawih: num(tarawih),
+  });
   return (
-    <ArchHero testID="ramadan-arch">
+    <ArchHero testID="ramadan-arch" glow={times?.nearIftar ? 'hero-gold' : 'hero-ink'}>
       <View className="gap-4">
         <View accessible accessibilityRole="header">
           <Text
@@ -111,7 +114,13 @@ export function RamadanArch({
         </View>
 
         {times && !only30 ? (
-          <CountdownPill next={times.clock.next} until={times.clock.until} lang={lang} />
+          times.sky ? (
+            <RamadanSky sky={times.sky}>
+              <CountdownPill next={times.clock.next} until={times.clock.until} lang={lang} />
+            </RamadanSky>
+          ) : (
+            <CountdownPill next={times.clock.next} until={times.clock.until} lang={lang} />
+          )
         ) : null}
 
         <View className="gap-1.5" accessible accessibilityLabel={summary}>
@@ -136,17 +145,9 @@ export function RamadanArch({
                   : t('common.tomorrow')}
               </Text>
             ) : null}
-            <View className="flex-row gap-2">
-              <TimeInset
-                label={t('ramadan.suhoorEndsFajr')}
-                time={times.suhoor}
-                quote={t('fastingRules.suhoorHadith')}
-              />
-              <TimeInset
-                label={t('ramadan.iftarMaghrib')}
-                time={times.iftar}
-                quote={t('fastingRules.iftarHadith')}
-              />
+            <View className="flex-row justify-between gap-3">
+              <TimeEnd label={t('ramadan.suhoorEndsFajr')} time={times.suhoor} />
+              <TimeEnd label={t('ramadan.iftarMaghrib')} time={times.iftar} end />
             </View>
           </View>
         ) : askPlace ? (
@@ -211,20 +212,16 @@ export function RamadanArch({
   );
 }
 
-function TimeInset({ label, time, quote }: { label: string; time: string; quote: string }) {
+/** One end of the fast: a name and its time. */
+function TimeEnd({ label, time, end = false }: { label: string; time: string; end?: boolean }) {
   return (
-    <View className="min-w-0 flex-1 rounded-control border border-border bg-deep p-3">
-      <View accessible className="grow">
-        <Text variant="caption" tone="muted" weight="semibold">
-          {label}
-        </Text>
-        <Text variant="title" weight="bold" tabular>
-          {time}
-        </Text>
-        <Text variant="caption" tone="muted" className="mt-1">
-          {quote}
-        </Text>
-      </View>
+    <View accessible className={`min-w-0 flex-1 ${end ? 'items-end' : 'items-start'}`}>
+      <Text variant="caption" tone="hero" className="opacity-90">
+        {label}
+      </Text>
+      <Text variant="lead" tone="hero" weight="bold" tabular>
+        {time}
+      </Text>
     </View>
   );
 }
