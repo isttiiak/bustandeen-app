@@ -68,7 +68,7 @@ appId: com.bustandeen.app
       - tapOn:
           id: 'mark-isha-completed'
 - scrollUntilVisible:
-    element: 'All five prayers done, MashaAllah'
+    element: 'All five salat done, MashaAllah'
     direction: UP
 # Kill with the five writes still queued.
 - stopApp
@@ -76,7 +76,7 @@ appId: com.bustandeen.app
 - tapOn: 'Previous day'
 - tapOn: 'Previous day'
 - scrollUntilVisible:
-    element: 'All five prayers done, MashaAllah'
+    element: 'All five salat done, MashaAllah'
     direction: UP
 - setAirplaneMode: disabled
 # The outbox sends on reconnect: the "Will sync" tags go once the server has each mark (run.sh also counts five
@@ -90,5 +90,5 @@ appId: com.bustandeen.app
 - tapOn: 'Previous day'
 - tapOn: 'Previous day'
 - extendedWaitUntil:
-    visible: 'All five prayers done, MashaAllah'
+    visible: 'All five salat done, MashaAllah'
     timeout: 20000

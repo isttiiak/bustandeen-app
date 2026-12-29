@@ -32,7 +32,7 @@ export function DaysCard({ excused }: { excused: boolean }) {
       {ROWS.map((r) => (
         <View key={r.text} className="flex-row items-start gap-3" accessible>
           <Icon name={r.icon} size={18} color="pink" />
-          <Text variant="small" className="flex-1">
+          <Text variant="small" className="flex-1" fullWidth>
             {t(r.text)}
           </Text>
         </View>

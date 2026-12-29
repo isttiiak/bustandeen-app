@@ -105,7 +105,7 @@ describe('the approved wording (owner, 2026-12-23)', () => {
     expect(all).not.toMatch(/রমযান|রোযা/);
     expect(all.match(/রামাদান[^"]{0,8}/g)).toEqual(['রামাদান মুবারক!']);
   });
-  it('one word for prayer: নামাজ and Prayer; names of prayers and quoted hadith keep theirs', () => {
+  it('নামাজ in Bangla and salat in English; prayer only for its times, and in quoted hadith', () => {
     const other = (o: object, word: RegExp): string[] =>
       Object.entries(o).flatMap(([key, v]) =>
         typeof v === 'object'
@@ -116,6 +116,8 @@ describe('the approved wording (owner, 2026-12-23)', () => {
       );
     const names = ['hajat', 'ishraqDuha', 'awwabin'];
     expect(other(bn, /নামায|সালাত/)).toEqual(names);
-    expect(other(en, /\b[sṣ]al[aā]t\b/iu)).toEqual(names.slice(1));
+    // Not `\bprayers?\b(?! times?)` alone: {{prayer}} is a name to fill in, never shown.
+    expect(other(en, /(?<!\{\{)\bprayers?\b(?![- ]times?\b| location\b|\}\})/i)).toEqual([]);
+    expect(other(en, /[sṣ]al[aā]h\b/iu)).toEqual([]);
   });
 });

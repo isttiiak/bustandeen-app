@@ -630,7 +630,7 @@ describe('the thing of the hour', () => {
     await open();
     expect(screen.getByText('1 of 36 pages today')).toBeTruthy();
     // From Dhuhr on: Dhuhr, Asr, Maghrib and Isha.
-    expect(screen.getByText('About 9 after each prayer, and today is done.')).toBeTruthy();
+    expect(screen.getByText('About 9 after each salat, and today is done.')).toBeTruthy();
     await press('ramadan-now-read');
     expect(mockPush).toHaveBeenLastCalledWith('/quran/khatam-read');
   });
@@ -792,7 +792,7 @@ describe('Rayhanah days', () => {
     expect(label('dhuhr')).toBe('Dhuhr, Done');
     expect(has('ramadan-prayer-asr')).toBe(false);
     await press('ramadan-prayer-dhuhr');
-    expect(label('dhuhr')).toBe('Dhuhr, Done, Nothing to change for this prayer.');
+    expect(label('dhuhr')).toBe('Dhuhr, Done, Nothing to change for this salat.');
     // The prayed one opens its buttons.
     await press('ramadan-prayer-fajr');
     expect(has('ramadan-prayer-fajr')).toBe(false);
