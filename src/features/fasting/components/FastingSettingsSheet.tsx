@@ -1,37 +1,41 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
 import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
 import { useLang } from '@/features/settings/langStore';
-import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
-import { banglaFont } from '@/theme/fonts';
-import { Button, IconButton } from '@/ui/Button';
+import { Button } from '@/ui/Button';
 import { Sheet } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
 
 import type { ShownFasts } from '../hooks/useFastsToMakeUp';
 import { useQadaOwedEdit } from '../hooks/useQadaOwedEdit';
-import { MAX_QADA, parseOwed } from '../logic/page';
+import { parseOwed } from '../logic/page';
+import type { FastingSummary } from '../types';
+import { KaffarahSettings, VowSettings } from './KaffarahVows';
+import { CountInput, SaveError } from './SettingsParts';
 
 /**
  * Fasting settings (owner, 2026-12-23): the Hijri date first, because every day on the page rests on it. It is the
  * same setting as on the Settings screen and the calendar, with one more door. Then the reminders (P7-10) and the qada fasts owed (web
- * `FastingSettingsSheet`); kaffarah and vows are set up on the website until after the beta (D40).
+ * `FastingSettingsSheet`), kaffarah and vows (owner, 2026-12-29).
  */
 export function FastingSettingsSheet({
   visible,
   onClose,
   fasts,
+  debts,
 }: {
   visible: boolean;
   onClose: () => void;
   /** The fasts to make up; null for a guest or before the entered number is read. */
   fasts: ShownFasts | null;
+  /** The kaffarah and the vows; null for a guest or before they are read. */
+  debts: Pick<FastingSummary, 'profile' | 'kaffarah'> | null;
 }) {
   const { t } = useTranslation();
   const keyboard = useKeyboardHeight();
@@ -57,6 +61,8 @@ export function FastingSettingsSheet({
         <FastingReminderSettings onLeave={onClose} />
         {/* A new key when the server's count changes, so the draft starts from it. */}
         {fasts ? <QadaOwed key={fasts.entered} fasts={fasts} /> : null}
+        {debts ? <KaffarahSettings summary={debts} /> : null}
+        {debts ? <VowSettings vows={debts.profile.vows} /> : null}
       </ScrollView>
     </Sheet>
   );
@@ -71,9 +77,6 @@ function QadaOwed({ fasts }: { fasts: ShownFasts }) {
   const [typed, setTyped] = useState(() => digits(owed, lang));
   const value = parseOwed(typed);
   const step = (by: 1 | -1) => setTyped(digits((value ?? owed) + by, lang));
-  const offline =
-    edit.error instanceof ApiError &&
-    (edit.error.kind === 'network' || edit.error.kind === 'timeout');
   const all = fasts.withEntered(value ?? owed);
   const count = (n: number) => (fasts.known ? digits(n, lang) : '-');
   return (
@@ -91,33 +94,14 @@ function QadaOwed({ fasts }: { fasts: ShownFasts }) {
           })}
         </Text>
       ) : null}
-      <View className="flex-row items-center gap-3">
-        <IconButton
-          icon="minus"
-          label={t('fasting.fewer')}
-          disabled={(value ?? 0) <= 0}
-          onPress={() => step(-1)}
-          testID="qada-fewer"
-        />
-        <TextInput
-          value={typed}
-          onChangeText={setTyped}
-          keyboardType="number-pad"
-          maxLength={5}
-          selectTextOnFocus
-          accessibilityLabel={t('fasting.qadaOwedTitle')}
-          className="min-h-tap flex-1 rounded-control border border-border bg-surface/50 px-3 text-center text-ink"
-          style={{ fontSize: 18, ...banglaFont(lang) }}
-          testID="qada-input"
-        />
-        <IconButton
-          icon="plus"
-          label={t('fasting.more')}
-          disabled={(value ?? 0) >= MAX_QADA}
-          onPress={() => step(1)}
-          testID="qada-more"
-        />
-      </View>
+      <CountInput
+        label={t('fasting.qadaOwedTitle')}
+        typed={typed}
+        onTyped={setTyped}
+        value={value}
+        onStep={step}
+        testID="qada"
+      />
       <Button
         label={t('fasting.save')}
         onPress={() => value !== null && edit.mutate(value)}
@@ -125,14 +109,7 @@ function QadaOwed({ fasts }: { fasts: ShownFasts }) {
         fill
         testID="qada-save"
       />
-      {edit.isError ? (
-        <Text variant="small" tone="danger" accessibilityLiveRegion="polite">
-          {t(offline ? 'salatTracker.needsConnection' : 'fasting.toast.profileFail')}
-        </Text>
-      ) : null}
-      <Text variant="caption" tone="muted">
-        {t('fasting.websiteSetup')}
-      </Text>
+      <SaveError error={edit.error} />
     </View>
   );
 }

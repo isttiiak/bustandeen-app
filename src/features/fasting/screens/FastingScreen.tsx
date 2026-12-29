@@ -70,6 +70,7 @@ import {
   canComplete,
   debtsOf,
   logsByDate,
+  OATH_DAYS,
   openDebts,
   qadaNoticeDays,
   type Debt,
@@ -772,9 +773,11 @@ export function FastingScreen() {
         <View className="flex-row items-start gap-2 px-1" accessible testID="kaffarah-broken">
           <Icon name="warning" size={18} color="gold" />
           <Text variant="small" tone="gold" className="flex-1">
-            {t('fasting.kaffarahChainBroken', {
-              days: num(summary?.profile.kaffarah.targetDays ?? 60),
-            })}
+            {summary?.profile.kaffarah.targetDays === OATH_DAYS
+              ? t('app.kaffarah.gap')
+              : t('fasting.kaffarahChainBroken', {
+                  days: num(summary?.profile.kaffarah.targetDays ?? 60),
+                })}
           </Text>
         </View>
       ) : null}
@@ -797,6 +800,7 @@ export function FastingScreen() {
         visible={settings}
         onClose={() => setSettings(false)}
         fasts={signedIn && summary ? fasts : null}
+        debts={signedIn && summary ? summary : null}
       />
       <FastTypeSheet
         visible={typeOpen}

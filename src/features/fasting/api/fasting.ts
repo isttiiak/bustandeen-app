@@ -62,3 +62,24 @@ export async function fetchTarawihNights(uid: string): Promise<string[]> {
 export async function setQadaOwed(uid: string, qadaOwed: number): Promise<void> {
   await api.request('/fasting/profile', { method: 'PATCH', body: { qadaOwed }, asUid: uid });
 }
+
+/** Turns the kaffarah count on or off, with its days (same route). Online only, never queued. */
+export async function setKaffarah(
+  uid: string,
+  kaffarah: { active: boolean; targetDays: number }
+): Promise<void> {
+  await api.request('/fasting/profile', { method: 'PATCH', body: { kaffarah }, asUid: uid });
+}
+
+/** Adds a vow (`POST /api/fasting/vows`). Online only: a repeat would add it twice. */
+export async function addVow(
+  uid: string,
+  vow: { title: string; targetDays: number }
+): Promise<void> {
+  await api.request('/fasting/vows', { method: 'POST', body: vow, asUid: uid });
+}
+
+/** Removes a vow from the list (`DELETE /api/fasting/vows/:id`). The fasts logged for it stay. */
+export async function deleteVow(uid: string, id: string): Promise<void> {
+  await api.request(`/fasting/vows/${encodeURIComponent(id)}`, { method: 'DELETE', asUid: uid });
+}

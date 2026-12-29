@@ -88,6 +88,16 @@ export const CAUTION_REFS: Record<FastCautionId, FastRef> = {
   },
 };
 
+/** Kaffarah (web `OBLIGATORY_META`). */
+export const KAFFARAH_REFS = {
+  ramadan: {
+    source: 'Ṣaḥīḥ al-Bukhārī 1936',
+    url: 'https://sunnah.com/bukhari:1936',
+    grade: SAHIH,
+  },
+  oath: { source: 'Quran 5:89', url: 'https://quran.com/5/89' },
+} as const satisfies Record<string, FastRef>;
+
 /** The Ramadan page's sources (web `components/ramadan/*`). */
 export const RAMADAN_REFS = {
   suhoor: { source: 'Bukhārī 1923', url: 'https://sunnah.com/bukhari:1923' },
