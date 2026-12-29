@@ -1,4 +1,4 @@
-import { loadZoneLookup } from '@bustandeen/core';
+import { loadZoneLookup, calcPrayerTimesForDay, formatTime } from '@bustandeen/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
@@ -578,6 +578,42 @@ describe('the day of a fast (D62)', () => {
     expect(has('home-fasting-qada')).toBe(false);
     await press('home-fasting-open');
     expect(mockPush).toHaveBeenCalledWith('/ramadan');
+  });
+  it("in Ramadan after Maghrib: the next fast's times, never those of Eid", async () => {
+    const said = (day: string, eve: string) => {
+      const { sehri, maghrib } = calcPrayerTimesForDay(DHAKA.latitude, DHAKA.longitude, day);
+      return `${eve}Suhoor ends${formatTime(sehri)}Iftar (Maghrib)${formatTime(maghrib)}`;
+    };
+    at('2027-02-20', 13);
+    await open();
+    expect(text('home-fasting-times')).toBe(said('2027-02-20', ''));
+    await kill();
+    at('2027-02-20', 21);
+    await open();
+    expect(text('home-fasting-times')).toBe(said('2027-02-21', 'Tomorrow'));
+    await kill();
+    // The month is announced from 9 February: 9 March is its 29th day, and a 30th is only possible.
+    const month = (hijriMonth: number, startDate: string) => ({
+      country: 'BD',
+      hijriYear: 1448,
+      hijriMonth,
+      startDate,
+    });
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+    prefStore.setString(PREF_KEYS.moonSighting, JSON.stringify([month(9, '2027-02-09')]));
+    at('2027-03-09', 21);
+    await open();
+    expect(text('home-fasting-times')).toBe(
+      said('2027-03-10', 'Tomorrow · If Ramadan has 30 days')
+    );
+    await kill();
+    // Eid announced for tomorrow: no suhoor for it.
+    prefStore.setString(
+      PREF_KEYS.moonSighting,
+      JSON.stringify([month(9, '2027-02-09'), month(10, '2027-03-10')])
+    );
+    await open();
+    expect(text('home-fasting-times')).toBe(said('2027-03-09', ''));
   });
   it('without a place there is no countdown and no times, and the question stays', async () => {
     clearPlace();

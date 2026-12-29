@@ -32,6 +32,7 @@ const show = async (state: PreviewState, over: Partial<RayhanahPageProps> = {}) 
     onPast: jest.fn(),
     onFasting: jest.fn(),
     onEditActive: jest.fn(),
+    onFertile: jest.fn(),
   };
   await render(
     <RayhanahPage
@@ -44,6 +45,7 @@ const show = async (state: PreviewState, over: Partial<RayhanahPageProps> = {}) 
       fasts={state.fasts}
       plan={state.plan ?? null}
       ramadanIn={null}
+      fertile={!!state.fertile}
       {...on}
       {...over}
     />
@@ -174,7 +176,7 @@ describe('her page', () => {
   it('in Bangla the numbers are Bangla too', async () => {
     setLang('bn');
     await show(STATES['on-days']);
-    expect(screen.getByText(/দিন ৪/)).toBeTruthy();
+    expect(screen.getByText('দিন ৪')).toBeTruthy();
   });
 });
 
@@ -216,5 +218,40 @@ describe('words', () => {
     expect(spanText('2027-01-28', '2027-02-03', today, 'en')).toBe('28 Jan – 3 Feb');
     expect(spanText('2026-12-20', '2026-12-26', today, 'en')).toBe('20 – 26 Dec 2026');
     expect(spanText('2026-12-28', '2027-01-03', today, 'en')).toBe('28 Dec 2026 – 3 Jan');
+  });
+});
+
+describe('her month calendar', () => {
+  const label = (d: string) => screen.getByTestId(`her-day-${d}`).props.accessibilityLabel;
+
+  it('says what each day is, and when the next period may begin', async () => {
+    await show(STATES.calendar);
+    // 14 February is the next start by the server; seven days.
+    for (const d of ['2027-02-14', '2027-02-20'])
+      expect(label(d)).toMatch(/Expected period, only an estimate/);
+    expect(label('2027-02-13')).not.toMatch(/Expected/);
+    expect(label('2027-02-21')).not.toMatch(/Expected/);
+    expect(label('2027-02-04')).toMatch(/^Today, .*Day 19 of your cycle/);
+    expect(screen.getByText(/^Your next period may begin around/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('her-day-2027-02-14'));
+    expect(screen.getByText('Expected period, only an estimate.')).toBeTruthy();
+    // Back to her noted days.
+    await fireEvent.press(screen.getByTestId('her-calendar-prev'));
+    expect(label('2027-01-17')).toMatch(/Period, day 1\.$/);
+    expect(label('2027-01-23')).toMatch(/Period, day 7\.$/);
+    expect(label('2027-01-30')).toMatch(/Possible fertile day/);
+    expect(label('2027-01-31')).toMatch(/Estimated ovulation/);
+  });
+
+  it('fertile days only when she asks, and the switch is hers', async () => {
+    const on = await show(STATES.calendar, { fertile: false });
+    expect(screen.queryByText('Fertile days, estimate')).toBeNull();
+    await fireEvent(screen.getByTestId('setting-fertile'), 'valueChange', true);
+    expect(on.onFertile).toHaveBeenCalledWith(true);
+  });
+
+  it('without any period noted there is no calendar', async () => {
+    await show(STATES.empty);
+    expect(screen.queryByTestId('her-calendar')).toBeNull();
   });
 });

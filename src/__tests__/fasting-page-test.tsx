@@ -135,8 +135,16 @@ function respond(
   if (method !== 'GET') {
     server.sent.push({ method, path, body: opts.body ?? {} });
     if (server.refuse) throw httpError(server.refuse, {}, null);
-    if (path === '/fasting/profile')
-      server.summary.profile.qadaOwed = opts.body?.qadaOwed as number;
+    const { profile } = server.summary;
+    if (path === '/fasting/profile') Object.assign(profile, opts.body);
+    else if (path === '/fasting/vows')
+      profile.vows.push({
+        id: 'new',
+        completed: 0,
+        ...(opts.body as { title: string; targetDays: number }),
+      });
+    else if (path.startsWith('/fasting/vows/'))
+      profile.vows = profile.vows.filter((v) => !path.endsWith(`/${v.id}`));
     else if (method === 'PUT') server.logs.set(opts.body?.date as string, opts.body as never);
     else server.logs.delete(path.split('date=')[1] ?? '');
     return { ok: true };
@@ -995,6 +1003,99 @@ describe('what is owed', () => {
     await press('fasting-settings-open');
     await press('qada-more');
     await press('qada-save');
+    expect(screen.getByText("You're offline. Connect and try again.")).toBeTruthy();
+    server.down = false;
+    await settle();
+    expect(server.sent).toEqual([]);
+  });
+});
+
+describe('setting up kaffarah and vows', () => {
+  const summary = (over: Partial<FastingSummary> = {}) => {
+    server.summary = structuredClone({ ...DEBTS, ...over });
+  };
+  const settings = async () => {
+    await open();
+    await press('fasting-settings-open');
+  };
+
+  it('a kaffarah is off until the person starts it, with the days they chose', async () => {
+    server.summary = summaryOf();
+    await settings();
+    expect(has('kaffarah-stop')).toBe(false);
+    expect(server.sent).toEqual([]);
+    await press('kaffarah-save');
+    expect(server.sent).toEqual([
+      {
+        method: 'PATCH',
+        path: '/fasting/profile',
+        body: { kaffarah: { active: true, targetDays: 60 } },
+      },
+    ]);
+    await waitFor(() => expect(screen.getByText('0 of 60 days in a row')).toBeTruthy());
+  });
+  it('the 3 days of an oath: feeding comes first, and "in a row" is not said as a rule', async () => {
+    server.summary = summaryOf();
+    await settings();
+    await press('kaffarah-3');
+    expect(screen.getByText(/feeding or clothing ten poor people comes first/)).toBeTruthy();
+    expect(screen.getByText(/^Scholars differ on whether these 3 days/)).toBeTruthy();
+    await press('kaffarah-save');
+    expect(server.sent[0]?.body).toEqual({ kaffarah: { active: true, targetDays: 3 } });
+    await waitFor(() => expect(screen.getByText('0 of 3 days')).toBeTruthy());
+  });
+  it('a gap in the 3 days is said without ruling', async () => {
+    summary({
+      profile: { qadaOwed: 0, kaffarah: { active: true, targetDays: 3 }, vows: [] },
+      kaffarah: { completed: 1, currentRun: 0, runStale: true },
+    });
+    await open();
+    expect(screen.getByText(/^There is a gap between your kaffarah fasts/)).toBeTruthy();
+    expect(screen.queryByText(/must be consecutive/)).toBeNull();
+  });
+  it('it can be changed and stopped; the days chosen are kept', async () => {
+    summary();
+    await settings();
+    expect(screen.getByText('12 of 60 days in a row')).toBeTruthy();
+    expect(screen.getByText('48 to go. 14 kept in all.')).toBeTruthy();
+    await press('kaffarah-change');
+    await press('kaffarah-cancel');
+    await press('kaffarah-stop');
+    expect(server.sent.map((r) => r.body)).toEqual([
+      { kaffarah: { active: false, targetDays: 60 } },
+    ]);
+    await waitFor(() => expect(has('kaffarah-save')).toBe(true));
+  });
+  it('a vow is added with its name and days, in Bangla digits too', async () => {
+    server.summary = summaryOf();
+    await settings();
+    await press('vow-add');
+    await fireEvent.changeText(screen.getByTestId('vow-title'), '  For recovery ');
+    await press('vow-save');
+    expect(server.sent).toEqual([]);
+    await fireEvent.changeText(screen.getByTestId('vow-days-input'), '৩');
+    await press('vow-save');
+    expect(server.sent).toEqual([
+      { method: 'POST', path: '/fasting/vows', body: { title: 'For recovery', targetDays: 3 } },
+    ]);
+    await waitFor(() => expect(screen.getByText('0 of 3 kept, 3 left')).toBeTruthy());
+    expect(has('vow-title')).toBe(false);
+  });
+  it('a vow is deleted only after the question', async () => {
+    summary();
+    await settings();
+    await press('vow-delete-v1');
+    expect(server.sent).toEqual([]);
+    await press('vow-delete-yes');
+    expect(server.sent).toEqual([{ method: 'DELETE', path: '/fasting/vows/v1', body: {} }]);
+    await waitFor(() => expect(has('vow-delete-v1')).toBe(false));
+    expect(has('vow-delete-v2')).toBe(true);
+  });
+  it('offline nothing is kept for later, and it says so', async () => {
+    server.summary = summaryOf();
+    await settings();
+    server.down = true;
+    await press('kaffarah-save');
     expect(screen.getByText("You're offline. Connect and try again.")).toBeTruthy();
     server.down = false;
     await settle();

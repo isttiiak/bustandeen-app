@@ -1,6 +1,5 @@
 // The fasting records as the server sends them (web `hooks/useFasting.ts`, backend `models/FastingLog.ts` and
-// `services/fasting.service.ts`). Profile and vow writes come after the beta (D40); their reads are typed here
-// because the summary carries them.
+// `services/fasting.service.ts`).
 
 export const FASTING_CATEGORIES = ['qada', 'kaffarah', 'nadhr', 'voluntary', 'ramadan'] as const;
 export type FastingCategory = (typeof FASTING_CATEGORIES)[number];

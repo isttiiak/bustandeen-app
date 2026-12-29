@@ -115,6 +115,11 @@ export function canComplete(
   return log.date !== today || !maghrib || now >= maghrib;
 }
 
+/** The two kaffarahs of fasting: 60 for a Ramadan fast, 3 for a broken oath. The person says which, never the app. The
+ *  schools differ on whether the three must follow each other, so the app does not say that they must. */
+export const RAMADAN_DAYS = 60;
+export const OATH_DAYS = 3;
+
 export const MAX_QADA = 10_000;
 
 /** The owed days as typed (Bangla digits too), or null when it is not a whole number the server takes. */

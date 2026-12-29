@@ -219,6 +219,7 @@ export function RamadanScreen() {
       visible={settings}
       onClose={() => setSettings(false)}
       fasts={signedIn && summary ? makeUp : null}
+      debts={signedIn && summary ? summary : null}
     />
   );
 

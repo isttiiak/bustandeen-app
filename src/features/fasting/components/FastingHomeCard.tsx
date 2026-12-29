@@ -82,6 +82,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   const next = useNextSunnahFast(today);
   const nextTimes = useFastTimes(next?.day ?? today);
   const todayTimes = useFastTimes(today);
+  const tomorrowTimes = useFastTimes(addDays(today, 1));
   // The Fasting page's own rule: the day needs the note unless it is joined to today's fast or has its own virtue.
   const fridayAlone =
     !!next &&
@@ -137,6 +138,10 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   const following = ramadan || (asks && on && !fast.tomorrow);
   const progress = following && todayTimes ? fastProgress(now, todayTimes) : null;
   const over = following && !!todayTimes && now >= todayTimes.maghrib;
+  // After Maghrib in Ramadan the next suhoor counts, as on the Ramadan page: dawn moves each day. Never after the last fast.
+  const nextFast =
+    ramadan && over ? month?.days.find((d) => d.date === addDays(today, 1)) : undefined;
+  const times = nextFast && tomorrowTimes ? tomorrowTimes : todayTimes;
   const left = progress
     ? progress.hours
       ? t('app.fasting.leftHours', { h: num(progress.hours), m: num(progress.minutes) })
@@ -299,10 +304,24 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
           </FastArch>
         ) : null}
 
-        {todayTimes && !resting && !open && plan.kind !== 'haram' ? (
-          <View className="flex-row flex-wrap justify-between gap-2" testID="home-fasting-times">
-            <DayTime label={t('app.suhoorEnds')} time={clock(todayTimes.sehri)} />
-            <DayTime label={t('fasting.iftar')} time={clock(todayTimes.maghrib)} end />
+        {times && !resting && !open && plan.kind !== 'haram' ? (
+          <View className="gap-1" testID="home-fasting-times">
+            {times !== todayTimes ? (
+              <Text variant="caption" tone="gold" weight="bold" className="text-center">
+                {[
+                  t('common.tomorrow'),
+                  month?.possible30 && nextFast?.dayNumber === 30
+                    ? t('ramadan.sheetPossible30')
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            ) : null}
+            <View className="flex-row flex-wrap justify-between gap-2">
+              <DayTime label={t('app.suhoorEnds')} time={clock(times.sehri)} />
+              <DayTime label={t('fasting.iftar')} time={clock(times.maghrib)} end />
+            </View>
           </View>
         ) : null}
 

@@ -62,7 +62,10 @@ export function FastArch({ at, children }: { at: number | null; children: ReactN
           ) : null}
         </Svg>
       </View>
-      <View className={`items-center ${below ? 'pt-1' : '-mt-[71px] px-14'}`}>{children}</View>
+      {/* As tall as it was pulled up, so one line of words never lets the next row run into the arch's feet. */}
+      <View className={`items-center ${below ? 'pt-1' : '-mt-[71px] min-h-[71px] px-14'}`}>
+        {children}
+      </View>
     </View>
   );
 }

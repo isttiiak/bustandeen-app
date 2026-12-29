@@ -22,6 +22,7 @@ import { EndSheet } from '../components/EndSheet';
 import { GhuslSheet } from '../components/GhuslSheet';
 import { PastSheet } from '../components/PastSheet';
 import { StartSheet } from '../components/StartSheet';
+import { useFertileDaysChoice } from '../hooks/useHerChoices';
 import { useCycleEdit, useRayhanah } from '../hooks/useRayhanah';
 import { expectedPeriod, ramadanPlan } from '../logic/expected';
 import { excusesOn, lastDayQuestion } from '../logic/record';
@@ -67,6 +68,7 @@ function Page({ her, name }: { her: ReturnType<typeof useRayhanah>; name: string
   const toast = useToast();
   const edit = useCycleEdit();
   const fasts = useFastsShown();
+  const [fertile, setFertile] = useFertileDaysChoice();
   const [sheet, setSheet] = useState<'start' | 'end' | 'ghusl' | 'past' | null>(null);
   const [editing, setEditing] = useState<CycleLog | null>(null);
   const [startDate, setStartDate] = useState(her.today);
@@ -171,6 +173,8 @@ function Page({ her, name }: { her: ReturnType<typeof useRayhanah>; name: string
         onEdit={setEditing}
         onPast={() => setSheet('past')}
         onFasting={() => router.push('/fasting')}
+        fertile={fertile}
+        onFertile={setFertile}
       />
       {record ? (
         <>

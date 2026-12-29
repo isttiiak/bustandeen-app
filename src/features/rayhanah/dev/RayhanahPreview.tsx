@@ -76,6 +76,8 @@ export function RayhanahPreview() {
         onEdit={none}
         onPast={none}
         onFasting={none}
+        fertile={!!s.fertile}
+        onFertile={none}
       />
       <StartSheet
         visible={sheet === 'start'}

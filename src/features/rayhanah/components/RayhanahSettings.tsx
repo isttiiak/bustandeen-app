@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -6,7 +6,6 @@ import { useLang } from '@/features/settings/langStore';
 import { addDays } from '@/lib/days';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
-import { Switch } from '@/ui/Inputs';
 import { OfflineNote } from '@/ui/Layout';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
@@ -15,6 +14,7 @@ import { dayText } from '../logic/dayText';
 import type { CycleRecord, School } from '../types';
 import { DateField } from './DayField';
 import { SchoolChoices } from './School';
+import { SwitchCard } from './SwitchCard';
 
 export interface RayhanahSettingsProps {
   record: CycleRecord;
@@ -30,45 +30,6 @@ export interface RayhanahSettingsProps {
   onFlowers: (on: boolean) => void;
   /** The expected date, or null to turn it off. */
   onPregnancy: (dueDate: string | null) => void;
-}
-
-function SwitchCard({
-  title,
-  note,
-  value,
-  onChange,
-  disabled,
-  testID,
-  children,
-}: {
-  title: string;
-  note: string;
-  value: boolean;
-  onChange: (on: boolean) => void;
-  disabled?: boolean;
-  testID: string;
-  children?: ReactNode;
-}) {
-  return (
-    <Card className="gap-2 p-4">
-      <View className="flex-row items-center gap-3">
-        <Text variant="lead" display weight="bold" className="flex-1">
-          {title}
-        </Text>
-        <Switch
-          label={title}
-          value={value}
-          onValueChange={onChange}
-          disabled={disabled}
-          testID={testID}
-        />
-      </View>
-      <Text variant="small" tone="muted" fullWidth>
-        {note}
-      </Text>
-      {children}
-    </Card>
-  );
 }
 
 /** Rayhanah settings (P8-07), as in the approved pictures, with pregnancy mode added (owner, 2026-12-28). */

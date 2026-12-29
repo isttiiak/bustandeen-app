@@ -115,6 +115,8 @@ export const PREF_KEYS = {
   discreetMode: 'bustandeen_discreet_mode',
   /** Web key: '1' marks her excused days on the prayer calendar. Leaves with the account. */
   calendarFlowers: 'bustandeen_salat_calendar_flowers',
+  /** App-only, this phone, never sent: '1' shows the estimated fertile days on her calendar. Leaves with the account. */
+  fertileDays: 'device_fertile_days',
   /** Web key, set on the website only: the journey going on, JSON, without its destination and length
    *  (`prefsSync.ts`). Leaves with the account. */
   musafir: 'bustandeen_musafir',
@@ -230,6 +232,7 @@ export function forgetAccountPrefs(uid: string, store: PrefStore = prefStore): v
   asApp(() => {
     store.remove(PREF_KEYS.discreetMode);
     store.remove(PREF_KEYS.calendarFlowers);
+    store.remove(PREF_KEYS.fertileDays);
   });
   // So is a journey.
   asApp(() => store.remove(PREF_KEYS.musafir));

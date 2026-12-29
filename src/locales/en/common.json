@@ -14,6 +14,55 @@
     "save": "Save"
   },
   "app": {
+    "kaffarah": {
+      "only": "Only turn this on if it applies to you. For your own case, ask a scholar you trust.",
+      "ramadanNote": "In a row, for a Ramadan fast that needs kaffarah",
+      "oathNote": "For a broken oath",
+      "oathFirst": "For a broken oath, feeding or clothing ten poor people comes first; fasting 3 days only if unable.",
+      "differ": "Scholars differ on whether these 3 days must be in a row. Follow the scholars you trust.",
+      "start": "Start counting",
+      "change": "Change",
+      "stop": "Stop counting",
+      "keptInRow": "{{run}} of {{target}} days in a row",
+      "kept": "{{run}} of {{target}} days",
+      "left": "{{left}} to go. {{total}} kept in all.",
+      "complete": "Complete, māshā'Allāh!",
+      "gap": "There is a gap between your kaffarah fasts, so this count began again. Scholars differ on whether the 3 days must be in a row."
+    },
+    "vows": {
+      "title": "Vowed fasts",
+      "hadith": "\"Whoever vows to obey Allah, let him obey Him\" (Bukhārī 6696)",
+      "none": "No vows yet. Each one gets its own count.",
+      "progress": "{{done}} of {{target}} kept, {{left}} left",
+      "fulfilled": "Fulfilled",
+      "add": "Add a vow",
+      "what": "What was the vow for?",
+      "example": "For example, recovery",
+      "days": "How many days?",
+      "save": "Add this vow",
+      "delete": "Delete the vow {{title}}",
+      "deleteTitle": "Delete this vow?",
+      "deleteNote": "\"{{title}}\" and its count leave your list. Fasts you logged for it stay in your log.",
+      "deleteYes": "Delete vow",
+      "deleteFail": "Could not delete the vow. Please try again."
+    },
+    "herCalendar": {
+      "hayd": "Period",
+      "nifas": "Post-natal",
+      "expected": "Expected",
+      "fertile": "Fertile days, estimate",
+      "haydDay": "Period, day {{n}}.",
+      "nifasDay": "Post-natal days, day {{n}}.",
+      "expectedDay": "Expected period, only an estimate.",
+      "fertileDay": "Possible fertile day, only an estimate.",
+      "ovulationDay": "Estimated ovulation.",
+      "cycleDay": "Day {{n}} of your cycle.",
+      "nothing": "Nothing noted for this day.",
+      "next": "Your next period may begin around {{date}}.",
+      "fertileTitle": "Show fertile days",
+      "fertileNote": "An estimate from your own past periods. Do not rely on it to avoid or plan a pregnancy.",
+      "fertileWaits": "There is not enough to estimate them right now."
+    },
     "rayhanahDot": "{{title}}, something to answer",
     "update": {
       "neededTitle": "Time for an update",
@@ -407,7 +456,9 @@
       "afterIsha": "After Isha",
       "tenNights": "Filled: you prayed tarawih. Gold ring: an odd night.",
       "night30": "Night 30 comes only if Ramadan has 30 days.",
-      "suhoorEndsIn": "Suhoor ends in"
+      "suhoorEndsIn": "Suhoor ends in",
+      "tonight": "Tonight",
+      "tonightDot": "Dot: tonight."
     }
   },
   "home": {
@@ -1518,7 +1569,6 @@
     "fewer": "One fewer",
     "more": "One more",
     "onHome": "Show fasting on Home",
-    "websiteSetup": "Kaffārah and vows are set up on the website.",
     "hijriAutoSample": "Follows your country's moon sighting",
     "hijriDays": "{{n}} days",
     "save": "Save",

@@ -67,6 +67,7 @@ export interface PreviewState {
   fastOpen?: boolean;
   discreet?: boolean;
   plan?: RamadanPlan;
+  fertile?: boolean;
 }
 
 export const STATES = {
@@ -133,6 +134,12 @@ export const STATES = {
       spans: [{ from: '2027-02-14', to: '2027-02-20', firstFast: 7, lastFast: 13 }],
       fasts: 7,
     },
+  },
+  calendar: {
+    today: '2027-02-04',
+    record: record({ prediction: { nextStart: '2027-02-14', cycleDays: 28, basedOn: 2 } }),
+    fasts: null,
+    fertile: true,
   },
   late: {
     today: '2027-02-17',

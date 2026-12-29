@@ -38,4 +38,14 @@ describe('forgetAccountPrefs', () => {
     expect(s.data[PREF_KEYS.profile]).toContain('"B"');
     expect(s.data[PREF_KEYS.kazaNoteSeen]).toBeUndefined();
   });
+
+  it('her choices leave with the account', () => {
+    const s = fakeStore({
+      [PREF_KEYS.discreetMode]: '1',
+      [PREF_KEYS.calendarFlowers]: '1',
+      [PREF_KEYS.fertileDays]: '1',
+    });
+    forgetAccountPrefs('A', s);
+    expect(s.data).toEqual({});
+  });
 });

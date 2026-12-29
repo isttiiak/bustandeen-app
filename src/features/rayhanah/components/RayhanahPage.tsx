@@ -16,6 +16,7 @@ import { SchoolQuestion } from './School';
 import { DaysCard } from './DaysCard';
 import { RamadanPlanCard } from './ExpectedCards';
 import { RayhanahArch, type ArchActions } from './RayhanahArch';
+import { RayhanahCalendar } from './RayhanahCalendar';
 import { EndedLately, FastsCard, HistoryCard, LastDayCard, type FastsShown } from './RayhanahCards';
 
 export interface RayhanahPageProps extends ArchActions {
@@ -42,6 +43,9 @@ export interface RayhanahPageProps extends ArchActions {
   onEdit: (log: CycleLog) => void;
   onPast: () => void;
   onFasting: () => void;
+  /** Fertile days on the calendar, her choice. */
+  fertile: boolean;
+  onFertile: (on: boolean) => void;
   refreshControl?: ReactElement<RefreshControlProps>;
 }
 
@@ -101,6 +105,14 @@ export function RayhanahPage({ record, today, name, busy, ...p }: RayhanahPagePr
           ) : null}
           {/* On an excused day it stands high; otherwise it is only to look up, at the end. */}
           {excused ? <DaysCard excused /> : null}
+          {record.logs.length > 0 ? (
+            <RayhanahCalendar
+              record={record}
+              today={today}
+              fertile={p.fertile}
+              onFertile={p.onFertile}
+            />
+          ) : null}
           {p.plan ? <RamadanPlanCard plan={p.plan} today={today} /> : null}
           {p.fasts ? (
             <FastsCard fasts={p.fasts} ramadanIn={p.ramadanIn} onOpen={p.onFasting} />
