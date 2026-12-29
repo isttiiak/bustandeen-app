@@ -2,7 +2,6 @@ import type { RamadanWindow } from '@bustandeen/core';
 
 import { FORGOTTEN, pastBody, spanProblem, startAnswered } from '@/features/rayhanah/logic/answers';
 import { expectedPeriod, ramadanPlan } from '@/features/rayhanah/logic/expected';
-import { homeRow } from '@/features/rayhanah/logic/homeRow';
 import type { CycleLog, CycleRecord } from '@/features/rayhanah/types';
 import { addDays } from '@/lib/days';
 
@@ -119,31 +118,6 @@ describe('planning Ramadan', () => {
   it('is left out when Ramadan is far, and once the estimate has passed', () => {
     expect(plan(record(), '2027-02-04', ramadan({ daysUntil: 61 }))).toBeNull();
     expect(plan(record(), '2027-02-15', ramadan({ active: true, daysUntil: 0 }))).toBeNull();
-  });
-});
-
-describe('Home', () => {
-  it('tells three days ahead, not four, and never of a passed one', () => {
-    expect(homeRow(record(), '2027-02-10')).toBeNull();
-    expect(homeRow(record(), '2027-02-11')).toMatchObject({ kind: 'soon', inDays: 3 });
-    expect(homeRow(record(), '2027-02-15')).toBeNull();
-  });
-
-  it('ends with her chosen last excused day', () => {
-    const active = {
-      type: 'hayd' as const,
-      startDate: '2027-02-12',
-      dayCount: 11,
-      maxDays: 10,
-      beyondMax: true,
-      lastExcusedDay: null,
-      stillGoingOn: null,
-      waiting: false,
-    };
-    const logs = [log('2027-02-12', null)];
-    expect(homeRow(record({ active, logs }), '2027-02-22')).toMatchObject({ asks: 'lastDay' });
-    const chosen = { ...active, lastExcusedDay: '2027-02-21' };
-    expect(homeRow(record({ active: chosen, logs }), '2027-02-22')).toBeNull();
   });
 });
 

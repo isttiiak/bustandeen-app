@@ -90,25 +90,37 @@ export function Timeline({
                 isNext ? `, ${t('prayerTimes.next')}` : ''
               }. ${t('prayerTimes.startsAt')} ${time(e.time)}, ${ends}`}
               style={active ? glowEmerald.shadow : past ? undefined : raised.shadow}
-              className={`min-h-14 flex-row items-center justify-between gap-3 rounded-card border p-4 ${
+              className={`min-h-14 flex-row items-center justify-between gap-3 rounded-card p-4 ${
                 active
-                  ? `border-emerald ${raised.fill}`
+                  ? `border-2 border-emerald ${raised.fill}`
                   : isNext
-                    ? `border-emerald/70 ${raised.fill}`
+                    ? `border border-emerald/70 ${raised.fill}`
                     : past
-                      ? pastCard
-                      : `border-ink/20 ${raised.fill}`
+                      ? `border ${pastCard}`
+                      : `border border-ink/20 ${raised.fill}`
               }`}
             >
+              {active ? (
+                <View
+                  className="absolute inset-0 rounded-card bg-emerald/15"
+                  pointerEvents="none"
+                />
+              ) : null}
               {past ? null : <Stripe className={lit ? 'bg-emerald' : 'bg-emerald/40'} />}
               <View className="flex-1">
-                <Text weight="bold" tone={lit ? 'emerald' : 'ink'}>
+                <Text
+                  variant={active ? 'title' : 'body'}
+                  weight="bold"
+                  tone={lit ? 'emerald' : 'ink'}
+                >
                   {name}
                 </Text>
                 {active ? (
-                  <Text variant="caption" tone="emerald" weight="semibold" className="uppercase">
-                    {t('prayerTimes.currentBadge')}
-                  </Text>
+                  <View className="mt-1 self-start rounded-full bg-emerald px-2.5 py-0.5">
+                    <Text variant="caption" tone="onColor" weight="bold" className="uppercase">
+                      {t('prayerTimes.currentBadge')}
+                    </Text>
+                  </View>
                 ) : isNext ? (
                   <Text variant="caption" tone="muted" weight="semibold" className="uppercase">
                     {t('prayerTimes.next')}

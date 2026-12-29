@@ -90,7 +90,7 @@ export function SalatHero({
             className="mt-3 self-stretch text-center"
           >
             {excused
-              ? t('salatTracker.excusedDay')
+              ? t('salatTracker.excusedPrayer')
               : all
                 ? t('salatTracker.allCompleted')
                 : t('salatTracker.prayedOfFive', {

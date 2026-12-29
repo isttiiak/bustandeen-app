@@ -223,6 +223,7 @@ export function RamadanScreen() {
       place={placeLabel}
       onSetPlace={() => router.push('/place')}
       lang={lang}
+      showBasis={moment.kind !== 'before'}
     />
   );
 
@@ -372,7 +373,6 @@ export function RamadanScreen() {
           year={month.hijriYear ?? 0}
           fasted={[...fasts.values()].filter((s) => s === 'completed').length}
           tarawih={tarawih.size}
-          excusedCount={discreet ? 0 : excused.length}
           // The evening after the last fast has no suhoor to count to.
           times={
             clock && shownTimes && nightNo !== null
@@ -510,7 +510,6 @@ export function RamadanScreen() {
           RAMADAN_REFS.decree,
           RAMADAN_REFS.oddNights,
           RAMADAN_REFS.nightDua,
-          RAMADAN_REFS.excusedQada,
         ]}
       />
       {sheet}

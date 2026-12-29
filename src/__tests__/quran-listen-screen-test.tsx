@@ -152,12 +152,8 @@ it('shows the day’s listening of an account', async () => {
   expect(await screen.findByText('Listened today 1:05')).toBeTruthy();
 });
 
-it('says a word about her days only to a sister who does not hide them', async () => {
+it('says nothing about her days: that stands on her own page', async () => {
   mockGender = 'female';
   await show();
-  expect(screen.getByTestId('listen-rayhanah')).toBeTruthy();
-  await act(async () => void (await screen.unmount()));
-  mockDiscreet = true;
-  await show();
-  expect(screen.queryByTestId('listen-rayhanah')).toBeNull();
+  expect(screen.queryByText(/Rayhanah/)).toBeNull();
 });

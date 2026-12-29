@@ -575,7 +575,7 @@ describe('Rayhanah days', () => {
   beforeEach(() => {
     applyServerProfile('u1', { gender: 'female' } as never);
   });
-  it('today excused: the excused card, nothing to log, salat lifted', async () => {
+  it('today excused: one word, nothing to log, and no card or note about her days', async () => {
     server.cycle = {
       active: { startDate: '2027-02-18' },
       logs: [{ startDate: '2027-02-18' }],
@@ -583,11 +583,14 @@ describe('Rayhanah days', () => {
     };
     await open();
     expect(has('excused-fast')).toBe(true);
+    expect(
+      screen.queryByText(/Rayhanah|You are excused|lifted|make up|qaḍā|excused day/i)
+    ).toBeNull();
     for (const id of ['ramadan-log', 'ramadan-tarawih', 'ramadan-tahajjud'])
       expect(has(id)).toBe(false);
-    for (const n of [11, 12, 13]) expect(cell(n)).toContain('excused');
+    for (const n of [11, 12, 13]) expect(cell(n)).toContain('Excused');
   });
-  it('past the longest days it asks for her last excused day, and after that day she can log again', async () => {
+  it('past the longest days there is still nothing to log, and after her last excused day she can log again', async () => {
     const cycle = (lastExcusedDay: string | null) => ({
       active: { startDate: '2027-02-08', beyondMax: true, lastExcusedDay },
       logs: [{ startDate: '2027-02-08' }],
@@ -597,14 +600,14 @@ describe('Rayhanah days', () => {
     server.cycle = cycle(null);
     await open();
     expect(has('excused-fast')).toBe(true);
-    expect(has('last-day-ask')).toBe(true);
+    expect(screen.queryByText(/last excused day/)).toBeNull();
     await kill();
     server.cycle = cycle('2027-02-17');
     await open();
     expect(has('excused-fast')).toBe(false);
     expect(has('ramadan-log')).toBe(true);
-    expect(cell(10)).toContain('excused');
-    expect(cell(11)).not.toContain('excused');
+    expect(cell(10)).toContain('Excused');
+    expect(cell(11)).not.toContain('Excused');
   });
   it('the day it starts, the prayers before it stay hers to mark', async () => {
     server.cycle = {
@@ -671,7 +674,7 @@ describe('Rayhanah days', () => {
       partialDays: [],
     };
     await open();
-    for (const n of [3, 4, 5]) expect(cell(n)).toContain('excused');
+    for (const n of [3, 4, 5]) expect(cell(n)).toContain('Excused');
     expect(cell(6)).toContain('Not logged');
     expect(has('ramadan-log')).toBe(true);
   });

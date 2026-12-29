@@ -17,12 +17,7 @@ import { Text } from '@/ui/Text';
 import { useStartMayChange } from '../hooks/useFastDayRule';
 import { useMethodName, useSafetyMinutes, useTimetable } from '../hooks/useTimetable';
 import type { RamadanBasis } from '../logic/ramadan';
-import {
-  datesKnown,
-  timetableTens,
-  type TimetableRow,
-  type TimetableTen,
-} from '../logic/timetable';
+import { timetableTens, type TimetableRow, type TimetableTen } from '../logic/timetable';
 import { basisText, CardTitle } from './parts';
 
 // The month timetable on the Ramadan page (R5 item B; layout B, the owner's choice of 2026-12-27).
@@ -192,28 +187,6 @@ const TimetableDay = memo(function TimetableDay({
   );
 });
 
-/** Said until the month is announced: the dates are expected, and what they rest on. */
-function ExpectedDates({ basis }: { basis: string }) {
-  const { t } = useTranslation();
-  return (
-    <View
-      className="flex-row items-start gap-2.5 rounded-control border border-gold/50 p-2.5"
-      accessible
-      testID="timetable-expected"
-    >
-      <Icon name="moon" size={18} color="gold" />
-      <View className="flex-1">
-        <Text variant="small" weight="bold">
-          {t('ramadan.timetableExpected')}
-        </Text>
-        <Text variant="caption" tone="muted">
-          {basis}
-        </Text>
-      </View>
-    </View>
-  );
-}
-
 /** One ten: its name opens and closes it, and its times are worked out only while it is open. */
 function Ten({
   ten,
@@ -290,6 +263,7 @@ export function RamadanTimetable({
   place,
   onSetPlace,
   lang,
+  showBasis = true,
 }: {
   month: OpenRamadan;
   /** Core `fastDate`. */
@@ -299,6 +273,8 @@ export function RamadanTimetable({
   place: string | null;
   onSetPlace: () => void;
   lang: Lang;
+  /** What the dates rest on. False where the page has said it already, as before Ramadan. */
+  showBasis?: boolean;
 }) {
   const { t } = useTranslation();
   const method = useMethodName();
@@ -315,13 +291,11 @@ export function RamadanTimetable({
           <Text variant="small" tone="gold" weight="semibold" testID="timetable-for">
             {`${t('ramadan.ramadanYear', { year: digits(month.hijriYear ?? '', lang) })} ${HIJRI_ERA[lang]} · ${place}`}
           </Text>
-          {datesKnown(basis) ? (
+          {showBasis ? (
             <Text variant="caption" tone="muted">
               {restsOn}
             </Text>
-          ) : (
-            <ExpectedDates basis={restsOn} />
-          )}
+          ) : null}
           <View>
             {tens.map((ten) => (
               <Ten

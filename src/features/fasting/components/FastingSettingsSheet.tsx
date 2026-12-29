@@ -5,7 +5,6 @@ import { ScrollView } from 'react-native-gesture-handler';
 
 import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
-import { RemindersNote } from '@/features/rayhanah/components/RemindersNote';
 import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
 import { useLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api';
@@ -55,7 +54,7 @@ export function FastingSettingsSheet({
           </Text>
           <HijriDateSetting onLeave={onClose} />
         </View>
-        <FastingReminderSettings onLeave={onClose} note={<RemindersNote />} />
+        <FastingReminderSettings onLeave={onClose} />
         {/* A new key when the server's count changes, so the draft starts from it. */}
         {fasts ? <QadaOwed key={fasts.entered} fasts={fasts} /> : null}
       </ScrollView>
@@ -87,8 +86,7 @@ function QadaOwed({ fasts }: { fasts: ShownFasts }) {
       </Text>
       {fasts.fromPeriods > 0 ? (
         <Text variant="small" testID="qada-from-periods">
-          {t('fasting.qadaFromPeriods', {
-            count: fasts.fromPeriods,
+          {t('app.fasting.countedByItself', {
             n: digits(fasts.fromPeriods, lang),
           })}
         </Text>

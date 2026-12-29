@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { reminderPermissions, type ReminderPermissions } from '@/platform/reminders';
 
+import type { DayReminderSettings } from './logic/dayReminders';
 import { SUHOOR_LEADS, type ReminderSettings, type SuhoorLead } from './logic/fastingReminders';
 import { PRAYERS, type Prayer } from './logic/prayerReminders';
 
@@ -42,6 +43,30 @@ export function chooseMonthReminder(on: boolean): void {
   emit();
 }
 export const useMonthReminder = (): boolean => useSyncExternalStore(subscribe, readMonth);
+
+const DAY_KEY = {
+  monThu: PREF_KEYS.notifMonThu,
+  oddNights: PREF_KEYS.notifOddNights,
+  eid: PREF_KEYS.notifEid,
+} as const satisfies Record<keyof DayReminderSettings, string>;
+export type DayReminder = keyof DayReminderSettings;
+
+export function chooseDayReminder(kind: DayReminder, on: boolean): void {
+  prefStore.setString(DAY_KEY[kind], on ? '1' : '0');
+  emit();
+}
+
+const readDay = (kind: DayReminder) => () => prefStore.getString(DAY_KEY[kind]) === '1';
+const readMonThu = readDay('monThu');
+const readOddNights = readDay('oddNights');
+const readEid = readDay('eid');
+/** The reminders for Mondays and Thursdays, the odd nights and Eid (`logic/dayReminders.ts`). */
+export function useDayReminders(): DayReminderSettings {
+  const monThu = useSyncExternalStore(subscribe, readMonThu);
+  const oddNights = useSyncExternalStore(subscribe, readOddNights);
+  const eid = useSyncExternalStore(subscribe, readEid);
+  return { monThu, oddNights, eid };
+}
 
 export function useReminderSettings(): ReminderSettings {
   const suhoor = useSyncExternalStore(subscribe, readSuhoor);
@@ -109,6 +134,7 @@ export function resetRemindersForTests(): void {
   prefStore.remove(PREF_KEYS.notifSuhoor);
   prefStore.remove(PREF_KEYS.notifIftar);
   prefStore.remove(PREF_KEYS.notifMonth);
+  Object.values(DAY_KEY).forEach((k) => prefStore.remove(k));
   prefStore.remove(PREF_KEYS.notifPrayers);
   prefStore.remove(PREF_KEYS.notifPrayersOff);
   emit();

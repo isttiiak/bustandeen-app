@@ -15,9 +15,8 @@ import { useHijriAnswers, useHijriChoice, useHijriToday } from '@/features/hijri
 import { setOnHome, useOnHome, type HomeSection } from '@/features/home/sections';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
 import { RayhanahMoreRow } from '@/features/rayhanah/components/MoreRow';
-import { RemindersNote } from '@/features/rayhanah/components/RemindersNote';
 import { usePrayerRemindersState } from '@/features/notifications/components/PrayerRemindersRow';
-import { useReminderSettings } from '@/features/notifications/store';
+import { useDayReminders, useReminderSettings } from '@/features/notifications/store';
 import { placeLabel } from '@/features/place/logic/placeLabel';
 import { useSavedPlace } from '@/features/place/store';
 import { asrSchoolName, methodName } from '@/features/prayer-times/logic/methodName';
@@ -143,6 +142,7 @@ export function MoreScreen() {
   const dayStart = useDayStart();
   const prayerReminders = usePrayerRemindersState();
   const { suhoor, iftar } = useReminderSettings();
+  const days = useDayReminders();
   const now = new Date();
   const answered = !!useHijriAnswers(now)?.active;
   const hijriChoice = useHijriChoice();
@@ -227,7 +227,10 @@ export function MoreScreen() {
             join(
               suhoor > 0 &&
                 `${t('fasting.suhoorReminder')}: ${t('fasting.reminderMinutes', { n: num(suhoor) })}`,
-              iftar && `${t('fasting.iftarReminder')}: ${t('settings.reduceMotionOn')}`
+              iftar && `${t('fasting.iftarReminder')}: ${t('settings.reduceMotionOn')}`,
+              days.monThu && t('app.dayReminders.monThu'),
+              days.oddNights && t('app.dayReminders.oddNights'),
+              days.eid && t('app.dayReminders.eid')
             ) || t('fasting.reminderOff')
           }
           onPress={() => setSheet('fasting')}
@@ -421,7 +424,7 @@ export function MoreScreen() {
         onClose={close}
         title={t('app.settings.fastingReminders')}
       >
-        <FastingReminderSettings onLeave={close} heading={false} note={<RemindersNote />} />
+        <FastingReminderSettings onLeave={close} heading={false} />
       </SettingSheet>
       {/* A new key each time it opens, so the sheet starts from the saved goal. */}
       <GoalSheet

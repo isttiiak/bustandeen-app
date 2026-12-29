@@ -1,10 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { RayhanahHomeRow } from '@/features/rayhanah/components/HomeRow';
 import { RayhanahMoreRow } from '@/features/rayhanah/components/MoreRow';
 import { STATES } from '@/features/rayhanah/dev/fixtures';
 
-// The way in from Home: for a signed-in sister only, and never in discreet mode (rule 7).
+// The way in from Settings, for a signed-in sister only. No other page says anything about her days (owner, 2026-12-29).
 
 let mockStatus = 'signed_in';
 let mockGender: string | null = 'female';
@@ -37,29 +36,6 @@ beforeEach(() => {
   mockHer = STATES['on-days'];
   mockRead.mockClear();
 });
-const shown = () => screen.queryByTestId('home-rayhanah') !== null;
-
-it('on her days it names the day and opens her page', async () => {
-  await render(<RayhanahHomeRow />);
-  expect(screen.getByText(/Rayhanah day 4/)).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('home-rayhanah'));
-  expect(mockPush).toHaveBeenCalledWith('/rayhanah');
-});
-
-it('two days before an expected period it says so; on other days there is no row', async () => {
-  mockHer = STATES.soon;
-  await render(<RayhanahHomeRow />);
-  expect(screen.getByText('Your period may begin in ~2 days')).toBeTruthy();
-  mockHer = STATES['off-days'];
-  await render(<RayhanahHomeRow />);
-  expect(shown()).toBe(false);
-});
-
-it('is not there in discreet mode', async () => {
-  mockDiscreet = true;
-  await render(<RayhanahHomeRow />);
-  expect(shown()).toBe(false);
-});
 
 it.each([
   ['a guest', 'signed_out', null],
@@ -68,8 +44,8 @@ it.each([
 ])('for %s nothing is read', async (_who, status, gender) => {
   mockStatus = status;
   mockGender = gender;
-  await render(<RayhanahHomeRow />);
-  expect(shown()).toBe(false);
+  await render(<RayhanahMoreRow />);
+  expect(screen.queryByTestId('more-rayhanah')).toBeNull();
   expect(mockRead).not.toHaveBeenCalled();
 });
 
@@ -130,11 +106,16 @@ describe('the row in More', () => {
     }
   });
 
-  it('outside discreet mode Home asks, so there is no dot', async () => {
+  it('outside discreet mode too: no other page tells her that a question waits', async () => {
     mockHer = long(null);
     await render(<RayhanahMoreRow />);
+    expect(dot()).toBe(true);
+    await screen.unmount();
+    mockHer = STATES['on-days'];
+    await render(<RayhanahMoreRow />);
     expect(dot()).toBe(false);
-    expect(screen.getByRole('button', { name: 'Rayhanah Cycle' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Rayhanah Cycle' }));
+    expect(mockPush).toHaveBeenCalledWith('/rayhanah');
   });
 
   it('a brother has no row, and nothing is read', async () => {

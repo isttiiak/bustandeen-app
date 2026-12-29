@@ -121,7 +121,7 @@
     },
     "settings": {
       "methodAndAsr": "Method and ʿAṣr school",
-      "fastingReminders": "Suhoor and iftar reminders",
+      "fastingReminders": "Fasting reminders",
       "look": "Look and language",
       "dates": "Dates and calendar",
       "about": "About",
@@ -320,7 +320,7 @@
       "whyDua": "Why this duʿā"
     },
     "reminders": {
-      "herDays": "They come on your Rayhanah days too, so your phone gives nothing away."
+      "herDays": "Reminders come on your Rayhanah days too, so your phone gives nothing away."
     },
     "fasting": {
       "edit": "Edit this fast",
@@ -336,7 +336,8 @@
       "untilSuhoor": "until suhoor ends",
       "fasted": "Fasted",
       "daysLeft": "Days left",
-      "nextSunnah": "Next sunnah fast"
+      "nextSunnah": "Next sunnah fast",
+      "countedByItself": "Enter only your other fasts here. {{n}} more are already counted by themselves."
     },
     "prayerTimes": {
       "backToToday": "Back to today"
@@ -358,6 +359,31 @@
     "asrSchools": {
       "standard": "Standard",
       "hanafi": "Ḥanafī"
+    },
+    "rayhanahDays": {
+      "title": "On your Rayhanah days",
+      "statistics": "Your statistics leave these days out. They are not missed, no prayer is owed for them, and your streak carries on after them."
+    },
+    "dayReminders": {
+      "channel": "Special days",
+      "heading": "Special days",
+      "monThu": "Mondays and Thursdays",
+      "monThuDetail": "The evening before, for the sunnah fast",
+      "oddNights": "Odd nights of Ramadan",
+      "oddNightsDetail": "In the last ten, an hour after Maghrib",
+      "eid": "Eid",
+      "eidDetail": "The evening before and in the morning",
+      "monday": "Tomorrow is Monday",
+      "thursday": "Tomorrow is Thursday",
+      "fastBody": "A sunnah fast, if you wish.",
+      "byYourDate": "By the date in your app.",
+      "maybeEid": "Eid may be tomorrow",
+      "followLocal": "Follow your local moon announcement.",
+      "fitr": "Eid al-Fitr",
+      "adha": "Eid al-Adha",
+      "eidTomorrow": "{{eid}} is tomorrow",
+      "eidToday": "Eid Mubarak! Today is {{eid}}",
+      "eidBody": "By the date in your app. Ask your mosque for the prayer time."
     }
   },
   "home": {

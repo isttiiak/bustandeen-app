@@ -170,13 +170,6 @@ export function useFastEpisodes(): {
   };
 }
 
-/** Whether the rest cards ask for her last excused day: past the longest days, not chosen yet, never in discreet mode. */
-export function useAsksLastDay(): boolean {
-  const { female, data } = useExcuseRead();
-  const discreet = useDiscreet();
-  return female && !discreet && (data?.asksLastDay ?? false);
-}
-
 /** Whether her days were read after `since`, and a way to read them again. Nothing is written for her on its own (an
  *  intention counted at Maghrib) before that: an older copy may miss a period she noted elsewhere since. */
 export function useExcuseReadSince(since: Date | undefined): { read: boolean; again: () => void } {

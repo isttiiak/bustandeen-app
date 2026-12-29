@@ -208,7 +208,7 @@ export function RamadanSalat({
         )}
       </View>
       {excused ? (
-        <Text tone="pink">{t('ramadanSalat.excusedMessage')}</Text>
+        <Text tone="pink">{t('home.excused')}</Text>
       ) : (
         <View className="gap-2">
           {rows.map((r) =>
@@ -523,7 +523,7 @@ export function RamadanMonth({
     completed: t('ramadan.legendFasted'),
     intended: t('fasting.intended'),
     broken: t('ramadan.legendBroken'),
-    excused: t('ramadan.legendExcusedQada'),
+    excused: t('home.excused'),
     none: t('salatTracker.notLogged'),
     ahead: null,
   };
@@ -638,20 +638,15 @@ export function RamadanMonth({
       <View className="flex-row flex-wrap gap-x-4 gap-y-1.5">
         <Legend mark={<Icon name="check" size={14} color="data-good" />} text="legendFasted" />
         <Legend mark={<Icon name="close" size={14} color="danger" />} text="legendBroken" />
-        {discreet ? null : (
+        {!discreet && excused.length ? (
           <Legend
             mark={<PrayerMark kind="excused" size={14} onHero={false} />}
-            text="legendExcusedQada"
+            label={t('home.excused')}
           />
-        )}
+        ) : null}
         <Legend mark={<Icon name="mosque" size={14} color="info" />} text="legendTarawih" />
         <Legend mark={<Star size={14} color="info" />} text="legendGlowing" />
       </View>
-      {discreet ? null : (
-        <Text variant="caption" tone="muted">
-          {calmText(t('ramadan.rayhanahAutoQadaNote'))}
-        </Text>
-      )}
     </Card>
   );
 }
@@ -659,16 +654,18 @@ export function RamadanMonth({
 function Legend({
   mark,
   text,
+  label,
 }: {
   mark: React.ReactNode;
-  text: 'legendFasted' | 'legendBroken' | 'legendExcusedQada' | 'legendTarawih' | 'legendGlowing';
+  text?: 'legendFasted' | 'legendBroken' | 'legendTarawih' | 'legendGlowing';
+  label?: string;
 }) {
   const { t } = useTranslation();
   return (
     <View className="flex-row items-center gap-1.5">
       {mark}
       <Text variant="caption" tone="muted">
-        {t(`ramadan.${text}`)}
+        {text ? t(`ramadan.${text}`) : label}
       </Text>
     </View>
   );

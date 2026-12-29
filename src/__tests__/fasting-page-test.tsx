@@ -761,13 +761,13 @@ describe('her Rayhanah days', () => {
       partialDays: [],
     };
   });
-  it('today and tomorrow show the excused card, nothing to log and never "missed"', async () => {
+  it('today and tomorrow say one word, with nothing to log, never "missed" and no reason', async () => {
     await open();
     for (const day of [TUESDAY, '2026-12-16']) {
       await press(`fast-day-${day}`);
       expect(has('excused-fast')).toBe(true);
       for (const id of ['fast-log', 'fast-intend', 'fasting-arch']) expect(has(id)).toBe(false);
-      expect(screen.queryByText(/missed/i)).toBeNull();
+      expect(screen.queryByText(/missed|period|You are excused|make up/i)).toBeNull();
     }
     await press('fast-day-2026-12-13');
     expect(has('excused-fast')).toBe(false);
@@ -792,7 +792,7 @@ describe('her Rayhanah days', () => {
     expect(has('fast-log')).toBe(true);
     await press('fast-day-2026-12-13');
     expect(has('excused-fast')).toBe(true);
-    expect(has('last-day-ask')).toBe(false);
+    expect(screen.queryByText(/last excused day/)).toBeNull();
   });
   it('a period that began after Maghrib leaves that day its fast, which is not counted by itself', async () => {
     server.cycle = {
@@ -819,16 +819,16 @@ describe('her Rayhanah days', () => {
         fastEpisodes: [{ from: '2026-12-02', to: null }],
       };
     });
-    it('her answer is given on her own page in the app', async () => {
+    it('the question waits on her own page only', async () => {
       await open();
-      await press('last-day-ask');
-      expect(mockPush).toHaveBeenCalledWith('/rayhanah');
+      expect(has('excused-fast')).toBe(true);
+      expect(screen.queryByText(/last excused day/)).toBeNull();
     });
     it('never in discreet mode', async () => {
       discreetOn();
       await open();
       expect(has('fasting-plain')).toBe(true);
-      expect(has('last-day-ask')).toBe(false);
+      expect(has('excused-fast')).toBe(false);
     });
   });
 });
@@ -858,7 +858,7 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
     expect(capsule()).toBe('Qaḍā, 5/10 · 5 left');
     await press('fasting-settings-open');
     expect(screen.getByText('5 made up, 5 left')).toBeTruthy();
-    expect(screen.getByText(/Those 7 are added by themselves/)).toBeTruthy();
+    expect(screen.getByText(/^Enter only your other fasts here\. 7 more/)).toBeTruthy();
     // Only the number she entered is edited.
     expect(screen.getByTestId('qada-input').props.value).toBe('3');
     await press('qada-more');

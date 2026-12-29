@@ -39,6 +39,7 @@ export interface Reminder {
 const GROUPS = {
   fasting: { channel: 'fasting-reminders', prefix: 'fasting:' },
   month: { channel: 'month-reminders', prefix: 'month:' },
+  days: { channel: 'day-reminders', prefix: 'days:' },
   prayer: { channel: 'prayer-reminders', prefix: 'prayer:' },
 } as const;
 export type ReminderGroup = keyof typeof GROUPS;

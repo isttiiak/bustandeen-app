@@ -30,7 +30,6 @@ export function RamadanArch({
   year,
   fasted,
   tarawih,
-  excusedCount,
   times,
   only30 = false,
   longTitle,
@@ -50,7 +49,6 @@ export function RamadanArch({
   year: number;
   fasted: number;
   tarawih: number;
-  excusedCount: number;
   times: RamadanTimes | null;
   /** The times are for a day that comes only if Ramadan has 30 days: they say so, and nothing counts down to it. */
   only30?: boolean;
@@ -71,10 +69,10 @@ export function RamadanArch({
   const { t } = useTranslation();
   const [confirm, setConfirm] = useState(false);
   const num = (n: number) => digits(n, lang);
-  const summary = [
-    t('ramadan.fastedTarawihSummary', { fasted: num(fasted), tarawih: num(tarawih) }),
-    ...(excusedCount ? [t('ramadan.excusedAutoQada', { count: num(excusedCount) as never })] : []),
-  ].join(' · ');
+  const summary = t('ramadan.fastedTarawihSummary', {
+    fasted: num(fasted),
+    tarawih: num(tarawih),
+  });
   return (
     <ArchHero testID="ramadan-arch">
       <View className="gap-4">

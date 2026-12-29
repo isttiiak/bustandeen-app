@@ -37,7 +37,6 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { ConfirmDays } from '../components/ConfirmDays';
-import { ExcusedDayCard } from '../components/ExcusedDayCard';
 import { JourneyCard } from '../components/JourneyCard';
 import { KazaDebtCard } from '../components/KazaDebtCard';
 import { MonthCalendar } from '../components/MonthCalendar';
@@ -528,17 +527,6 @@ export function SalatScreen() {
         ) : null}
         {signedIn ? (
           <IconButton
-            icon="calendar"
-            label={t('salatTracker.openCalendar')}
-            onPress={() => {
-              setCalMonth(selected.slice(0, 7));
-              setCalendarOpen((o) => !o);
-            }}
-            testID="open-calendar"
-          />
-        ) : null}
-        {signedIn ? (
-          <IconButton
             icon="sliders"
             label={t('salatSettings.title')}
             onPress={() => setSettingsOpen(true)}
@@ -554,24 +542,40 @@ export function SalatScreen() {
           hijri={formatHijri(hijriOf(selected), lang, namedOf(selected))}
           marks={marks}
           prayed={prayed}
-          hideMarks={restDay || waits}
+          hideMarks={waits}
           lang={lang}
         />
       </Block>
 
-      <WeekStrip
-        days={stripDays}
-        excused={flowers}
-        known={signedIn && reading.known}
-        since={debt?.since ?? null}
-        selected={selected}
-        today={today}
-        weekday={weekday}
-        dayNumber={dayNumber}
-        num={(n) => digits(n, lang)}
-        dayName={dayName}
-        onPick={pick}
-      />
+      {/* The calendar stands beside the wheel; its old place at the top is kept for the journey (owner, 2026-12-29). */}
+      <View className="flex-row items-center gap-2">
+        <View className="min-w-0 flex-1">
+          <WeekStrip
+            days={stripDays}
+            excused={flowers}
+            known={signedIn && reading.known}
+            since={debt?.since ?? null}
+            selected={selected}
+            today={today}
+            weekday={weekday}
+            dayNumber={dayNumber}
+            num={(n) => digits(n, lang)}
+            dayName={dayName}
+            onPick={pick}
+          />
+        </View>
+        {signedIn ? (
+          <IconButton
+            icon="calendar"
+            label={t('salatTracker.openCalendar')}
+            onPress={() => {
+              setCalMonth(selected.slice(0, 7));
+              setCalendarOpen((o) => !o);
+            }}
+            testID="open-calendar"
+          />
+        ) : null}
+      </View>
       {signedIn && calendarOpen ? (
         <MonthCalendar
           month={calMonth}
@@ -625,11 +629,7 @@ export function SalatScreen() {
         </Block>
       )}
 
-      {restDay ? (
-        <Block index={1}>
-          <ExcusedDayCard date={selected} />
-        </Block>
-      ) : waits && !reading.reading ? (
+      {waits && !reading.reading ? (
         <Card testID="day-waits">
           <EmptyState
             icon={reading.failed ? 'warning' : 'offline'}

@@ -9,7 +9,6 @@ import { Text, type TextTone } from '@/ui/Text';
 
 import { breakdownShares, jumuahRate, showResetNote } from '../../logic/analytics';
 import type { SalatAnalytics } from '../../types';
-import { PrayerMark } from '../PrayerMark';
 
 /** The period note, the stat tiles and the overall breakdown (the website's SalatAnalyticsSummary). */
 export function AnalyticsSummary({
@@ -19,7 +18,6 @@ export function AnalyticsSummary({
   sister,
   excused,
   discreet,
-  flowers,
   lang,
 }: {
   data: SalatAnalytics;
@@ -31,8 +29,6 @@ export function AnalyticsSummary({
   excused: number | null;
   /** Discreet mode: no number of days, which would tell how many were left out. */
   discreet: boolean;
-  /** Her calendar shows its flowers (never in discreet mode): the days left out may be named. */
-  flowers: boolean;
   lang: Lang;
 }) {
   const { t } = useTranslation();
@@ -72,14 +68,6 @@ export function AnalyticsSummary({
 
   return (
     <View className="gap-3" testID="analytics-summary">
-      {flowers && excused ? (
-        <View className="flex-row items-center gap-3 rounded-control border border-pink/30 bg-pink/10 px-4 py-3">
-          <PrayerMark kind="excused" size={20} onHero={false} />
-          <Text variant="small" tone="muted" className="flex-1">
-            {t('salatAnalytics.excusedDaysNote', { days: n(excused) })}
-          </Text>
-        </View>
-      ) : null}
       {showResetNote(data, days, excused) ? (
         <View className="flex-row items-center gap-3 rounded-control border border-emerald/20 bg-emerald/10 px-4 py-3">
           <Icon name="refresh" size={20} color="emerald" />

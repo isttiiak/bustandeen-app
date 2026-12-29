@@ -142,18 +142,16 @@ describe('29 and 30 days', () => {
 });
 
 describe('what the dates rest on', () => {
-  it('no record: Umm al-Qura, and said to be expected', async () => {
+  it('no record: Umm al-Qura, and said once, by the countdown above it', async () => {
     await open('2027-01-20T13:00:00+06:00');
     expect(label(1)).toMatch(/8 February/);
-    expect(has('timetable-expected')).toBe(true);
-    expect(screen.getByText('Expected dates')).toBeTruthy();
+    expect(screen.getAllByText(/^By the Umm al-Qura calendar\. The start depends/)).toHaveLength(1);
   });
   it('an earlier record only: a forecast, still expected', async () => {
     records(RAJAB);
     await open('2027-01-20T13:00:00+06:00');
     expect(label(1)).toMatch(/9 February/);
-    expect(has('timetable-expected')).toBe(true);
-    expect(screen.getByText(/may still change by a day/)).toBeTruthy();
+    expect(screen.getAllByText(/may still change by a day/)).toHaveLength(1);
   });
   it.each([
     ['on its first day', '2027-02-09T13:00:00+06:00', true],
@@ -163,7 +161,6 @@ describe('what the dates rest on', () => {
     records(RAJAB);
     await open(at);
     expect(label(1)).toMatch(/9 February/);
-    expect(has('timetable-expected')).toBe(true);
     expect(screen.getByText(/^Based on the latest moon sighting in Bangladesh\./)).toBeTruthy();
     expect(screen.queryByText(/may still change by a day/) !== null).toBe(mayChange);
   });
@@ -181,7 +178,6 @@ describe('what the dates rest on', () => {
   it('Ramadan announced: no longer expected', async () => {
     records(RAJAB, RAMADAN);
     await open('2027-02-08T21:00:00+06:00');
-    expect(has('timetable-expected')).toBe(false);
     expect(screen.getByText(/^As announced after the moon sighting in/)).toBeTruthy();
   });
   it("the person's own answer moves the month, and counts as known", async () => {
@@ -190,7 +186,6 @@ describe('what the dates rest on', () => {
     answers({ country: 'GB', year: 1448, month: 9, start: '2027-02-09' });
     await open('2027-02-20T12:00:00Z');
     expect(label(1)).toMatch(/9 February/);
-    expect(has('timetable-expected')).toBe(false);
     expect(screen.getByText('By your answer.')).toBeTruthy();
     expect(label(30)).toMatch(/^If Ramadan has 30 days/);
   });
@@ -205,11 +200,11 @@ describe('what the dates rest on', () => {
     expect(label(30)).toMatch(/^Fast 30, Tuesday,? 9 March/);
     expect(screen.queryByText(/Eid|If Ramadan has/)).toBeNull();
   });
-  it('their own day adjustment moves the month and stays expected', async () => {
+  it('their own day adjustment moves the month and is named', async () => {
     chooseHijri(-1);
     await open('2027-02-20T13:00:00+06:00');
     expect(label(1)).toMatch(/9 February/);
-    expect(has('timetable-expected')).toBe(true);
+    expect(screen.getByText(/with your own day adjustment/)).toBeTruthy();
   });
 });
 
