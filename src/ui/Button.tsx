@@ -12,10 +12,10 @@ export type ButtonVariant = 'primary' | 'secondary' | 'quiet' | 'danger';
 
 // Literal classes so Tailwind sees them. Primary is the solid action (white on the dim emerald, 4.8:1).
 const surface: Record<ButtonVariant, string> = {
-  primary: 'bg-emerald-dim',
-  secondary: 'bg-deep border border-border',
+  primary: 'border border-emerald bg-emerald-dim',
+  secondary: 'bg-deep border border-edge',
   quiet: '',
-  danger: 'bg-danger/10 border border-danger/40',
+  danger: 'bg-danger/10 border border-danger',
 };
 const tone: Record<ButtonVariant, TextTone> = {
   primary: 'onColor',
@@ -125,7 +125,7 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
-      className={`h-tap w-tap items-center justify-center rounded-full ${plain ? (color ? '' : 'opacity-70') : 'bg-surface/60'} ${disabled ? 'opacity-50' : ''}`}
+      className={`h-tap w-tap items-center justify-center rounded-full ${plain ? (color ? '' : 'opacity-70') : 'border border-edge bg-deep'} ${disabled ? 'opacity-50' : ''}`}
     >
       <Icon name={icon} size={22} color={color} />
     </PressableScale>

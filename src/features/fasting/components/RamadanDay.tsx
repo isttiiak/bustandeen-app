@@ -7,6 +7,7 @@ import type { Lang } from '@/lib/i18n';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Icon, type IconName } from '@/ui/Icon';
+import { PickedMark } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
 
@@ -128,11 +129,7 @@ function Row({
         {on === null ? (
           <Icon name="chevron-end" size={18} color="gold" mirrorInRtl />
         ) : (
-          <View
-            className={`h-7 w-7 items-center justify-center rounded-full border-2 ${on ? 'border-emerald bg-emerald' : 'border-border'}`}
-          >
-            {on ? <Icon name="check" size={16} color="void" /> : null}
-          </View>
+          <PickedMark on={on} multi />
         )}
       </View>
     </PressableScale>

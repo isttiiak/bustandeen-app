@@ -6,7 +6,7 @@ import { civil } from '@/features/events/logic/text';
 import { useLang } from '@/features/settings/langStore';
 import { Button } from '@/ui/Button';
 import { Option } from '@/ui/Inputs';
-import { pickedBox, PickedMark } from '@/ui/Picked';
+import { pickedBox, PickedMark, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -18,6 +18,7 @@ import { answerMonth, removeAnswers, useHijriAnswers } from '../store';
 /** "Your answer" in the date setting, between Automatic and the person's own number: when the months began where they
  *  are. Only where our admins do not enter the country's announcements. */
 export function YourAnswer() {
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   const lang = useLang();
   const mine = useHijriAnswers(new Date());
@@ -51,7 +52,11 @@ export function YourAnswer() {
     );
   }
   return (
-    <View className={`rounded-control p-3 ${pickedBox(active)}`} testID="hijri-answers">
+    <View
+      className={`rounded-control p-3 ${pickedBox(active)}`}
+      style={pickedShadow(active)}
+      testID="hijri-answers"
+    >
       <View className="flex-row items-center gap-3">
         <Text weight={active ? 'bold' : 'medium'} className="flex-1">
           {t('hijriAsk.yourAnswer')}

@@ -7,7 +7,7 @@ import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { Button } from '@/ui/Button';
 import { Dialog, Sheet } from '@/ui/Overlays';
-import { pickedBox, PickedMark } from '@/ui/Picked';
+import { pickedBox, PickedMark, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -38,6 +38,7 @@ export function ZikrListSheet({
   onRemove: (type: string) => void;
   onOpenLibrary: () => void;
 }) {
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   const { height } = useWindowDimensions();
   const [editing, setEditing] = useState(false);
@@ -110,7 +111,7 @@ export function ZikrListSheet({
                     onPress={() => setConfirm(type)}
                     accessibilityRole="button"
                     accessibilityLabel={t('zikr.removeAriaLabel', { name })}
-                    className="min-h-tap min-w-tap items-center justify-center rounded-full border border-danger/40 bg-danger/10 px-3"
+                    className="min-h-tap min-w-tap items-center justify-center rounded-full border border-danger bg-danger/10 px-3"
                   >
                     <Text variant="small" tone="danger" weight="bold" tight>
                       {t('zikr.removeBtn')}
@@ -132,6 +133,7 @@ export function ZikrListSheet({
               accessibilityState={{ selected: isSelected, checked: isSelected }}
               accessibilityLabel={`${name}, ${today}`}
               className={`min-h-tap flex-row items-center gap-3 rounded-control p-3 ${pickedBox(isSelected)}`}
+              shadow={pickedShadow(isSelected)}
               testID={`zikr-option-${type}`}
             >
               {body}

@@ -22,7 +22,7 @@ const TINT: Record<ChosenTone, string> = {
   emerald: 'border-emerald bg-emerald/15',
   gold: 'border-gold bg-gold/15',
   danger: 'border-danger bg-danger/10',
-  info: 'border-info/50 bg-info/15',
+  info: 'border-info bg-info/15',
 };
 
 /**

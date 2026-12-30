@@ -7,15 +7,11 @@ import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { IconButton } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
+import { dayBox, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
 import { civil, dayText, weekdayName } from '../logic/text';
-
-const ACCENT = {
-  emerald: { on: 'border-2 border-emerald bg-emerald/15', today: 'border border-emerald/40' },
-  pink: { on: 'border-2 border-pink bg-pink/15', today: 'border border-pink/40' },
-};
 
 /** A date: its value in a field, and a month to pick from while it is open. */
 export function DateField({
@@ -36,11 +32,12 @@ export function DateField({
   max: string;
   today: string;
   disabled?: boolean;
-  accent?: keyof typeof ACCENT;
+  accent?: 'emerald' | 'pink';
   testID: string;
 }) {
   const { t } = useTranslation();
   const lang = useLang();
+  const pickedShadow = usePickedShadow();
   const [open, setOpen] = useState(false);
   const first = (value ?? (max < today ? max : today)).slice(0, 7);
   const [month, setMonth] = useState(first);
@@ -61,7 +58,7 @@ export function DateField({
         accessibilityState={{ expanded: open, disabled }}
         accessibilityLabel={value ? `${label}, ${shown}` : label}
         testID={testID}
-        className="min-h-tap flex-row items-center justify-between gap-2 rounded-control border border-border bg-surface/50 px-3 py-2"
+        className="min-h-tap flex-row items-center justify-between gap-2 rounded-control border border-edge bg-deep px-3 py-2"
       >
         <Text weight="bold" tone={value ? 'ink' : 'muted'}>
           {shown}
@@ -122,7 +119,8 @@ export function DateField({
                       month: 'long',
                     })}
                     testID={`${testID}-${d}`}
-                    className={`min-h-tap items-center justify-center rounded-control ${on ? ACCENT[accent].on : d === today ? ACCENT[accent].today : ''} ${can ? '' : 'opacity-25'}`}
+                    className={`min-h-tap items-center justify-center rounded-control ${dayBox(on, d === today, accent)} ${can ? '' : 'opacity-25'}`}
+                    shadow={pickedShadow(on, accent)}
                   >
                     <Text variant="small" weight="bold" tone={on ? accent : 'ink'} tight>
                       {digits(Number(d.slice(8)), lang)}

@@ -42,7 +42,7 @@ import { askExactAlarms, askNotifications } from '@/platform/reminders';
 import { Button } from '@/ui/Button';
 import { Option, Segmented } from '@/ui/Inputs';
 import { useToast } from '@/ui/Overlays';
-import { pickedBox, PickedMark } from '@/ui/Picked';
+import { pickedBox, PickedMark, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
 import { TextField } from '@/ui/TextField';
@@ -308,6 +308,7 @@ export function TimesPage({ top, stepOf, onNext, onPlace }: PageProps & { onPlac
 }
 
 export function RemindersPage({ top, stepOf, onNext }: PageProps) {
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   const lang = useLang();
   const toast = useToast();
@@ -418,6 +419,7 @@ export function RemindersPage({ top, stepOf, onNext }: PageProps) {
               accessibilityLabel={time ? `${label}, ${time}` : label}
               accessibilityState={{ checked: on }}
               className={`min-h-tap flex-row items-center gap-3 rounded-control px-3 ${pickedBox(on)}`}
+              shadow={pickedShadow(on)}
               testID={`story-remind-${p}`}
             >
               <Text weight="semibold" className="flex-1">

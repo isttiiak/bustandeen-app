@@ -28,6 +28,7 @@ import { Button, type ButtonVariant } from './Button';
 import { haptic } from './haptics';
 import { Icon } from './Icon';
 import { duration, easeOut, springSoft, useReduceMotion } from './motion';
+import { useElevation } from './raised';
 import { Text } from './Text';
 
 // Shared enter/exit progress for modal surfaces: 0 = hidden, 1 = shown. The surface stays mounted
@@ -88,6 +89,7 @@ export function Sheet({
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const drag = useSharedValue(0);
+  const { float } = useElevation();
 
   useEffect(() => {
     if (visible) drag.set(0);
@@ -126,7 +128,7 @@ export function Sheet({
     <Animated.View
       accessibilityViewIsModal
       className="rounded-t-card border border-b-0 border-border bg-deep px-4 pt-2"
-      style={[{ paddingBottom: insets.bottom + 16, maxHeight: height * 0.9 }, sheetStyle]}
+      style={[{ paddingBottom: insets.bottom + 16, maxHeight: height * 0.9 }, float, sheetStyle]}
     >
       {head}
       {children}
@@ -189,6 +191,7 @@ export function Dialog({
   actions: readonly DialogAction[];
 }) {
   const { mounted, progress, reduce } = useModalProgress(visible);
+  const { float } = useElevation();
   const panelStyle = useAnimatedStyle(() => ({
     opacity: progress.get(),
     transform: reduce ? [] : [{ scale: 0.96 + 0.04 * progress.get() }],
@@ -209,7 +212,7 @@ export function Dialog({
         <Animated.View
           accessibilityViewIsModal
           className="w-full max-w-md gap-3 rounded-card border border-border bg-deep p-5"
-          style={panelStyle}
+          style={[float, panelStyle]}
         >
           <Text variant="title" display weight="bold">
             {title}
@@ -276,6 +279,7 @@ const TOAST_MS = 3200;
 function ToastList({ items, above = 0 }: { items: readonly ToastItem[]; above?: number }) {
   const insets = useSafeAreaInsets();
   const reduce = useReduceMotion();
+  const { float } = useElevation();
   return (
     <View
       pointerEvents="none"
@@ -290,6 +294,7 @@ function ToastList({ items, above = 0 }: { items: readonly ToastItem[]; above?: 
           accessibilityLiveRegion="polite"
           accessibilityRole="alert"
           className="max-w-md flex-row items-center gap-2 rounded-full border border-border bg-deep px-4 py-3"
+          style={float}
         >
           <Icon
             name={t.kind === 'success' ? 'check' : t.kind === 'warning' ? 'warning' : 'info'}

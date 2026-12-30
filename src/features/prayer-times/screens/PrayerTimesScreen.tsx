@@ -88,7 +88,7 @@ export function PrayerTimesScreen() {
           onPress={() => router.push('/qibla')}
           accessibilityRole="button"
           accessibilityLabel={t('qibla.title')}
-          className="min-h-tap flex-row items-center gap-1.5 rounded-full border border-emerald/60 bg-emerald/15 px-3.5"
+          className="min-h-tap flex-row items-center gap-1.5 rounded-full border border-emerald bg-emerald/15 px-3.5"
           testID="pt-qibla"
         >
           <Icon name="compass" size={20} color="emerald" />

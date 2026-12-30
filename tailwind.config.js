@@ -7,6 +7,7 @@ const names = [
   'deep',
   'surface',
   'border',
+  'edge',
   'hero',
   'emerald',
   'emerald-dim',

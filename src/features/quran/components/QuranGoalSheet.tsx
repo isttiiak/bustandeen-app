@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { banglaFont } from '@/theme/fonts';
-import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Chip } from '@/ui/Inputs';
 import { Sheet, useToast } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
+import { TextBox } from '@/ui/TextBox';
 
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { TOTAL_AYAT } from '../logic/ayahRanges';
@@ -29,7 +29,6 @@ export function QuranGoalSheet({
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
-  const theme = useTheme();
   const { show } = useToast();
   const keyboard = useKeyboardHeight();
   const [draft, setDraft] = useState(goal > 0 ? digits(goal, lang) : '');
@@ -90,20 +89,15 @@ export function QuranGoalSheet({
           <Text variant="small" tone={valid ? 'muted' : 'danger'} accessibilityLiveRegion="polite">
             {t('app.quran.ayahRange', { total: digits(TOTAL_AYAT, lang) })}
           </Text>
-          <TextInput
+          <TextBox
             value={draft}
             onChangeText={setDraft}
             keyboardType="number-pad"
             maxLength={4}
             placeholder={digits(0, lang)}
-            placeholderTextColor={theme
-              .color('ink')
-              .replace('rgb(', 'rgba(')
-              .replace(')', ', 0.5)')}
             accessibilityLabel={t('quranSettings.goalTitle')}
-            selectionColor={theme.color('emerald')}
             onSubmitEditing={save}
-            className="min-h-tap rounded-control border border-border bg-surface/50 px-3 text-ink"
+            className="min-h-tap px-3 text-ink"
             style={{ fontSize: 16, ...banglaFont(lang) }}
             testID="goal-field"
           />

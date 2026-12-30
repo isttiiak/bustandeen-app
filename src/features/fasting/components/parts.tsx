@@ -24,6 +24,7 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { DrawnCheck, LIGHT_MS } from '@/ui/Moments';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
+import { useElevation } from '@/ui/raised';
 import { Text, type TextTone } from '@/ui/Text';
 
 import type { FastRef } from '../content/refs';
@@ -234,9 +235,11 @@ export function ProgressLine({
 
 /** A number with its name, as on the website's progress tiles. */
 export function StatTile({ value, label, tone }: { value: string; label: string; tone: TextTone }) {
+  const { card } = useElevation();
   return (
     <View
       className="min-w-0 flex-1 items-center rounded-card border border-border bg-deep px-1 py-3"
+      style={card}
       accessible
       accessibilityLabel={`${label}: ${value}`}
     >
