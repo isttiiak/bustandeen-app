@@ -502,6 +502,20 @@ describe('the fast', () => {
     expect(has('ramadan-log')).toBe(false);
     expect(cell(13)).toContain('fasted');
   });
+  it('the sun sets and the light goes round once, only for the tap', async () => {
+    const lights = () =>
+      ['fast-sunset', 'card-light'].map(
+        (id) => screen.queryAllByTestId(id, { includeHiddenElements: true }).length
+      );
+    await open();
+    expect(lights()).toEqual([0, 0]);
+    await press('ramadan-log');
+    expect(lights()).toEqual([1, 1]);
+    await screen.unmount();
+    await open(); // the same fast, kept already
+    expect(has('ramadan-mistake')).toBe(true);
+    expect(lights()).toEqual([0, 0]);
+  });
   it("after Maghrib it is still that day's fast", async () => {
     at('2027-02-20', 20);
     expect(fastDate(new Date())).toBe('2027-02-20');

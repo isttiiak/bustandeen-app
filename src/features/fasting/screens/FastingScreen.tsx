@@ -13,6 +13,7 @@ import {
   useFastExcused,
   useRayhanahExcuse,
 } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import { useOnce } from '@/features/moments/hooks';
 import { shiftMonth } from '@/features/salat/logic/calendar';
 import { useLang } from '@/features/settings/langStore';
 import { addDays } from '@/lib/days';
@@ -24,6 +25,7 @@ import { Skeleton } from '@/ui/Feedback';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
 import { OfflineNote } from '@/ui/Layout';
+import { CardLight } from '@/ui/Moments';
 import { Rise } from '@/ui/motion';
 import { useToast } from '@/ui/Overlays';
 import { PressableScale } from '@/ui/PressableScale';
@@ -44,6 +46,8 @@ import {
   haramTitle,
   openNote,
   HeroLink,
+  KEPT_LIGHT_AT,
+  KEPT_MS,
   Medallion,
   ProgressLine,
   SourceLine,
@@ -124,6 +128,7 @@ export function FastingScreen() {
     () => Array.from({ length: WHEEL_DAYS + 2 }, (_, i) => addDays(today, i - WHEEL_DAYS)),
     [today]
   );
+  const kept = useOnce<string>(KEPT_MS);
   const [typeOpen, setTypeOpen] = useState(false);
   const [month, setMonth] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ day: string; type: FastType } | null>(null);
@@ -245,6 +250,9 @@ export function FastingScreen() {
         : t(`fasting.${log.category}`);
   const hijriLine = formatHijri(hijri, lang, unsettled ?? namedOf(selected));
 
+  // The person has just said that this fast is kept.
+  const light = kept.on === selected && log?.status === 'completed' ? kept.id : null;
+
   const notQueued = (e: unknown) => {
     console.error('Fast not queued', e instanceof Error ? e.name : 'unknown');
     toast.show(t('fasting.toast.saveFail'), 'warning');
@@ -280,7 +288,12 @@ export function FastingScreen() {
         };
     void fastingWrites()
       .logFast({ date: selected, status, hijri: hijriLine ?? undefined, ...what })
-      .catch(notQueued);
+      .catch((e: unknown) => {
+        kept.stop();
+        notQueued(e);
+      });
+    if (status === 'completed') kept.play(selected);
+    else kept.stop();
   };
   const request = (status: FastingStatus) => {
     if (!signedIn) return toast.show(t('fasting.guestTap'));
@@ -416,51 +429,122 @@ export function FastingScreen() {
         </ArchHero>
       ) : (
         <Block index={0}>
-          <ArchHero testID="fasting-arch">
-            <View className="gap-4">
-              <View accessible accessibilityRole="header">
-                <Text variant="h2" tone="hero" fullWidth className="self-stretch text-center">
-                  {dayName(selected)}
-                </Text>
-                <Text
-                  variant="small"
-                  tone="hero"
-                  fullWidth
-                  className="self-stretch text-center opacity-90"
-                >
-                  {civil(selected, lang, { weekday: 'long', day: 'numeric', month: 'long' })}
-                </Text>
-                {hijriLine ? (
+          <View>
+            <ArchHero testID="fasting-arch">
+              <View className="gap-4">
+                <View accessible accessibilityRole="header">
+                  <Text variant="h2" tone="hero" fullWidth className="self-stretch text-center">
+                    {dayName(selected)}
+                  </Text>
                   <Text
                     variant="small"
-                    tone="heroGold"
-                    fullWidth
-                    className="self-stretch text-center"
-                  >
-                    {hijriLine}
-                  </Text>
-                ) : null}
-              </View>
-
-              {open ? (
-                <View className="gap-2" testID="fast-open-day">
-                  <Medallion icon="moon" tone="gold" />
-                  <Text
-                    variant="lead"
-                    weight="bold"
                     tone="hero"
                     fullWidth
-                    className="self-stretch text-center"
+                    className="self-stretch text-center opacity-90"
                   >
-                    {selected === today
-                      ? openNote(t, open)
-                      : open === 'thirtieth'
-                        ? t('calendar.srcThirtieth', {
-                            month: `${hijriMonth(9, lang)} ${num(hijri.year)}`,
-                          })
-                        : t('calendar.moonNote')}
+                    {civil(selected, lang, { weekday: 'long', day: 'numeric', month: 'long' })}
                   </Text>
-                  {selected === today && open === 'thirtieth' ? (
+                  {hijriLine ? (
+                    <Text
+                      variant="small"
+                      tone="heroGold"
+                      fullWidth
+                      className="self-stretch text-center"
+                    >
+                      {hijriLine}
+                    </Text>
+                  ) : null}
+                </View>
+
+                {open ? (
+                  <View className="gap-2" testID="fast-open-day">
+                    <Medallion icon="moon" tone="gold" />
+                    <Text
+                      variant="lead"
+                      weight="bold"
+                      tone="hero"
+                      fullWidth
+                      className="self-stretch text-center"
+                    >
+                      {selected === today
+                        ? openNote(t, open)
+                        : open === 'thirtieth'
+                          ? t('calendar.srcThirtieth', {
+                              month: `${hijriMonth(9, lang)} ${num(hijri.year)}`,
+                            })
+                          : t('calendar.moonNote')}
+                    </Text>
+                    {selected === today && open === 'thirtieth' ? (
+                      <Button
+                        label={t('fasting.openRamadanTracker')}
+                        icon="moon"
+                        onPress={() => router.push('/ramadan')}
+                        fill
+                        testID="open-ramadan"
+                      />
+                    ) : null}
+                    {log ? (
+                      <HeroLink
+                        label={t('fasting.removeLogAriaLabel')}
+                        icon="trash"
+                        onPress={remove}
+                        testID="fast-remove"
+                      />
+                    ) : null}
+                  </View>
+                ) : rule.level === 'haram' && rule.haram ? (
+                  <View className="gap-2" testID="fast-haram">
+                    <Medallion icon="ban" tone="danger" />
+                    <Text
+                      variant="lead"
+                      weight="bold"
+                      tone="hero"
+                      fullWidth
+                      className="self-stretch text-center"
+                    >
+                      {selected === today
+                        ? haramTitle(t, rule.haram, hijri.day, lang)
+                        : t(`fastingRules.prohibited.${rule.haram}`)}
+                    </Text>
+                    <Text tone="hero" fullWidth className="self-stretch text-center">
+                      {t(`fastingRules.prohibitedDetail.${rule.haram}`)}
+                    </Text>
+                    <SourceLine r={HARAM_REFS[rule.haram]} onHero />
+                    {selected === today ? (
+                      <Text
+                        variant="small"
+                        tone="hero"
+                        fullWidth
+                        className="self-stretch text-center opacity-90"
+                      >
+                        {t('fasting.enjoyBlessing')}
+                      </Text>
+                    ) : null}
+                    {/* Logged before the moon was announced: it can still be taken off. */}
+                    {log ? (
+                      <HeroLink
+                        label={t('fasting.removeLogAriaLabel')}
+                        icon="trash"
+                        onPress={remove}
+                        testID="fast-remove"
+                      />
+                    ) : null}
+                  </View>
+                ) : rule.level === 'ramadan' ? (
+                  <View className="gap-2" testID="fast-ramadan">
+                    <Medallion icon="moon" tone="gold" />
+                    <Text
+                      variant="title"
+                      weight="bold"
+                      tone="heroGold"
+                      fullWidth
+                      className="self-stretch text-center"
+                    >
+                      {t('fasting.ramadanMubarak')}
+                    </Text>
+                    <Text tone="hero" fullWidth className="self-stretch text-center">
+                      {t('fasting.ramadanHomeDesc')}
+                    </Text>
                     <Button
                       label={t('fasting.openRamadanTracker')}
                       icon="moon"
@@ -468,186 +552,124 @@ export function FastingScreen() {
                       fill
                       testID="open-ramadan"
                     />
-                  ) : null}
-                  {log ? (
-                    <HeroLink
-                      label={t('fasting.removeLogAriaLabel')}
-                      icon="trash"
-                      onPress={remove}
-                      testID="fast-remove"
+                  </View>
+                ) : reading ? (
+                  <View testID="fast-reading">
+                    <Skeleton height={48} radius={24} />
+                  </View>
+                ) : log ? (
+                  <View className="gap-1" testID="fast-logged">
+                    <Medallion
+                      key={light ?? 'rest'}
+                      {...STATUS_MARK[log.status]}
+                      kept={light !== null}
                     />
-                  ) : null}
-                </View>
-              ) : rule.level === 'haram' && rule.haram ? (
-                <View className="gap-2" testID="fast-haram">
-                  <Medallion icon="ban" tone="danger" />
-                  <Text
-                    variant="lead"
-                    weight="bold"
-                    tone="hero"
-                    fullWidth
-                    className="self-stretch text-center"
-                  >
-                    {selected === today
-                      ? haramTitle(t, rule.haram, hijri.day, lang)
-                      : t(`fastingRules.prohibited.${rule.haram}`)}
-                  </Text>
-                  <Text tone="hero" fullWidth className="self-stretch text-center">
-                    {t(`fastingRules.prohibitedDetail.${rule.haram}`)}
-                  </Text>
-                  <SourceLine r={HARAM_REFS[rule.haram]} onHero />
-                  {selected === today ? (
                     <Text
-                      variant="small"
+                      variant="title"
+                      weight="bold"
                       tone="hero"
                       fullWidth
-                      className="self-stretch text-center opacity-90"
+                      className="mt-1 self-stretch text-center"
                     >
-                      {t('fasting.enjoyBlessing')}
+                      {t(`fasting.${log.status}`)}
                     </Text>
-                  ) : null}
-                  {/* Logged before the moon was announced: it can still be taken off. */}
-                  {log ? (
-                    <HeroLink
-                      label={t('fasting.removeLogAriaLabel')}
-                      icon="trash"
-                      onPress={remove}
-                      testID="fast-remove"
-                    />
-                  ) : null}
-                </View>
-              ) : rule.level === 'ramadan' ? (
-                <View className="gap-2" testID="fast-ramadan">
-                  <Medallion icon="moon" tone="gold" />
-                  <Text
-                    variant="title"
-                    weight="bold"
-                    tone="heroGold"
-                    fullWidth
-                    className="self-stretch text-center"
-                  >
-                    {t('fasting.ramadanMubarak')}
-                  </Text>
-                  <Text tone="hero" fullWidth className="self-stretch text-center">
-                    {t('fasting.ramadanHomeDesc')}
-                  </Text>
-                  <Button
-                    label={t('fasting.openRamadanTracker')}
-                    icon="moon"
-                    onPress={() => router.push('/ramadan')}
-                    fill
-                    testID="open-ramadan"
-                  />
-                </View>
-              ) : reading ? (
-                <View testID="fast-reading">
-                  <Skeleton height={48} radius={24} />
-                </View>
-              ) : log ? (
-                <View className="gap-1" testID="fast-logged">
-                  <Medallion {...STATUS_MARK[log.status]} />
-                  <Text
-                    variant="title"
-                    weight="bold"
-                    tone="hero"
-                    fullWidth
-                    className="mt-1 self-stretch text-center"
-                  >
-                    {t(`fasting.${log.status}`)}
-                  </Text>
-                  <Text
-                    variant="small"
-                    tone="heroGold"
-                    weight="semibold"
-                    fullWidth
-                    className="self-stretch text-center"
-                  >
-                    {logName}
-                  </Text>
-                  {log.status === 'completed' ? (
-                    <Text tone="hero" fullWidth className="self-stretch text-center">
-                      {t('fasting.mayAllahAccept')}
+                    <Text
+                      variant="small"
+                      tone="heroGold"
+                      weight="semibold"
+                      fullWidth
+                      className="self-stretch text-center"
+                    >
+                      {logName}
                     </Text>
-                  ) : null}
-                  {canComplete(log, today, times?.maghrib ?? null, now) ? (
-                    <Button
-                      label={t('fasting.completedIt')}
-                      icon="check"
-                      onPress={() => save('completed')}
-                      fill
-                      testID="fast-complete"
-                    />
-                  ) : null}
-                  {waiting ? <WillSync onHero testID="fast-waiting" /> : null}
-                  <View className="mt-2 flex-row flex-wrap items-center justify-center gap-2">
-                    {selected === today && !maghribPassed && log.status !== 'broken' ? (
-                      <HeroLink label={t('fasting.brokeFast')} onPress={() => save('broken')} />
-                    ) : null}
-                    <HeroLink
-                      label={t('app.fasting.edit')}
-                      icon="pencil"
-                      onPress={() => setTypeOpen(true)}
-                      testID="fast-edit"
-                    />
-                  </View>
-                </View>
-              ) : (
-                <View className="gap-3" testID="fast-open">
-                  <PressableScale
-                    haptic="select"
-                    onPress={() => setTypeOpen(true)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${t('fasting.whatKindOfFast')} ${typeName(type)}, ${typeDetail}`}
-                    className="min-h-16 flex-row items-center gap-3 self-center rounded-card border-2 border-emerald bg-deep py-2.5 pe-4 ps-4"
-                    testID="fast-type"
-                  >
-                    <Icon name="moon" size={22} color="emerald" />
-                    <View className="shrink">
-                      <Text weight="bold">{typeName(type)}</Text>
-                      <Text variant="small" tone="muted">
-                        {typeDetail}
+                    {log.status === 'completed' ? (
+                      <Text tone="hero" fullWidth className="self-stretch text-center">
+                        {t('fasting.mayAllahAccept')}
                       </Text>
+                    ) : null}
+                    {canComplete(log, today, times?.maghrib ?? null, now) ? (
+                      <Button
+                        label={t('fasting.completedIt')}
+                        icon="check"
+                        onPress={() => save('completed')}
+                        fill
+                        testID="fast-complete"
+                      />
+                    ) : null}
+                    {waiting ? <WillSync onHero testID="fast-waiting" /> : null}
+                    <View className="mt-2 flex-row flex-wrap items-center justify-center gap-2">
+                      {selected === today && !maghribPassed && log.status !== 'broken' ? (
+                        <HeroLink label={t('fasting.brokeFast')} onPress={() => save('broken')} />
+                      ) : null}
+                      <HeroLink
+                        label={t('app.fasting.edit')}
+                        icon="pencil"
+                        onPress={() => setTypeOpen(true)}
+                        testID="fast-edit"
+                      />
                     </View>
-                    <Icon name="chevron-down" size={18} />
-                  </PressableScale>
-                  {future || beforeFajr ? (
-                    <Button
-                      label={t(future ? 'fasting.intendTomorrow' : 'fasting.fastingToday')}
-                      icon="sun"
-                      onPress={() => request('intended')}
-                      fill
-                      testID="fast-intend"
-                    />
-                  ) : (
-                    <Button
-                      label={t('fasting.iFasted', {
-                        day: lang === 'en' ? lower(dayName(selected)) : dayName(selected),
-                      })}
-                      icon="check"
-                      onPress={() => request('completed')}
-                      fill
-                      testID="fast-log"
-                    />
-                  )}
-                  {selected === today && !beforeFajr ? (
-                    <HeroLink
-                      label={t('fasting.fastingToday')}
-                      icon="sun"
-                      onPress={() => request('intended')}
-                      testID="fast-intend"
-                    />
-                  ) : null}
-                </View>
-              )}
+                  </View>
+                ) : (
+                  <View className="gap-3" testID="fast-open">
+                    <PressableScale
+                      haptic="select"
+                      onPress={() => setTypeOpen(true)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('fasting.whatKindOfFast')} ${typeName(type)}, ${typeDetail}`}
+                      className="min-h-16 flex-row items-center gap-3 self-center rounded-card border-2 border-emerald bg-deep py-2.5 pe-4 ps-4"
+                      testID="fast-type"
+                    >
+                      <Icon name="moon" size={22} color="emerald" />
+                      <View className="shrink">
+                        <Text weight="bold">{typeName(type)}</Text>
+                        <Text variant="small" tone="muted">
+                          {typeDetail}
+                        </Text>
+                      </View>
+                      <Icon name="chevron-down" size={18} />
+                    </PressableScale>
+                    {future || beforeFajr ? (
+                      <Button
+                        label={t(future ? 'fasting.intendTomorrow' : 'fasting.fastingToday')}
+                        icon="sun"
+                        onPress={() => request('intended')}
+                        fill
+                        testID="fast-intend"
+                      />
+                    ) : (
+                      <Button
+                        label={t('fasting.iFasted', {
+                          day: lang === 'en' ? lower(dayName(selected)) : dayName(selected),
+                        })}
+                        icon="check"
+                        onPress={() => request('completed')}
+                        fill
+                        testID="fast-log"
+                      />
+                    )}
+                    {selected === today && !beforeFajr ? (
+                      <HeroLink
+                        label={t('fasting.fastingToday')}
+                        icon="sun"
+                        onPress={() => request('intended')}
+                        testID="fast-intend"
+                      />
+                    ) : null}
+                  </View>
+                )}
 
-              {times && rule.level !== 'haram' && !open ? (
-                <View className="flex-row flex-wrap justify-center gap-x-6 gap-y-1 border-t border-hero-ink/15 pt-3">
-                  <TimeText label={t('app.suhoorEnds')} time={clockText(times.sehri)} />
-                  <TimeText label={t('fasting.iftar')} time={clockText(times.maghrib)} />
-                </View>
-              ) : null}
-            </View>
-          </ArchHero>
+                {times && rule.level !== 'haram' && !open ? (
+                  <View className="flex-row flex-wrap justify-center gap-x-6 gap-y-1 border-t border-hero-ink/15 pt-3">
+                    <TimeText label={t('app.suhoorEnds')} time={clockText(times.sehri)} />
+                    <TimeText label={t('fasting.iftar')} time={clockText(times.maghrib)} />
+                  </View>
+                ) : null}
+              </View>
+            </ArchHero>
+            {light === null ? null : (
+              <CardLight key={light} shape="arch" delay={KEPT_LIGHT_AT} color="hero-gold" />
+            )}
+          </View>
         </Block>
       )}
 

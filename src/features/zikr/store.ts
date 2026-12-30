@@ -1,13 +1,15 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
+import { ownActions } from '@/features/moments/ownActions';
 import { PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
+import { getCacheOwner } from '@/lib/query';
 
 import type { AccountStreak } from './api/account';
 import { DEFAULT_ZIKR, isPredefined } from './content';
 import { createZikrRepo, LOCAL_OWNER, type SqlRunner, type ZikrRepo } from './data/repo';
 import { addDays, zikrToday } from './logic/day';
-import { DEFAULT_GOAL, parseGoal, type ZikrGoal } from './logic/goal';
+import { DEFAULT_GOAL, parseGoal, reachesGoal, type ZikrGoal } from './logic/goal';
 import { addZikr, inList, myList, parseNames, removeZikr, type ListState } from './logic/list';
 import { zikrStreak } from './logic/streak';
 import { clampTarget, parseStoredTarget } from './logic/target';
@@ -88,6 +90,7 @@ export function readAccountZikr(raw: string | undefined, uid: string): AccountZi
 export function createZikrStore(deps: ZikrStoreDeps) {
   const listeners = new Set<() => void>();
   const countedListeners = new Set<() => void>();
+  const goalListeners = new Set<(day: string) => void>();
   let db: SqlRunner | null = null;
   let repo: ZikrRepo | null = null;
   // Firebase answers a moment after the app starts. Taps made before that belong to the account that was
@@ -200,6 +203,14 @@ export function createZikrStore(deps: ZikrStoreDeps) {
     emit({ rows, ...derive(snap.day, rows) });
   };
 
+  /** After counts of the person's own were saved. */
+  const counted = (before: number) => {
+    countedListeners.forEach((l) => l());
+    if (reachesGoal(before, snap.todayTotal, snap.goal.dailyTarget)) {
+      goalListeners.forEach((l) => l(snap.day));
+    }
+  };
+
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -283,6 +294,12 @@ export function createZikrStore(deps: ZikrStoreDeps) {
       return () => void countedListeners.delete(listener);
     },
 
+    /** Called when the person's own counting reaches the day's goal, never for counts that came with sync. */
+    onGoal(listener: (day: string) => void): () => void {
+      goalListeners.add(listener);
+      return () => void goalListeners.delete(listener);
+    },
+
     /** Checks for a new day (screen focus, app back in front). */
     refreshDay(): boolean {
       return rollOver();
@@ -296,8 +313,9 @@ export function createZikrStore(deps: ZikrStoreDeps) {
       repo.increment(snap.day, type, deps.now());
       const cur = snap.rows[type] ?? EMPTY;
       const next = { count: cur.count + 1, shown: cur.shown + 1 };
+      const before = snap.todayTotal;
       write(type, next);
-      countedListeners.forEach((l) => l());
+      counted(before);
       return next.shown;
     },
 
@@ -321,8 +339,9 @@ export function createZikrStore(deps: ZikrStoreDeps) {
         changed = true;
       }
       if (!changed) return null;
+      const before = snap.todayTotal;
       emit({ rows, ...derive(snap.day, rows) });
-      countedListeners.forEach((l) => l());
+      counted(before);
       return snap.day;
     },
 
@@ -411,7 +430,8 @@ let shared: ZikrStore | null = null;
 /** The app's zikr store. The database adapter loads on first use, so tests that never call this
  *  do not need the native SQLite module. */
 export function zikrStore(): ZikrStore {
-  shared ??= createZikrStore({
+  if (shared) return shared;
+  const store = createZikrStore({
     open: () => {
       // Loaded on first use so unit tests of the store never load the native SQLite module.
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy native module, see above
@@ -421,7 +441,11 @@ export function zikrStore(): ZikrStore {
     now: () => Date.now(),
     prefs: prefStore,
   });
-  return shared;
+  // For the small lights on Home.
+  store.onCounted(() => void ownActions.note('zikr'));
+  store.onGoal((day) => ownActions.goalReached('zikr', getCacheOwner(), day));
+  shared = store;
+  return store;
 }
 
 /** Today's zikr state; opens the database on first use and follows a new day when the app returns. */

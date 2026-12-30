@@ -62,6 +62,34 @@ describe('zikr store: counting', () => {
     expect(store.get().rows.SubhanAllah).toEqual({ count: 4, shown: 0 });
   });
 
+  it('says when their own counting reaches the goal: at that count only, not when the page opens or sync reads', async () => {
+    const { store, sqlite } = await setup();
+    store.setGoal({ dailyTarget: 3, graceDays: 1 });
+    const reached: string[] = [];
+    store.onGoal((day) => {
+      reached.push(day);
+      expect(store.get().todayTotal).toBeGreaterThanOrEqual(3); // it is counted already
+    });
+    store.increment();
+    store.increment();
+    expect(reached).toEqual([]);
+    store.increment();
+    store.increment();
+    expect(reached).toEqual(['2026-11-25']);
+    // Counts that sync wrote.
+    sqlite.exec('UPDATE zikr_day SET count = 1');
+    store.reload();
+    sqlite.exec('UPDATE zikr_day SET count = 50');
+    store.reload();
+    expect(store.get().todayTotal).toBe(50);
+    expect(reached).toHaveLength(1);
+    // The salat tasbih adds its counts without a tap on the counter.
+    sqlite.exec('UPDATE zikr_day SET count = 1');
+    store.reload();
+    await store.addCounts({ Alhamdulillah: 33 });
+    expect(reached).toHaveLength(2);
+  });
+
   it('keeps each zikr apart and totals them for the day', async () => {
     const { store } = await setup();
     store.increment();

@@ -3,13 +3,16 @@ import { useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { Icon } from '@/ui/Icon';
+import { DrawnCheck, LightPath, Ripple } from '@/ui/Moments';
+import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
 import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
 
 import { arcFraction, arcPoint, arcSegment, labelPoint, skyBody } from '../arcGeometry';
 import type { HeroInfo } from '../heroInfo';
 import type { HomeDay, PrayerId } from '../schedule';
+import type { SalatMoment } from '@/features/salat/hooks/useSalatMoment';
+import { WAVE_AT, WAVE_MS } from '@/features/salat/logic/moments';
 import { HeroClock, NextFastRow, StatusPill } from './HeroParts';
 import { Moon, Sun } from './SkyBody';
 
@@ -36,6 +39,7 @@ export function SkyHero({
   doneLabel,
   openHint,
   row,
+  moment = null,
 }: {
   /** The day at the saved place (schedule.ts): prayer and forbidden minutes on the display clock. */
   day: HomeDay;
@@ -53,8 +57,11 @@ export function SkyHero({
   openHint: string;
   /** Optional prayer row (the website's five nodes) under the arc. */
   row?: ReactNode;
+  /** The person has just marked a prayer in the timeline below. */
+  moment?: SalatMoment | null;
 }) {
   const theme = useTheme();
+  const reduce = useReduceMotion();
   // Start from the screen width so the arc is drawn on the very first frame, then settle to the
   // measured width (the hero is the first thing the user sees, so it must not wait for a layout pass).
   const screenW = useWindowDimensions().width;
@@ -72,10 +79,12 @@ export function SkyHero({
   const cx = w / 2;
   const cy = R + BODY / 2 + 6;
   const height = cy + 34;
-  const body = skyBody(nowMinutes, first, last, cx, cy, R, 24);
+  const body = skyBody(nowMinutes, first, last, cx, cy, R, 24, minutes('maghrib'));
   const full = (f1: number, f2: number) => arcSegment(f1, f2, cx, cy, R);
   const winFrom = window ? frac(Math.max(window.start, first)) : 0;
   const winTo = window ? frac(Math.min(window.end, last)) : 0;
+  // The light of all five runs once along the arch, from Fajr to Isha, and each point answers as it passes.
+  const wave = !!moment?.all && ORDER.every((id) => done[id]);
   const reached = nowMinutes < first ? 0 : frac(nowMinutes);
 
   return (
@@ -135,6 +144,17 @@ export function SkyHero({
               strokeOpacity={0.14}
               strokeWidth={1}
             />
+            {wave && !reduce ? (
+              <LightPath
+                key={moment.id}
+                d={full(0, 1)}
+                length={Math.PI * R}
+                width={4}
+                delay={WAVE_AT}
+                ms={WAVE_MS}
+                color="hero-gold"
+              />
+            ) : null}
           </Svg>
 
           {ORDER.map((id) => {
@@ -142,6 +162,7 @@ export function SkyHero({
             const p = arcPoint(f, cx, cy, R);
             const isDone = !!done[id];
             const isCurrent = info.currentId === id && info.kind === 'prayer';
+            const mine = isDone && moment?.prayer === id;
             const lp = labelPoint(f, cx, cy, R, names[id].length * 6.6);
             return (
               <View key={id} pointerEvents="box-none" style={{ position: 'absolute', inset: 0 }}>
@@ -172,7 +193,19 @@ export function SkyHero({
                         isCurrent ? 'bg-hero' : 'border border-hero-ink/50'
                       } ${isDone ? 'bg-hero-ink' : ''}`}
                     >
-                      {isDone ? <Icon name="check" size={14} color="hero" /> : null}
+                      {mine && moment.kind === 'done' ? (
+                        <Ripple key={moment.id} delay={240} color="hero-gold" />
+                      ) : null}
+                      {wave ? (
+                        <Ripple
+                          key={`all-${moment.id}`}
+                          delay={WAVE_AT + WAVE_MS * 0.5 * f}
+                          color="hero-gold"
+                        />
+                      ) : null}
+                      {isDone ? (
+                        <DrawnCheck animate={mine} delay={240} size={14} color="hero" />
+                      ) : null}
                     </View>
                   </PressableScale>
                 </View>

@@ -270,6 +270,7 @@ describe('what stays on the phone', () => {
     const saved = new Map<string, string>([
       [PREF_KEYS.profile, '{"uid":"u1","gender":"female"}'],
       [PREF_KEYS.zikrAccount, '{"uid":"u1"}'],
+      [PREF_KEYS.goalLight, '{"uid":"u1","days":{"zikr":"2026-12-14"}}'],
       [PREF_KEYS.zikrGuestKept, 'u1:abc'],
       [PREF_KEYS.kazaNoteSeen, '["u1","u2"]'],
       [PREF_KEYS.genderSkipped, '["u1","u2"]'],

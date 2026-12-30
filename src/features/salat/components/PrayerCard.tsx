@@ -6,6 +6,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { IconButton } from '@/ui/Button';
 import { useChosen } from '@/ui/chosen';
 import { Icon, type IconName } from '@/ui/Icon';
+import { Appear, DrawnCheck } from '@/ui/Moments';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
 import { useCardShadow } from '@/ui/raised';
@@ -28,6 +29,8 @@ import {
   type PrayerId,
   type PrayerLocation,
 } from '../types';
+import type { SalatMoment } from '../hooks/useSalatMoment';
+import { hasLanded } from '../logic/moments';
 import { HeaderTap } from './HeaderTap';
 import { PrayerMark } from './PrayerMark';
 
@@ -209,6 +212,8 @@ export interface PrayerCardProps {
   sisterFriday?: boolean;
   /** The mark waits in the outbox (offline). */
   waiting: boolean;
+  /** The person has just tapped this prayer: its check is drawn, or a mark taken back fades. */
+  moment?: SalatMoment | null;
   expanded: boolean;
   onMark: (s: Mark) => void;
   onToggle: () => void;
@@ -327,7 +332,13 @@ export function PrayerCard(p: PrayerCardProps) {
           testID={`header-${p.id}`}
         >
           <View className="h-10 w-10 items-center justify-center rounded-full border border-border bg-surface/40">
-            <PrayerMark kind={p.mark ?? kind} size={24} onHero={false} />
+            {p.moment && hasLanded(p.moment.kind, p.mark ?? kind) ? (
+              <Appear key={p.moment.id}>
+                <PrayerMark kind={p.mark ?? kind} size={24} onHero={false} />
+              </Appear>
+            ) : (
+              <PrayerMark kind={p.mark ?? kind} size={24} onHero={false} />
+            )}
           </View>
           <View className="flex-1 gap-1">
             <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
@@ -468,7 +479,17 @@ export function PrayerCard(p: PrayerCardProps) {
                       : 'border-solid border-border bg-surface/40'
                   }`}
                 >
-                  <Icon name={b.icon} size={16} color={on ? look.icon : 'ink'} />
+                  {b.s === 'completed' ? (
+                    <DrawnCheck
+                      // A new mark of this tap draws it again; at rest it is the plain icon.
+                      key={on && p.moment ? p.moment.id : 'rest'}
+                      animate={on && p.moment?.kind === 'done'}
+                      size={16}
+                      color={on ? look.icon : 'ink'}
+                    />
+                  ) : (
+                    <Icon name={b.icon} size={16} color={on ? look.icon : 'ink'} />
+                  )}
                   <Text
                     variant="small"
                     tight

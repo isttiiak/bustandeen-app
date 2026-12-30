@@ -43,8 +43,9 @@ export function labelPoint(
   return { x: p.x + ux * d, y: p.y + uy * d };
 }
 
-/** Where the sun, or at night the moon, is drawn. During the day the sun rides the arc; before Fajr
- *  and after Isha the moon waits just outside the matching end of the arc, on the horizon. */
+/** Where the sun, or at night the moon, is drawn. Between Fajr and Isha it rides the arc: the sun until Maghrib, the
+ *  moon from Maghrib on, for then the sun has set. Before Fajr and after Isha the moon waits just outside the matching
+ *  end of the arc, on the horizon. */
 export function skyBody(
   minutes: number,
   first: number,
@@ -52,10 +53,11 @@ export function skyBody(
   cx: number,
   cy: number,
   r: number,
-  outside = 26
+  outside = 26,
+  maghrib = last
 ): { kind: 'sun' | 'moon'; x: number; y: number } {
   if (minutes < first) return { kind: 'moon', x: cx - r - outside, y: cy };
   if (minutes > last) return { kind: 'moon', x: cx + r + outside, y: cy };
   const p = arcPoint(arcFraction(minutes, first, last), cx, cy, r);
-  return { kind: 'sun', x: p.x, y: p.y };
+  return { kind: minutes >= maghrib && maghrib < last ? 'moon' : 'sun', x: p.x, y: p.y };
 }
