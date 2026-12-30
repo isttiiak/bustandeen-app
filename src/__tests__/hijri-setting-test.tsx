@@ -176,6 +176,17 @@ describe('the setting', () => {
     expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 11 Rajab 1448 AH/);
   });
 
+  it('links to an announcement only over https', async () => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+    for (const sourceUrl of ['http://moonsighting.example.org/rajab', 'intent://example.org']) {
+      prefStore.setString(PREF_KEYS.moonSighting, JSON.stringify([{ ...LATE_RAJAB, sourceUrl }]));
+      const view = await render(<HijriDateSetting />);
+      expect(screen.getByText(/Rajab began there on 11 Dec 2026/)).toBeOnTheScreen();
+      expect(screen.queryByTestId('hijri-source')).toBeNull();
+      await view.unmount();
+    }
+  });
+
   it('a month announced for tomorrow has not begun yet', async () => {
     withRecord();
     jest.setSystemTime(new Date(Date.UTC(2026, 11, 10, 7)));

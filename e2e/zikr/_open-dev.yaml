@@ -2,7 +2,7 @@
 # The link starts the app (no `launchApp`: it also grants every permission, and the app asks for its own).
 appId: com.bustandeen.app
 ---
-- openLink: exp+bustandeen-app://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081
+- openLink: bustandeen://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081
 - extendedWaitUntil:
     visible:
       id: 'tab-index'

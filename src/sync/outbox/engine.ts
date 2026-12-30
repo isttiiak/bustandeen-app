@@ -43,7 +43,7 @@ export function createOutbox(deps: OutboxDeps) {
     try {
       fn();
     } catch (e) {
-      console.error('Outbox listener failed', errorLabel(e));
+      console.error('Outbox listener failed', e instanceof Error ? e.name : 'unknown');
     }
   };
 

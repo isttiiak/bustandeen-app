@@ -227,7 +227,10 @@ export function createZikrStore(deps: ZikrStoreDeps) {
           repo = createZikrRepo(db, owner);
           load();
         } catch (e) {
-          console.error('Zikr storage could not be opened', e);
+          console.error(
+            'Zikr storage could not be opened',
+            e instanceof Error ? e.name : 'unknown'
+          );
           emit({ status: 'error' });
         }
       })();
