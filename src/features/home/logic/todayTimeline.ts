@@ -119,6 +119,10 @@ const KAZA_AFTER: Record<Exclude<TimelinePrayer, 'isha'>, keyof PrayerTimesResul
   maghrib: 'isha',
 };
 
+/** Whether the prayer's own time is over. Never for ʿIshāʾ, which the day boundary settles. */
+export const timeOver = (prayer: TimelinePrayer, times: PrayerTimesResult, now: Date): boolean =>
+  prayer !== 'isha' && now >= times[KAZA_AFTER[prayer]];
+
 /**
  * Whether Home offers the one-tap "Kaza" for a prayer: its time is over on
  * the tracking day being shown and it is still pending or Miss. Never for
@@ -137,8 +141,7 @@ export function canKazaFromHome(opts: {
   travelling: boolean;
 }): boolean {
   const { prayer, status, times, now } = opts;
-  if (prayer === 'isha') return false;
   if (status !== 'pending' && status !== 'missed') return false;
   if (!canMarkFromHome(opts)) return false;
-  return now >= times[KAZA_AFTER[prayer]];
+  return timeOver(prayer, times, now);
 }

@@ -156,6 +156,9 @@ export const PREF_KEYS = {
   /** App-only, this phone: '1' for reminders at the prayer times; and the prayers taken out of them, "fajr,isha". */
   notifPrayers: 'device_notif_prayers',
   notifPrayersOff: 'device_notif_prayers_off',
+  /** App-only, this phone: the counter day on which the light of each reached goal was seen, JSON `{ uid, days }`, so it
+   *  shows once a day. Forgotten with the account. */
+  goalLight: 'device_goal_light',
 } as const;
 
 /** The small part of the key-value store the preference code needs; a fake in unit tests. */
@@ -224,7 +227,7 @@ export const prefStore: PrefStore = {
 /** Leaving an account on this phone (sign-out or switch, doc 04: nothing of it stays): its saved profile and its
  *  uid in the one-time note list go. Other accounts' entries and device-wide prefs stay. */
 export function forgetAccountPrefs(uid: string, store: PrefStore = prefStore): void {
-  for (const key of [PREF_KEYS.zikrAccount]) {
+  for (const key of [PREF_KEYS.zikrAccount, PREF_KEYS.goalLight]) {
     const raw = store.getString(key);
     try {
       if (raw && (JSON.parse(raw) as { uid?: unknown }).uid === uid) store.remove(key);

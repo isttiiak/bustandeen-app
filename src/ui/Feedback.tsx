@@ -64,6 +64,8 @@ export interface ProgressRingProps {
   color?: ColorName;
   /** Spoken value, e.g. "3 of 5 prayers". */
   label: string;
+  /** False: a change is shown at once, e.g. one that is not the person's own. */
+  animate?: boolean;
   children?: React.ReactNode;
 }
 
@@ -74,6 +76,7 @@ export function ProgressRing({
   stroke = 8,
   color = 'emerald',
   label,
+  animate = true,
   children,
 }: ProgressRingProps) {
   const theme = useTheme();
@@ -85,9 +88,11 @@ export function ProgressRing({
 
   useEffect(() => {
     filled.set(
-      reduce ? clamped : withTiming(clamped, { duration: duration.slow * 2, easing: easeOut })
+      reduce || !animate
+        ? clamped
+        : withTiming(clamped, { duration: duration.slow * 2, easing: easeOut })
     );
-  }, [clamped, reduce, filled]);
+  }, [clamped, reduce, animate, filled]);
 
   const animatedProps = useAnimatedProps(() => ({
     strokeDashoffset: circumference * (1 - filled.get()),

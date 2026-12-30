@@ -4,6 +4,8 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { useDiscreet } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import { GOAL_LIGHT_AT, useGoalLight } from '@/features/moments/hooks';
+import { counterDay } from '@/lib/days';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { useCacheOwner } from '@/lib/query';
@@ -13,6 +15,7 @@ import { Card } from '@/ui/Card';
 import { ProgressRing, Skeleton } from '@/ui/Feedback';
 import { Icon } from '@/ui/Icon';
 import { ListItem, OfflineNote } from '@/ui/Layout';
+import { CardLight } from '@/ui/Moments';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
@@ -180,7 +183,9 @@ function Today({
     void quranWrites().startKhatam().then(onKhatam);
   };
 
-  return (
+  // The goal's light, on this page or on Home: whichever is opened first after the reading.
+  const light = useGoalLight('quran', counterDay(new Date()));
+  const arch = (
     <ArchHero testID="quran-today">
       <View className="items-center gap-3">
         <ProgressRing
@@ -234,6 +239,14 @@ function Today({
         </View>
       </View>
     </ArchHero>
+  );
+  return (
+    <View>
+      {arch}
+      {light.on ? (
+        <CardLight key={light.id} delay={GOAL_LIGHT_AT} shape="arch" color="hero-gold" />
+      ) : null}
+    </View>
   );
 }
 

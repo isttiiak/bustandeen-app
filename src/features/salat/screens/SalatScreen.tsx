@@ -11,6 +11,7 @@ import { civil } from '@/features/events/logic/text';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { hijriOfDay } from '@/features/hijri/logic/inputs';
 import { useHijriRev, useHijriToday, useMoonOpen } from '@/features/hijri/store';
+import { ownActions } from '@/features/moments/ownActions';
 import { useSavedPlace } from '@/features/place/store';
 import {
   useDiscreet,
@@ -31,6 +32,7 @@ import { Skeleton } from '@/ui/Feedback';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
 import { EmptyState, OfflineNote } from '@/ui/Layout';
+import { CardLight } from '@/ui/Moments';
 import { Rise } from '@/ui/motion';
 import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
@@ -50,6 +52,7 @@ import { useDhikrCredit } from '../hooks/useDhikrCredit';
 import { useSalatDebtCounting, useSalatDebtEdit } from '../hooks/useSalatDebtEdit';
 import { useAutoMarkFollow } from '../hooks/useAutoMarkFollow';
 import { useAutoMark, useSalatAnalytics, useSalatDebt } from '../hooks/useSalatReads';
+import { useSalatMoment } from '../hooks/useSalatMoment';
 import { useSalatDayLog, useSalatWrites, useTahajjudNight } from '../hooks/useSalatWrites';
 import { useTrip } from '../hooks/useTrip';
 import {
@@ -76,6 +79,7 @@ import {
   type RakatOverrides,
 } from '../logic/nafl';
 import { salatOpenDay, salatToday } from '../logic/salatDay';
+import { ALL_AT, momentOfMark } from '../logic/moments';
 import { confirmGroups, firstDayOpen, isCounting, isPastDay, waitingFrom } from '../logic/status';
 import { tahajjudNight } from '../logic/tahajjud';
 import {
@@ -328,12 +332,17 @@ export function SalatScreen() {
   // Sunday first, as the website's calendar (2026-11-29 is a Sunday).
   const weekdays = Array.from({ length: 7 }, (_, i) => weekday(offsetDate('2026-11-29', i)));
 
-  const send = (vars: UpdatePrayerVars) => {
+  const send = (vars: UpdatePrayerVars, onFail?: () => void) => {
     void writes.markPrayer(vars).catch((e: unknown) => {
+      onFail?.();
       console.error('Salat mark not queued', e instanceof Error ? e.name : 'unknown');
       toast.show(t('salatWrites.dropped'), 'warning');
     });
   };
+  const { moment, play, stop } = useSalatMoment();
+  const here = moment?.date === selected ? moment : null;
+  /** The prayer whose Done has just completed the day, once the day shows it. */
+  const fifth = here?.all && prayed === PRAYER_IDS.length ? here.prayer : null;
   const guest = () => setAskSignIn(true);
   const ctx = { signedIn, date: selected, isToday, log, clock, now: new Date() };
 
@@ -348,10 +357,21 @@ export function SalatScreen() {
     }
     // Leaving Done or Kaza: the server clears the ticks, so their counts are taken back.
     for (const type of ticksLost(log?.prayers[id], plan.vars.status)) dhikr(id, type, false);
-    send(plan.vars);
+    // In discreet mode the day looks as it does for everyone, so its light comes when it looks full.
+    const othersDone =
+      plan.allDone || (discreet && PRAYER_IDS.every((p) => p === id || countsAsPrayed(kinds[p])));
+    const m = momentOfMark(log, plan.vars, othersDone);
+    const takeBack = m?.counts && isToday ? ownActions.note('salat') : undefined;
+    send(plan.vars, () => {
+      takeBack?.();
+      stop();
+    });
     setExpanded(plan.expand);
-    // All five done: the success pattern (doc 06 section 7).
-    if (plan.allDone) haptic('success');
+    // All five done: the success pattern (doc 06 section 7), with the light when there is one.
+    const allDone = () => haptic('success');
+    if (m) play(m, selected, id, allDone);
+    else stop();
+    if (plan.allDone && !m?.all) allDone();
   };
   const onLocation = (id: PrayerId, location: Parameters<typeof planLocation>[2]) => {
     const plan = planLocation(ctx, id, location);
@@ -508,6 +528,7 @@ export function SalatScreen() {
           marks={marks}
           prayed={prayed}
           hideMarks={waits}
+          moment={here}
           lang={lang}
         />
       </Block>
@@ -617,37 +638,43 @@ export function SalatScreen() {
             const entry = log?.prayers[id] ?? { status: 'pending' as const };
             const kind = cardKind(kinds[id], timing, !!entry.jam);
             return (
-              <PrayerCard
-                key={`${selected}-${id}`}
-                id={id}
-                name={t(`prayerTimes.${id}`)}
-                entry={entry}
-                kind={kind}
-                mark={kinds[id]}
-                fixed={discreet && excuse.prayers.includes(id) && kind === 'done'}
-                discreet={discreet}
-                marksAt={
-                  isToday && !discreet && kind === 'open'
-                    ? clockText(willMarkAt(id) ?? undefined)
-                    : undefined
-                }
-                timing={timing}
-                start={isToday ? clockText(clock?.starts[id]) : undefined}
-                end={isToday ? clockText(clock?.ends[id]) : undefined}
-                ishaFinal={isToday && id === 'isha' ? clockText(clock?.ishaFinal) : undefined}
-                jumuah={isJumuah(selected, id, female, entry)}
-                placeFixed={isBrothersFriday(selected, id, female) && entry.qasr !== true}
-                sisterFriday={
-                  female && id === 'dhuhr' && new Date(`${selected}T12:00:00`).getDay() === 5
-                }
-                waiting={waiting(id)}
-                expanded={expanded === id}
-                onMark={(s) => mark(id, s)}
-                onToggle={() => setExpanded(expanded === id ? null : id)}
-                onLocation={(l) => onLocation(id, l)}
-                onReason={(r) => onReason(id, r)}
-                onTick={(type, on) => onTick(id, type, on)}
-              />
+              <View key={`${selected}-${id}`}>
+                <PrayerCard
+                  id={id}
+                  name={t(`prayerTimes.${id}`)}
+                  entry={entry}
+                  kind={kind}
+                  mark={kinds[id]}
+                  fixed={discreet && excuse.prayers.includes(id) && kind === 'done'}
+                  discreet={discreet}
+                  marksAt={
+                    isToday && !discreet && kind === 'open'
+                      ? clockText(willMarkAt(id) ?? undefined)
+                      : undefined
+                  }
+                  timing={timing}
+                  start={isToday ? clockText(clock?.starts[id]) : undefined}
+                  end={isToday ? clockText(clock?.ends[id]) : undefined}
+                  ishaFinal={isToday && id === 'isha' ? clockText(clock?.ishaFinal) : undefined}
+                  jumuah={isJumuah(selected, id, female, entry)}
+                  placeFixed={isBrothersFriday(selected, id, female) && entry.qasr !== true}
+                  sisterFriday={
+                    female && id === 'dhuhr' && new Date(`${selected}T12:00:00`).getDay() === 5
+                  }
+                  waiting={waiting(id)}
+                  moment={here?.prayer === id ? here : null}
+                  expanded={expanded === id}
+                  onMark={(s) => mark(id, s)}
+                  onToggle={() => setExpanded(expanded === id ? null : id)}
+                  onLocation={(l) => onLocation(id, l)}
+                  onReason={(r) => onReason(id, r)}
+                  onTick={(type, on) => onTick(id, type, on)}
+                />
+                {/* The fifth is often Isha, far below the arch: the light goes round its own card too (owner, 2026-12-30). */}
+                {fifth === id ? (
+                  <CardLight key={here?.id} delay={ALL_AT} testID="fifth-light" />
+                ) : null}
+              </View>
             );
           })}
         </Block>

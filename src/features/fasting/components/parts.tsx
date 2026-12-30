@@ -1,6 +1,14 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
+import Animated, {
+  Easing,
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
 
 import { PrayerMark } from '@/features/salat/components/PrayerMark';
@@ -13,6 +21,8 @@ import type { ColorName } from '@/theme/tokens';
 import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Icon, type IconName } from '@/ui/Icon';
+import { DrawnCheck, LIGHT_MS } from '@/ui/Moments';
+import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text, type TextTone } from '@/ui/Text';
 
@@ -110,7 +120,16 @@ const RING: Record<'gold' | 'good' | 'danger' | 'info', string> = {
 };
 
 /** The day's state in the arch: one round mark, decorative (the words beside it say the same). */
-export function Medallion({ icon, tone }: { icon: IconName; tone: keyof typeof RING }) {
+export function Medallion({
+  icon,
+  tone,
+  kept = false,
+}: {
+  icon: IconName;
+  tone: keyof typeof RING;
+  /** The person has just said the fast is kept: the sun sets here, the crescent comes, then the check is drawn. */
+  kept?: boolean;
+}) {
   const color: Record<keyof typeof RING, ColorName> = {
     gold: 'hero-gold',
     good: 'data-good',
@@ -121,7 +140,52 @@ export function Medallion({ icon, tone }: { icon: IconName; tone: keyof typeof R
     <View
       className={`h-16 w-16 items-center justify-center self-center rounded-full border bg-deep/30 ${RING[tone]}`}
     >
-      <Icon name={icon} size={30} color={color[tone]} />
+      {kept ? <Sunset /> : null}
+      {kept ? (
+        <DrawnCheck animate delay={CHECK_AT} size={30} color={color[tone]} />
+      ) : (
+        <Icon name={icon} size={30} color={color[tone]} />
+      )}
+    </View>
+  );
+}
+
+const SUNSET_MS = 1100;
+const CHECK_AT = 1050;
+/** When the gold line starts round the arch: as the crescent comes. */
+export const KEPT_LIGHT_AT = 500;
+/** How long all of it takes. */
+export const KEPT_MS = KEPT_LIGHT_AT + LIGHT_MS + 200;
+
+function Sunset() {
+  const reduce = useReduceMotion();
+  const p = useSharedValue(0);
+  useEffect(() => {
+    if (!reduce) p.set(withTiming(1, { duration: SUNSET_MS, easing: Easing.linear }));
+  }, [p, reduce]);
+  const sun = useAnimatedStyle(() => ({
+    opacity: interpolate(p.get(), [0, 0.3, 0.5], [1, 1, 0], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(p.get(), [0, 0.5], [0, 34], Extrapolation.CLAMP) }],
+  }));
+  const moon = useAnimatedStyle(() => ({
+    opacity: interpolate(p.get(), [0.4, 0.6, 0.85, 1], [0, 1, 1, 0], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(p.get(), [0.4, 0.65], [8, 0], Extrapolation.CLAMP) }],
+  }));
+  if (reduce) return null;
+  return (
+    <View
+      testID="fast-sunset"
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className="absolute inset-0 items-center justify-center overflow-hidden rounded-full"
+    >
+      <Animated.View className="absolute" style={sun}>
+        <Icon name="sun" size={30} color="hero-gold" />
+      </Animated.View>
+      <Animated.View className="absolute" style={moon}>
+        <Icon name="moon" size={28} color="hero-ink" />
+      </Animated.View>
     </View>
   );
 }

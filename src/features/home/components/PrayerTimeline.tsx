@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
-import { Icon } from '@/ui/Icon';
+import type { SalatMoment } from '@/features/salat/hooks/useSalatMoment';
+import { DrawnCheck } from '@/ui/Moments';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -29,6 +30,7 @@ export function PrayerTimeline({
   onToggle,
   doneLabel,
   openHint,
+  moment = null,
 }: {
   /** The prayer date's times, in minutes on the display clock (schedule.ts). */
   prayers: readonly DayPrayer[];
@@ -42,6 +44,8 @@ export function PrayerTimeline({
   doneLabel: string;
   /** What a tap does, for screen readers. */
   openHint: string;
+  /** The person has just marked a prayer in the timeline below. */
+  moment?: SalatMoment | null;
 }) {
   const at = (id: PrayerId) => prayers.find((p) => p.id === id)?.minutes ?? 0;
   return (
@@ -91,7 +95,14 @@ export function PrayerTimeline({
                         }`}
                         style={{ width: NODE - 4, height: NODE - 4 }}
                       >
-                        {isDone ? <Icon name="check" size={15} color="hero" /> : null}
+                        {isDone ? (
+                          <DrawnCheck
+                            animate={moment?.prayer === id}
+                            delay={240}
+                            size={15}
+                            color="hero"
+                          />
+                        ) : null}
                       </View>
                     </View>
                   </View>
