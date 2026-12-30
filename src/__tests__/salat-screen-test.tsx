@@ -968,3 +968,76 @@ describe('the statistics when days are excused', () => {
     expect(screen.queryByText(/19 days/)).toBeNull();
   });
 });
+
+describe('the small lights: only for a tap of the person', () => {
+  // Lights that start together lie side by side: React must be able to tell them apart.
+  let errors: jest.SpyInstance;
+  beforeEach(() => {
+    errors = jest.spyOn(console, 'error');
+  });
+  afterEach(() => {
+    const twins = errors.mock.calls.filter(([m]) => String(m).includes('same key'));
+    errors.mockRestore();
+    expect(twins).toEqual([]);
+  });
+
+  const hidden = { includeHiddenElements: true };
+  const count = (id: string) => screen.queryAllByTestId(id, hidden).length;
+  const still = () => expect(['drawn-check', 'ripple', 'card-light'].map(count)).toEqual([0, 0, 0]);
+  const done = (...ids: string[]) =>
+    Object.fromEntries(ids.map((id) => [id, { status: 'completed' }]));
+  const tap = async (id: string) => {
+    await fireEvent.press(screen.getByTestId(id));
+    await settle();
+  };
+  const saved = async () => {
+    const runner = mockRunner as { all: <T>(sql: string) => T[] };
+    return runner.all<{ n: number }>('SELECT count(*) AS n FROM outbox')[0]!.n;
+  };
+
+  // The stand-in server keeps no marks: without a connection they stay in the outbox.
+  beforeEach(() =>
+    api.request.mockImplementation(async (path: string, opts) => {
+      if ((opts?.method ?? 'GET') !== 'GET') throw new ApiError({ kind: 'network' });
+      return respond(path, opts);
+    })
+  );
+
+  it('Done draws the check and one ring, and by then the mark is in the outbox', async () => {
+    await open();
+    still();
+    await tap('mark-dhuhr-completed');
+    expect([count('drawn-check'), count('ripple'), count('card-light')]).toEqual([1, 1, 0]);
+    expect(await saved()).toBe(1);
+  });
+  it('what was done before the page opened is still, also when all five are', async () => {
+    server.prayers = done(...FIVE);
+    at('2026-12-24', 20);
+    await open();
+    expect(screen.getByText('All five salat done', { exact: false })).toBeTruthy();
+    still();
+  });
+  it('the fifth by Done: leaf by leaf and round the arch', async () => {
+    server.prayers = done('fajr', 'dhuhr', 'asr', 'maghrib');
+    at('2026-12-24', 20);
+    await open();
+    await tap('mark-isha-completed');
+    expect([count('ripple'), count('card-light')]).toEqual([6, 1]);
+  });
+  it('Kaza, Miss and a mark taken back have no ring and no light', async () => {
+    server.prayers = done('dhuhr');
+    await open();
+    for (const id of ['mark-fajr-kaza', 'mark-fajr-missed', 'mark-dhuhr-completed']) {
+      await tap(id);
+      still();
+    }
+  });
+  it('discreet mode: a prayer drawn done by the clock is still', async () => {
+    herDays();
+    server.discreet = true;
+    at('2026-12-24', 20);
+    await open();
+    expect(said('prayer-isha')).toBe('Isha, Done');
+    still();
+  });
+});

@@ -532,6 +532,23 @@ describe("today's intention is counted at Maghrib (Dhaka 2026-12-15, about 17:15
     expect(puts()).toEqual([]);
     expect(has('fast-complete')).toBe(false);
   });
+  it('counted by the app it has no light; said by the person it has', async () => {
+    const lights = () =>
+      ['fast-sunset', 'card-light'].map(
+        (id) => screen.queryAllByTestId(id, { includeHiddenElements: true }).length
+      );
+    intend();
+    at(TUESDAY, 18, 0);
+    await open();
+    await press(`fast-day-${TUESDAY}`);
+    expect(has('fast-logged')).toBe(true);
+    expect(lights()).toEqual([0, 0]);
+    await press('fast-day-2026-12-14');
+    await press('fast-log');
+    expect(lights()).toEqual([1, 1]);
+    await press(`fast-day-${TUESDAY}`); // another day in the same moment
+    expect(lights()).toEqual([0, 0]);
+  });
   it('after Maghrib it is counted once, on the same date', async () => {
     intend();
     at(TUESDAY, 18, 0);

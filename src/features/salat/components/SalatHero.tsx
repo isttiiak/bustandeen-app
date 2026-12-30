@@ -4,8 +4,11 @@ import { View } from 'react-native';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { ArchHero } from '@/ui/Art';
+import { Appear, CardLight, Ripple } from '@/ui/Moments';
 import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
 
+import type { SalatMoment } from '../hooks/useSalatMoment';
+import { ALL_AT, hasLanded, WAVE_AT, WAVE_MS } from '../logic/moments';
 import type { PrayerId } from '../types';
 import { PrayerMark, type MarkKind } from './PrayerMark';
 
@@ -28,6 +31,7 @@ export function SalatHero({
   marks,
   prayed,
   hideMarks,
+  moment = null,
   lang,
 }: {
   title: string;
@@ -37,12 +41,16 @@ export function SalatHero({
   prayed: number;
   /** Her whole Rayhanah day, or a past day before her days are known. */
   hideMarks: boolean;
+  /** The person has just marked a prayer below: its leaf answers, once. */
+  moment?: SalatMoment | null;
   lang: Lang;
 }) {
   const { t } = useTranslation();
   const excused = marks.every((m) => m.kind === 'excused');
   const all = prayed === 5 && !excused;
-  return (
+  // The light of all five: leaf by leaf, then once round the arch.
+  const wave = moment?.all && all ? moment : null;
+  const hero = (
     <ArchHero testID="salat-hero">
       <View className="items-center" accessible accessibilityRole="header">
         <Text variant="h2" tone="hero" fullWidth className="self-stretch text-center">
@@ -61,14 +69,32 @@ export function SalatHero({
       {hideMarks ? null : (
         <View className="mt-4 border-t border-hero-ink/15 pt-4">
           <View className="flex-row justify-between">
-            {marks.map((m) => (
+            {marks.map((m, i) => (
               <View
                 key={m.id}
                 className="flex-1 items-center gap-1"
                 accessible
                 accessibilityLabel={t('salatTracker.markA11y', { prayer: m.name, state: m.state })}
               >
-                <PrayerMark kind={m.kind} size={28} />
+                <View className="h-7 w-7">
+                  {moment?.prayer === m.id && moment.kind === 'done' && m.kind === 'done' ? (
+                    <Ripple key={`ring-${moment.id}`} delay={60} color="hero-gold" />
+                  ) : null}
+                  {wave ? (
+                    <Ripple
+                      key={`all-${wave.id}`}
+                      delay={WAVE_AT + (WAVE_MS * 0.5 * i) / 4}
+                      color="hero-gold"
+                    />
+                  ) : null}
+                  {moment?.prayer === m.id && hasLanded(moment.kind, m.kind) ? (
+                    <Appear key={moment.id}>
+                      <PrayerMark kind={m.kind} size={28} />
+                    </Appear>
+                  ) : (
+                    <PrayerMark kind={m.kind} size={28} />
+                  )}
+                </View>
                 <Text
                   variant="caption"
                   tone="hero"
@@ -101,5 +127,11 @@ export function SalatHero({
         </View>
       )}
     </ArchHero>
+  );
+  return (
+    <View>
+      {hero}
+      {wave ? <CardLight key={wave.id} shape="arch" delay={ALL_AT} color="hero-gold" /> : null}
+    </View>
   );
 }

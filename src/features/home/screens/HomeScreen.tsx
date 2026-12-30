@@ -38,11 +38,14 @@ import { useAuth } from '@/features/auth/store';
 import { placeOf } from '@/features/place/logic/placeLabel';
 import { useSavedPlace } from '@/features/place/store';
 import { useDiscreet, useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import { useGoalLight, useOwnRoll } from '@/features/moments/hooks';
+import { ownActions } from '@/features/moments/ownActions';
+import { useSalatMoment, type SalatMoment } from '@/features/salat/hooks/useSalatMoment';
 import { useSalatDayLog, useSalatWrites } from '@/features/salat/hooks/useSalatWrites';
+import { ALL_AT, momentOfMark } from '@/features/salat/logic/moments';
 import { prayerDateTimes, salatToday } from '@/features/salat/logic/salatDay';
 import { dayClock, planStatus } from '@/features/salat/logic/tracker';
 import { salatWrites } from '@/features/salat/store';
-import { haptic } from '@/ui/haptics';
 
 import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
 import { useMinute } from '@/features/fasting/hooks/useMinute';
@@ -54,7 +57,7 @@ import { MonthQuestionCard } from '@/features/hijri/components/MonthQuestionCard
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
 import { UpdateNotice } from '@/features/update/components/UpdateNotice';
-import { calendarDay, noonOf } from '@/lib/days';
+import { calendarDay, counterDay, noonOf } from '@/lib/days';
 import { digits } from '@/lib/format';
 
 function Block({ index, children }: { index: number; children: ReactNode }) {
@@ -72,12 +75,14 @@ function LiveHero({
   done,
   names,
   onToggle,
+  moment,
 }: {
   day: HomeDay;
   fasting: Parameters<typeof heroInfo>[4];
   done: Record<string, boolean>;
   names: Record<PrayerId, string>;
   onToggle: () => void;
+  moment: SalatMoment | null;
 }) {
   const lang = useLang();
   const { t } = useTranslation();
@@ -108,6 +113,7 @@ function LiveHero({
             onToggle={onToggle}
             doneLabel={t('home.timelineDone')}
             openHint={t('home.timelineOpenSalat')}
+            moment={moment}
           />
         </ArchInfo>
       ) : (
@@ -121,6 +127,7 @@ function LiveHero({
           onToggle={onToggle}
           doneLabel={t('home.timelineDone')}
           openHint={t('home.timelineOpenSalat')}
+          moment={moment}
           row={
             proto.prayerRow ? (
               <PrayerTimeline
@@ -132,6 +139,7 @@ function LiveHero({
                 onToggle={onToggle}
                 doneLabel={t('home.timelineDone')}
                 openHint={t('home.timelineOpenSalat')}
+                moment={moment}
               />
             ) : undefined
           }
@@ -203,6 +211,17 @@ function HomeBody() {
   const prayers = day?.prayers ?? [];
   const tracked = prayers.filter((p) => p.tracked);
   const doneCount = tracked.filter((p) => done[p.id]).length;
+  // The small lights: only after the person's own tap here, or for what they did on another page.
+  const { moment, play, stop } = useSalatMoment();
+  const doneRoll = useOwnRoll('salat', doneCount);
+  const allDoneNow = !!moment?.all && doneCount === TRACKED;
+  const zikrRoll = useOwnRoll('zikr', zikr.todayTotal);
+  const zikrLight = useGoalLight('zikr', zikr.day);
+  const zikrMet = zikr.todayTotal >= zikr.goal.dailyTarget;
+  const ayat = quran?.todayAyat ?? 0;
+  const quranRoll = useOwnRoll('quran', ayat);
+  const quranLight = useGoalLight('quran', counterDay(now));
+  const quranMet = !!quran?.goalMet;
   const names = {
     fajr: t('prayerTimes.fajr'),
     sunrise: t('salatNames.sunrise'),
@@ -258,14 +277,22 @@ function HomeBody() {
     );
     if (plan.kind === 'guest') return toast.show(t('salatTracker.guestTap'));
     if (plan.kind === 'tooEarly') return toast.show(t('salatTracker.tooEarly'), 'warning');
+    // In discreet mode the day looks as it does for everyone, so its light comes when it looks full.
+    const othersDone =
+      plan.allDone || (discreet && TIMELINE_PRAYERS.every((p) => p === id || isDone(p)));
+    const m = momentOfMark(log, plan.vars, othersDone);
+    const takeBack = m?.counts ? ownActions.note('salat') : undefined;
     void writes.markPrayer(plan.vars).catch((e: unknown) => {
+      takeBack?.();
+      stop();
       console.error('Salat mark not queued', e instanceof Error ? e.name : 'unknown');
       toast.show(t('salatWrites.dropped'), 'warning');
     });
-    if (plan.allDone) {
-      haptic('success');
-      toast.show(t('app.allDone'), 'success');
-    }
+    // The message brings the success pattern (doc 06 section 7) with it.
+    const allDone = () => toast.show(t('app.allDone'), 'success');
+    if (m) play(m, salatDate, id, allDone);
+    // The fifth as a Kaza stays quiet: the words only.
+    if (othersDone && !m?.all) allDone();
   };
 
   const locale = lang === 'bn' ? 'bn-BD' : 'en-US';
@@ -278,6 +305,8 @@ function HomeBody() {
   const hijriToday = useHijriToday(now);
   const hijri = formatHijri(hijriToday.hijri, lang, hijriToday.named) ?? t('app.hijriFallback');
   const lbl = (name: string) => t('app.openCard', { name });
+  const cardLabel = (name: string, met: boolean) =>
+    met ? `${lbl(name)}, ${t('zikr.a11y.goalReached')}` : lbl(name);
 
   return (
     <Screen scroll>
@@ -328,6 +357,7 @@ function HomeBody() {
             done={done}
             names={names}
             onToggle={openSalat}
+            moment={moment}
           />
         ) : (
           <SetPlaceCard onPress={() => router.push('/place')} />
@@ -341,6 +371,7 @@ function HomeBody() {
             onDone={(id) => markFromHome(id, 'completed')}
             onKaza={(id) => markFromHome(id, 'kaza')}
             onOpenSalat={openSalat}
+            moment={moment}
           />
         </Block>
       ) : null}
@@ -382,9 +413,13 @@ function HomeBody() {
               title={t('app.cardTracker')}
               label={lbl(t('app.cardTracker'))}
               onPress={day ? openSalat : () => router.push('/place')}
+              light={allDoneNow}
+              lightKey={moment?.id}
+              lightDelay={ALL_AT}
             >
               <TrackerValue
-                done={doneCount}
+                done={doneRoll.shown}
+                roll={doneRoll}
                 total={TRACKED}
                 label={`${t('app.prayersToday')}: ${doneCount}/${TRACKED}`}
                 num={num}
@@ -400,12 +435,16 @@ function HomeBody() {
             <QuickCard
               icon="counter"
               title={t('home.quick.zikr')}
-              label={lbl(t('home.quick.zikr'))}
+              label={cardLabel(t('home.quick.zikr'), zikrMet)}
+              light={zikrLight.on}
+              lightKey={zikrLight.id}
+              goalMet={zikrMet}
               calling={zikr.todayTotal === 0 && zikr.streak === 0}
               onPress={() => router.push('/zikr')}
             >
               <CounterValue
-                count={zikr.todayTotal}
+                count={zikrRoll.shown}
+                roll={zikrRoll}
                 streak={zikr.streak}
                 countLabel={t('app.todayWord')}
                 streakLabel={t('app.dayStreak')}
@@ -418,11 +457,15 @@ function HomeBody() {
             <QuickCard
               icon="book"
               title={t('home.quick.quran')}
-              label={lbl(t('home.quick.quran'))}
+              label={cardLabel(t('home.quick.quran'), quranMet)}
+              light={quranLight.on}
+              lightKey={quranLight.id}
+              goalMet={quranMet}
               onPress={() => router.navigate('/quran')}
             >
               <CounterValue
-                count={quran?.todayAyat ?? 0}
+                count={quranRoll.shown}
+                roll={quranRoll}
                 streak={quran?.streak ?? 0}
                 countLabel={t('quranHabit.ayatToday')}
                 streakLabel={t('app.dayStreak')}

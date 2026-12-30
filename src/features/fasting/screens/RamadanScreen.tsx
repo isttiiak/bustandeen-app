@@ -7,6 +7,8 @@ import { View, type ScrollViewInstance } from 'react-native';
 import { useAccountGender } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
 import { usePlaceLabel } from '@/features/home/hooks';
+import { useOnce } from '@/features/moments/hooks';
+import { ownActions } from '@/features/moments/ownActions';
 import { useSavedPlace } from '@/features/place/store';
 import { useReminderSettings } from '@/features/notifications/store';
 import { useQuranToday } from '@/features/quran/hooks/useQuranToday';
@@ -24,6 +26,7 @@ import {
   useTahajjudNight,
 } from '@/features/salat/hooks/useSalatWrites';
 import { countsAsPrayed, rowKind } from '@/features/salat/logic/display';
+import { momentOfMark } from '@/features/salat/logic/moments';
 import { MIN_RAKAT } from '@/features/salat/logic/nafl';
 import { salatToday } from '@/features/salat/logic/salatDay';
 import { tahajjudNight } from '@/features/salat/logic/tahajjud';
@@ -48,7 +51,7 @@ import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
-import { basisText, GuestCard, openNote, SourcesNote } from '../components/parts';
+import { basisText, GuestCard, KEPT_MS, openNote, SourcesNote } from '../components/parts';
 import { RamadanArch } from '../components/RamadanArch';
 import { DaySteps, IftarCard, KhatamCard, NightCard, SuhoorCard } from '../components/RamadanDay';
 import {
@@ -108,6 +111,7 @@ export function RamadanScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
+  const kept = useOnce<string>(KEPT_MS);
   const lang = useLang();
   const signedIn = useAuth().status === 'signed_in';
   const female = useAccountGender() === 'female';
@@ -257,7 +261,11 @@ export function RamadanScreen() {
       haptic('success');
       void fastingWrites()
         .logFast({ date: today, category: 'ramadan', status: 'completed' })
-        .catch(failed('saveFail'));
+        .catch((e: unknown) => {
+          kept.stop();
+          failed('saveFail')(e);
+        });
+      kept.play(today);
     });
   const removeFast = () => void fastingWrites().clearFast(today).catch(failed('clearFail'));
   const tarawihDone = prayedNights.has(night);
@@ -280,8 +288,15 @@ export function RamadanScreen() {
     );
     if (plan.kind === 'guest') return toast.show(t('salatTracker.guestTap'));
     if (plan.kind === 'tooEarly') return toast.show(t('salatTracker.tooEarly'), 'warning');
+    // Home's number of today rolls once when the person is back there.
+    const takeBack = momentOfMark(salatLog, plan.vars, false)?.counts
+      ? ownActions.note('salat')
+      : undefined;
     for (const type of ticksLost(salatLog?.prayers[id], plan.vars.status)) credit(id, type, false);
-    void salat.markPrayer(plan.vars).catch(salatFailed);
+    void salat.markPrayer(plan.vars).catch((e: unknown) => {
+      takeBack?.();
+      salatFailed(e);
+    });
     if (plan.allDone) haptic('success');
   };
   const tahajjudDone = !!tahajjud?.entry;
@@ -456,6 +471,7 @@ export function RamadanScreen() {
               : t('ramadan.dayFasted', { day: num(fast) })
           }
           onSetPlace={() => router.push('/place')}
+          kept={kept.on === today ? kept.id : null}
           onLog={logFast}
           onUnlog={removeFast}
           lang={lang}

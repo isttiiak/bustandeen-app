@@ -11,6 +11,7 @@ import { haptic } from '@/ui/haptics';
 
 import { createReadingCount, type ReadingCount } from '../logic/readingCount';
 import { wordsOf } from '../logic/readerText';
+import { readAyat } from '../readAyat';
 import { quranWrites } from '../writesStore';
 import { useQuranSummary } from './useQuranSummary';
 
@@ -25,7 +26,7 @@ function begin(owner: string | null, khatam: boolean): ReadingCount {
     today: () => counterDay(new Date()),
     now: () => Date.now(),
     newId: () => Crypto.randomUUID(),
-    readAyat: (vars, day) => void quranWrites().readAyat(vars, day).catch(failed),
+    readAyat: (vars, day) => void readAyat(vars, day).catch(failed),
     saveSession: (body) => void quranWrites().saveSession(body).catch(failed),
     // "A target was reached" (docs/06-UI-DESIGN.md section 7).
     onGoal: () => haptic('medium'),

@@ -4,6 +4,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { ColorName } from '@/theme/tokens';
 
 import { Icon, type IconName } from './Icon';
+import type { HapticKind } from './haptics';
 import { PressableScale } from './PressableScale';
 import { Text, type TextTone } from './Text';
 
@@ -40,6 +41,8 @@ export interface ButtonProps {
   accessibilityLabel?: string;
   accessibilityRole?: 'button' | 'link';
   accessibilityHint?: string;
+  /** Default: the light tick of every button. */
+  haptic?: HapticKind;
   testID?: string;
 }
 
@@ -57,6 +60,7 @@ export function Button({
   accessibilityLabel = label,
   accessibilityRole = 'button',
   accessibilityHint,
+  haptic,
   testID,
 }: ButtonProps) {
   const theme = useTheme();
@@ -65,6 +69,7 @@ export function Button({
     <View className={fill ? 'self-stretch' : `max-w-full ${center ? 'self-center' : 'self-start'}`}>
       <PressableScale
         onPress={onPress}
+        haptic={haptic}
         disabled={inactive}
         accessibilityRole={accessibilityRole}
         accessibilityLabel={accessibilityLabel}

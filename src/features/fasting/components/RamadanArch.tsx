@@ -8,12 +8,13 @@ import type { Lang } from '@/lib/i18n';
 import { ArchHero } from '@/ui/Art';
 import { Button } from '@/ui/Button';
 import { Skeleton } from '@/ui/Feedback';
+import { CardLight } from '@/ui/Moments';
 import { Text } from '@/ui/Text';
 
 import type { FastClock } from '../logic/ramadan';
 import { CountdownPill } from './CountdownPill';
 import { RamadanSky } from './RamadanSky';
-import { ExcusedFast, HeroLink, Medallion, ProgressLine, WillSync } from './parts';
+import { ExcusedFast, HeroLink, KEPT_LIGHT_AT, Medallion, ProgressLine, WillSync } from './parts';
 
 export interface RamadanTimes {
   /** The two times, written out: today's, or tomorrow's after Maghrib. */
@@ -41,6 +42,7 @@ export function RamadanArch({
   askPlace,
   state,
   waiting,
+  kept = null,
   doneText,
   onSetPlace,
   onLog,
@@ -65,6 +67,8 @@ export function RamadanArch({
   state: 'open' | 'fasted' | 'excused' | 'reading' | 'hidden';
   /** A change to today's fast is not on the server yet. */
   waiting: boolean;
+  /** The person has just said that today's fast is kept: its light plays, once for each number. */
+  kept?: number | null;
   doneText: string;
   onSetPlace: () => void;
   onLog: () => void;
@@ -78,7 +82,8 @@ export function RamadanArch({
     fasted: num(fasted),
     tarawih: num(tarawih),
   });
-  return (
+  const light = state === 'fasted' ? kept : null;
+  const arch = (
     <ArchHero testID="ramadan-arch" glow={times?.nearIftar ? 'hero-gold' : 'hero-ink'}>
       <View className="gap-4">
         <View accessible accessibilityRole="header">
@@ -173,7 +178,7 @@ export function RamadanArch({
         ) : null}
         {state === 'fasted' ? (
           <View className="gap-1">
-            <Medallion icon="check" tone="good" />
+            <Medallion key={light ?? 'rest'} icon="check" tone="good" kept={light !== null} />
             <Text
               tone="hero"
               weight="bold"
@@ -209,6 +214,14 @@ export function RamadanArch({
         {waiting ? <WillSync onHero /> : null}
       </View>
     </ArchHero>
+  );
+  return (
+    <View>
+      {arch}
+      {light === null ? null : (
+        <CardLight key={light} shape="arch" delay={KEPT_LIGHT_AT} color="hero-gold" />
+      )}
+    </View>
   );
 }
 

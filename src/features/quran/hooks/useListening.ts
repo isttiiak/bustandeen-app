@@ -24,6 +24,7 @@ import {
 import { createListening, type Listening } from '../logic/listening';
 import { nameOf } from '../logic/names';
 import { reciterName } from '../logic/reciters';
+import { readAyat } from '../readAyat';
 import { quranWrites } from '../writesStore';
 
 const failed = (e: unknown) =>
@@ -46,7 +47,7 @@ function begin(owner: string | null, onSent: (n: number) => void): Listening {
       recitation: recitationOf,
       open: openSound,
       place: { get: getListenPlace, save: saveListenPlace, clear: clearListenPlace },
-      readAyat: (vars, day) => void quranWrites().readAyat(vars, day).catch(failed),
+      readAyat: (vars, day) => void readAyat(vars, day).catch(failed),
       saveSession: (body) => void quranWrites().saveSession(body).catch(failed),
       onSent,
     },

@@ -49,6 +49,18 @@ describe('sky arc geometry', () => {
     expect(after).toEqual({ kind: 'moon', x: 204, y: 100 });
   });
 
+  it('is the moon from Maghrib on, still riding the arc until Isha', () => {
+    const maghrib = at('maghrib');
+    const body = (m: number) => skyBody(m, first, last, 100, 100, 80, 24, maghrib);
+    expect(body(maghrib - 1).kind).toBe('sun');
+    for (const m of [maghrib, maghrib + 20, last]) {
+      const moon = body(m);
+      expect(moon.kind).toBe('moon');
+      expect(Math.hypot(moon.x - 100, moon.y - 100)).toBeCloseTo(80);
+    }
+    expect(body(maghrib + 20).x).toBeGreaterThan(body(maghrib).x);
+  });
+
   it('puts the labels of the two end dots below the horizon and others inside the circle', () => {
     expect(labelPoint(0, 100, 100, 80, 30).y).toBeGreaterThan(100);
     expect(labelPoint(1, 100, 100, 80, 30).y).toBeGreaterThan(100);

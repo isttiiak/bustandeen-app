@@ -1,8 +1,18 @@
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 
+import type { SalatMoment } from '@/features/salat/hooks/useSalatMoment';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
+import { DrawnCheck, Ripple } from '@/ui/Moments';
+import { easeOut, useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -29,17 +39,22 @@ export interface TimelineItem {
  * date, joined by a line. The current prayer has Mark Done and Open Salat; a prayer whose time is over and is
  * still unmarked or Miss gets a one-tap Kaza (never Isha). Miss, qasr, jam' and past days stay on the Salat tab.
  * No adhkar card until the adhkar routine is ported (P5; owner, 2026-12-11).
+ * Once the current prayer is Done or Kaza its card closes to one line (owner's demo, 2026-12-30); the arch and the Tracker
+ * card still open the Salat tab.
  */
 export function TodayTimeline({
   items,
   onDone,
   onKaza,
   onOpenSalat,
+  moment = null,
 }: {
   items: readonly TimelineItem[];
   onDone: (id: TimelinePrayer) => void;
   onKaza: (id: TimelinePrayer) => void;
   onOpenSalat: () => void;
+  /** The person has just marked a prayer here: its check is drawn, once. */
+  moment?: SalatMoment | null;
 }) {
   const { t } = useTranslation();
 
@@ -84,6 +99,7 @@ export function TodayTimeline({
         {items.map((item) => {
           const done = item.status === 'completed' || item.status === 'kaza';
           const tag = tagOf(item);
+          const mine = done && moment?.prayer === item.id ? moment : null;
           return (
             <View key={item.id} className="relative mb-2.5" testID={`timeline-${item.id}`}>
               <View
@@ -96,7 +112,8 @@ export function TodayTimeline({
                 }`}
                 pointerEvents="none"
               >
-                {done ? <Icon name="check" size={12} color="on-color" /> : null}
+                {mine?.kind === 'done' ? <Ripple key={mine.id} delay={60} color="emerald" /> : null}
+                {done ? <DrawnCheck animate={!!mine} size={12} color="on-color" /> : null}
               </View>
               <View
                 className={`rounded-card border bg-surface px-4 py-2.5 ${
@@ -141,12 +158,14 @@ export function TodayTimeline({
                     </Text>
                   </View>
                 </View>
-                {item.current ? (
+                {item.current && mine?.kind === 'done' ? <ClosingButtons key={mine.id} /> : null}
+                {item.current && !done ? (
                   <View className="mt-2 flex-row gap-2">
                     {item.canMark ? (
                       <View className="flex-1">
                         <Button
                           fill
+                          haptic="medium"
                           label={t('home.timelineMarkDone')}
                           onPress={() => onDone(item.id)}
                           testID={`timeline-done-${item.id}`}
@@ -169,5 +188,58 @@ export function TodayTimeline({
         })}
       </View>
     </View>
+  );
+}
+
+/** When the two buttons have gone and the card is one line. */
+const CLOSE_AT = 620;
+const CLOSE_MS = 260;
+
+/** The two buttons as the tap left them, only to look at: the words "Mark Done" have become a check, then the row folds
+ *  away. With reduce motion the card is one line at once. */
+function ClosingButtons() {
+  const { t } = useTranslation();
+  const reduce = useReduceMotion();
+  const [height, setHeight] = useState(0);
+  const p = useSharedValue(0);
+  useEffect(() => {
+    if (height > 0)
+      p.set(withDelay(CLOSE_AT, withTiming(1, { duration: CLOSE_MS, easing: easeOut })));
+  }, [height, p]);
+  const style = useAnimatedStyle(() => ({
+    opacity: Math.max(0, 1 - 2 * p.get()),
+    ...(height > 0 ? { height: height * (1 - p.get()) } : null),
+  }));
+  if (reduce) return null;
+  return (
+    <Animated.View
+      testID="timeline-closing"
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      className="overflow-hidden"
+      style={style}
+    >
+      <View
+        className="flex-row gap-2 pt-2"
+        onLayout={(e) => {
+          const measured = e.nativeEvent.layout.height;
+          setHeight((h) => h || measured);
+        }}
+      >
+        <View className="flex-1">
+          <View className="min-h-tap items-center justify-center rounded-control bg-emerald-dim">
+            <DrawnCheck animate size={22} color="on-color" />
+          </View>
+        </View>
+        <View className="flex-1">
+          <View className="min-h-tap items-center justify-center rounded-control border border-border bg-deep px-4">
+            <Text tight weight="bold" className="text-center">
+              {t('home.timelineOpenSalat')}
+            </Text>
+          </View>
+        </View>
+      </View>
+    </Animated.View>
   );
 }
