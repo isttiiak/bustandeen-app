@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -15,7 +15,6 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { TodayRows, UpcomingRows } from '../components/EventRows';
-import { CalendarSettingsSheet } from '../components/CalendarSettingsSheet';
 import { MonthArch } from '../components/MonthArch';
 import { YearLines, type YearLine } from '../components/YearLines';
 import { HIJRI_ERA, HIJRI_MONTHS_AR, type SpecialDayId } from '../content/data';
@@ -64,13 +63,14 @@ export function EventsScreen() {
   const maghrib = useMaghribOn(ymd);
   const { layers, show } = useCalendarPrefs(country);
   const filters = useMemo(() => ({ country, show }), [country, show]);
-  const [settings, setSettings] = useState(false);
   const hijriOn = layers.includes('hijri');
 
   const openCalendar = (d?: string) =>
     router.push({ pathname: '/calendar', params: { ...review.carry, ...(d ? { d } : null) } });
   const openSpecial = (id: SpecialDayId) =>
     router.push({ pathname: '/special-day/[id]', params: { ...review.carry, id, d: islamicYmd } });
+
+  const openSettings = () => router.push({ pathname: '/calendar-settings', params: review.carry });
 
   const header = (
     <View className="flex-row items-center justify-between gap-3">
@@ -82,17 +82,9 @@ export function EventsScreen() {
         label={t('app.events.calendarButton')}
         onPress={() => openCalendar()}
       />
-      <IconButton icon="sliders" label={t('calendar.settings')} onPress={() => setSettings(true)} />
+      <IconButton icon="sliders" label={t('calendar.settings')} onPress={openSettings} />
     </View>
   );
-  const sheet = (
-    <CalendarSettingsSheet
-      visible={settings}
-      onClose={() => setSettings(false)}
-      country={country}
-    />
-  );
-
   const moon = useMoonOpen(ymd);
   const open = moon.openOf(islamicYmd);
   const named = moon.namedOf(islamicYmd);
@@ -225,8 +217,6 @@ export function EventsScreen() {
           {t('calendar.moonNote')}
         </Text>
       </Block>
-
-      {sheet}
     </Screen>
   );
 }

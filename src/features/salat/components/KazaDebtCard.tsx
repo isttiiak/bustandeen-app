@@ -197,7 +197,7 @@ export function KazaDebtCard({
                     onPress={() => onPickDay(d)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: d === selected }}
-                    className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border px-3 ${d === selected ? 'border-gold bg-gold/20' : 'border-gold/25 bg-deep'}`}
+                    className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border-2 px-3 ${d === selected ? 'border-gold bg-gold/20' : 'border-gold/25 bg-deep'}`}
                     testID={`kaza-jump-${d}`}
                   >
                     {d === selected ? <Icon name="check" size={14} color="gold" /> : null}

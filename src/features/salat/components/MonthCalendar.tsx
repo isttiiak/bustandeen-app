@@ -107,7 +107,7 @@ export function MonthCalendar({
                     ? `${dayName(date)}, ${t('salatTracker.excusedPrayer')}`
                     : dayName(date)
                 }
-                className={`min-h-[48px] items-center justify-center gap-0.5 rounded-control ${isSel ? 'border border-emerald/50 bg-emerald/25' : isToday ? 'border border-emerald/30' : ''} ${open ? '' : 'opacity-20'}`}
+                className={`min-h-[48px] items-center justify-center gap-0.5 rounded-control ${isSel ? 'border-2 border-emerald bg-emerald/25' : isToday ? 'border border-emerald/30' : ''} ${open ? '' : 'opacity-20'}`}
                 testID={`calendar-day-${date}`}
               >
                 <Text

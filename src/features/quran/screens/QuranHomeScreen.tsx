@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -20,7 +19,6 @@ import { Text } from '@/ui/Text';
 import { GuestLine } from '../components/GuestLine';
 import { HadithNote } from '../components/HadithNote';
 import { ProgressLine } from '../components/ProgressLine';
-import { QuranSettingsSheet } from '../components/QuranSettingsSheet';
 import { useQuranSite } from '../hooks/useQuranSite';
 import { useDroppedNotice } from '../hooks/useAyahMarks';
 import { useQuranSummary } from '../hooks/useQuranSummary';
@@ -56,7 +54,6 @@ export function QuranHomeScreen(props: QuranHomeProps) {
   const { data, isError } = useQuranSummary();
   const summary = data ?? (signedIn ? null : GUEST_SUMMARY);
   const last = useLastRead();
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const site = useQuranSite();
   useDroppedNotice();
 
@@ -69,8 +66,7 @@ export function QuranHomeScreen(props: QuranHomeProps) {
         <IconButton
           icon="sliders"
           label={t('quranSettings.title')}
-          disabled={!summary}
-          onPress={() => (signedIn ? setSettingsOpen(true) : router.push('/sign-in'))}
+          onPress={() => router.push('/quran/settings')}
           testID="quran-goal-open"
         />
       </View>
@@ -155,9 +151,6 @@ export function QuranHomeScreen(props: QuranHomeProps) {
         <HadithNote id="reward" />
         <HadithNote id="best" />
       </View>
-      {settingsOpen && summary ? (
-        <QuranSettingsSheet profile={summary.profile} onClose={() => setSettingsOpen(false)} />
-      ) : null}
     </Screen>
   );
 }

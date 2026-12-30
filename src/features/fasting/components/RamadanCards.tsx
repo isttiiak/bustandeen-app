@@ -13,6 +13,7 @@ import type { Lang } from '@/lib/i18n';
 import { Card } from '@/ui/Card';
 import { Icon } from '@/ui/Icon';
 import { ListItem } from '@/ui/Layout';
+import { pickedBox, PickedMark } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { useTheme } from '@/theme/ThemeProvider';
 import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
@@ -111,17 +112,13 @@ export function GivingCard({
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
               accessibilityLabel={t(`ramadan.${g}`)}
-              className={`min-h-tap flex-row items-center gap-3 rounded-control border px-3 ${on ? 'border-gold/50 bg-gold/15' : 'border-border bg-surface/50'}`}
+              className={`min-h-tap flex-row items-center gap-3 rounded-control px-3 ${pickedBox(on)}`}
               testID={`giving-${g}`}
             >
               <Text weight="semibold" className="flex-1 py-2">
                 {t(`ramadan.${g}`)}
               </Text>
-              <View
-                className={`h-6 w-6 items-center justify-center rounded-full border ${on ? 'border-gold bg-gold/20' : 'border-ink/30'}`}
-              >
-                {on ? <Icon name="check" size={14} color="gold" /> : null}
-              </View>
+              <PickedMark on={on} multi />
             </PressableScale>
           );
         })}

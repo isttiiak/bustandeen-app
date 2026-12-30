@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
 import { Card } from '@/ui/Card';
 import { Icon, type IconName } from '@/ui/Icon';
+import { Switch } from '@/ui/Inputs';
 import { SectionTitle } from '@/ui/Layout';
 import { Sheet } from '@/ui/Overlays';
 import { PressableScale } from '@/ui/PressableScale';
@@ -62,7 +63,7 @@ export function SettingsRow({
           {title}
         </Text>
         {value ? (
-          <Text variant="small" tone="muted">
+          <Text variant="small" tone="muted" fullWidth>
             {value}
           </Text>
         ) : null}
@@ -97,6 +98,46 @@ export function SettingsRow({
       <View className={line}>{head}</View>
       {children ? <View className="px-3 pb-3">{children}</View> : null}
     </View>
+  );
+}
+
+/** A row with a switch: what it does stands under its name. */
+export function SwitchSetting({
+  icon,
+  title,
+  detail,
+  value,
+  onChange,
+  disabled,
+  children,
+  testID,
+}: {
+  icon: IconName;
+  title: string;
+  detail?: string;
+  value: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+  children?: ReactNode;
+  testID?: string;
+}) {
+  return (
+    <SettingsRow
+      icon={icon}
+      title={title}
+      value={detail}
+      trailing={
+        <Switch
+          value={value}
+          onValueChange={onChange}
+          disabled={disabled}
+          label={title}
+          testID={testID}
+        />
+      }
+    >
+      {children}
+    </SettingsRow>
   );
 }
 

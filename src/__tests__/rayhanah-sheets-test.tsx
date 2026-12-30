@@ -282,6 +282,7 @@ describe('settings', () => {
 
   it('shows the majority position when she never chose a school, and can be changed', async () => {
     const on = await open(STATES['settings-new'].record);
+    await press('setting-school');
     const checked = (s: string) =>
       screen.getByTestId(`school-${s}`).props.accessibilityState.checked as boolean;
     expect([checked('hanafi'), checked('majority')]).toEqual([false, true]);

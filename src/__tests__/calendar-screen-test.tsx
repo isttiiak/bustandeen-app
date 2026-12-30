@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { CalendarScreen } from '@/features/events/screens/CalendarScreen';
+import { CalendarSettingsScreen } from '@/features/events/screens/CalendarSettingsScreen';
 import { calendarStore } from '@/features/events/store';
 import { chooseHijri } from '@/features/hijri/store';
 import { setLang } from '@/features/settings/langStore';
@@ -30,9 +31,15 @@ const CALENDAR_KEYS = [
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
 let mockCanGoBack = true;
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => mockParams,
-  useRouter: () => ({ back: mockBack, replace: mockReplace, canGoBack: () => mockCanGoBack }),
+  useRouter: () => ({
+    back: mockBack,
+    push: mockPush,
+    replace: mockReplace,
+    canGoBack: () => mockCanGoBack,
+  }),
 }));
 
 const show = async (params: Record<string, string>) => {
@@ -164,6 +171,17 @@ describe('calendar month page', () => {
   it('opens its settings, and a change applies at once and is saved', async () => {
     await show({});
     await fireEvent.press(screen.getByLabelText('Calendar settings'));
+    expect(mockPush).toHaveBeenCalledWith(
+      expect.objectContaining({ pathname: '/calendar-settings' })
+    );
+    // The page behind it stays mounted, as in the app.
+    await render(
+      <ToastProvider>
+        <CalendarScreen />
+        <CalendarSettingsScreen />
+      </ToastProvider>
+    );
+    await fireEvent.press(screen.getByTestId('calendar-layers'));
     await fireEvent.press(screen.getByRole('checkbox', { name: /^Bengali/ }));
     expect(screen.queryByText(/বঙ্গাব্দ$/)).toBeNull();
     expect(prefStore.getString('bustandeen_calendar_layers')).toBe('greg,hijri');

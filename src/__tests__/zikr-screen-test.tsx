@@ -8,6 +8,7 @@ import { FULL_PREDEFINED } from '@/features/zikr/content';
 import { zikrSettings } from '@/features/zikr/settings';
 import { uiPrefs } from '@/lib/uiPrefs';
 import { ZikrCounterScreen } from '@/features/zikr/screens/ZikrCounterScreen';
+import { ZikrSettingsScreen } from '@/features/zikr/screens/ZikrSettingsScreen';
 import { countsOf, zikrStore } from '@/features/zikr/store';
 import { ToastProvider } from '@/ui/Overlays';
 
@@ -232,7 +233,14 @@ describe('Zikr counter screen', () => {
     });
   });
 
-  describe('customize sheet (P5-04)', () => {
+  describe('Zikr settings (P5-04)', () => {
+    const openSettings = async () =>
+      render(
+        <ToastProvider>
+          <ZikrSettingsScreen />
+        </ToastProvider>
+      );
+
     afterEach(async () => {
       await act(async () => {
         zikrSettings.setMeaningLang('app');
@@ -245,18 +253,15 @@ describe('Zikr counter screen', () => {
     it('the gear opens the settings; vibration is the same switch as in More', async () => {
       await renderCounter();
       await fireEvent.press(screen.getByRole('button', { name: 'Zikr settings' }));
-      expect(screen.getByTestId('zikr-customize')).toBeOnTheScreen();
+      expect(mockPush).toHaveBeenCalledWith('/zikr/settings');
+      await openSettings();
       await fireEvent(screen.getByTestId('customize-vibration'), 'valueChange', false);
       expect(uiPrefs.get().vibration).toBe(false);
     });
 
     it('sets the daily goal and grace days, and refuses an out-of-range number', async () => {
-      await renderCounter();
-      const openGoal = async () => {
-        await fireEvent.press(screen.getByRole('button', { name: 'Zikr settings' }));
-        await fireEvent.press(screen.getByTestId('customize-goal'));
-      };
-      await openGoal();
+      await openSettings();
+      await fireEvent.press(screen.getByTestId('customize-goal'));
       await fireEvent.changeText(screen.getByTestId('goal-input'), '0');
       await fireEvent.press(screen.getByTestId('goal-save'));
       expect(screen.getByText('From 1 to 100000')).toBeOnTheScreen();
@@ -267,9 +272,24 @@ describe('Zikr counter screen', () => {
       await fireEvent.press(screen.getByRole('radio', { name: '2' }));
       await fireEvent.press(screen.getByTestId('goal-save'));
       expect(zikrStore().get().goal).toEqual({ dailyTarget: 300, graceDays: 2 });
-      await fireEvent.press(screen.getByRole('button', { name: 'Zikr settings' }));
       expect(screen.getByTestId('customize-goal')).toHaveTextContent(/300/);
       await act(async () => zikrStore().setGoal({ dailyTarget: 100, graceDays: 1 }));
+    });
+
+    it('sets the target, and a zikr chosen in the list is the one counted', async () => {
+      await openSettings();
+      expect(screen.getByTestId('customize-target')).toHaveAccessibleName('Target: No target');
+      await fireEvent.press(screen.getByTestId('customize-target'));
+      await fireEvent.press(screen.getByRole('radio', { name: '33' }));
+      expect(zikrStore().get()).toMatchObject({ targetOn: true, target: 33 });
+      expect(screen.getByTestId('customize-target')).toHaveAccessibleName('Target: 33');
+      await fireEvent.press(screen.getByTestId('customize-list'));
+      await fireEvent.press(screen.getByTestId('zikr-option-Alhamdulillah'));
+      expect(zikrStore().get().selected).toBe('Alhamdulillah');
+      await act(async () => {
+        zikrStore().setTarget(null);
+        zikrStore().select('SubhanAllah');
+      });
     });
 
     it('meanings can be in English in a Bangla app', async () => {

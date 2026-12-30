@@ -17,7 +17,7 @@ import { buildHomeDay } from '@/features/home/schedule';
 import { setProto } from '@/features/home/proto';
 import { clearPlace, savePlace } from '@/features/place/store';
 import { DefaultsSuggestion } from '@/features/prayer-times/components/DefaultsSuggestion';
-import { SettingsSheet } from '@/features/prayer-times/components/SettingsSheet';
+import { PrayerTimeSettings } from '@/features/prayer-times/components/PrayerTimeSettings';
 import { clockState, formatCountdown, nextFast } from '@/features/prayer-times/logic/clock';
 import { entryKey } from '@/features/prayer-times/logic/timeline';
 import { PrayerTimesScreen } from '@/features/prayer-times/screens/PrayerTimesScreen';
@@ -36,12 +36,13 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
 let mockParams: Record<string, string> = {};
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     back: jest.fn(),
     canGoBack: () => true,
     replace: jest.fn(),
-    push: jest.fn(),
+    push: mockPush,
   }),
   useLocalSearchParams: () => mockParams,
 }));
@@ -188,6 +189,14 @@ describe('Prayer Times screen', () => {
       </ToastProvider>
     );
 
+  /** The page the gear opens (More, Place and prayer times). */
+  const openSettings = async () =>
+    render(
+      <ToastProvider>
+        <PrayerTimeSettings />
+      </ToastProvider>
+    );
+
   it("shows core's day in order, the live clock, current Dhuhr and next ʿAṣr", async () => {
     await renderPage();
     const { entries } = dayAt(dhakaAt(13));
@@ -243,9 +252,14 @@ describe('Prayer Times screen', () => {
     const first = asrText();
     expect(asrRow()).toHaveTextContent(first, { exact: false });
     await fireEvent.press(screen.getByTestId('pt-settings'));
+    expect(mockPush).toHaveBeenCalledWith('/settings/place');
+    const page = await openSettings();
+    await fireEvent.press(screen.getByTestId('settings-asr'));
     const other = before === 'hanafi' ? 'standard' : 'hanafi';
     await fireEvent.press(screen.getByTestId(`pt-asr-${other}`));
     expect(getAsrMadhab()).toBe(other);
+    await page.unmount();
+    await renderPage();
     const second = asrText();
     expect(second).not.toBe(first);
     expect(asrRow()).toHaveTextContent(second, { exact: false });
@@ -255,10 +269,11 @@ describe('Prayer Times screen', () => {
   it('tapping the method or ʿAṣr school already selected saves it as the choice (web PrayerTimeSettings)', async () => {
     prefStore.remove('bustandeen_calc_method');
     prefStore.remove('bustandeen_asr_madhab');
-    await renderPage();
-    await fireEvent.press(screen.getByTestId('pt-settings'));
+    await openSettings();
     const [method, madhab] = [getCalcMethod(), getAsrMadhab()];
+    await fireEvent.press(screen.getByTestId('settings-method'));
     await fireEvent.press(screen.getByTestId(`pt-method-${method}`));
+    await fireEvent.press(screen.getByTestId('settings-asr'));
     await fireEvent.press(screen.getByTestId(`pt-asr-${madhab}`));
     expect(prefStore.getString('bustandeen_calc_method')).toBe(method);
     expect(prefStore.getString('bustandeen_asr_madhab')).toBe(madhab);
@@ -373,10 +388,12 @@ describe('Prayer Times screen', () => {
     });
   });
 
-  it('?settings=1 opens the settings sheet (Home time-zone card)', async () => {
-    mockParams = { settings: '1' };
-    await renderPage();
-    expect(screen.getByText('Calculation method')).toBeOnTheScreen();
+  it('the settings show the place, the method and the ʿAṣr school as they are, and the place opens its page', async () => {
+    await openSettings();
+    expect(screen.getByTestId('settings-method')).toHaveAccessibleName(/^Calculation method: ./);
+    expect(screen.getByTestId('settings-asr')).toHaveAccessibleName(/^ʿAṣr timing \(madhab\): ./);
+    await fireEvent.press(screen.getByTestId('settings-place'));
+    expect(mockPush).toHaveBeenLastCalledWith('/place');
   });
 
   it('no place: the "set your location" prompt with the picker, and no timeline', async () => {
@@ -409,8 +426,7 @@ describe('Prayer Times screen', () => {
   });
 
   it("the country's timetable note in settings (Bangladesh is matched to its published timetable)", async () => {
-    mockParams = { settings: '1' };
-    await renderPage();
+    await openSettings();
     expect(screen.queryByTestId('calc-method-matched')).toBeTruthy();
   });
 
@@ -430,7 +446,7 @@ describe('Prayer Times screen', () => {
       prefStore.setString(PREF_KEYS.calcMethod, 'Karachi');
       await render(
         <ToastProvider>
-          <SettingsSheet visible onClose={() => undefined} />
+          <PrayerTimeSettings />
         </ToastProvider>
       );
       expect(screen.getByText(/^In Bangladesh, these times are matched/)).toBeOnTheScreen();

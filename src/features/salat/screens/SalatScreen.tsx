@@ -1,6 +1,6 @@
 import { formatTime, placeToday } from '@bustandeen/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppState, View } from 'react-native';
 
@@ -23,7 +23,7 @@ import { discreetKind } from '@/features/rayhanah/logic/discreet';
 import { useLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api';
 import { digits } from '@/lib/format';
-import { PREF_KEYS, prefStore, subscribePrefs } from '@/lib/prefs';
+import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { useCacheOwner } from '@/lib/query';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
@@ -44,15 +44,10 @@ import { NaflCard } from '../components/NaflCard';
 import { PrayerCard } from '../components/PrayerCard';
 import { SalatHero, type HeroMark } from '../components/SalatHero';
 import { SalatLegend } from '../components/SalatLegend';
-import { SalatSettingsSheet } from '../components/SalatSettingsSheet';
 import { TahajjudCard } from '../components/TahajjudCard';
 import { WeekStrip } from '../components/WeekStrip';
 import { useDhikrCredit } from '../hooks/useDhikrCredit';
-import {
-  useResetSalatDebt,
-  useSalatDebtCounting,
-  useSalatDebtEdit,
-} from '../hooks/useSalatDebtEdit';
+import { useSalatDebtCounting, useSalatDebtEdit } from '../hooks/useSalatDebtEdit';
 import { useAutoMarkFollow } from '../hooks/useAutoMarkFollow';
 import { useAutoMark, useSalatAnalytics, useSalatDebt } from '../hooks/useSalatReads';
 import { useSalatDayLog, useSalatWrites, useTahajjudNight } from '../hooks/useSalatWrites';
@@ -66,13 +61,7 @@ import {
   stripDates,
 } from '../logic/calendar';
 import { planDebtEdit, readNoteSeen, showCountingNote } from '../logic/debt';
-import {
-  getAutoCountDhikr,
-  getTasbihMode,
-  setAutoCountDhikr,
-  setTasbihMode,
-  type DhikrTick,
-} from '../logic/dhikr';
+import { type DhikrTick } from '../logic/dhikr';
 import { cardKind, countsAsPrayed, rowKind, type RowKind } from '../logic/display';
 import {
   EMPTY_NAFL,
@@ -162,21 +151,12 @@ export function SalatScreen() {
   const [expanded, setExpanded] = useState<PrayerId | null>(null);
   const [debtOpen, setDebtOpen] = useState(false);
   const [askSignIn, setAskSignIn] = useState(false);
-  const [settingsOpen, setSettingsOpenState] = useState(false);
-  const [sheetNotice, setSheetNotice] = useState<string | null>(null);
-  const autoCount = useSyncExternalStore(subscribePrefs, () => getAutoCountDhikr(prefStore));
-  const tasbihMode = useSyncExternalStore(subscribePrefs, () => getTasbihMode(prefStore));
   const [naflOpen, setNaflOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calMonth, setCalMonth] = useState(() => salatToday().slice(0, 7));
   const [overrides, setOverrides] = useState<RakatOverrides>({});
-  const setSettingsOpen = (open: boolean) => {
-    setSheetNotice(null);
-    setSettingsOpenState(open);
-  };
   const owner = useCacheOwner();
   const setCounting = useSalatDebtCounting();
-  const resetDebt = useResetSalatDebt();
   const [noteSeen, setNoteSeen] = useState(() =>
     readNoteSeen(prefStore.getString(PREF_KEYS.kazaNoteSeen))
   );
@@ -461,30 +441,15 @@ export function SalatScreen() {
   };
   const isOffline = (e: unknown) =>
     e instanceof ApiError && (e.kind === 'network' || e.kind === 'timeout');
-  // "Count kaza debt" and the reset are online only (web): offline they say so and change nothing.
-  // A failure is shown in the sheet when it is open (a toast is drawn under it) and as a toast otherwise.
-  const failed = (message: string) => {
-    if (settingsOpen) setSheetNotice(message);
-    else toast.show(message, 'warning');
-  };
-  const onCounting = (on: boolean) => {
-    setSheetNotice(null);
+  // "Count kaza debt" is online only (web): offline it says so and changes nothing.
+  const onCounting = (on: boolean) =>
     setCounting.mutate(on, {
       onError: (e) =>
-        failed(t(isOffline(e) ? 'salatTracker.needsConnection' : 'salatTracker.kazaCountingFail')),
+        toast.show(
+          t(isOffline(e) ? 'salatTracker.needsConnection' : 'salatTracker.kazaCountingFail'),
+          'warning'
+        ),
     });
-  };
-  const onReset = () => {
-    setSheetNotice(null);
-    resetDebt.mutate(undefined, {
-      onSuccess: () => {
-        setSettingsOpen(false);
-        toast.show(t('salatTracker.kazaDebtResetDone'), 'success');
-      },
-      onError: (e) =>
-        failed(t(isOffline(e) ? 'salatTracker.needsConnection' : 'salatTracker.kazaDebtResetFail')),
-    });
-  };
   const closeNote = () => {
     if (!owner) return;
     const next = [...noteSeen, owner];
@@ -529,7 +494,7 @@ export function SalatScreen() {
           <IconButton
             icon="sliders"
             label={t('salatSettings.title')}
-            onPress={() => setSettingsOpen(true)}
+            onPress={() => router.push('/salat-settings')}
             testID="salat-settings-open"
           />
         ) : null}
@@ -733,7 +698,7 @@ export function SalatScreen() {
             <Button
               variant="secondary"
               label={t('salatTracker.kazaCountingNoteOpen')}
-              onPress={() => setSettingsOpen(true)}
+              onPress={() => router.push('/salat-settings')}
             />
             <Button
               variant="quiet"
@@ -760,7 +725,7 @@ export function SalatScreen() {
             onToggle={() => setDebtOpen((v) => !v)}
             onCounting={onCounting}
             countingBusy={setCounting.isPending}
-            onOpenSettings={() => setSettingsOpen(true)}
+            onOpenSettings={() => router.push('/salat-settings')}
             onCommit={onDebtCommit}
             missed={missedDays(counts, salatOpenDay(now), excusedDates, waitsFrom, debt.since)}
             dayLabel={dayName}
@@ -774,29 +739,6 @@ export function SalatScreen() {
       {restDay ? null : <SalatLegend />}
 
       <SignInSheet visible={askSignIn} onClose={() => setAskSignIn(false)} feature="salat" />
-
-      {signedIn ? (
-        <SalatSettingsSheet
-          visible={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          counting={counting}
-          countingBusy={setCounting.isPending}
-          onCounting={onCounting}
-          owed={debt?.totalOwed ?? 0}
-          resetBusy={resetDebt.isPending}
-          onReset={onReset}
-          notice={sheetNotice}
-          autoCount={autoCount}
-          onAutoCount={(on) => {
-            setAutoCountDhikr(prefStore, on);
-          }}
-          tasbihMode={tasbihMode}
-          onTasbihMode={(mode) => {
-            setTasbihMode(prefStore, mode);
-          }}
-          lang={lang}
-        />
-      ) : null}
     </Screen>
   );
 }

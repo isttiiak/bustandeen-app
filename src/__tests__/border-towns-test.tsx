@@ -30,7 +30,7 @@ import {
 } from '@/features/notifications/store';
 import { PlaceScreen } from '@/features/place/screens/PlaceScreen';
 import { clearPlace, savePlace, startPrayerPlace } from '@/features/place/store';
-import { SettingsSheet } from '@/features/prayer-times/components/SettingsSheet';
+import { PrayerTimeSettings } from '@/features/prayer-times/components/PrayerTimeSettings';
 import { setLang } from '@/features/settings/langStore';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { ToastProvider } from '@/ui/Overlays';
@@ -120,7 +120,7 @@ const minutes = async () => {
 const settingsNote = async () => {
   await render(
     <ToastProvider>
-      <SettingsSheet visible onClose={() => undefined} />
+      <PrayerTimeSettings />
     </ToastProvider>
   );
   const note = screen.queryByTestId('calc-method-matched')?.props.children as string | undefined;

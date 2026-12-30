@@ -18,10 +18,8 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { CounterDial, type DialBeat } from '../components/CounterDial';
-import { CustomizeSheet } from '../components/CustomizeSheet';
 import { FocusMode } from '../components/FocusMode';
 import { FullTextSheet } from '../components/FullTextSheet';
-import { GoalSheet } from '../components/GoalSheet';
 import { TargetSheet } from '../components/TargetSheet';
 import { ZikrListSheet } from '../components/ZikrListSheet';
 import {
@@ -49,7 +47,7 @@ export function ZikrCounterScreen() {
   const num = (n: number) => digits(n, lang);
 
   const type = snap.selected || DEFAULT_ZIKR;
-  // Meanings in the language chosen in the customize sheet (P5-04), else the app's.
+  // Meanings in the language chosen in Zikr settings (P5-04), else the app's.
   const settings = useZikrSettings();
   const meaningLang = meaningLangFor(settings.meaningLang, lang);
   const tMeaning = i18n.getFixedT(meaningLang);
@@ -89,8 +87,6 @@ export function ZikrCounterScreen() {
   const toast = useToast();
 
   const [sheet, setSheet] = useState(false);
-  const [customize, setCustomize] = useState(false);
-  const [goal, setGoal] = useState(false);
   const [focus, setFocus] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -217,7 +213,7 @@ export function ZikrCounterScreen() {
           <IconButton
             icon="sliders"
             label={t('app.zikr.customize.open')}
-            onPress={() => setCustomize(true)}
+            onPress={() => router.push('/zikr/settings')}
             testID="zikr-customize-open"
           />
         </Enter>
@@ -360,33 +356,6 @@ export function ZikrCounterScreen() {
         arabic={zikr.arabic ?? ''}
         dial={dial}
         onUndo={onUndo}
-      />
-      <CustomizeSheet
-        visible={customize}
-        onClose={() => setCustomize(false)}
-        targetLabel={snap.targetOn ? num(snap.target) : t('app.zikr.customize.targetOff')}
-        onOpenTarget={() => {
-          setCustomize(false);
-          setSheet(true);
-        }}
-        goalLabel={num(snap.goal.dailyTarget)}
-        onOpenGoal={() => {
-          setCustomize(false);
-          setGoal(true);
-        }}
-        onOpenList={() => {
-          setCustomize(false);
-          setPicker(true);
-        }}
-      />
-      {/* A new key each time it opens, so the sheet starts from the saved goal. */}
-      <GoalSheet
-        key={goal ? 'open' : 'closed'}
-        visible={goal}
-        onClose={() => setGoal(false)}
-        lang={lang}
-        goal={snap.goal}
-        onSave={(g) => store.setGoal(g)}
       />
       <ZikrListSheet
         visible={picker}

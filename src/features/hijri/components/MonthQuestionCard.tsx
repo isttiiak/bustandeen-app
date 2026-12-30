@@ -49,7 +49,7 @@ export function MonthQuestionCard({ now }: { now: Date }) {
           visible={setting}
           onClose={() => setSetting(false)}
           title={t('settings.hijriSection')}
-          closeLabel={t('common.close')}
+          closeLabel={t('app.closeSheet')}
         >
           <ScrollView style={{ maxHeight: height * 0.7 }}>
             <HijriDateSetting onLeave={() => setSetting(false)} />
