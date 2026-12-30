@@ -1,6 +1,5 @@
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, View, type ScrollViewInstance } from 'react-native';
+import { View } from 'react-native';
 
 import { civil } from '@/features/events/logic/text';
 import { monthCells } from '@/features/salat/logic/calendar';
@@ -8,6 +7,7 @@ import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
+import { DayWheel } from '@/ui/DayWheel';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -30,8 +30,8 @@ interface DaysProps {
   lang: Lang;
 }
 
-/** Six days back, today and tomorrow (web `FastingWeekStrip`). Eight 48 dp days do not fit a small phone side by
- *  side, so the row scrolls and opens at its end, on today and tomorrow. */
+/** The fast dates of a year back up to tomorrow, on the same wheel as the Salat page (owner, 2026-12-30; the website shows six
+ *  days back, today and tomorrow). */
 export function FastingWeekStrip({
   days,
   logs,
@@ -42,51 +42,27 @@ export function FastingWeekStrip({
   lang,
 }: Omit<DaysProps, 'tomorrow'> & { days: readonly string[] }) {
   const { t } = useTranslation();
-  const ref = useRef<ScrollViewInstance>(null);
-  useEffect(() => {
-    ref.current?.scrollToEnd({ animated: false });
-  }, [today]);
   return (
-    <ScrollView
-      ref={ref}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      onContentSizeChange={() => ref.current?.scrollToEnd({ animated: false })}
-      contentContainerClassName="min-w-full gap-1.5"
+    <DayWheel
+      dates={days}
+      selected={selected}
+      today={today}
+      onPick={onPick}
       testID="fasting-week"
-    >
-      {days.map((d) => {
+      dayTestID={(d) => `fast-day-${d}`}
+      day={(d) => {
         const status = logs[d]?.status;
-        const sel = d === selected;
         const letter = civil(d, lang, { weekday: 'narrow' });
-        const n = digits(Number(d.slice(8)), lang);
-        return (
-          <PressableScale
-            key={d}
-            haptic="select"
-            onPress={() => onPick(d)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: sel }}
-            accessibilityLabel={t('fasting.selectDay', {
-              short: `${letter} ${n}`,
-              day: dayName(d),
-            })}
-            accessibilityHint={status ? t(`fasting.${status}`) : undefined}
-            containerClassName="grow"
-            className={`min-h-tap min-w-tap items-center gap-1 rounded-control border py-2 ${sel ? 'border-emerald bg-deep' : 'border-border/60 bg-deep/50'}`}
-            testID={`fast-day-${d}`}
-          >
-            <Text variant="caption" weight="bold" tone={d === today ? 'emerald' : 'muted'} tight>
-              {letter}
-            </Text>
-            <Text variant="small" weight="bold" tone={sel ? 'ink' : 'muted'} tight tabular>
-              {n}
-            </Text>
-            <View className={`h-2 w-2 rounded-full ${status ? DOT[status] : 'bg-ink/15'}`} />
-          </PressableScale>
-        );
-      })}
-    </ScrollView>
+        const number = digits(Number(d.slice(8)), lang);
+        return {
+          top: d === today ? t('common.today') : letter,
+          number,
+          dot: status ? DOT[status] : 'bg-ink/15',
+          label: t('fasting.selectDay', { short: `${letter} ${number}`, day: dayName(d) }),
+          hint: status ? t(`fasting.${status}`) : undefined,
+        };
+      }}
+    />
   );
 }
 

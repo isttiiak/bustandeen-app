@@ -79,7 +79,7 @@
       "maintenanceGuest": "You can keep using the app. Signing in may not work until we are done."
     },
     "tabSalat": "Salat",
-    "tabMore": "Settings",
+    "tabMore": "More",
     "nextPrayer": "Next salat",
     "timeLeft": "Time left",
     "todaysPrayers": "Today's salat",
@@ -102,7 +102,7 @@
     "themeNight": "Night",
     "themeSand": "Sand",
     "themeDaylight": "Daylight",
-    "moreTitle": "Settings",
+    "moreTitle": "More",
     "tabEvents": "Today's",
     "currentPrayer": "Current salat",
     "forbiddenTime": "Forbidden time",
@@ -156,7 +156,7 @@
         "meaningLangDetail": "The language of the meaning under each zikr. App follows the app's language.",
         "followApp": "App",
         "vibration": "Vibration",
-        "vibrationDetail": "A light tap on every count. The same switch is in Settings.",
+        "vibrationDetail": "A light tap on every count. The same switch is in More.",
         "keepAwake": "Keep the screen on",
         "keepAwakeDetail": "Only while the counter is open.",
         "editList": "Manage my zikr list",
@@ -175,7 +175,7 @@
       "dates": "Dates and calendar",
       "about": "About",
       "version": "App version",
-      "dayStartNudge": "Fajr-to-Fajr and Hijri-day both need your prayer location to work. Add one under Prayer Times in Settings, or switch to Midnight instead.",
+      "dayStartNudge": "Fajr-to-Fajr and Hijri-day both need your prayer location to work. Add one under Prayer Times in More, or switch to Midnight instead.",
       "appearanceNote": "Choose how Bustandeen looks.",
       "vibrationDetail": "A gentle pulse when you count and act in the app.",
       "goalDetail": "Used for your streak and today's goal moment.",
@@ -412,6 +412,11 @@
     "rayhanahDays": {
       "title": "On your Rayhanah days",
       "statistics": "Your statistics leave these days out. They are not missed, no salat is owed for them, and your streak carries on after them."
+    },
+    "suhoor": {
+      "upTo": "Before suhoor ends. You can choose up to three.",
+      "next": "Next suhoor reminder: {{day}}, {{time}}",
+      "none": "No suhoor reminder is waiting. It comes on days you have logged a fast, so mark tomorrow's fast before you sleep."
     },
     "dayReminders": {
       "channel": "Special days",

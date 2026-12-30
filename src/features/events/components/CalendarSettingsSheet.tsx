@@ -6,10 +6,10 @@ import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { Button, IconButton } from '@/ui/Button';
-import { Icon } from '@/ui/Icon';
 import { Option, Switch } from '@/ui/Inputs';
 import { SectionTitle } from '@/ui/Layout';
 import { Sheet } from '@/ui/Overlays';
+import { pickedBox, PickedMark } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -103,17 +103,9 @@ export function CalendarSettingsSheet({
                   accessibilityState={{ checked: on }}
                   accessibilityLabel={hint ? `${name}, ${hint}` : name}
                   containerClassName="flex-1"
-                  className={`min-h-14 flex-row items-center gap-3 rounded-control border p-3 ${
-                    on ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'
-                  }`}
+                  className={`min-h-14 flex-row items-center gap-3 rounded-control p-3 ${pickedBox(on)}`}
                 >
-                  <View
-                    className={`h-6 w-6 items-center justify-center rounded-md border-2 ${
-                      on ? 'border-emerald-dim bg-emerald-dim' : 'border-border'
-                    }`}
-                  >
-                    {on ? <Icon name="check" size={14} color="on-color" /> : null}
-                  </View>
+                  <PickedMark on={on} multi />
                   <View className="flex-1">
                     <Text weight={on ? 'bold' : 'medium'}>{name}</Text>
                     {hint ? (

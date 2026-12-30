@@ -25,7 +25,7 @@ import { PrayerReminders } from '@/features/notifications/hooks/usePrayerReminde
 import {
   chooseIftarReminder,
   choosePrayerReminders,
-  chooseSuhoorReminder,
+  chooseSuhoorReminders,
   resetRemindersForTests,
 } from '@/features/notifications/store';
 import { PlaceScreen } from '@/features/place/screens/PlaceScreen';
@@ -319,12 +319,14 @@ describe('a phone that kept the old answer', () => {
       const old = (id: string, title: string, date: Date) =>
         phone.waiting.set(id, { identifier: id, content: { title }, trigger: { date } });
       const suhoor = `fasting:${DAY}-suhoor`;
+      // Set again under the name that says its minutes.
+      const suhoorNow = `${suhoor}30`;
       const iftar = `fasting:${DAY}-iftar`;
       const fajrId = `prayer:${DAY}-fajr`;
       old(suhoor, 'Suhoor ends at 04:53 AM', new Date(+sehri + 3 * MIN - 30 * MIN));
       old(iftar, 'Iftar: Maghrib at 05:20 PM', new Date(+maghrib - 3 * MIN));
       old(fajrId, 'Fajr, 04:53 AM (Kurigram)', fajr);
-      chooseSuhoorReminder(30);
+      chooseSuhoorReminders([30]);
       chooseIftarReminder(true);
       choosePrayerReminders(true);
 
@@ -337,11 +339,12 @@ describe('a phone that kept the old answer', () => {
       await settle();
       await settle();
 
-      expect(+phone.waiting.get(suhoor)!.trigger.date).toBe(+sehri - 30 * MIN);
+      expect(+phone.waiting.get(suhoorNow)!.trigger.date).toBe(+sehri - 30 * MIN);
       expect(+phone.waiting.get(iftar)!.trigger.date).toBe(+maghrib);
-      expect(phone.waiting.get(suhoor)!.content.title).toBe('Suhoor ends at 05:20 AM');
+      expect(phone.waiting.get(suhoorNow)!.content.title).toBe('Suhoor ends at 05:20 AM');
       expect(phone.waiting.get(iftar)!.content.title).toBe('Iftar: Maghrib at 05:53 PM');
       expect(phone.waiting.get(fajrId)!.content.title).toBe('Fajr, 05:23 AM');
+      expect(phone.waiting.has(suhoor)).toBe(false);
       const words = [...phone.waiting.values()].map((r) => r.content.title);
       expect(words.length).toBeGreaterThan(28);
       expect(words.filter((w) => w.includes('Kurigram'))).toEqual([]);

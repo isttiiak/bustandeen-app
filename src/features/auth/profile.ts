@@ -4,14 +4,16 @@ import { PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 
 import { useAuth } from './store';
 
-// Profile fields the website reads from the sign-in reply (`/auth/verify`, `toClientUser`): only gender so far.
-// Kept on the phone so it is known offline at the next start, for the account that sent it.
+// Profile fields the website reads from the sign-in reply (`/auth/verify`, `toClientUser`): gender and the profile's
+// name. Kept on the phone so it is known offline at the next start, for the account that sent it.
 
 export type Gender = 'male' | 'female';
 
 interface Saved {
   uid: string;
   gender: Gender | null;
+  /** The name of their profile, which they can change on the website; the sign-in's own (Google) may be another. */
+  name?: string;
   /** The account has no answer at all, so the person can be asked. Not set for "other" or "prefer not to say". */
   missing?: boolean;
 }
@@ -30,6 +32,7 @@ function read(store: PrefStore = prefStore): Saved | null {
         uid: v.uid,
         gender: v.gender === 'male' || v.gender === 'female' ? v.gender : null,
         missing: v.missing === true,
+        ...(typeof v.name === 'string' && v.name ? { name: v.name } : null),
       };
     }
   } catch {
@@ -44,6 +47,12 @@ export function applyServerProfile(uid: string, user: unknown, store: PrefStore 
   const g = (user as { gender?: unknown } | null | undefined)?.gender;
   const next: Saved = { uid, gender: g === 'male' || g === 'female' ? g : null };
   if (user && !g) next.missing = true;
+  // An answer about the gender only says nothing of the name.
+  const sent = (user as { displayName?: unknown } | null | undefined)?.displayName;
+  const before = read(store);
+  const name =
+    typeof sent === 'string' ? sent.trim() : before?.uid === uid ? before.name : undefined;
+  if (name) next.name = name;
   store.setString(PREF_KEYS.profile, JSON.stringify(next));
   listeners.forEach((l) => l());
 }
@@ -74,6 +83,17 @@ export function useAccountGender(): Gender | null {
   const auth = useAuth();
   const uid = auth.status === 'signed_in' ? (auth.user?.uid ?? null) : null;
   return useSyncExternalStore(subscribe, () => genderOf(uid));
+}
+
+/** The name to greet the signed-in person with: the profile's, as on the website, else the sign-in's. */
+export function useAccountName(): string | null {
+  const { status, user } = useAuth();
+  const uid = status === 'signed_in' ? (user?.uid ?? null) : null;
+  const mine = useSyncExternalStore(subscribe, () => {
+    const saved = read();
+    return uid && saved?.uid === uid ? (saved.name ?? null) : null;
+  });
+  return uid ? mine || user?.name?.trim() || null : null;
 }
 
 /** Whether the server has told this phone about the signed-in account at all: until then it is not known whose days to ask

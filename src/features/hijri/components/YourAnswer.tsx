@@ -6,6 +6,7 @@ import { civil } from '@/features/events/logic/text';
 import { useLang } from '@/features/settings/langStore';
 import { Button } from '@/ui/Button';
 import { Option } from '@/ui/Inputs';
+import { pickedBox, PickedMark } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -50,13 +51,13 @@ export function YourAnswer() {
     );
   }
   return (
-    <View
-      className={`rounded-control border p-3 ${
-        active ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'
-      }`}
-      testID="hijri-answers"
-    >
-      <Text weight={active ? 'bold' : 'medium'}>{t('hijriAsk.yourAnswer')}</Text>
+    <View className={`rounded-control p-3 ${pickedBox(active)}`} testID="hijri-answers">
+      <View className="flex-row items-center gap-3">
+        <Text weight={active ? 'bold' : 'medium'} className="flex-1">
+          {t('hijriAsk.yourAnswer')}
+        </Text>
+        <PickedMark on={active} />
+      </View>
       <Text variant="small" tone="muted">
         {active
           ? t('hijriAsk.yourAnswerKept', { country: countryNameIn(mine.country, lang) })

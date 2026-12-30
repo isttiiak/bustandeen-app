@@ -8,9 +8,11 @@ import { addDays } from '@/lib/days';
 // When the suhoor and iftar reminders fire (N-11, P7-10). Pure: the caller gives the days' times and rules. Every day
 // here is a fast date. Nothing about Rayhanah days is read or known here (rule 7, D40 answer 4).
 
-/** The suhoor lead times offered, in minutes; 0 is off. */
-export const SUHOOR_LEADS = [0, 15, 30, 45, 60] as const;
+/** The suhoor lead times offered, in minutes. */
+export const SUHOOR_LEADS = [15, 30, 45, 60] as const;
 export type SuhoorLead = (typeof SUHOOR_LEADS)[number];
+/** How many of them one person can have (owner, 2026-12-30). */
+export const MAX_SUHOOR = 3;
 
 /** Without Android's exact-alarm permission a reminder can be an hour late (measured in P7-09), so suhoor's comes at
  *  least this many minutes before the end (D43). */
@@ -20,7 +22,8 @@ export const INEXACT_LEAD = 90;
 export const HORIZON_DAYS = 14;
 
 export interface ReminderSettings {
-  suhoor: SuhoorLead;
+  /** Empty: off. */
+  suhoor: readonly SuhoorLead[];
   iftar: boolean;
 }
 
@@ -50,9 +53,16 @@ export interface PlannedReminder {
 export const suhoorLead = (chosen: number, exact: boolean): number =>
   exact ? chosen : Math.max(chosen, INEXACT_LEAD);
 
+const isLeadOn = (lead: number, chosen: readonly number[]) =>
+  chosen.includes(lead) || (lead === INEXACT_LEAD && chosen.length > 0);
+
 const onlyIfOf = (level: ReminderLevel): PlannedReminder['onlyIf'] =>
   level === 'thirtieth' || level === 'fastOrEid' ? level : null;
 const isRamadan = (level: ReminderLevel) => level === 'ramadan' || onlyIfOf(level) !== null;
+
+/** The minutes before suhoor's end to remind at, the earliest first. Without exact alarms they fall together. */
+export const suhoorLeads = (chosen: readonly number[], exact: boolean): number[] =>
+  [...new Set(chosen.map((m) => suhoorLead(m, exact)))].sort((a, b) => b - a);
 
 /** Whether a waiting reminder is known to be wrong although the server's fasts could not be read: its kind is off, its
  *  day is ḥarām, or the fast of its day was removed or broken on this phone. */
@@ -63,7 +73,9 @@ export function isReminderOff(
   changed: ReadonlyMap<string, 'removed' | 'broken'>
 ): boolean {
   const day = id.slice(0, 10);
-  if (id.endsWith('-suhoor') ? !settings.suhoor : !settings.iftar) return true;
+  // One from before several could be chosen has no number: the plan has set it again under its new name.
+  const lead = /-suhoor(\d*)$/.exec(id)?.[1];
+  if (lead === undefined ? !settings.iftar : !isLeadOn(Number(lead), settings.suhoor)) return true;
   const level = levelOf(day);
   if (level === 'haram' || level === 'maybeEid' || changed.get(day) === 'broken') return true;
   // A Ramadan day whose log was removed is still a day to fast.
@@ -88,7 +100,7 @@ export function planFastingReminders({
   logs: readonly Pick<FastingLog, 'date' | 'status'>[];
   factsOf: (day: string) => FastDayFacts;
 }): PlannedReminder[] {
-  if (!settings.suhoor && !settings.iftar) return [];
+  if (!settings.suhoor.length && !settings.iftar) return [];
   const byDate = new Map(logs.map((l) => [l.date, l]));
   const out: PlannedReminder[] = [];
   const add = (
@@ -99,7 +111,8 @@ export function planFastingReminders({
     onlyIf: PlannedReminder['onlyIf']
   ) => {
     const fireAt = new Date(at.getTime() - minutesBefore * 60_000);
-    if (fireAt > now) out.push({ id: `${day}-${kind}`, kind, fireAt, at, onlyIf });
+    const id = kind === 'suhoor' ? `${day}-suhoor${minutesBefore}` : `${day}-iftar`;
+    if (fireAt > now) out.push({ id, kind, fireAt, at, onlyIf });
   };
   for (let i = 0; i < HORIZON_DAYS; i += 1) {
     const day = addDays(today, i);
@@ -108,8 +121,7 @@ export function planFastingReminders({
     const onlyIf = onlyIfOf(level);
     const kind = level === 'thirtieth' || level === 'fastOrEid' ? 'ramadan' : level;
     if (!isFastingDay(byDate.get(day), kind, false)) continue;
-    if (settings.suhoor)
-      add(day, 'suhoor', times.sehri, suhoorLead(settings.suhoor, exact), onlyIf);
+    for (const m of suhoorLeads(settings.suhoor, exact)) add(day, 'suhoor', times.sehri, m, onlyIf);
     if (settings.iftar) add(day, 'iftar', times.maghrib, 0, onlyIf);
   }
   return out;

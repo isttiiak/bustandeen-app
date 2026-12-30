@@ -6,6 +6,7 @@ import { civil } from '@/features/events/logic/text';
 import { MonthReminderSetting } from '@/features/notifications/components/MonthReminderSetting';
 import { useLang } from '@/features/settings/langStore';
 import { Button } from '@/ui/Button';
+import { useChosen } from '@/ui/chosen';
 import { Icon } from '@/ui/Icon';
 import { Option, Switch } from '@/ui/Inputs';
 import { PressableScale } from '@/ui/PressableScale';
@@ -109,6 +110,7 @@ function AutoDetail({ active }: { active: boolean }) {
 function OffsetButton({ offset, selected }: { offset: Offset; selected: boolean }) {
   const { t } = useTranslation();
   const label = t(HIJRI_LABELS[offset]);
+  const chosen = useChosen()('emerald');
   return (
     <PressableScale
       haptic="select"
@@ -120,9 +122,9 @@ function OffsetButton({ offset, selected }: { offset: Offset; selected: boolean 
       containerClassName={offset === 0 ? undefined : 'flex-1'}
       className={`min-h-tap items-center justify-center rounded-control border px-1 py-2 ${
         offset === 0 ? '' : 'flex-1'
-      } ${selected ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'}`}
+      } ${selected ? chosen.box : 'border-border bg-surface/50'}`}
     >
-      <Text weight="bold" className="text-center" tight>
+      <Text weight="bold" tone={selected ? chosen.text : 'ink'} className="text-center" tight>
         {label}
       </Text>
     </PressableScale>

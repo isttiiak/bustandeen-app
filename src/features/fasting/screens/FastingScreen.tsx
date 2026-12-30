@@ -1,6 +1,6 @@
 import { fastDate, formatTime, type FastCautionId } from '@bustandeen/core';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -97,11 +97,8 @@ const STATUS_MARK = {
   broken: { icon: 'close', tone: 'danger' },
 } as const;
 
-const DEBT_DOT: Record<Debt['category'], string> = {
-  qada: 'bg-gold',
-  kaffarah: 'bg-warm',
-  nadhr: 'bg-info',
-};
+/** How far back the wheel turns: as far as the history that is read. */
+const WHEEL_DAYS = 364;
 
 const typeOf = (d: Debt): FastType =>
   d.category === 'nadhr' ? { category: 'nadhr', vowId: d.vowId } : { category: d.category };
@@ -124,6 +121,10 @@ export function FastingScreen() {
   const { now, selected, setSelected } = useFastClock();
   const today = fastDate(now);
   const tomorrow = addDays(today, 1);
+  const wheelDays = useMemo(
+    () => Array.from({ length: WHEEL_DAYS + 2 }, (_, i) => addDays(today, i - WHEEL_DAYS)),
+    [today]
+  );
   // `/fasting?settings=1` opens them, from the prayer reminders page.
   const params = useLocalSearchParams<{ settings?: string }>();
   const [settings, setSettings] = useState(params.settings === '1');
@@ -142,8 +143,8 @@ export function FastingScreen() {
   const times = useFastTimes(selected);
   const { data: summary, isError } = useFastingSummary(now);
   const { ops } = useFastingWrites();
-  // The year is read when the calendar opens, or a day older than the summary's 60 is on screen.
-  const history = useFastHistory(365, month !== null || selected < addDays(today, -58), now);
+  // The year is read when the calendar opens, or the wheel nears the end of the summary's 60 days.
+  const history = useFastHistory(365, month !== null || selected < addDays(today, -40), now);
   const day = useFastDay(selected);
   const byDate = signedIn ? logsByDate(summary?.recentLogs, history.data, ops, today) : {};
   const log: FastingLog | undefined = !signedIn
@@ -171,7 +172,6 @@ export function FastingScreen() {
   const qadaLeft = signedIn && fasts.known ? fasts.left : 0;
   const soon = qadaNoticeDays(useRamadanWindow(today, qadaLeft > 0), qadaLeft);
   const debts = signedIn ? debtsOf(summary, fasts) : [];
-  const capsules = openDebts(debts);
   const kaffarah = signedIn && summary?.profile.kaffarah.active ? summary.kaffarah : null;
   const vows = debts.filter((d) => d.category === 'nadhr');
 
@@ -204,7 +204,8 @@ export function FastingScreen() {
         ...(qadaLeft > 0 ? [t('fasting.nLeft', { count: num(qadaLeft) as never })] : []),
       ].join(' · '),
     },
-    ...debts
+    // A kept vow is offered no more, but a logged fast can still be put right as one.
+    ...(log ? debts : openDebts(debts))
       .filter((d) => d.category !== 'qada')
       .map((d) => ({
         id: d.id,
@@ -221,11 +222,18 @@ export function FastingScreen() {
   ];
 
   const suggested: FastType = { category: 'voluntary', kind: recommended[0] ?? 'general' };
-  // A make-up, kaffarah or vow stays chosen from day to day, for logging several; a sunnah kind belongs to its day.
-  const type =
-    picked && (picked.day === selected || picked.type.category !== 'voluntary')
-      ? picked.type
-      : suggested;
+  // What is chosen belongs to its day: another day starts from its own fast again (owner, 2026-12-30).
+  const type = picked?.day === selected ? picked.type : suggested;
+  const debt = debts.find((d) => sameType(typeOf(d), type));
+  /** Under the kind's name: how much of a make-up is left, or when a sunnah fast is kept. */
+  const typeDetail =
+    type.category === 'voluntary'
+      ? t(`fastingRules.voluntaryWhen.${type.kind}`)
+      : !debt
+        ? t('fasting.obligatoryMakeups')
+        : debt.unknown
+          ? '-'
+          : `${num(debt.done)}/${num(debt.target)} · ${left(debt)}`;
   const typeName = (x: FastType) =>
     x.category === 'voluntary'
       ? t(`fastingRules.voluntary.${x.kind}`)
@@ -362,7 +370,7 @@ export function FastingScreen() {
       ) : null}
 
       <FastingWeekStrip
-        days={[-6, -5, -4, -3, -2, -1, 0, 1].map((n) => addDays(today, n))}
+        days={wheelDays}
         logs={logs}
         selected={selected}
         today={today}
@@ -437,42 +445,6 @@ export function FastingScreen() {
                   </Text>
                 ) : null}
               </View>
-
-              {capsules.length && rule.level === 'normal' && !open ? (
-                <View className="flex-row flex-wrap justify-center gap-2">
-                  {capsules.map((c) => {
-                    const x = typeOf(c);
-                    const label = debtName(c);
-                    const on = !log && sameType(type, x);
-                    const text = c.unknown ? '-' : `${num(c.done)}/${num(c.target)} · ${left(c)}`;
-                    return (
-                      <PressableScale
-                        key={c.id}
-                        haptic="select"
-                        onPress={() => {
-                          // A logged fast is changed in its own sheet, never by a stray tap here.
-                          if (log) return setTypeOpen(true);
-                          choose(x);
-                          toast.show(t('fasting.typeSet', { label }));
-                        }}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: on }}
-                        accessibilityLabel={`${label}, ${text}`}
-                        className={`min-h-tap flex-row items-center gap-2 rounded-full border bg-deep px-3 py-1 ${on ? 'border-2 border-emerald' : 'border-border'}`}
-                        testID={`fast-debt-${c.id}`}
-                      >
-                        <View className={`h-2.5 w-2.5 rounded-full ${DEBT_DOT[c.category]}`} />
-                        <Text variant="caption" weight="bold" className="shrink">
-                          {label}
-                        </Text>
-                        <Text variant="caption" tone="muted" tabular tight>
-                          {text}
-                        </Text>
-                      </PressableScale>
-                    );
-                  })}
-                </View>
-              ) : null}
 
               {open ? (
                 <View className="gap-2" testID="fast-open-day">
@@ -626,17 +598,21 @@ export function FastingScreen() {
               ) : (
                 <View className="gap-3" testID="fast-open">
                   <PressableScale
+                    haptic="select"
                     onPress={() => setTypeOpen(true)}
                     accessibilityRole="button"
-                    accessibilityLabel={`${t('fasting.whatKindOfFast')} ${typeName(type)}`}
-                    className="min-h-tap flex-row items-center gap-2 self-center rounded-full border border-border bg-deep px-4"
+                    accessibilityLabel={`${t('fasting.whatKindOfFast')} ${typeName(type)}, ${typeDetail}`}
+                    className="min-h-16 flex-row items-center gap-3 self-center rounded-card border-2 border-emerald bg-deep py-2.5 pe-4 ps-4"
                     testID="fast-type"
                   >
-                    <Icon name="moon" size={16} color="emerald" />
-                    <Text variant="small" weight="semibold" className="shrink" tight>
-                      {typeName(type)}
-                    </Text>
-                    <Icon name="chevron-down" size={14} />
+                    <Icon name="moon" size={22} color="emerald" />
+                    <View className="shrink">
+                      <Text weight="bold">{typeName(type)}</Text>
+                      <Text variant="small" tone="muted">
+                        {typeDetail}
+                      </Text>
+                    </View>
+                    <Icon name="chevron-down" size={18} />
                   </PressableScale>
                   {future || beforeFajr ? (
                     <Button

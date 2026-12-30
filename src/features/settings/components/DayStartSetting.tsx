@@ -7,6 +7,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { useSavedPlace } from '@/features/place/store';
 import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/Overlays';
+import { pickedBox, PickedMark } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -45,11 +46,7 @@ function Choice({
   const label = t(WORDS[mode].label);
   const detail = t(WORDS[mode].detail);
   return (
-    <View
-      className={`flex-row items-center rounded-control border ${
-        selected ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'
-      }`}
-    >
+    <View className={`flex-row items-center rounded-control ${pickedBox(selected)}`}>
       <PressableScale
         haptic="select"
         onPress={() => chooseDayStart(mode)}
@@ -58,12 +55,15 @@ function Choice({
         accessibilityLabel={`${label}, ${detail}`}
         testID={`day-start-${mode}`}
         containerClassName="flex-1"
-        className="min-h-tap justify-center py-3 ps-3"
+        className="min-h-tap flex-row items-center gap-3 py-3 ps-3"
       >
-        <Text weight={selected ? 'bold' : 'medium'}>{label}</Text>
-        <Text variant="small" tone="muted">
-          {detail}
-        </Text>
+        <PickedMark on={selected} />
+        <View className="flex-1">
+          <Text weight={selected ? 'bold' : 'medium'}>{label}</Text>
+          <Text variant="small" tone="muted">
+            {detail}
+          </Text>
+        </View>
       </PressableScale>
       <PressableScale
         onPress={onInfo}

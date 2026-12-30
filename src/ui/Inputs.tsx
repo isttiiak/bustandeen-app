@@ -11,7 +11,9 @@ import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { haptic } from './haptics';
+import { useChosen } from './chosen';
 import { duration, easeOut, useReduceMotion } from './motion';
+import { pickedBox, PickedMark } from './Picked';
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 
@@ -39,16 +41,17 @@ export function Option({
       accessibilityState={{ selected, checked: selected }}
       accessibilityLabel={description ? `${label}, ${description}` : label}
       testID={testID}
-      className={`min-h-tap justify-center rounded-control border p-3 ${
-        selected ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'
-      }`}
+      className={`min-h-tap flex-row items-center gap-3 rounded-control p-3 ${pickedBox(selected)}`}
     >
-      <Text weight={selected ? 'bold' : 'medium'}>{label}</Text>
-      {description ? (
-        <Text variant="small" tone="muted">
-          {description}
-        </Text>
-      ) : null}
+      <View className="flex-1">
+        <Text weight={selected ? 'bold' : 'medium'}>{label}</Text>
+        {description ? (
+          <Text variant="small" tone="muted">
+            {description}
+          </Text>
+        ) : null}
+      </View>
+      <PickedMark on={selected} multi={multi} />
     </PressableScale>
   );
 }
@@ -68,14 +71,16 @@ export function Chip({
   /** Where the chip has little width (`LABEL_MAX_SCALE`). */
   maxScale?: number;
 }) {
+  const chosen = useChosen()('emerald');
   const classes = `min-h-8 flex-row items-center rounded-full border px-3 py-1 ${
-    selected ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'
+    selected ? chosen.box : 'border-border bg-surface/50'
   }`;
   const text = (
     <Text
       tight
       variant="small"
       weight={selected ? 'bold' : 'medium'}
+      tone={selected ? chosen.text : 'ink'}
       {...(maxScale ? { maxFontSizeMultiplier: maxScale } : null)}
     >
       {label}

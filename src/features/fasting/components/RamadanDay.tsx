@@ -143,7 +143,7 @@ function Row({
 export function SuhoorCard({
   tahajjud,
   onTahajjud,
-  lead,
+  leads,
   onReminder,
   lang,
 }: {
@@ -151,7 +151,8 @@ export function SuhoorCard({
   tahajjud: boolean | null;
   onTahajjud: () => void;
   /** Minutes before suhoor ends; 0 is off. */
-  lead: number;
+  /** Minutes before the end of suhoor; none: off. */
+  leads: readonly number[];
   onReminder: () => void;
   lang: Lang;
 }) {
@@ -173,7 +174,9 @@ export function SuhoorCard({
         icon="bell"
         title={t('fasting.suhoorReminder')}
         detail={
-          lead ? t('app.ramadanDay.reminderOn', { n: digits(lead, lang) }) : t('app.ramadanDay.off')
+          leads.length
+            ? t('app.ramadanDay.reminderOn', { n: digits(leads.join(', '), lang) })
+            : t('app.ramadanDay.off')
         }
         on={null}
         onPress={onReminder}

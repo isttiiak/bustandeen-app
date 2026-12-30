@@ -61,8 +61,8 @@ export function FastingSettingsSheet({
         <FastingReminderSettings onLeave={onClose} />
         {/* A new key when the server's count changes, so the draft starts from it. */}
         {fasts ? <QadaOwed key={fasts.entered} fasts={fasts} /> : null}
-        {debts ? <KaffarahSettings summary={debts} /> : null}
         {debts ? <VowSettings vows={debts.profile.vows} /> : null}
+        {debts ? <KaffarahSettings summary={debts} /> : null}
       </ScrollView>
     </Sheet>
   );

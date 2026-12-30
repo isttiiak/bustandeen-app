@@ -194,6 +194,16 @@ const press = async (id: string) => {
   await fireEvent.press(screen.getByTestId(id));
   await settle();
 };
+/** Another kind of fast, from the sheet of the one chip. */
+const choose = async (debt: string) => {
+  await press('fast-type');
+  await press(`fast-debt-${debt}`);
+};
+/** What the chip says: "Qaḍā, 2/6 · 4 left". */
+const capsule = () =>
+  String(
+    screen.getByTestId('fast-type', { includeHiddenElements: true }).props.accessibilityLabel
+  ).replace('What kind of fast? ', '');
 const has = (id: string) => screen.queryByTestId(id) !== null;
 const puts = () => server.sent.filter((s) => s.method === 'PUT').map((s) => s.body);
 
@@ -366,19 +376,21 @@ describe('the caution before a voluntary fast', () => {
     server.summary = DEBTS;
     at(FRIDAY);
     await open();
-    await press('fast-debt-qada');
+    await choose('qada');
     await press('fast-log');
     expect(puts()).toMatchObject([{ category: 'qada' }]);
     expect(puts()[0]).not.toHaveProperty('voluntaryKind');
   });
-  it('an owed fast stays chosen on the next day, for logging several; a sunnah kind does not', async () => {
+  it('an owed fast is chosen for its own day only: the next one starts from its own fast (owner, 2026-12-30)', async () => {
     server.summary = DEBTS;
     at(FRIDAY);
     await open();
-    await press('fast-debt-qada');
+    await choose('qada');
     await press('fast-day-2026-12-17');
     await press('fast-log');
-    expect(puts()).toMatchObject([{ date: '2026-12-17', category: 'qada' }]);
+    expect(puts()).toMatchObject([
+      { date: '2026-12-17', category: 'voluntary', voluntaryKind: 'mon_thu' },
+    ]);
   });
   it('30 Shaʿbān always asks, even beside another fast', async () => {
     server.logs.set('2027-02-07', log('2027-02-07'));
@@ -858,11 +870,14 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
     });
     at('2027-04-10');
   });
-  const capsule = () =>
-    screen.getByTestId('fast-debt-qada', { includeHiddenElements: true }).props.accessibilityLabel;
+  /** Opens the page with qada chosen: its count stands on the chip. */
+  const openQada = async () => {
+    await open();
+    await choose('qada');
+  };
 
   it('3 entered, 7 from her periods, 5 made up: 5 left', async () => {
-    await open();
+    await openQada();
     expect(capsule()).toBe('Qaḍā, 5/10 · 5 left');
     await press('fasting-settings-open');
     expect(screen.getByText('5 made up, 5 left')).toBeTruthy();
@@ -876,7 +891,7 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
   });
   it('without an entered number her days alone are shown', async () => {
     server.summary = summaryOf();
-    await open();
+    await openQada();
     expect(capsule()).toBe('Qaḍā, 0/7 · 7 left');
   });
   it.each([
@@ -891,7 +906,7 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
     ],
   ])('%s no number is shown', async (_, arrange) => {
     arrange();
-    await open();
+    await openQada();
     expect(capsule()).toBe('Qaḍā, -');
   });
   // Ramadan is 8 February to 8 March by Umm al-Qura; -1 moves both ends a day later, -2 two days.
@@ -901,7 +916,7 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
   ])('a period over the %s day follows her own Hijri choice, at once', async (_, ep, left) => {
     server.cycle = { active: null, logs: [], fastEpisodes: [ep] };
     server.summary = summaryOf();
-    await open();
+    await openQada();
     expect(capsule()).toBe(`Qaḍā, 0/${left[0]} · ${left[0]} left`);
     for (const days of [1, 2]) {
       await act(async () => chooseHijri(-days));
@@ -914,7 +929,7 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
       if (path === '/cycle/summary') throw new ApiError({ kind: 'network' });
       return respond(path, opts);
     });
-    await open();
+    await openQada();
     expect(capsule()).toBe('Qaḍā, -');
     expect(screen.queryByText(/\d left/)).toBeNull();
     await press('fasting-settings-open');
@@ -940,20 +955,30 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
   it("a brother's number is the entered one, whatever the server sends", async () => {
     applyServerProfile('u1', { gender: 'male' });
     server.summary.profile.qadaOwed = 8;
-    await open();
+    await openQada();
     expect(capsule()).toBe('Qaḍā, 5/8 · 3 left');
   });
 });
 
 describe('what is owed', () => {
-  it('capsules, tiles and vows match the summary; a kept vow leaves the capsules', async () => {
+  it('one chip says what is chosen and its count; the rest is in its sheet, vows before kaffarah, a kept vow left out', async () => {
     server.summary = DEBTS;
     await open();
-    const label = (id: string) => screen.getByTestId(id).props.accessibilityLabel;
-    expect(label('fast-debt-qada')).toBe('Qaḍā, 2/6 · 4 left');
-    expect(label('fast-debt-kaffarah')).toBe('Kaffārah, 12/60 · 48 left');
-    expect(label('fast-debt-vow-v1')).toBe('Three for shifa, 1/3 · 2 left');
-    expect(has('fast-debt-vow-v3')).toBe(false);
+    expect(has('fast-debt-qada')).toBe(false);
+    expect(capsule()).not.toMatch(/Qaḍā/);
+    await press('fast-type');
+    expect(screen.getAllByTestId(/^fast-debt-/).map((o) => o.props.testID)).toEqual([
+      'fast-debt-qada',
+      'fast-debt-vow-v1',
+      'fast-debt-vow-v2',
+      'fast-debt-kaffarah',
+    ]);
+    await press('fast-debt-qada');
+    expect(capsule()).toBe('Qaḍā, 2/6 · 4 left');
+    await choose('kaffarah');
+    expect(capsule()).toBe('Kaffārah, 12/60 · 48 left');
+    await choose('vow-v1');
+    expect(capsule()).toBe('Three for shifa, 1/3 · 2 left');
     expect(screen.getByLabelText('Qada left: 4')).toBeTruthy();
     expect(screen.getByLabelText('This month: 3')).toBeTruthy();
     expect(has('kaffarah-broken')).toBe(false);
@@ -961,7 +986,7 @@ describe('what is owed', () => {
   it('each vow is logged as itself', async () => {
     server.summary = DEBTS;
     await open();
-    await press('fast-debt-vow-v2');
+    await choose('vow-v2');
     await press('fast-log');
     expect(puts()).toMatchObject([{ category: 'nadhr', vowId: 'v2' }]);
   });
@@ -983,18 +1008,14 @@ describe('what is owed', () => {
   it('the owed count is saved on the server, in Bangla digits too', async () => {
     server.summary = structuredClone(DEBTS);
     await open();
+    await choose('qada');
     await press('fasting-settings-open');
     await fireEvent.changeText(screen.getByTestId('qada-input'), '১২');
     await press('qada-save');
     expect(server.sent).toEqual([
       { method: 'PATCH', path: '/fasting/profile', body: { qadaOwed: 12 } },
     ]);
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('fast-debt-qada', { includeHiddenElements: true }).props
-          .accessibilityLabel
-      ).toBe('Qaḍā, 2/12 · 10 left')
-    );
+    await waitFor(() => expect(capsule()).toBe('Qaḍā, 2/12 · 10 left'));
   });
   it('offline the owed count says so and keeps nothing', async () => {
     server.summary = structuredClone(DEBTS);
@@ -1126,9 +1147,9 @@ describe('page rules', () => {
     const none = { owed: 0, left: 0, known: true };
     expect(openDebts(debtsOf(DEBTS, { owed: 6, left: 4, known: true })).map((d) => d.id)).toEqual([
       'qada',
-      'kaffarah',
       'vow-v1',
       'vow-v2',
+      'kaffarah',
     ]);
     expect(debtsOf(DEBTS, { owed: 6, left: 4, known: true })[0]).toMatchObject({
       done: 2,

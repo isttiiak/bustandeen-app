@@ -6,8 +6,8 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { Button } from '@/ui/Button';
-import { Icon } from '@/ui/Icon';
 import { Dialog, Sheet } from '@/ui/Overlays';
+import { pickedBox, PickedMark } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -131,13 +131,11 @@ export function ZikrListSheet({
               accessibilityRole="radio"
               accessibilityState={{ selected: isSelected, checked: isSelected }}
               accessibilityLabel={`${name}, ${today}`}
-              className={`min-h-tap flex-row items-center gap-3 rounded-control border p-3 ${
-                isSelected ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'
-              }`}
+              className={`min-h-tap flex-row items-center gap-3 rounded-control p-3 ${pickedBox(isSelected)}`}
               testID={`zikr-option-${type}`}
             >
-              {isSelected ? <Icon name="check" size={18} color="emerald" /> : null}
               {body}
+              <PickedMark on={isSelected} />
             </PressableScale>
           );
         })}

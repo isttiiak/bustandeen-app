@@ -5,7 +5,7 @@ import { AppState, Text } from 'react-native';
 
 import { useCalendarPrefs } from '@/features/events/store';
 import { FastingReminders } from '@/features/notifications/hooks/useFastingReminderSync';
-import { chooseSuhoorReminder, resetRemindersForTests } from '@/features/notifications/store';
+import { chooseSuhoorReminders, resetRemindersForTests } from '@/features/notifications/store';
 import { clearPlace, savePlace } from '@/features/place/store';
 import { useDiscreet } from '@/features/rayhanah/hooks/useRayhanahExcuse';
 import { setLang, useLang } from '@/features/settings/langStore';
@@ -135,7 +135,7 @@ const app = () => (
 
 it('what was changed on the website shows on return, and moves the reminders', async () => {
   savePlace({ latitude: 23.8103, longitude: 90.4125, name: 'Dhaka, Bangladesh' });
-  chooseSuhoorReminder(30);
+  chooseSuhoorReminders([30]);
   await render(app());
   await settle();
   expect(seen()).toMatchObject({ theme: 'dark', lang: 'en', discreet: false });

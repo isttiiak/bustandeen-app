@@ -43,7 +43,7 @@ export type Debt =
       unknown?: undefined;
     };
 
-/** What the person owes: the fasts to make up, a running kaffarah, then their vows. */
+/** What the person owes: the fasts to make up, their vows, then a running kaffarah (owner, 2026-12-30). */
 export function debtsOf(
   s: FastingSummary | undefined,
   fasts: Pick<FastsToMakeUp, 'owed' | 'left'> & { known: boolean }
@@ -62,6 +62,14 @@ export function debtsOf(
           },
         ]
       : []),
+    ...vows.map((v) => ({
+      id: `vow-${v.id}`,
+      category: 'nadhr' as const,
+      vowId: v.id,
+      title: v.title,
+      done: v.completed,
+      target: v.targetDays,
+    })),
     ...(kaffarah.active
       ? [
           {
@@ -72,14 +80,6 @@ export function debtsOf(
           },
         ]
       : []),
-    ...vows.map((v) => ({
-      id: `vow-${v.id}`,
-      category: 'nadhr' as const,
-      vowId: v.id,
-      title: v.title,
-      done: v.completed,
-      target: v.targetDays,
-    })),
   ];
 }
 

@@ -162,7 +162,7 @@ export function RamadanScreen() {
   const yesterdayTimes = useFastTimes(addDays(today, -1));
   const part = todayTimes ? dayPart(now, todayTimes) : null;
   const sky = todayTimes ? skyAt(now, todayTimes, yesterdayTimes, tomorrowTimes) : null;
-  const { suhoor: suhoorLead } = useReminderSettings();
+  const { suhoor: suhoorLeads } = useReminderSettings();
   const clock = todayTimes ? fastClock(now, todayTimes, tomorrowTimes) : null;
   const shownTimes = clock?.tomorrow ? tomorrowTimes : todayTimes;
   const isNight = !!todayTimes && (now >= todayTimes.maghrib || now < todayTimes.fajr);
@@ -376,7 +376,7 @@ export function RamadanScreen() {
       <SuhoorCard
         tahajjud={salatOff || !tahajjudTonight ? null : tahajjudDone}
         onTahajjud={toggleTahajjud}
-        lead={suhoorLead}
+        leads={suhoorLeads}
         onReminder={() => setSettings(true)}
         lang={lang}
       />

@@ -32,6 +32,7 @@ import { color, type ThemeName } from '@/theme/tokens';
 import { Card } from '@/ui/Card';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Segmented, Switch } from '@/ui/Inputs';
+import { pickedBox, PickedMark } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
@@ -225,8 +226,8 @@ export function MoreScreen() {
           title={t('app.settings.fastingReminders')}
           value={
             join(
-              suhoor > 0 &&
-                `${t('fasting.suhoorReminder')}: ${t('fasting.reminderMinutes', { n: num(suhoor) })}`,
+              suhoor.length > 0 &&
+                `${t('fasting.suhoorReminder')}: ${t('fasting.reminderMinutes', { n: digits(suhoor.join(', '), lang) })}`,
               iftar && `${t('fasting.iftarReminder')}: ${t('settings.reduceMotionOn')}`,
               days.monThu && t('app.dayReminders.monThu'),
               days.oddNights && t('app.dayReminders.oddNights'),
@@ -383,9 +384,7 @@ export function MoreScreen() {
                   accessibilityRole="radio"
                   accessibilityState={{ selected, checked: selected }}
                   accessibilityLabel={m.label}
-                  className={`min-h-24 items-center justify-center gap-2 rounded-card border p-3 ${
-                    selected ? 'border-emerald bg-emerald/10' : 'border-border bg-deep'
-                  }`}
+                  className={`min-h-24 items-center justify-center gap-2 rounded-card p-3 ${pickedBox(selected)}`}
                 >
                   {preview ? (
                     <Swatch theme={preview} />
@@ -394,9 +393,17 @@ export function MoreScreen() {
                       <Icon name={m.value === 'daylight' ? 'sun' : 'moon'} size={20} color="gold" />
                     </View>
                   )}
-                  <Text variant="small" weight={selected ? 'bold' : 'medium'} tight>
-                    {m.label}
-                  </Text>
+                  <View className="flex-row items-center gap-2">
+                    <PickedMark on={selected} />
+                    <Text
+                      variant="small"
+                      weight={selected ? 'bold' : 'medium'}
+                      tight
+                      className="shrink"
+                    >
+                      {m.label}
+                    </Text>
+                  </View>
                 </PressableScale>
               </View>
             );

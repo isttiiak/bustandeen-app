@@ -1,21 +1,26 @@
+import { formatTime } from '@bustandeen/core';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 
+import { civil } from '@/features/events/logic/text';
 import { useSavedPlace } from '@/features/place/store';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { askExactAlarms, askNotifications } from '@/platform/reminders';
+import { useChosen } from '@/ui/chosen';
+import { Icon } from '@/ui/Icon';
 import { Switch } from '@/ui/Inputs';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
-import { INEXACT_LEAD, SUHOOR_LEADS } from '../logic/fastingReminders';
+import { INEXACT_LEAD, MAX_SUHOOR, SUHOOR_LEADS } from '../logic/fastingReminders';
 import {
   chooseDayReminder,
   chooseIftarReminder,
-  chooseSuhoorReminder,
+  chooseSuhoorReminders,
   useDayReminders,
+  useNextSuhoor,
   useReminderPermissions,
   useReminderSettings,
 } from '../store';
@@ -49,8 +54,10 @@ export function FastingReminderSettings({
   const { suhoor, iftar } = useReminderSettings();
   const allowed = useReminderPermissions();
   const place = useSavedPlace();
+  const next = useNextSuhoor();
+  const chosen = useChosen()('emerald');
   const days = useDayReminders();
-  const on = suhoor > 0 || iftar || days.monThu || days.oddNights || days.eid;
+  const on = suhoor.length > 0 || iftar || days.monThu || days.oddNights || days.eid;
 
   const askIfNeeded = (group: 'fasting' | 'days' = 'fasting') => {
     if (allowed?.notifications !== 'granted') {
@@ -72,12 +79,13 @@ export function FastingReminderSettings({
       <View>
         <Text weight="semibold">{t('fasting.suhoorReminder')}</Text>
         <Text variant="small" tone="muted">
-          {t('fasting.suhoorReminderDetail')}
+          {t('app.suhoor.upTo')}
         </Text>
       </View>
-      <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
-        {SUHOOR_LEADS.map((m) => {
-          const selected = suhoor === m;
+      <View className="flex-row flex-wrap gap-2">
+        {([0, ...SUHOOR_LEADS] as const).map((m) => {
+          const selected = m ? suhoor.includes(m) : suhoor.length === 0;
+          const full = m > 0 && !selected && suhoor.length >= MAX_SUHOOR;
           const label = m
             ? t('fasting.reminderMinutes', { n: digits(m, lang) })
             : t('fasting.reminderOff');
@@ -86,24 +94,48 @@ export function FastingReminderSettings({
               key={m}
               haptic="select"
               onPress={() => {
-                chooseSuhoorReminder(m);
-                if (m) askIfNeeded();
+                chooseSuhoorReminders(
+                  !m ? [] : selected ? suhoor.filter((x) => x !== m) : [...suhoor, m]
+                );
+                if (m && !selected) askIfNeeded();
               }}
-              accessibilityRole="radio"
-              accessibilityState={{ selected, checked: selected }}
+              disabled={full}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: selected, disabled: full }}
               accessibilityLabel={`${t('fasting.suhoorReminder')}, ${label}`}
               testID={`remind-suhoor-${m}`}
               className={`min-h-tap min-w-tap items-center justify-center rounded-control border px-3 ${
-                selected ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'
-              }`}
+                selected ? chosen.box : 'border-border bg-surface/50'
+              } ${full ? 'opacity-40' : ''}`}
             >
-              <Text tight weight={selected ? 'bold' : 'medium'}>
+              <Text
+                tight
+                weight={selected ? 'bold' : 'medium'}
+                tone={selected ? chosen.text : 'ink'}
+              >
                 {label}
               </Text>
             </PressableScale>
           );
         })}
       </View>
+      {suhoor.length > 0 && place && allowed?.notifications === 'granted' && next !== undefined ? (
+        <View className="flex-row items-start gap-2" accessible testID="suhoor-next">
+          <Icon name={next ? 'bell' : 'info'} size={18} color={next ? 'emerald' : 'gold'} />
+          <Text variant="small" className="flex-1" fullWidth>
+            {next
+              ? t('app.suhoor.next', {
+                  day: civil(next.id.slice(0, 10), lang, {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                  }),
+                  time: digits(formatTime(next.fireAt), lang),
+                })
+              : t('app.suhoor.none')}
+          </Text>
+        </View>
+      ) : null}
       <View className="flex-row items-center gap-3">
         <View className="flex-1">
           <Text weight="semibold">{t('fasting.iftarReminder')}</Text>
@@ -165,7 +197,7 @@ export function FastingReminderSettings({
       ) : allowed && !allowed.exact ? (
         <ReminderNotice
           text={
-            suhoor > 0
+            suhoor.length > 0
               ? `${t('fasting.remindersLate')} ${t('fasting.remindersLateSuhoor', { n: digits(INEXACT_LEAD, lang) })}`
               : t('fasting.remindersLate')
           }
