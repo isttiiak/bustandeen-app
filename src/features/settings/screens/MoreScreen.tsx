@@ -215,6 +215,13 @@ export function MoreScreen() {
           }}
           testID="settings-introduction"
         />
+        <SettingsRow
+          icon="heart"
+          title={t('about.heading')}
+          value={t('app.about.row')}
+          onPress={() => router.push('/about')}
+          testID="settings-about"
+        />
       </SettingsGroup>
       {__DEV__ ? <DesignReview /> : null}
     </Screen>

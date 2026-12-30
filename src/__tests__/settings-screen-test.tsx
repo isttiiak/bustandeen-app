@@ -79,6 +79,12 @@ describe('More', () => {
     }
   });
 
+  it('ends with About Bustandeen', async () => {
+    await render(<MoreScreen />);
+    await fireEvent.press(screen.getByTestId('settings-about'));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/about');
+  });
+
   it('changes the language in place', async () => {
     await render(<MoreScreen />);
     try {
