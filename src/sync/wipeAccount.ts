@@ -1,4 +1,5 @@
 import { openSqlRunner } from '@/db/runner';
+import { forgetGenderSkip } from '@/features/auth/profile';
 import { forgetHijriChoice } from '@/features/hijri/store';
 import { forgetDayStart } from '@/features/settings/dayStart';
 import { forgetAccountPrefs, PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
@@ -31,6 +32,7 @@ function forgetOwner(uid: string, store: PrefStore): void {
     store.remove(PREF_KEYS.prefsTs);
     store.setString(PREF_KEYS.prefsUid, DELETED_ACCOUNT);
   }
+  forgetGenderSkip(uid, store);
   forgetClosedNote(uid, store);
 }
 

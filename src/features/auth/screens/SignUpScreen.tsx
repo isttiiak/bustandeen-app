@@ -1,12 +1,11 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, type TextInputInstance } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { GoogleButton, OrDivider } from '@/ui/GoogleButton';
-import { Option } from '@/ui/Inputs';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 import { TextField } from '@/ui/TextField';
@@ -24,11 +23,11 @@ import { useSignUpLink } from '../hooks/useAuthEmails';
 import { useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { emailDraft } from '../logic/draft';
 import { EMAIL_EXAMPLE, emailErrorKey, isValidEmail } from '../logic/email';
-import type { Gender } from '../profile';
 import { authStore, useAuth, type AuthStore } from '../store';
 
 // Email sign-up as on the website (`AuthSignUp.tsx`): this form only emails a link. The password is chosen on the
-// page that link opens, and the account is made there; then the person signs in here.
+// page that link opens, and the account is made there; then the person signs in here. Brother or sister is asked after
+// that (GenderCard), never here.
 export function SignUpScreen({ store = authStore() }: { store?: AuthStore }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -37,7 +36,6 @@ export function SignUpScreen({ store = authStore() }: { store?: AuthStore }) {
   const lastRef = useRef<TextInputInstance>(null);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [gender, setGender] = useState<Gender | null>(null);
   const [email, setEmail] = useState(emailDraft.get);
   const [emailLeft, setEmailLeft] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
@@ -64,13 +62,11 @@ export function SignUpScreen({ store = authStore() }: { store?: AuthStore }) {
 
   const submit = async () => {
     if (send.isPending || google.busy) return;
-    if (!gender) return setErrorKey('authSignUp.errGenderRequired');
     if (!isValidEmail(email)) return setErrorKey('authSignUp.errEmailFormat');
     const input = {
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       email: email.trim(),
-      gender,
     };
     emailDraft.set(input.email);
     if (await post(input)) setSent(input);
@@ -165,29 +161,6 @@ export function SignUpScreen({ store = authStore() }: { store?: AuthStore }) {
           maxLength={60}
           testID="sign-up-last"
         />
-        <View className="gap-2" accessibilityRole="radiogroup">
-          <Text variant="small" weight="semibold">
-            {t('authSignUp.gender')}
-          </Text>
-          <Text variant="small" tone="muted">
-            {t('authSignUp.genderHint')}
-          </Text>
-          <View className="flex-row gap-3">
-            {(['male', 'female'] as const).map((g) => (
-              <View key={g} className="flex-1">
-                <Option
-                  label={t(g === 'male' ? 'authSignUp.brother' : 'authSignUp.sister')}
-                  selected={gender === g}
-                  onPress={() => {
-                    setGender(g);
-                    setErrorKey(null);
-                  }}
-                  testID={`sign-up-${g}`}
-                />
-              </View>
-            ))}
-          </View>
-        </View>
         <TextField
           label={t('authSignIn.email')}
           value={email}

@@ -99,12 +99,11 @@ describe('rules', () => {
 });
 
 describe('sign-up', () => {
-  async function fill({ gender = true, email = ' New@Example.com ' } = {}) {
+  async function fill(email = ' New@Example.com ') {
     const t = setup();
     t.store.start();
     await show(<SignUpScreen store={t.store} />);
     await fireEvent.changeText(screen.getByTestId('sign-up-first'), ' Amina ');
-    if (gender) await fireEvent.press(screen.getByRole('radio', { name: 'Sister' }));
     await fireEvent.changeText(screen.getByTestId('sign-up-email'), email);
     await fireEvent.press(screen.getByTestId('sign-up-submit'));
     await flush();
@@ -120,7 +119,6 @@ describe('sign-up', () => {
         firstName: 'Amina',
         lastName: '',
         email: 'New@Example.com',
-        gender: 'female',
         lang: 'en',
       },
     });
@@ -136,20 +134,27 @@ describe('sign-up', () => {
     t.store.start();
     setLang('bn');
     await show(<SignUpScreen store={t.store} />);
-    await fireEvent.press(screen.getByTestId('sign-up-male'));
     await fireEvent.changeText(screen.getByTestId('sign-up-email'), 'a@example.com');
     await fireEvent.press(screen.getByTestId('sign-up-submit'));
     await flush();
-    expect(mockRequest.mock.calls[0]?.[1]).toMatchObject({ body: { lang: 'bn', gender: 'male' } });
+    expect(mockRequest.mock.calls[0]?.[1]).toMatchObject({ body: { lang: 'bn' } });
   });
 
-  it.each([
-    [{ gender: false }, 'Please select your gender to continue.'],
-    [{ email: 'name@domain' }, 'Please enter a valid email address (e.g. name@domain.com).'],
-  ])('sends nothing for %p', async (input, message) => {
-    await fill(input);
+  it('sends nothing for an email that cannot be right', async () => {
+    await fill('name@domain');
     expect(mockRequest).not.toHaveBeenCalled();
-    expect(screen.getByText(message)).toBeOnTheScreen();
+    expect(
+      screen.getByText('Please enter a valid email address (e.g. name@domain.com).')
+    ).toBeOnTheScreen();
+  });
+
+  it.each(['en', 'bn'] as const)('does not ask brother or sister (%s)', async (lang) => {
+    const t = setup();
+    t.store.start();
+    setLang(lang);
+    await show(<SignUpScreen store={t.store} />);
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    expect(screen.queryByText(/Rayhanah|রায়হানাহ|Gender|লিঙ্গ/)).toBeNull();
   });
 
   it('says so with no connection and keeps the form', async () => {

@@ -1736,10 +1736,6 @@
     "subtitle": "Start your spiritual journey today",
     "firstName": "First Name",
     "lastName": "Last Name",
-    "gender": "Gender",
-    "genderHint": "Required for personalized content and Rayhanah (cycle tracking for sisters).",
-    "brother": "Brother",
-    "sister": "Sister",
     "sendLink": "Continue with email",
     "alreadyHaveAccount": "Already have an account?",
     "logIn": "Log in",
@@ -1749,7 +1745,6 @@
     "linkResent": "A new link is on its way.",
     "wrongEmail": "Wrong email?",
     "goBack": "Go back",
-    "errGenderRequired": "Please select your gender to continue.",
     "errEmailFormat": "Please enter a valid email address (e.g. name@domain.com).",
     "errTooManyRequests": "Too many attempts. Please wait a moment and try again.",
     "errNetwork": "Network error. Check your connection and try again.",
@@ -1767,6 +1762,7 @@
     "bannerPrompt": "Personalise Bustandeen for you. Are you a brother or a sister?",
     "brother": "Brother",
     "sister": "Sister",
+    "skip": "Skip",
     "error": "Something went wrong. Please try again."
   },
   "quranBrowse": {
