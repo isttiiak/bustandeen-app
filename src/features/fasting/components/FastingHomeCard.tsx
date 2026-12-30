@@ -213,7 +213,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
               onPress={() => router.push('/ramadan')}
               accessibilityRole="button"
               accessibilityLabel={ramadan ? t('home.ramadanDay', { day: num(day) }) : pill}
-              className="min-h-tap justify-center rounded-control border border-gold/40 bg-gold/10 px-3"
+              className="min-h-tap justify-center rounded-control border border-gold bg-gold/10 px-3"
               testID="home-ramadan"
             >
               <Text variant="caption" tone="gold" weight="bold" tight>
@@ -347,10 +347,10 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
               containerClassName="min-w-[150px] flex-[2]"
               className={`min-h-tap flex-row items-center justify-center gap-2 rounded-control border px-4 ${
                 on
-                  ? 'border-emerald bg-emerald/10'
+                  ? 'border-emerald bg-emerald/15'
                   : broken
-                    ? 'border-border bg-surface/50'
-                    : 'border-emerald-dim bg-emerald-dim'
+                    ? 'border-edge bg-deep'
+                    : 'border-emerald bg-emerald-dim'
               }`}
               testID="home-fasting-yes"
             >
@@ -366,7 +366,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
                 accessibilityRole="button"
                 accessibilityLabel={t('home.quick.broke')}
                 containerClassName="min-w-[96px] flex-1"
-                className="min-h-tap items-center justify-center rounded-control border border-warm/50 px-3"
+                className="min-h-tap items-center justify-center rounded-control border border-warm px-3"
                 testID="home-fasting-broke"
               >
                 <Text weight="bold" tone="warm" tight>

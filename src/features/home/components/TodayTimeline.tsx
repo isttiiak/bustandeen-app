@@ -204,12 +204,12 @@ function ClosingButtons() {
         }}
       >
         <View className="flex-1">
-          <View className="min-h-tap items-center justify-center rounded-control bg-emerald-dim">
+          <View className="min-h-tap items-center justify-center rounded-control border border-emerald bg-emerald-dim">
             <DrawnCheck animate size={22} color="on-color" />
           </View>
         </View>
         <View className="flex-1">
-          <View className="min-h-tap items-center justify-center rounded-control border border-border bg-deep px-4">
+          <View className="min-h-tap items-center justify-center rounded-control border border-edge bg-deep px-4">
             <Text tight weight="bold" className="text-center">
               {t('home.timelineOpenSalat')}
             </Text>

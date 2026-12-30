@@ -134,7 +134,7 @@ function OffsetButton({ offset, selected }: { offset: Offset; selected: boolean 
       accessibilityLabel={date ? `${label}: ${date}` : label}
       testID={`hijri-offset-${offset}`}
       containerClassName="min-w-[45%] flex-1"
-      className={`min-h-tap flex-1 items-center justify-center gap-0.5 rounded-control border px-1 py-2 ${selected ? chosen.box : 'border-border bg-surface/50'}`}
+      className={`min-h-tap flex-1 items-center justify-center gap-0.5 rounded-control border px-1 py-2 ${selected ? chosen.box : 'border-edge bg-deep'}`}
     >
       <Text weight="bold" tone={selected ? chosen.text : 'ink'} className="text-center" tight>
         {label}

@@ -13,7 +13,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { haptic } from './haptics';
 import { useChosen } from './chosen';
 import { duration, easeOut, useReduceMotion } from './motion';
-import { pickedBox, PickedMark } from './Picked';
+import { pickedBox, PickedMark, usePickedShadow } from './Picked';
 import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 
@@ -33,8 +33,10 @@ export function Option({
   multi?: boolean;
   testID?: string;
 }) {
+  const pickedShadow = usePickedShadow();
   return (
     <PressableScale
+      shadow={pickedShadow(selected)}
       haptic="select"
       onPress={onPress}
       accessibilityRole={multi ? 'checkbox' : 'radio'}
@@ -73,7 +75,7 @@ export function Chip({
 }) {
   const chosen = useChosen()('emerald');
   const classes = `min-h-8 flex-row items-center rounded-full border px-3 py-1 ${
-    selected ? chosen.box : 'border-border bg-surface/50'
+    selected ? chosen.box : onPress ? 'border-edge bg-deep' : 'border-border bg-surface/50'
   }`;
   const text = (
     <Text
@@ -153,12 +155,12 @@ export function Segmented<T extends string>({
       accessibilityRole="radiogroup"
       testID={testID}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      className={`rounded-control border border-border bg-surface/50 p-1 ${stacked ? 'gap-1' : 'flex-row'}`}
+      className={`rounded-control border border-edge bg-surface/50 p-1 ${stacked ? 'gap-1' : 'flex-row'}`}
     >
       {segment > 0 && !stacked ? (
         <Animated.View
           pointerEvents="none"
-          className="absolute bottom-1 start-1 top-1 rounded-control bg-emerald-dim"
+          className="absolute bottom-1 start-1 top-1 rounded-[8px] border border-emerald bg-emerald-dim"
           style={thumb}
         />
       ) : null}
@@ -178,7 +180,7 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected: on, checked: on }}
             accessibilityLabel={o.label}
             containerClassName={stacked ? undefined : 'flex-1'}
-            className={`min-h-tap items-center justify-center rounded-control px-1 ${stacked ? (on ? 'bg-emerald-dim' : '') : 'flex-1'}`}
+            className={`min-h-tap items-center justify-center rounded-[8px] px-1 ${stacked ? (on ? 'border border-emerald bg-emerald-dim' : '') : 'flex-1'}`}
           >
             <Text
               tight
@@ -235,9 +237,9 @@ export function Switch({
       >
         <RNSwitch
           value={value}
-          trackColor={{ false: theme.color('border'), true: theme.color('emerald-dim') }}
+          trackColor={{ false: theme.color('edge'), true: theme.color('emerald') }}
           thumbColor={theme.color('on-color')}
-          ios_backgroundColor={theme.color('border')}
+          ios_backgroundColor={theme.color('edge')}
         />
       </View>
     </Pressable>

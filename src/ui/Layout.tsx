@@ -52,8 +52,9 @@ export function ListItem({
       {trailing ?? (onPress ? <Icon name="chevron-end" size={20} color="ink" mirrorInRtl /> : null)}
     </>
   );
-  const classes =
-    'min-h-tap flex-row items-center gap-3 rounded-control border border-border bg-surface/50 p-3';
+  const classes = `min-h-tap flex-row items-center gap-3 rounded-control border p-3 ${
+    onPress ? 'border-edge bg-deep' : 'border-border bg-surface/50'
+  }`;
   return onPress ? (
     <PressableScale
       onPress={onPress}

@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Pressable,
+  View,
   type AccessibilityRole,
   type AccessibilityState,
   type ViewStyle,
@@ -14,6 +15,7 @@ import Animated, {
 
 import { haptic, type HapticKind } from './haptics';
 import { duration, springSoft, useReduceMotion } from './motion';
+import { pressedShadow, useElevation } from './raised';
 
 export interface PressableScaleProps {
   onPress?: () => void;
@@ -38,7 +40,8 @@ export interface PressableScaleProps {
 
 /**
  * The press feedback every tappable surface shares: a quick scale-down with a soft return, a haptic
- * on press, and a fade instead of scaling when reduce motion is on (docs/06 sections 0 and 7).
+ * on press, and a fade instead of scaling when reduce motion is on (docs/06 sections 0 and 7). A surface with
+ * rounded corners also goes 8% toward the ink, and its shadow falls to the page.
  * Visuals live on the inner view so the whole surface scales; the outer Pressable is the hit area.
  */
 export function PressableScale({
@@ -56,6 +59,9 @@ export function PressableScale({
 }: PressableScaleProps) {
   const pressed = useSharedValue(0);
   const reduce = useReduceMotion();
+  const elevation = useElevation();
+  const [down, setDown] = useState(false);
+  const corners = className?.match(/(?:^|\s)(rounded-\S+)/)?.[1];
 
   const style = useAnimatedStyle(() => ({
     transform: reduce ? [] : [{ scale: 1 - 0.03 * pressed.get() }],
@@ -71,9 +77,11 @@ export function PressableScale({
       hitSlop={hitSlop}
       accessibilityState={{ disabled: !!disabled, ...accessibilityState }}
       onPressIn={() => {
+        if (shadow || corners) setDown(true);
         pressed.set(withTiming(1, { duration: duration.fast / 2 }));
       }}
       onPressOut={() => {
+        if (shadow || corners) setDown(false);
         pressed.set(
           reduce ? withTiming(0, { duration: duration.fast }) : withSpring(0, springSoft)
         );
@@ -85,7 +93,19 @@ export function PressableScale({
       onLongPress={onLongPress}
       {...a11y}
     >
-      <Animated.View className={className} style={[shadow, style]}>
+      <Animated.View
+        className={className}
+        style={[down ? pressedShadow(shadow, elevation) : shadow, style]}
+      >
+        {/* Only while it is pressed, so a list of rows carries nothing extra. */}
+        {down && corners ? (
+          <View
+            pointerEvents="none"
+            className={`absolute inset-0 bg-ink ${corners}`}
+            style={{ opacity: 0.08 }}
+            testID="pressed-veil"
+          />
+        ) : null}
         {children}
       </Animated.View>
     </Pressable>

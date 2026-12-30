@@ -17,9 +17,9 @@ import { hintStep, recallWords } from '../logic/recall';
 import type { HifzResult } from '../types';
 
 const ANSWERS: { result: HifzResult; icon: IconName; tone: TextTone; box: string }[] = [
-  { result: 'forgot', icon: 'close', tone: 'danger', box: 'border-danger/40 bg-danger/10' },
-  { result: 'hesitant', icon: 'info', tone: 'gold', box: 'border-gold/40 bg-gold/10' },
-  { result: 'easy', icon: 'check', tone: 'emerald', box: 'border-emerald/40 bg-emerald/10' },
+  { result: 'forgot', icon: 'close', tone: 'danger', box: 'border-danger bg-danger/10' },
+  { result: 'hesitant', icon: 'info', tone: 'gold', box: 'border-gold bg-gold/10' },
+  { result: 'easy', icon: 'check', tone: 'emerald', box: 'border-emerald bg-emerald/10' },
 ];
 
 /**

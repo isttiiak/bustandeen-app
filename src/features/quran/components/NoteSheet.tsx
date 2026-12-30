@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { loadSurah, type AyahSpot } from '@/content/quran/text';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
-import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/fonts';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Dialog, Sheet, useToast } from '@/ui/Overlays';
 import { isArabic, Text } from '@/ui/Text';
+import { TextBox } from '@/ui/TextBox';
 
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { useQuranNotes } from '../hooks/useQuranNotes';
@@ -52,7 +52,6 @@ export function NoteSheet({
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language as Lang;
-  const theme = useTheme();
   const { show } = useToast();
   const keyboard = useKeyboardHeight();
   const { height } = useWindowDimensions();
@@ -141,7 +140,7 @@ export function NoteSheet({
                 {problem}
               </Text>
             ) : null}
-            <TextInput
+            <TextBox
               value={text}
               onChangeText={(next) => {
                 setDraft(next);
@@ -151,14 +150,10 @@ export function NoteSheet({
               editable={writable}
               maxLength={NOTE_MAX}
               placeholder={t('quranNotes.placeholder')}
-              placeholderTextColor={theme
-                .color('ink')
-                .replace('rgb(', 'rgba(')
-                .replace(')', ', 0.6)')}
               accessibilityLabel={t('quranNotes.title')}
-              selectionColor={theme.color('emerald')}
               textAlignVertical="top"
-              className="shrink rounded-control border border-border bg-surface/50 p-3 text-ink"
+              containerClassName="shrink"
+              className="shrink p-3 text-ink"
               style={{
                 fontSize: 16,
                 lineHeight: 26,

@@ -94,13 +94,13 @@ function Steps({ onClose }: { onClose: () => void }) {
               accessibilityState={{ checked: on }}
               accessibilityLabel={t(`rayhanah.ghusl.${s}`)}
               testID={`ghusl-${s}`}
-              className="min-h-tap flex-row items-center gap-3 rounded-control border border-border bg-surface/50 px-3 py-2.5"
+              className="min-h-tap flex-row items-center gap-3 rounded-control border border-edge bg-deep px-3 py-2.5"
             >
               <View
-                className={`h-7 w-7 items-center justify-center rounded-full border ${on ? 'border-emerald-dim bg-emerald-dim' : 'border-ink/50'}`}
+                className={`h-7 w-7 items-center justify-center rounded-full border ${on ? 'border-emerald bg-emerald' : 'border-edge'}`}
               >
                 {on ? (
-                  <Icon name="check" size={16} color="on-color" />
+                  <Icon name="check" size={16} color="void" />
                 ) : (
                   <Text variant="small" weight="bold" tight>
                     {digits(i + 1, lang)}

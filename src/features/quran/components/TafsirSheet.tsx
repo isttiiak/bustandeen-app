@@ -63,7 +63,7 @@ export function TafsirSheet({
           <PressableScale
             haptic="select"
             containerClassName="flex-1"
-            className="min-h-tap flex-row items-center gap-2 rounded-control border border-border bg-surface/50 px-3 py-2"
+            className="min-h-tap flex-row items-center gap-2 rounded-control border border-edge bg-deep px-3 py-2"
             disabled={!edition}
             onPress={() => setChoosing(!choosing)}
             accessibilityRole="button"

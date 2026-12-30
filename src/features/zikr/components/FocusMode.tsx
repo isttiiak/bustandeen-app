@@ -128,7 +128,7 @@ function EdgeAction({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      className={`min-h-tap flex-row items-center gap-2 rounded-full border border-border bg-surface/60 px-5 ${
+      className={`min-h-tap flex-row items-center gap-2 rounded-full border border-edge bg-deep px-5 ${
         end ? 'flex-row-reverse' : ''
       }`}
       testID={testID}

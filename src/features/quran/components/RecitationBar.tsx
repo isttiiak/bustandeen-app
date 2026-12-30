@@ -37,7 +37,7 @@ export function RecitationBar({
         accessibilityRole="button"
         accessibilityLabel={t(phase === 'paused' ? 'quranReader.resume' : 'quranReader.pause')}
         accessibilityState={{ busy: phase === 'loading' }}
-        className="h-tap w-tap items-center justify-center rounded-full bg-emerald-dim"
+        className="h-tap w-tap items-center justify-center rounded-full border border-emerald bg-emerald-dim"
         testID="recitation-toggle"
       >
         {phase === 'loading' ? (
@@ -57,7 +57,7 @@ export function RecitationBar({
         onPress={() => setSpeed(following ?? RECITATION_SPEEDS[0])}
         accessibilityRole="button"
         accessibilityLabel={`${t('quranSettings.speedTitle')}: ${pace}`}
-        className="min-h-tap min-w-[56px] items-center justify-center rounded-control border border-border bg-surface px-1"
+        className="min-h-tap min-w-[56px] items-center justify-center rounded-control border border-edge bg-deep px-1"
         testID="recitation-speed"
       >
         <Text tight variant="caption" weight="bold" tabular>

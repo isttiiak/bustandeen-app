@@ -15,7 +15,7 @@ import { IconButton } from '@/ui/Button';
 import type { IconName } from '@/ui/Icon';
 import { Option } from '@/ui/Inputs';
 import { PageHead } from '@/ui/PageHead';
-import { pickedBox, PickedMark } from '@/ui/Picked';
+import { pickedBox, PickedMark, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
@@ -38,6 +38,7 @@ const ICON: Partial<Record<DayEvent['type'], IconName>> = {
 /** The calendar's settings (web `CalendarSettingsSheet`), in the order of Fasting settings (owner, 2026-12-30). Changes apply
  *  at once. */
 export function CalendarSettingsScreen() {
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   const lang = useLang();
   const router = useRouter();
@@ -170,6 +171,7 @@ export function CalendarSettingsScreen() {
                 accessibilityLabel={hint ? `${name}, ${hint}` : name}
                 containerClassName="flex-1"
                 className={`min-h-14 flex-row items-center gap-3 rounded-control p-3 ${pickedBox(on)}`}
+                shadow={pickedShadow(on)}
               >
                 <PickedMark on={on} multi />
                 <View className="flex-1">
@@ -222,6 +224,7 @@ export function CalendarSettingsScreen() {
                 accessibilityState={{ checked: on }}
                 accessibilityLabel={weekdayName(w, lang, 'long')}
                 className={`min-h-tap min-w-[72px] items-center justify-center rounded-control px-2 ${pickedBox(on)}`}
+                shadow={pickedShadow(on)}
               >
                 <Text variant="small" weight={on ? 'bold' : 'medium'} tight>
                   {weekdayName(w, lang, 'short')}

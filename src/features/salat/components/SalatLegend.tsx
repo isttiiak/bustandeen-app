@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { Icon, type IconName } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
+import { useElevation } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
 import { PrayerMark } from './PrayerMark';
@@ -37,10 +38,11 @@ const icon = (name: IconName, color: 'emerald' | 'gold' | 'ink') => (
  * and the counter's "Tasbih mode" (called a target here).
  */
 export function SalatLegend() {
+  const { card } = useElevation();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   return (
-    <View className="overflow-hidden rounded-card border border-border bg-deep">
+    <View className="overflow-hidden rounded-card border border-border bg-deep" style={card}>
       <PressableScale
         haptic="select"
         onPress={() => setOpen((o) => !o)}

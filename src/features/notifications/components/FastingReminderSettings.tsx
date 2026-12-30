@@ -103,7 +103,7 @@ export function FastingReminderSettings({
               accessibilityLabel={`${t('fasting.suhoorReminder')}, ${label}`}
               testID={`remind-suhoor-${m}`}
               className={`min-h-tap min-w-tap items-center justify-center rounded-control border px-3 ${
-                selected ? chosen.box : 'border-border bg-surface/50'
+                selected ? chosen.box : 'border-edge bg-deep'
               } ${full ? 'opacity-40' : ''}`}
             >
               <Text

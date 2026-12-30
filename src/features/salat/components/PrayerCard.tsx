@@ -9,7 +9,7 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { Appear, DrawnCheck } from '@/ui/Moments';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
-import { useCardShadow } from '@/ui/raised';
+import { useElevation } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
 import {
@@ -132,7 +132,7 @@ function DrawerChip({
       accessibilityRole="radio"
       accessibilityState={{ selected, checked: selected }}
       accessibilityLabel={note ? `${label}, ${note}` : label}
-      className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border px-3 ${selected ? on.box : 'border-border bg-surface/50'}`}
+      className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border px-3 ${selected ? on.box : 'border-edge bg-deep'}`}
     >
       {icon ? <Icon name={icon} size={16} color={selected ? on.icon : 'ink'} /> : null}
       <Text
@@ -169,7 +169,7 @@ function TickChip({
       accessibilityRole="checkbox"
       accessibilityState={{ checked }}
       accessibilityLabel={label}
-      className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border px-3 ${checked ? on.box : 'border-border bg-surface/50'}`}
+      className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border px-3 ${checked ? on.box : 'border-edge bg-deep'}`}
     >
       <Icon name={checked ? 'check' : icon} size={16} color={checked ? on.icon : 'ink'} />
       <Text
@@ -228,7 +228,7 @@ export interface PrayerCardProps {
  * for Bangla at large text). An automatic Miss carries a dashed outline and the word "Automatic", not just a colour.
  */
 export function PrayerCard(p: PrayerCardProps) {
-  const shadow = useCardShadow();
+  const { card: shadow } = useElevation();
   const chosen = useChosen();
   const { t } = useTranslation();
   const reduce = useReduceMotion();
@@ -272,6 +272,7 @@ export function PrayerCard(p: PrayerCardProps) {
         haptic="select"
         onPress={() => setOpened(!opened)}
         className="rounded-card border border-emerald/40 bg-deep"
+        shadow={shadow}
         accessibilityRole="button"
         accessibilityState={{ expanded: opened }}
         accessibilityLabel={opened ? `${label}, ${t('app.salat.nothingToChange')}` : label}
@@ -476,7 +477,7 @@ export function PrayerCard(p: PrayerCardProps) {
                   className={`min-h-[48px] flex-row items-center justify-center gap-1.5 rounded-control border px-1 ${
                     on
                       ? `${look.box} ${auto || autoDone ? 'border-dashed' : 'border-solid'}`
-                      : 'border-solid border-border bg-surface/40'
+                      : 'border-solid border-edge bg-deep'
                   }`}
                 >
                   {b.s === 'completed' ? (

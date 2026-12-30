@@ -49,7 +49,7 @@ export function ConfirmDays({
               onPress={() => onPick(d)}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              className={`min-h-[48px] justify-center rounded-control border px-3 ${on ? chosen.box : 'border-border bg-surface'}`}
+              className={`min-h-[48px] justify-center rounded-control border px-3 ${on ? chosen.box : 'border-edge bg-deep'}`}
               testID={`confirm-day-${d}`}
             >
               <Text variant="small" weight="semibold" tone={on ? chosen.text : 'muted'}>

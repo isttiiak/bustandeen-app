@@ -5,7 +5,7 @@ import { ZIKR_DISPLAY_BN } from '@/features/zikr/content';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { translateReference } from '@/lib/reference';
-import { pickedBox, PickedMark } from '@/ui/Picked';
+import { pickedBox, PickedMark, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -27,6 +27,7 @@ export function TasbihChoices({
   onTasbihMode: (mode: TasbihMode) => void;
   lang: Lang;
 }) {
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   return (
     <View className="gap-2" accessibilityRole="radiogroup">
@@ -42,6 +43,7 @@ export function TasbihChoices({
             accessibilityState={{ selected: active, checked: active }}
             accessibilityLabel={`${label}, ${t(`salatSettings.tasbihMode.${m.id}.summary`)}`}
             className={`min-h-[48px] gap-2 rounded-control p-3.5 ${pickedBox(active)}`}
+            shadow={pickedShadow(active)}
             testID={`tasbih-mode-${m.id}`}
           >
             <View className="flex-row items-center gap-2">
