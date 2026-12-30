@@ -509,6 +509,17 @@ describe('two accounts on one phone', () => {
     expect(p.server[D]?.v).toBe('0');
   });
 
+  it('her choice about the likely fertile days leaves the phone with her', async () => {
+    const F = PREF_KEYS.fertileDays;
+    const p = await phone();
+    await p.signIn('a');
+    p.byApp(F, '1');
+    await p.signOut();
+    expect(p.data.get(F)).toBeUndefined();
+    await p.signIn('b');
+    expect(p.data.get(F)).toBeUndefined();
+  });
+
   it('discreet mode chosen offline is on again at the next sign-in, before it was ever sent', async () => {
     const D = PREF_KEYS.discreetMode;
     const p = await phone();

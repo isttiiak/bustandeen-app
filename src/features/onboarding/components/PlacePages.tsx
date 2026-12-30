@@ -31,7 +31,7 @@ import { placeLabel } from '@/features/place/logic/placeLabel';
 import { PLACE_INDEX } from '@/features/place/logic/places';
 import { prepareSearch } from '@/features/place/logic/placeSearch';
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
-import { asrSchoolName, methodName } from '@/features/prayer-times/logic/methodName';
+import { methodName } from '@/features/prayer-times/logic/methodName';
 import { PRAYER_NAME_KEY } from '@/features/prayer-times/logic/timeline';
 import { bumpPrayerSettings, usePrayerSettingsRev } from '@/features/prayer-times/settingsStore';
 import { SettingSheet, SettingsRow } from '@/features/settings/components/SettingsList';
@@ -183,6 +183,11 @@ function useTimes(): Record<Prayer, Date | null> | null {
 }
 
 const ASR_WORDS = { standard: 0, hanafi: 1 };
+/** The schools by name, with when Asr begins for them (web `OnboardingPrayerStep`). */
+const ASR_SCHOOLS = {
+  standard: { name: 'onboarding.asrStandard', detail: 'onboarding.asrStandardDetail' },
+  hanafi: { name: 'onboarding.asrHanafi', detail: 'onboarding.asrHanafiDetail' },
+} as const;
 
 export function TimesPage({ top, stepOf, onNext, onPlace }: PageProps & { onPlace: () => void }) {
   const { t } = useTranslation();
@@ -249,7 +254,7 @@ export function TimesPage({ top, stepOf, onNext, onPlace }: PageProps & { onPlac
           <Segmented
             options={[...ASR_MADHABS]
               .sort((a, b) => ASR_WORDS[a.id] - ASR_WORDS[b.id])
-              .map((m) => ({ value: m.id, label: asrSchoolName(t, m.id) }))}
+              .map((m) => ({ value: m.id, label: t(ASR_SCHOOLS[m.id].name) }))}
             value={madhab}
             onChange={(m) => {
               setAsrMadhab(m);
@@ -257,6 +262,9 @@ export function TimesPage({ top, stepOf, onNext, onPlace }: PageProps & { onPlac
             }}
             testID="story-asr"
           />
+          <Text variant="small" tone="muted" fullWidth testID="story-asr-detail">
+            {t(ASR_SCHOOLS[madhab].detail)}
+          </Text>
         </View>
         <SettingsRow
           icon="sliders"

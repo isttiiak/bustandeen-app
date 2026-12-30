@@ -163,3 +163,11 @@ export function isMonthStart(d: EventDay, kind: CalendarKind): boolean {
   if (kind === 'greg') return d.ymd.endsWith('-01');
   return (kind === 'hijri' ? d.hijri.day : d.bengali.day) === 1;
 }
+
+/** "15 Feb", and in Bangla the whole month's name, as in the approved pictures. */
+export const dayText = (ymd: string, lang: Lang, year = false): string =>
+  civil(ymd, lang, {
+    day: 'numeric',
+    month: lang === 'bn' ? 'long' : 'short',
+    ...(year ? { year: 'numeric' } : {}),
+  });

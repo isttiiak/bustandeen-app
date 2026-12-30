@@ -16,7 +16,6 @@
   "app": {
     "kaffarah": {
       "only": "Only turn this on if it applies to you. For your own case, ask a scholar you trust.",
-      "ramadanNote": "In a row, for a Ramadan fast that needs kaffarah",
       "oathNote": "For a broken oath",
       "oathFirst": "For a broken oath, feeding or clothing ten poor people comes first; fasting 3 days only if unable.",
       "differ": "Scholars differ on whether these 3 days must be in a row. Follow the scholars you trust.",
@@ -1646,7 +1645,22 @@
       "tarawihFail": "Could not save tarawih. Please try again.",
       "clearFail": "Could not remove the log. Please try again."
     },
-    "kaffarahChainBroken": "Kaffarah chain broken: the {{days}} days must be consecutive. An unexcused gap restarts the count."
+    "kaffarahChainBroken": "Kaffarah chain broken: the {{days}} days must be consecutive. An unexcused gap restarts the count.",
+    "kaffarahWhich": "What is it for?",
+    "kaffarah60Days": "60 days, in a row",
+    "kaffarah60For": "For a Ramadan fast that needs kaffarah",
+    "kaffarah3Days": "3 days",
+    "kaffarahHow": "How should the 3 days be counted?",
+    "kaffarahInRow": "In a row",
+    "kaffarahInRowWho": "Hanafi school, and the main Hanbali view. After a gap, the count begins again.",
+    "kaffarahApart": "May be apart",
+    "kaffarahApartWho": "Maliki school, and the stronger Shafi'i view. Every kaffarah fast from your start date counts.",
+    "kaffarahDiffer": "Scholars differ on this. Follow the scholars you trust.",
+    "kaffarahFirstDay": "First day of this kaffarah",
+    "kaffarahFirstDayNote": "Kaffarah fasts from this day on are counted.",
+    "kaffarahFirstDaySuggested": "This date is suggested from the fasts you logged. Change it if it is not right.",
+    "kaffarahCountedApart": "Days may be apart, counted from {{date}}.",
+    "kaffarahCountedInRow": "Counted in a row."
   },
   "fastingRules": {
     "voluntary": {
@@ -2350,6 +2364,10 @@
     },
     "scene": "A garden in an arch. It grows with every page.",
     "dayMove": "Swipe up or down to move through the day.",
-    "again": "See the introduction again"
+    "again": "See the introduction again",
+    "asrStandard": "Shāfiʿī, Mālikī, Ḥanbalī",
+    "asrStandardDetail": "ʿAṣr when an object's shadow equals its length.",
+    "asrHanafi": "Ḥanafī",
+    "asrHanafiDetail": "ʿAṣr when an object's shadow is twice its length."
   }
 }

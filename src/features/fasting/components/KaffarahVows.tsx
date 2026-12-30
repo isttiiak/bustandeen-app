@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { fastDate } from '@bustandeen/core';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { DateField } from '@/features/events/components/DateField';
+import { dayText } from '@/features/events/logic/text';
 import { useLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 import { Button, IconButton } from '@/ui/Button';
@@ -10,40 +13,35 @@ import { Dialog } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
 import { TextField } from '@/ui/TextField';
 
-import { KAFFARAH_REFS } from '../content/refs';
+import { KAFFARAH_REFS, OATH_SCHOOL_REFS } from '../content/refs';
 import { useDebtEdit } from '../hooks/useDebtEdit';
+import { kaffarahStart } from '../logic/kaffarahStart';
 import { OATH_DAYS, parseOwed, RAMADAN_DAYS } from '../logic/page';
-import type { FastingSummary, FastingVow } from '../types';
+import type { FastingSummary, FastingVow, KaffarahProfile, OathCount } from '../types';
 import { ProgressLine, SourceLine } from './parts';
 import { CountInput, SaveError } from './SettingsParts';
 
-/** Set up, change and stop a kaffarah (web `FastingSettingsSheet`). The server counts the days kept in a row. */
-export function KaffarahSettings({
-  summary,
-}: {
-  summary: Pick<FastingSummary, 'profile' | 'kaffarah'>;
-}) {
+type KaffarahSummary = Pick<FastingSummary, 'profile' | 'kaffarah'>;
+
+/** Set up, change and stop a kaffarah (web `KaffarahSettings`). The server counts its days. */
+export function KaffarahSettings({ summary }: { summary: KaffarahSummary }) {
   const { t } = useTranslation();
   const lang = useLang();
   const edit = useDebtEdit();
-  const { active, targetDays } = summary.profile.kaffarah;
+  const { active, targetDays, startDate, oathCount } = summary.profile.kaffarah;
   const { currentRun, completed } = summary.kaffarah;
   const [changing, setChanging] = useState(false);
-  const [days, setDays] = useState(targetDays);
   const num = (n: number) => digits(n, lang);
-  const save = (on: boolean, target: number) =>
-    edit.mutate(
-      { kind: 'kaffarah', active: on, targetDays: target },
-      { onSuccess: () => setChanging(false) }
-    );
+  const save = (kaffarah: KaffarahProfile) =>
+    edit.mutate({ kind: 'kaffarah', kaffarah }, { onSuccess: () => setChanging(false) });
   const left = Math.max(0, targetDays - currentRun);
-  const oath = <OathNote />;
+  const oath = targetDays === OATH_DAYS;
   return (
     <View className="gap-2.5" testID="kaffarah-settings">
       {active && !changing ? (
         <>
           <Text variant="lead" weight="bold">
-            {t(targetDays === OATH_DAYS ? 'app.kaffarah.kept' : 'app.kaffarah.keptInRow', {
+            {t(oath ? 'app.kaffarah.kept' : 'app.kaffarah.keptInRow', {
               run: num(currentRun),
               target: num(targetDays),
             })}
@@ -54,15 +52,25 @@ export function KaffarahSettings({
               ? t('app.kaffarah.complete')
               : t('app.kaffarah.left', { left: num(left), total: num(completed) })}
           </Text>
-          {targetDays === OATH_DAYS ? oath : <SourceLine r={KAFFARAH_REFS.ramadan} />}
+          {oath ? (
+            <>
+              <Text variant="small" fullWidth testID="kaffarah-counted">
+                {oathCount === 'apart' && startDate
+                  ? t('fasting.kaffarahCountedApart', { date: dayText(startDate, lang, true) })
+                  : t('fasting.kaffarahCountedInRow')}
+              </Text>
+              <Text variant="small" fullWidth>
+                {t('app.kaffarah.differ')}
+              </Text>
+              <OathFirst />
+            </>
+          ) : null}
+          <KaffarahSources oath={oath} />
           <Button
             label={t('app.kaffarah.change')}
             variant="secondary"
             fill
-            onPress={() => {
-              setDays(targetDays);
-              setChanging(true);
-            }}
+            onPress={() => setChanging(true)}
             testID="kaffarah-change"
           />
           <Button
@@ -70,71 +78,166 @@ export function KaffarahSettings({
             variant="secondary"
             fill
             disabled={edit.isPending}
-            onPress={() => save(false, targetDays)}
+            onPress={() => save({ active: false, targetDays })}
             testID="kaffarah-stop"
           />
         </>
       ) : (
-        <>
-          <Text variant="small" tone="muted" fullWidth>
-            {t('app.kaffarah.only')}
-          </Text>
-          <View
-            className="gap-2"
-            accessibilityRole="radiogroup"
-            accessibilityLabel={t('fasting.kaffarah')}
-          >
-            <Option
-              label={t('fasting.dayMany', { n: num(RAMADAN_DAYS) })}
-              description={t('app.kaffarah.ramadanNote')}
-              selected={days !== OATH_DAYS}
-              onPress={() => setDays(RAMADAN_DAYS)}
-              testID="kaffarah-60"
-            />
-            <Option
-              label={t('fasting.dayMany', { n: num(OATH_DAYS) })}
-              description={t('app.kaffarah.oathNote')}
-              selected={days === OATH_DAYS}
-              onPress={() => setDays(OATH_DAYS)}
-              testID="kaffarah-3"
-            />
-          </View>
-          {days === OATH_DAYS ? oath : <SourceLine r={KAFFARAH_REFS.ramadan} />}
-          <Button
-            label={t(active ? 'fasting.save' : 'app.kaffarah.start')}
-            fill
-            disabled={edit.isPending || (active && days === targetDays)}
-            onPress={() => save(true, days)}
-            testID="kaffarah-save"
-          />
-          {active ? (
-            <Button
-              label={t('common.cancel')}
-              variant="secondary"
-              fill
-              onPress={() => setChanging(false)}
-              testID="kaffarah-cancel"
-            />
-          ) : null}
-        </>
+        <KaffarahForm
+          summary={summary}
+          saving={edit.isPending}
+          onSave={save}
+          onCancel={active ? () => setChanging(false) : undefined}
+        />
       )}
       <SaveError error={edit.error} />
     </View>
   );
 }
 
-/** Fasting is not the first expiation of an oath, and the schools differ on keeping the three days in a row. */
-function OathNote() {
+/** Which kaffarah it is, how the 3 days of an oath are counted, and from which day. The person says all of it: nothing is
+ *  chosen before, and nothing is saved before the button. */
+function KaffarahForm({
+  summary,
+  saving,
+  onSave,
+  onCancel,
+}: {
+  summary: KaffarahSummary;
+  saving: boolean;
+  onSave: (kaffarah: KaffarahProfile) => void;
+  onCancel?: () => void;
+}) {
+  const { t } = useTranslation();
+  const today = fastDate();
+  const { active, targetDays, oathCount } = summary.profile.kaffarah;
+  const [days, setDays] = useState<number | null>(active ? targetDays : null);
+  const [count, setCount] = useState<OathCount>((active && oathCount) || 'in_a_row');
+  const [picked, setPicked] = useState<string | null>(null);
+  const oath = days === OATH_DAYS;
+  const suggested = kaffarahStart(summary, days ?? RAMADAN_DAYS, today);
+  const start = picked ?? suggested.date;
+  return (
+    <>
+      <Text variant="small" tone="muted" fullWidth>
+        {t('app.kaffarah.only')}
+      </Text>
+      <Choices title={t('fasting.kaffarahWhich')}>
+        <Option
+          label={t('fasting.kaffarah60Days')}
+          description={t('fasting.kaffarah60For')}
+          selected={days === RAMADAN_DAYS}
+          onPress={() => setDays(RAMADAN_DAYS)}
+          testID="kaffarah-60"
+        />
+        <Option
+          label={t('fasting.kaffarah3Days')}
+          description={t('app.kaffarah.oathNote')}
+          selected={oath}
+          onPress={() => setDays(OATH_DAYS)}
+          testID="kaffarah-3"
+        />
+      </Choices>
+      {oath ? (
+        <>
+          <OathFirst />
+          <Choices title={t('fasting.kaffarahHow')}>
+            <Option
+              label={t('fasting.kaffarahInRow')}
+              description={t('fasting.kaffarahInRowWho')}
+              selected={count === 'in_a_row'}
+              onPress={() => setCount('in_a_row')}
+              testID="kaffarah-in-row"
+            />
+            <Option
+              label={t('fasting.kaffarahApart')}
+              description={t('fasting.kaffarahApartWho')}
+              selected={count === 'apart'}
+              onPress={() => setCount('apart')}
+              testID="kaffarah-apart"
+            />
+          </Choices>
+          <Text variant="small" fullWidth>
+            {t('fasting.kaffarahDiffer')}
+          </Text>
+        </>
+      ) : null}
+      {days === null ? null : (
+        <>
+          <DateField
+            label={t('fasting.kaffarahFirstDay')}
+            value={start}
+            onChange={setPicked}
+            max={today}
+            today={today}
+            testID="kaffarah-first"
+          />
+          <Text variant="small" tone="muted" fullWidth>
+            {[
+              t('fasting.kaffarahFirstDayNote'),
+              suggested.fromLog && !picked ? t('fasting.kaffarahFirstDaySuggested') : null,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </Text>
+          <KaffarahSources oath={oath} />
+        </>
+      )}
+      <Button
+        label={t(active ? 'fasting.save' : 'app.kaffarah.start')}
+        fill
+        disabled={saving || days === null}
+        onPress={() => {
+          if (days !== null)
+            onSave({
+              active: true,
+              targetDays: days,
+              startDate: start,
+              ...(oath ? { oathCount: count } : {}),
+            });
+        }}
+        testID="kaffarah-save"
+      />
+      {onCancel ? (
+        <Button
+          label={t('common.cancel')}
+          variant="secondary"
+          fill
+          onPress={onCancel}
+          testID="kaffarah-cancel"
+        />
+      ) : null}
+    </>
+  );
+}
+
+function Choices({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View className="gap-2" accessibilityRole="radiogroup" accessibilityLabel={title}>
+      <Text variant="small" weight="bold" fullWidth>
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+/** Fasting is not the first expiation of an oath. */
+function OathFirst() {
   const { t } = useTranslation();
   return (
-    <View className="gap-1.5" testID="kaffarah-oath">
-      <Text variant="small" fullWidth>
-        {t('app.kaffarah.oathFirst')}
-      </Text>
-      <Text variant="small" fullWidth>
-        {t('app.kaffarah.differ')}
-      </Text>
-      <SourceLine r={KAFFARAH_REFS.oath} />
+    <Text variant="small" fullWidth testID="kaffarah-oath">
+      {t('app.kaffarah.oathFirst')}
+    </Text>
+  );
+}
+
+function KaffarahSources({ oath }: { oath: boolean }) {
+  return (
+    <View className="gap-0.5">
+      {(oath ? [KAFFARAH_REFS.oath, ...OATH_SCHOOL_REFS] : [KAFFARAH_REFS.ramadan]).map((r) => (
+        <SourceLine key={r.url} r={r} />
+      ))}
     </View>
   );
 }

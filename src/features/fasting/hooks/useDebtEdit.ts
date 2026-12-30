@@ -4,9 +4,10 @@ import { ownedKey, useCacheOwner } from '@/lib/query';
 
 import { addVow, deleteVow, setKaffarah } from '../api/fasting';
 import { FASTING_DOMAIN } from '../logic/writes';
+import type { KaffarahProfile } from '../types';
 
 export type DebtEdit =
-  | { kind: 'kaffarah'; active: boolean; targetDays: number }
+  | { kind: 'kaffarah'; kaffarah: KaffarahProfile }
   | { kind: 'addVow'; title: string; targetDays: number }
   | { kind: 'deleteVow'; id: string };
 
@@ -25,7 +26,7 @@ export function useDebtEdit() {
       if (e.kind === 'addVow')
         return addVow(owner, { title: e.title.trim(), targetDays: e.targetDays });
       if (e.kind === 'deleteVow') return deleteVow(owner, e.id);
-      return setKaffarah(owner, { active: e.active, targetDays: e.targetDays });
+      return setKaffarah(owner, e.kaffarah);
     },
     onSuccess: refresh,
     // An answer that was lost may still have been saved. Not waited for: offline it would hold back the error.

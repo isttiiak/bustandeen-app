@@ -457,8 +457,12 @@ describe('discreet mode (a shared phone)', () => {
     await open();
     expect(screen.queryByText(/excused/i)).toBeNull();
     expect(has('home-fasting-month')).toBe(true);
-    expect(has('home-fasting-yes')).toBe(false);
     expect(has('home-next-fast')).toBe(true);
+    // The question and its button too: a missing one would be a hint. A tap saves nothing and opens Fasting.
+    await press('home-fasting-yes');
+    expect(mockPush).toHaveBeenLastCalledWith('/fasting');
+    expect(server.sent).toEqual([]);
+    expect(has('home-fasting-yes')).toBe(true);
   });
   it.each([
     ['on', '1', true],
