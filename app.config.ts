@@ -19,6 +19,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: './assets/images/icon.png',
   ios: {
     bundleIdentifier: APP_ID,
+    // Never in git (rule 11), as for Android below.
+    googleServicesFile:
+      process.env.GOOGLE_SERVICES_PLIST ?? './credentials/GoogleService-Info.plist',
   },
   android: {
     package: APP_ID,
@@ -99,7 +102,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         enableBackgroundRecording: false,
       },
     ],
-    '@react-native-firebase/app',
+    // iOS: Firebase from CocoaPods. Its Swift packages need dynamic frameworks; the iOS build uses static ones
+    // (USE_FRAMEWORKS=static for `pod install`).
+    ['@react-native-firebase/app', { ios: { disableSPM: true } }],
+    './plugins/withFirebaseStart',
     // English and Bangla: lets Android 13+ list the app in the per-app language settings (task P2-06).
     ['expo-localization', { supportedLocales: { ios: ['en', 'bn'], android: ['en', 'bn'] } }],
     // SQLCipher build: without `useSQLCipher` PRAGMA key does nothing and raises no error (doc 05).
