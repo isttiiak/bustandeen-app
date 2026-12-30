@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View, type FlatList } from 'react-native';
 import Animated, {
   Extrapolation,
@@ -62,6 +62,71 @@ function OnWheel({
   });
   return <Animated.View style={[{ width: STEP }, style]}>{children}</Animated.View>;
 }
+
+/** One day to turn to. Kept as it is while its own words stay the same: a new day in the middle draws the page again, and
+ *  drawing every day of the wheel with it held the page up. So its props are plain values. */
+const WheelCell = memo(function WheelCell({
+  date,
+  index,
+  x,
+  still,
+  isToday,
+  selected,
+  top,
+  number,
+  dot,
+  label,
+  hint,
+  onPick,
+  testID,
+}: WheelDay & {
+  date: string;
+  index: number;
+  x: SharedValue<number>;
+  still: boolean;
+  isToday: boolean;
+  selected: boolean;
+  /** Must stay the same function. */
+  onPick: (date: string) => void;
+  testID?: string;
+}) {
+  return (
+    <OnWheel index={index} x={x} still={still}>
+      <PressableScale
+        haptic="select"
+        onPress={() => onPick(date)}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityLabel={label}
+        accessibilityHint={hint}
+        className="min-h-[60px] items-center justify-center gap-1 py-1.5"
+        testID={testID}
+      >
+        <Text
+          variant="caption"
+          weight="bold"
+          tone={isToday ? 'emerald' : 'muted'}
+          tight
+          numberOfLines={1}
+          maxFontSizeMultiplier={LABEL_MAX_SCALE}
+        >
+          {top}
+        </Text>
+        <Text
+          variant="body"
+          weight="bold"
+          tone={isToday ? 'emerald' : 'ink'}
+          tight
+          tabular
+          maxFontSizeMultiplier={LABEL_MAX_SCALE}
+        >
+          {number}
+        </Text>
+        <View className={`h-2 w-2 rounded-full ${dot}`} />
+      </PressableScale>
+    </OnWheel>
+  );
+});
 
 /** The days that have not come: faint, with a lock, and only to be seen. They turn with the wheel, which stops at its newest day. */
 function DaysAhead({
@@ -192,6 +257,12 @@ export function DayWheel({
     list.current?.scrollToOffset({ offset: index * STEP, animated: !reduce });
   }, [index, reduce, passed]);
 
+  const latestPick = useRef(onPick);
+  useEffect(() => {
+    latestPick.current = onPick;
+  }, [onPick]);
+  const pickDay = useCallback((date: string) => latestPick.current(date), []);
+
   const tick = () => haptic('scroll');
   /** The day in the middle is the one shown. */
   const openAt = (offset: number) => {
@@ -270,6 +341,8 @@ export function DayWheel({
         contentContainerStyle={{ paddingStart: after, paddingEnd: before, paddingVertical: 6 }}
         contentOffset={{ x: from * STEP, y: 0 }}
         initialNumToRender={from + 10}
+        // Three widths of days to each side; the list's own ten are a hundred days that nobody sees.
+        windowSize={7}
         snapToInterval={STEP}
         decelerationRate="fast"
         showsHorizontalScrollIndicator={false}
@@ -277,43 +350,23 @@ export function DayWheel({
         onScroll={onScroll}
         testID="day-wheel"
         renderItem={({ item: d, index: i }) => {
-          const isToday = d === today;
           const shown = day(d);
           return (
-            <OnWheel index={i} x={x} still={reduce}>
-              <PressableScale
-                haptic="select"
-                onPress={() => onPick(d)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: d === selected }}
-                accessibilityLabel={shown.label}
-                accessibilityHint={shown.hint}
-                className="min-h-[60px] items-center justify-center gap-1 py-1.5"
-                testID={dayTestID?.(d)}
-              >
-                <Text
-                  variant="caption"
-                  weight="bold"
-                  tone={isToday ? 'emerald' : 'muted'}
-                  tight
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={LABEL_MAX_SCALE}
-                >
-                  {shown.top}
-                </Text>
-                <Text
-                  variant="body"
-                  weight="bold"
-                  tone={isToday ? 'emerald' : 'ink'}
-                  tight
-                  tabular
-                  maxFontSizeMultiplier={LABEL_MAX_SCALE}
-                >
-                  {shown.number}
-                </Text>
-                <View className={`h-2 w-2 rounded-full ${shown.dot}`} />
-              </PressableScale>
-            </OnWheel>
+            <WheelCell
+              date={d}
+              index={i}
+              x={x}
+              still={reduce}
+              isToday={d === today}
+              selected={d === selected}
+              top={shown.top}
+              number={shown.number}
+              dot={shown.dot}
+              label={shown.label}
+              hint={shown.hint}
+              onPick={pickDay}
+              testID={dayTestID?.(d)}
+            />
           );
         }}
       />

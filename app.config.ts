@@ -96,6 +96,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     './plugins/withoutPushMessaging',
+    // The app shows PNG and SVG only.
+    './plugins/withoutImageDecoders',
     // Recitation that goes on with the screen off (D48). It never records: no microphone permission.
     [
       'expo-audio',
@@ -171,8 +173,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         image: './assets/images/splash-icon.png',
         imageWidth: 120,
         dark: {
+          // The same picture as above, so it is not packed a second time.
           backgroundColor: '#0A0907',
-          image: './assets/images/splash-icon.png',
         },
       },
     ],

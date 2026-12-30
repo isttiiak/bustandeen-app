@@ -3,8 +3,14 @@ import { fireEvent, render, screen, within } from '@testing-library/react-native
 import { WeekStrip } from '@/features/salat/components/WeekStrip';
 import { stripDates } from '@/features/salat/logic/calendar';
 import { haptic } from '@/ui/haptics';
+import { PressableScale } from '@/ui/PressableScale';
 
 jest.mock('@/ui/haptics', () => ({ haptic: jest.fn() }));
+// Counts how often a day is drawn.
+jest.mock('@/ui/PressableScale', () => {
+  const actual = jest.requireActual<typeof import('@/ui/PressableScale')>('@/ui/PressableScale');
+  return { PressableScale: jest.fn(actual.PressableScale) };
+});
 
 // The wheel of days under the Salat arch: 54 wide a day, today at 0, older days to the left (a larger offset).
 const TODAY = '2026-12-24';
@@ -101,4 +107,15 @@ it('the next days fill the empty side: seen only, never opened, and the newest d
     expect(within(ahead).getByText(day, { includeHiddenElements: true })).toBeTruthy();
   expect(screen.queryByTestId('week-day-2026-12-25', { includeHiddenElements: true })).toBeNull();
   expect(wheel().props.data[0]).toBe(TODAY);
+});
+
+it('another day in the middle draws only the day that was chosen and the one that is, and a tap still reaches the page', async () => {
+  await render(show());
+  const drawn = PressableScale as unknown as jest.Mock;
+  expect(drawn.mock.calls.length).toBeGreaterThan(5);
+  drawn.mockClear();
+  await screen.rerender(show('2026-12-22'));
+  expect(drawn).toHaveBeenCalledTimes(2);
+  await fireEvent.press(screen.getByTestId('week-day-2026-12-23'));
+  expect(onPick).toHaveBeenCalledWith('2026-12-23');
 });
