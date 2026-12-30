@@ -51,5 +51,6 @@ draw('icon.png', 1024, 0.78, mark, TILE);
 // Android cuts its icon out of the middle two thirds, in any shape.
 draw('android-icon-foreground.png', 1024, 0.56, mark);
 draw('android-icon-monochrome.png', 1024, 0.56, white(mark));
-draw('splash-icon.png', 1024, 1, mark);
+// Shown 120 wide (app.config.ts): four times that is enough for the sharpest phone.
+draw('splash-icon.png', 480, 1, mark);
 draw('notification-icon.png', 512, 1.15, white(inner('mark-small.svg')));
