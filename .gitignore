@@ -96,3 +96,6 @@ credentials.json
 
 # Build output of our own native modules
 /modules/*/android/build/
+
+# Built apps kept on this computer; an iOS one holds its GoogleService-Info.plist
+builds/
