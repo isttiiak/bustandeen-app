@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { getCalcMethod } from '@bustandeen/core';
 import * as Notifications from 'expo-notifications';
 
+import { applyServerProfile } from '@/features/auth/profile';
 import type { AuthSnapshot, AuthStore } from '@/features/auth/store';
 import {
   DAY_AT,
@@ -31,10 +32,11 @@ import {
   restartStoryForTests,
   storyNow,
 } from '@/features/onboarding/store';
-import { clearPlace, savePlace } from '@/features/place/store';
+import { clearPlace, getSavedPlace, savePlace } from '@/features/place/store';
 import { changeLang } from '@/lib/i18n';
 import { kv } from '@/lib/kv';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
+import type { FixResult } from '@/platform/location';
 import { setThemeMode } from '@/theme/ThemeProvider';
 
 let mockPath = '/';
@@ -44,14 +46,14 @@ jest.mock('expo-router', () => ({
   usePathname: () => mockPath,
 }));
 const mockRequest = jest.fn((..._args: unknown[]) => Promise.resolve({}));
+let mockFix: (fix: FixResult) => void = () => {};
+jest.mock('@/platform/location', () => ({
+  ...jest.requireActual('@/platform/location'),
+  getOneFix: () => new Promise((res) => (mockFix = res)),
+}));
 jest.mock('@/lib/api', () => ({
   ...jest.requireActual('@/lib/api'),
   api: { request: (...args: unknown[]) => mockRequest(...args) },
-}));
-let mockSince: string | undefined;
-jest.mock('@/features/auth/profile', () => ({
-  ...jest.requireActual('@/features/auth/profile'),
-  useSavedProfile: () => (mockSince ? { uid: 'u1', gender: null, since: mockSince } : null),
 }));
 jest.mock('@/features/salat/hooks/useSalatReads', () => ({
   useSalatDebt: () => ({ data: { counting: true } }),
@@ -73,6 +75,14 @@ const SIGNED_IN = {
   verified: true,
   ended: null,
 } as unknown as AuthSnapshot;
+
+/** The user in the server's answer to a sign-in (`/auth/verify`). It has no date of the account. */
+const answer = (onboardedAt: string | null) => ({
+  uid: 'u1',
+  displayName: 'Test Person',
+  onboardingRequired: true,
+  onboardedAt,
+});
 
 function fakeStore(first: AuthSnapshot = GUEST) {
   let snap = first;
@@ -112,7 +122,6 @@ beforeEach(() => {
   clearPlace();
   restartStoryForTests();
   mockPath = '/';
-  mockSince = undefined;
   phone.shown = true;
   phone.exact = true;
 });
@@ -279,6 +288,47 @@ describe('the story', () => {
     expect(label()).toBe(seen[0]);
   });
 
+  it('goes on by itself when the phone finds the place, and to the city field when it does not', async () => {
+    goTo('place');
+    await open();
+    await press('story-locate');
+    await act(async () => mockFix({ kind: 'failed' }));
+    expect(screen.getByTestId('story-city')).toBeTruthy();
+    await press('story-back');
+    await press('story-locate');
+    await act(async () => mockFix({ kind: 'ok', ...DHAKA }));
+    await wait(500);
+    expect(getSavedPlace()).not.toBeNull();
+    expect(screen.getByTestId('story-times')).toBeTruthy();
+  });
+
+  it('lets the person go on while the phone looks, and drops a place that comes late', async () => {
+    goTo('place');
+    await open();
+    await press('story-locate');
+    await press('story-type');
+    expect(screen.getByTestId('story-city')).toBeTruthy();
+    await act(async () => mockFix({ kind: 'ok', ...DHAKA }));
+    await wait(500);
+    expect(screen.getByTestId('story-city')).toBeTruthy();
+    await press('story-back');
+
+    await press('story-locate');
+    await press('story-not-now');
+    expect(screen.getByTestId('story-note')).toBeTruthy();
+    await act(async () => mockFix({ kind: 'ok', ...DHAKA }));
+    await wait(500);
+    expect(screen.getByTestId('story-note')).toBeTruthy();
+    expect(getSavedPlace()).toBeNull();
+  });
+
+  it('opens the sign-up for an email, as who comes this far is mostly new', async () => {
+    goTo('account');
+    await open();
+    await press('story-email');
+    expect(mockRouter.push).toHaveBeenCalledWith('/sign-up');
+  });
+
   it('Skip shows the honest note once, then Home', async () => {
     await open();
     await press('story-next');
@@ -324,7 +374,7 @@ describe('the account', () => {
     goTo('account');
     const { store, become } = fakeStore();
     await open(store);
-    mockSince = new Date().toISOString();
+    applyServerProfile('u1', answer(null));
     await act(async () => become(SIGNED_IN));
     await wait(50);
     expect(screen.getByTestId('story-choices')).toBeTruthy();
@@ -342,11 +392,21 @@ describe('the account', () => {
     goTo('account');
     const { store, become } = fakeStore();
     await open(store);
-    mockSince = '2026-01-01T00:00:00.000Z';
+    applyServerProfile('u1', answer('2026-01-01T00:00:00.000Z'));
     await act(async () => become(SIGNED_IN));
     await wait(50);
     expect(storyNow().open).toBe(false);
     expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('takes an account from before the introduction existed straight to Home', async () => {
+    goTo('account');
+    const { store, become } = fakeStore();
+    await open(store);
+    applyServerProfile('u1', { uid: 'u1', onboardingRequired: false, onboardedAt: null });
+    await act(async () => become(SIGNED_IN));
+    await wait(50);
+    expect(storyNow().open).toBe(false);
   });
 
   it('does not wait for ever when the server cannot answer', async () => {

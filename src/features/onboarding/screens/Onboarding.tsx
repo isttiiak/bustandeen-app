@@ -54,8 +54,6 @@ const LOGO = 120;
 const LOGO_HOLD_MS = 300;
 const OPEN_MS = 900;
 const LEAVE_MS = 750;
-/** An account made this recently is new: it gets the two choices of a new account. */
-const NEW_ACCOUNT_MS = 24 * 60 * 60_000;
 /** Without a connection the server cannot say whether the account is new. */
 const WAIT_FOR_SERVER_MS = 8000;
 
@@ -75,7 +73,7 @@ function Story({ store }: { store: AuthStore }) {
   const auth = useAuth(store);
   const signedIn = auth.status === 'signed_in';
   const uid = signedIn ? (auth.user?.uid ?? '') : '';
-  const since = useSavedProfile(uid)?.since;
+  const fresh = useSavedProfile(uid)?.fresh === true;
   const facts = { hasPlace: useSavedPlace() !== null, signedIn };
 
   const [typing, setTyping] = useState(false);
@@ -184,16 +182,16 @@ function Story({ store }: { store: AuthStore }) {
 
   // Signed in on the account page: a new account has two more questions, a known one is ready.
   const asked = signedIn && step === 'account' && !closing;
-  const known = auth.verified && since !== undefined;
+  // The answer to the sign-in says which, and is saved before the account counts as verified.
+  const known = auth.verified;
   useEffect(() => {
     if (!asked) return;
-    const isNew = known && Date.now() - Date.parse(since) < NEW_ACCOUNT_MS;
     const id = setTimeout(
-      () => (isNew ? goTo('choices') : finish()),
+      () => (known && fresh ? goTo('choices') : finish()),
       known ? 0 : WAIT_FOR_SERVER_MS
     );
     return () => clearTimeout(id);
-  }, [asked, known, since, finish]);
+  }, [asked, known, fresh, finish]);
 
   const sceneTop = (height - LOGO) / 2 - top;
   const logo = useAnimatedStyle(() => ({
@@ -214,6 +212,8 @@ function Story({ store }: { store: AuthStore }) {
   const { at, of } = progress(step, facts);
   const page = { top: pageTop, onNext: next, stepOf: t('onboarding.step', { at, of }) };
   const toSignIn = () => router.push('/sign-in');
+  // Who comes this far is mostly new; the page has its own way to the sign-in.
+  const toSignUp = () => router.push('/sign-up');
 
   return (
     <Animated.View
@@ -245,7 +245,7 @@ function Story({ store }: { store: AuthStore }) {
             ) : step === 'look' ? (
               <LookPage {...page} />
             ) : step === 'account' ? (
-              <AccountPage {...page} onEmail={toSignIn} store={store} waiting={signedIn} />
+              <AccountPage {...page} onEmail={toSignUp} store={store} waiting={signedIn} />
             ) : (
               <ChoicesPage {...page} uid={uid} />
             )}

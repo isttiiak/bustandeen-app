@@ -16,6 +16,8 @@ interface Saved {
   name?: string;
   /** When the account was made (ISO). */
   since?: string;
+  /** A new account that has not had its introduction yet, here or on the website (web `utils/onboarding`). */
+  fresh?: boolean;
   /** The account has no answer at all, so the person can be asked. Not set for "other" or "prefer not to say". */
   missing?: boolean;
 }
@@ -36,6 +38,7 @@ function read(store: PrefStore = prefStore): Saved | null {
         missing: v.missing === true,
         ...(typeof v.name === 'string' && v.name ? { name: v.name } : null),
         ...(typeof v.since === 'string' ? { since: v.since } : null),
+        ...(v.fresh === true ? { fresh: true } : null),
       };
     }
   } catch {
@@ -59,6 +62,13 @@ export function applyServerProfile(uid: string, user: unknown, store: PrefStore 
   if (name) next.name = name;
   const since = typeof made === 'string' && !Number.isNaN(Date.parse(made)) ? made : before?.since;
   if (since) next.since = since;
+  const intro = user as { onboardingRequired?: unknown; onboardedAt?: unknown } | null | undefined;
+  // An answer without the flag says nothing of it.
+  const fresh =
+    typeof intro?.onboardingRequired === 'boolean'
+      ? intro.onboardingRequired && !intro.onboardedAt
+      : before?.fresh;
+  if (fresh) next.fresh = true;
   store.setString(PREF_KEYS.profile, JSON.stringify(next));
   listeners.forEach((l) => l());
 }

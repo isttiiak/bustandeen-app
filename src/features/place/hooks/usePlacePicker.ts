@@ -91,17 +91,27 @@ export function usePlacePicker(onSaved?: (place: StoredPlace) => void) {
     setSearchError('');
   }, []);
 
-  /** One fix, named and saved. Resolves true when a place was saved. */
-  const locate = useCallback(async (): Promise<boolean> => {
+  /** The person went on without the fix they asked for: when it comes, it is dropped. */
+  const locateTurn = useRef(0);
+  const stopLocating = useCallback(() => {
+    locateTurn.current++;
+    setLocating(false);
+  }, []);
+
+  /** One fix, named and saved. Resolves true when a place was saved, null when it was stopped. */
+  const locate = useCallback(async (): Promise<boolean | null> => {
+    const turn = ++locateTurn.current;
     setLocating(true);
     setLocError('');
     const fix = await getOneFix();
+    if (locateTurn.current !== turn) return null;
     if (fix.kind !== 'ok') {
       setLocError(fix.kind === 'denied' ? t('place.gpsDenied') : t('place.gpsFailed'));
       setLocating(false);
       return false;
     }
     const city = await nameFor(fix.latitude, fix.longitude, lookup);
+    if (locateTurn.current !== turn) return null;
     save({
       latitude: fix.latitude,
       longitude: fix.longitude,
@@ -161,6 +171,7 @@ export function usePlacePicker(onSaved?: (place: StoredPlace) => void) {
     lookup,
     chooseLookup,
     locate,
+    stopLocating,
     search,
     pick,
   };

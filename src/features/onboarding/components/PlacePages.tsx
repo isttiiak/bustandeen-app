@@ -66,8 +66,11 @@ export function PlacePage({
   useEffect(() => prepareSearch(PLACE_INDEX), []);
   const locate = async () => {
     // Refused, or not found: the city field is the way on, and the phone is not asked again.
-    if (!(await p.locate())) onTyping(true);
+    if ((await p.locate()) === false) onTyping(true);
   };
+  // Nobody has to wait for the phone: a place found after the person went on would move them again.
+  const { stopLocating } = p;
+  useEffect(() => stopLocating, [stopLocating]);
   return (
     <Page
       top={top}
@@ -103,15 +106,16 @@ export function PlacePage({
                 fill
                 variant="secondary"
                 label={t('onboarding.placeType')}
-                disabled={p.locating}
-                onPress={() => onTyping(true)}
+                onPress={() => {
+                  stopLocating();
+                  onTyping(true);
+                }}
                 testID="story-type"
               />
               <Button
                 fill
                 variant="quiet"
                 label={t('onboarding.notNow')}
-                disabled={p.locating}
                 onPress={onNext}
                 testID="story-not-now"
               />
