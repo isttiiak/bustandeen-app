@@ -216,7 +216,7 @@ describe('the waiting reminders', () => {
     setLang('bn');
     await start('2027-01-05T12:00:00Z');
     expect(of('1448-8')!.content).toMatchObject({
-      title: 'আপনার এলাকায় শাবান মাস কবে শুরু?',
+      title: "আপনার এলাকায় শা'বান মাস কবে শুরু?",
       body: 'জানার পর অ্যাপে জানান। আপনার উত্তর অনুযায়ী তারিখ চলবে।',
     });
   });
