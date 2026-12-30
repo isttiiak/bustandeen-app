@@ -300,6 +300,10 @@ describe('the story', () => {
     await wait(500);
     expect(getSavedPlace()).not.toBeNull();
     expect(screen.getByTestId('story-times')).toBeTruthy();
+    // The schools by their names, none of them "standard", and when Asr begins for the chosen one.
+    expect(screen.getByText('Shāfiʿī, Mālikī, Ḥanbalī')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Ḥanafī'));
+    expect(screen.getByText("ʿAṣr when an object's shadow is twice its length.")).toBeTruthy();
   });
 
   it('lets the person go on while the phone looks, and drops a place that comes late', async () => {

@@ -27,6 +27,8 @@ export interface DayFacts {
   /** The number of an odd night of the last ten that belongs to this date, or null. */
   oddNight: number | null;
   haram: HaramFastId | null;
+  /** The month was announced, or the person said when it began: its Eid is not only a calculated date. */
+  announced: boolean;
   times: { fajr: Date; maghrib: Date } | null;
 }
 
@@ -82,13 +84,14 @@ export function planDayReminders({
           day,
           fireAt: evening,
         });
-      // The moon decides that evening: said as a question, never as Eid.
-      if (settings.eid && facts.level === 'thirtieth')
+      // Al-Fitr waits for the moon of that evening; al-Adha for a month nobody has announced yet. Both are said as a
+      // question, never as Eid.
+      if (settings.eid && (facts.level === 'thirtieth' || (eid && !facts.announced)))
         add({ id: `${day}-eve`, kind: 'maybeEid', day, fireAt: evening });
-      if (settings.eid && eid)
+      if (settings.eid && eid && facts.announced)
         add({ id: `${day}-eve`, kind: 'eidTomorrow', eid, day, fireAt: evening });
     }
-    if (settings.eid && eid && facts.times)
+    if (settings.eid && eid && facts.announced && facts.times)
       add({
         id: `${day}-eid`,
         kind: 'eidToday',

@@ -4,7 +4,7 @@ import { ayahIndex, TOTAL_AYAT } from '@/features/quran/logic/ayahRanges';
 // "Your Ramadan day" (owner, 2026-12-29): the page shows the one thing that matters at this hour. These parts only choose
 // what is shown; no ruling hangs on them. Pure: the screen passes the time and core's times.
 
-/** The part of the day: before Fajr, the fast, the last minutes before iftar, and the evening and night after it. */
+/** The part of the day: before suhoor ends, the fast, the last minutes before iftar, and the evening and night after it. */
 export type DayPart = 'suhoor' | 'day' | 'iftar' | 'night';
 
 /** How long before suhoor's end the page turns to suhoor, and before iftar to iftar, in minutes. */
@@ -21,7 +21,8 @@ export function dayPart(now: Date, today: PartTimes): DayPart {
   const before = (at: Date, minutes: number) => at.getTime() - minutes * 60_000;
   if (now >= today.maghrib) return 'night';
   if (now.getTime() >= before(today.maghrib, IFTAR_MIN)) return 'iftar';
-  if (now >= today.fajr) return 'day';
+  // From suhoor's end, a few minutes before Fajr, nothing on the page may call people to eat.
+  if (now >= today.sehri) return 'day';
   return now.getTime() >= before(today.sehri, SUHOOR_MIN) ? 'suhoor' : 'night';
 }
 

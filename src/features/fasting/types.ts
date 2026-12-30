@@ -43,17 +43,35 @@ export interface FastingVow {
   completed: number;
 }
 
+/** How the 3 fasts of an oath are counted: the schools differ, so the person chooses. */
+export type OathCount = 'in_a_row' | 'apart';
+
+export interface KaffarahProfile {
+  active: boolean;
+  targetDays: number;
+  /** First day whose fasts count. Without one the server cannot keep a finished kaffarah complete. */
+  startDate?: string;
+  oathCount?: OathCount;
+}
+
 export interface FastingSummary {
   profile: {
     qadaOwed: number;
-    kaffarah: { active: boolean; targetDays: number; startDate?: string };
+    kaffarah: KaffarahProfile;
     vows: FastingVow[];
   };
   qadaCompleted: number;
   /** The dates of the make-up fasts kept since the list of missed dates begins (`logic/fastsToMakeUp.ts`). Absent from an
    *  older server or an older copy on the phone. */
   qadaDates?: string[];
-  kaffarah: { completed: number; currentRun: number; runStale: boolean };
+  kaffarah: {
+    /** Every kaffarah fast ever kept. */
+    completed: number;
+    currentRun: number;
+    runStale: boolean;
+    /** First day of the latest run, broken or not. Absent from an older copy on the phone. */
+    runStart?: string | null;
+  };
   stats: {
     total: number;
     thisMonth: number;

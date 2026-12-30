@@ -52,6 +52,8 @@ const PERSONAL: readonly string[] = [
   PREF_KEYS.discreetMode,
   PREF_KEYS.calendarFlowers,
   PREF_KEYS.musafir,
+  // Kept on this phone only, but it is hers and not the next person's.
+  PREF_KEYS.fertileDays,
 ];
 
 /** The journey as this phone keeps it: only what "Auto-mark prayers" needs, never where the person is going or for how

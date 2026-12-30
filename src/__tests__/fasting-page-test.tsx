@@ -404,6 +404,20 @@ describe('the caution before a voluntary fast', () => {
       { date: '2026-12-17', category: 'voluntary', voluntaryKind: 'mon_thu' },
     ]);
   });
+  it('an owed fast on a Friday that becomes a sunnah fast asks first', async () => {
+    server.logs.set(FRIDAY, log(FRIDAY, { category: 'qada', voluntaryKind: undefined }));
+    at(FRIDAY);
+    await open();
+    await press('fast-edit');
+    await press('fast-kind-general');
+    expect(has('fast-caution')).toBe(true);
+    expect(puts()).toEqual([]);
+    await fireEvent.press(screen.getByText('Log anyway'));
+    await settle();
+    expect(puts()).toMatchObject([
+      { date: FRIDAY, category: 'voluntary', voluntaryKind: 'general', status: 'completed' },
+    ]);
+  });
   it('30 Shaʿbān always asks, even beside another fast', async () => {
     server.logs.set('2027-02-07', log('2027-02-07'));
     chooseHijri(-1);
@@ -1073,13 +1087,17 @@ describe('setting up kaffarah and vows', () => {
     server.summary = summaryOf();
     await settings('kaffarah');
     expect(has('kaffarah-stop')).toBe(false);
+    // Nothing is chosen for them.
+    expect(has('kaffarah-first')).toBe(false);
+    await press('kaffarah-save');
     expect(server.sent).toEqual([]);
+    await press('kaffarah-60');
     await press('kaffarah-save');
     expect(server.sent).toEqual([
       {
         method: 'PATCH',
         path: '/fasting/profile',
-        body: { kaffarah: { active: true, targetDays: 60 } },
+        body: { kaffarah: { active: true, targetDays: 60, startDate: TUESDAY } },
       },
     ]);
     await waitFor(() => expect(screen.getByText('0 of 60 days in a row')).toBeTruthy());
@@ -1089,10 +1107,43 @@ describe('setting up kaffarah and vows', () => {
     await settings('kaffarah');
     await press('kaffarah-3');
     expect(screen.getByText(/feeding or clothing ten poor people comes first/)).toBeTruthy();
-    expect(screen.getByText(/^Scholars differ on whether these 3 days/)).toBeTruthy();
+    expect(
+      screen.getByText('Scholars differ on this. Follow the scholars you trust.')
+    ).toBeTruthy();
     await press('kaffarah-save');
-    expect(server.sent[0]?.body).toEqual({ kaffarah: { active: true, targetDays: 3 } });
+    expect(server.sent[0]?.body).toEqual({
+      kaffarah: { active: true, targetDays: 3, startDate: TUESDAY, oathCount: 'in_a_row' },
+    });
     await waitFor(() => expect(screen.getByText('0 of 3 days')).toBeTruthy());
+    expect(screen.getByText('Counted in a row.')).toBeTruthy();
+  });
+  it('the 3 days may be apart, from a first day the person picks, never a later one', async () => {
+    server.summary = summaryOf();
+    await settings('kaffarah');
+    await press('kaffarah-3');
+    await press('kaffarah-apart');
+    await press('kaffarah-first');
+    expect(screen.getByTestId('kaffarah-first-2026-12-16')).toBeDisabled();
+    await press('kaffarah-first-2026-12-10');
+    await press('kaffarah-save');
+    expect(server.sent[0]?.body).toEqual({
+      kaffarah: { active: true, targetDays: 3, startDate: '2026-12-10', oathCount: 'apart' },
+    });
+    await waitFor(() =>
+      expect(screen.getByText(/^Days may be apart, counted from 10 Dec 2026/)).toBeTruthy()
+    );
+  });
+  it('a kaffarah begun in an older app: its first day is suggested from the log', async () => {
+    summary({
+      kaffarah: { completed: 14, currentRun: 12, runStale: false, runStart: '2026-12-03' },
+    });
+    await settings('kaffarah');
+    await press('kaffarah-change');
+    expect(screen.getByText(/This date is suggested from the fasts you logged/)).toBeTruthy();
+    await press('kaffarah-save');
+    expect(server.sent[0]?.body).toEqual({
+      kaffarah: { active: true, targetDays: 60, startDate: '2026-12-03' },
+    });
   });
   it('a gap in the 3 days is said without ruling', async () => {
     summary({
@@ -1145,6 +1196,7 @@ describe('setting up kaffarah and vows', () => {
     server.summary = summaryOf();
     await settings('kaffarah');
     server.down = true;
+    await press('kaffarah-60');
     await press('kaffarah-save');
     expect(screen.getByText("You're offline. Connect and try again.")).toBeTruthy();
     server.down = false;

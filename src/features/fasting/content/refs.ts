@@ -98,6 +98,13 @@ export const KAFFARAH_REFS = {
   oath: { source: 'Quran 5:89', url: 'https://quran.com/5/89' },
 } as const satisfies Record<string, FastRef>;
 
+/** Where the schools' views on the 3 days of an oath are read (web `OATH_SCHOOL_REFS`). */
+export const OATH_SCHOOL_REFS: readonly FastRef[] = [
+  { source: 'Tafsir al-Qurtubi', url: 'https://quran.com/en/5:89/tafsirs/90' },
+  { source: 'IslamQA 426546', url: 'https://islamqa.info/ar/answers/426546' },
+  { source: 'Dar al-Ifta (Egypt)', url: 'https://www.dar-alifta.org/ar/fatwa/details/22025/' },
+];
+
 /** The Ramadan page's sources (web `components/ramadan/*`). */
 export const RAMADAN_REFS = {
   suhoor: { source: 'Bukhārī 1923', url: 'https://sunnah.com/bukhari:1923' },
