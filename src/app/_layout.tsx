@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ClosedAccountGate } from '@/features/auth/components/ClosedAccountGate';
 import { ServerDataProvider } from '@/features/auth/ServerDataProvider';
+import { useProfileRefresh } from '@/features/auth/hooks/useProfileRefresh';
 import { useAuthStart } from '@/features/auth/store';
 import { ErrorScreen } from '@/features/errors/ErrorScreen';
 import { installErrorHooks, useTrackRoute } from '@/features/errors/reporting';
@@ -43,6 +44,7 @@ export default function RootLayout() {
   useTrackRoute();
   useUpdateCheck();
   useAuthStart();
+  useProfileRefresh();
   useZikrSync();
   useHijriSync();
   usePrefsSync();

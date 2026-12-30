@@ -37,10 +37,10 @@ export interface Reminder {
  *  setting one kind never touches another. On the screen a new prayer or fasting one takes the place of its older ones
  *  (modules/bustan-reminders). */
 const GROUPS = {
-  fasting: { channel: 'fasting-reminders', prefix: 'fasting:' },
-  month: { channel: 'month-reminders', prefix: 'month:' },
-  days: { channel: 'day-reminders', prefix: 'days:' },
-  prayer: { channel: 'prayer-reminders', prefix: 'prayer:' },
+  fasting: { channel: 'fasting-reminders', prefix: 'fasting:', toTheMinute: true },
+  month: { channel: 'month-reminders', prefix: 'month:', toTheMinute: false },
+  days: { channel: 'day-reminders', prefix: 'days:', toTheMinute: false },
+  prayer: { channel: 'prayer-reminders', prefix: 'prayer:', toTheMinute: true },
 } as const;
 export type ReminderGroup = keyof typeof GROUPS;
 
@@ -112,11 +112,21 @@ export async function waitingReminders(group: ReminderGroup): Promise<string[]> 
 const schedule = (group: ReminderGroup, identifier: string, r: Omit<Reminder, 'id'>) =>
   scheduleNotificationAsync({
     identifier,
-    content: { title: r.title, body: r.body, sound: true },
+    content: {
+      title: r.title,
+      body: r.body,
+      sound: true,
+      // Each kind is a group of its own. Without one Android 16 puts them in one group by itself and makes every new one
+      // silent: suhoor came without a sound while Isha was still on the screen (measured 2026-12-30).
+      threadIdentifier: GROUPS[group].channel,
+    },
     trigger: {
       type: SchedulableTriggerInputTypes.DATE,
       date: r.fireAt,
       channelId: GROUPS[group].channel,
+      // Some phones hold an ordinary exact alarm back by minutes to save battery, never an alarm clock's (owner's phone test
+      // of build 012). The phone shows its alarm icon while one waits. Without the permission it is an ordinary one.
+      delivery: GROUPS[group].toTheMinute ? 'alarmClock' : 'bestEffort',
     },
   });
 

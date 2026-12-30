@@ -16,10 +16,20 @@ export async function verifyAccount(uid: string, stillMe: () => boolean): Promis
     body: {},
     asUid: uid,
   });
-  if (!stillMe()) return res;
-  applyServerProfile(uid, res?.user);
-  // These two wait for the outbox first, so each looks again right before it writes.
-  await syncHijriFromServer(uid, res?.user, stillMe);
-  await syncDayStartFromServer(uid, res?.user, stillMe);
+  await keep(uid, res?.user, stillMe);
   return res;
+}
+
+/** The same fields again (`GET /user/me`), for what was changed on the website while the app stayed open. */
+export async function readAccount(uid: string, stillMe: () => boolean): Promise<void> {
+  const res = await api.request<{ user?: unknown } | null>('/user/me', { asUid: uid });
+  if (res?.user) await keep(uid, res.user, stillMe);
+}
+
+async function keep(uid: string, user: unknown, stillMe: () => boolean): Promise<void> {
+  if (!stillMe()) return;
+  applyServerProfile(uid, user);
+  // These two wait for the outbox first, so each looks again right before it writes.
+  await syncHijriFromServer(uid, user, stillMe);
+  await syncDayStartFromServer(uid, user, stillMe);
 }

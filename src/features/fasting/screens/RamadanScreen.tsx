@@ -1,6 +1,6 @@
 import { fastDate, formatTime, nightDate, placeToday } from '@bustandeen/core';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, type ScrollViewInstance } from 'react-native';
 
@@ -48,7 +48,6 @@ import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
-import { FastingSettingsSheet } from '../components/FastingSettingsSheet';
 import { basisText, GuestCard, openNote, SourcesNote } from '../components/parts';
 import { RamadanArch } from '../components/RamadanArch';
 import { DaySteps, IftarCard, KhatamCard, NightCard, SuhoorCard } from '../components/RamadanDay';
@@ -69,8 +68,6 @@ import {
   useRamadanWindow,
 } from '../hooks/useFastDayRule';
 import { useFastingNotices } from '../hooks/useFastingNotices';
-import { useFastingSummary } from '../hooks/useFastingReads';
-import { useFastsToMakeUp } from '../hooks/useFastsToMakeUp';
 import {
   useFastDay,
   useFastHistory,
@@ -120,7 +117,6 @@ export function RamadanScreen() {
   const reduce = useReduceMotion();
   const scroll = useRef<ScrollViewInstance>(null);
   const salatY = useRef(0);
-  const [settings, setSettings] = useState(false);
   const num = (n: number | string) => digits(n, lang);
 
   const today = fastDate(now);
@@ -133,8 +129,6 @@ export function RamadanScreen() {
   const basis = useRamadanBasis(month);
 
   // The fasts and nights, with the person's unsent taps over the server's copy.
-  const { data: summary } = useFastingSummary(now);
-  const makeUp = useFastsToMakeUp(now);
   const { ops } = useFastingWrites();
   const history = useFastHistory(90, live, now);
   const day = useFastDay(today);
@@ -162,7 +156,7 @@ export function RamadanScreen() {
   const yesterdayTimes = useFastTimes(addDays(today, -1));
   const part = todayTimes ? dayPart(now, todayTimes) : null;
   const sky = todayTimes ? skyAt(now, todayTimes, yesterdayTimes, tomorrowTimes) : null;
-  const { suhoor: suhoorLead } = useReminderSettings();
+  const { suhoor: suhoorLeads } = useReminderSettings();
   const clock = todayTimes ? fastClock(now, todayTimes, tomorrowTimes) : null;
   const shownTimes = clock?.tomorrow ? tomorrowTimes : todayTimes;
   const isNight = !!todayTimes && (now >= todayTimes.maghrib || now < todayTimes.fajr);
@@ -209,20 +203,11 @@ export function RamadanScreen() {
       <IconButton
         icon="sliders"
         label={t('fasting.settingsTitle')}
-        onPress={() => setSettings(true)}
+        onPress={() => router.push('/fasting-settings')}
         testID="fasting-settings-open"
       />
     </View>
   );
-  const sheet = (
-    <FastingSettingsSheet
-      visible={settings}
-      onClose={() => setSettings(false)}
-      fasts={signedIn && summary ? makeUp : null}
-      debts={signedIn && summary ? summary : null}
-    />
-  );
-
   const timetable = (
     <RamadanTimetable
       month={month}
@@ -249,7 +234,6 @@ export function RamadanScreen() {
           onQuran={() => router.push('/quran')}
           lang={lang}
         />
-        {sheet}
       </Screen>
     );
   }
@@ -376,8 +360,8 @@ export function RamadanScreen() {
       <SuhoorCard
         tahajjud={salatOff || !tahajjudTonight ? null : tahajjudDone}
         onTahajjud={toggleTahajjud}
-        lead={suhoorLead}
-        onReminder={() => setSettings(true)}
+        leads={suhoorLeads}
+        onReminder={() => router.push('/fasting-settings')}
         lang={lang}
       />
     ) : part === 'day' && !fastOff && (quran || !signedIn) ? (
@@ -593,7 +577,6 @@ export function RamadanScreen() {
           RAMADAN_REFS.nightDua,
         ]}
       />
-      {sheet}
     </Screen>
   );
 }

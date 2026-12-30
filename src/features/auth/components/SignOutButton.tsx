@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useLang } from '@/features/settings/langStore';
-import { Button } from '@/ui/Button';
+import { SettingsRow } from '@/features/settings/components/SettingsList';
 import { Dialog, useToast, type DialogAction } from '@/ui/Overlays';
 
 import { saveBeforeSignOut, type SignOutSyncDeps, type Unsynced } from '../logic/signOutSync';
@@ -121,10 +121,9 @@ export function SignOutButton({
 
   return (
     <>
-      <Button
-        fill
-        variant="secondary"
-        label={t('nav.signOut')}
+      <SettingsRow
+        icon="sign-out"
+        title={t('nav.signOut')}
         onPress={() => void ask()}
         testID="sign-out"
       />

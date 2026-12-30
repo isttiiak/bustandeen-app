@@ -5,7 +5,13 @@ import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { reminderPermissions, type ReminderPermissions } from '@/platform/reminders';
 
 import type { DayReminderSettings } from './logic/dayReminders';
-import { SUHOOR_LEADS, type ReminderSettings, type SuhoorLead } from './logic/fastingReminders';
+import {
+  MAX_SUHOOR,
+  SUHOOR_LEADS,
+  type PlannedReminder,
+  type ReminderSettings,
+  type SuhoorLead,
+} from './logic/fastingReminders';
 import { PRAYERS, type Prayer } from './logic/prayerReminders';
 
 // The reminder choices and what the phone allows. This phone only, never synced (doc 07 1.1): each phone decides for
@@ -20,14 +26,29 @@ const subscribe = (l: () => void) => {
   };
 };
 
-const readSuhoor = (): SuhoorLead => {
-  const n = Number(prefStore.getString(PREF_KEYS.notifSuhoor));
-  return SUHOOR_LEADS.find((m) => m === n) ?? 0;
+/** Minutes with commas ("30,60"); one number, or "0" for off, from before several could be chosen. */
+const readSuhoor = () => prefStore.getString(PREF_KEYS.notifSuhoor) ?? '';
+const suhoorOf = (raw: string): SuhoorLead[] => {
+  const chosen = raw.split(',').map(Number);
+  return SUHOOR_LEADS.filter((m) => chosen.includes(m)).slice(0, MAX_SUHOOR);
 };
 const readIftar = () => prefStore.getString(PREF_KEYS.notifIftar) === '1';
 
-export function chooseSuhoorReminder(minutes: SuhoorLead): void {
-  prefStore.setString(PREF_KEYS.notifSuhoor, String(minutes));
+/** None: off. */
+export function chooseSuhoorReminders(minutes: readonly SuhoorLead[]): void {
+  prefStore.setString(PREF_KEYS.notifSuhoor, suhoorOf(minutes.join()).join());
+  emit();
+}
+
+let nextSuhoor: PlannedReminder | null | undefined;
+/** The next suhoor reminder that was set; null when none waits, undefined until the plan is made. */
+export const useNextSuhoor = (): PlannedReminder | null | undefined =>
+  useSyncExternalStore(subscribe, () => nextSuhoor);
+export function suhoorPlanned(next: PlannedReminder | null | undefined): void {
+  if (nextSuhoor?.id === next?.id && +(nextSuhoor?.fireAt ?? 0) === +(next?.fireAt ?? 0)) {
+    if ((nextSuhoor === undefined) === (next === undefined)) return;
+  }
+  nextSuhoor = next;
   emit();
 }
 
@@ -69,7 +90,8 @@ export function useDayReminders(): DayReminderSettings {
 }
 
 export function useReminderSettings(): ReminderSettings {
-  const suhoor = useSyncExternalStore(subscribe, readSuhoor);
+  const raw = useSyncExternalStore(subscribe, readSuhoor);
+  const suhoor = useMemo(() => suhoorOf(raw), [raw]);
   const iftar = useSyncExternalStore(subscribe, readIftar);
   return { suhoor, iftar };
 }
@@ -131,6 +153,7 @@ export function useReminderPermissions(): ReminderPermissions | null {
 /** For tests. */
 export function resetRemindersForTests(): void {
   permissions = null;
+  nextSuhoor = undefined;
   prefStore.remove(PREF_KEYS.notifSuhoor);
   prefStore.remove(PREF_KEYS.notifIftar);
   prefStore.remove(PREF_KEYS.notifMonth);

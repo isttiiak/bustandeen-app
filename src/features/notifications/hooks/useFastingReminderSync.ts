@@ -18,7 +18,7 @@ import { setReminders } from '@/platform/reminders';
 
 import { reminderDays } from '../logic/dayLevel';
 import { isReminderOff, planFastingReminders, type FastDayFacts } from '../logic/fastingReminders';
-import { useReminderPermissions, useReminderSettings } from '../store';
+import { suhoorPlanned, useReminderPermissions, useReminderSettings } from '../store';
 
 const TITLE = {
   known: { suhoor: 'fasting.notifySuhoor', iftar: 'fasting.notifyIftar' },
@@ -58,7 +58,7 @@ export function useFastingReminderSync(): void {
   const prayerRev = usePrayerSettingsRev();
   const hijriRev = useHijriRev();
   const { status } = useAuth();
-  const on = suhoor > 0 || iftar;
+  const on = suhoor.length > 0 || iftar;
 
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -108,6 +108,7 @@ export function useFastingReminderSync(): void {
             factsOf,
           })
         : [];
+    suhoorPlanned(failed ? undefined : (planned.find((r) => r.kind === 'suhoor') ?? null));
     setReminders(
       'fasting',
       planned.map((r) => ({

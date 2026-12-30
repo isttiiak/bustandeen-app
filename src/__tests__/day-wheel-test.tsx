@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { WeekStrip } from '@/features/salat/components/WeekStrip';
 import { stripDates } from '@/features/salat/logic/calendar';
@@ -90,4 +90,15 @@ it('today says so, also when another day is chosen, and a tap opens a day', asyn
   expect(wheel().props.contentOffset).toEqual({ x: 2 * STEP, y: 0 });
   await fireEvent.press(screen.getByTestId('week-day-2026-12-23'));
   expect(onPick).toHaveBeenCalledWith('2026-12-23');
+});
+
+it('the next days fill the empty side: seen only, never opened, and the newest day stays today', async () => {
+  await render(show());
+  expect(screen.queryByTestId('days-ahead')).toBeNull(); // hidden from a screen reader
+  const ahead = screen.getByTestId('days-ahead', { includeHiddenElements: true });
+  expect(ahead.props.pointerEvents).toBe('none');
+  for (const day of ['25', '26', '27', '28', '29', '30'])
+    expect(within(ahead).getByText(day, { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.queryByTestId('week-day-2026-12-25', { includeHiddenElements: true })).toBeNull();
+  expect(wheel().props.data[0]).toBe(TODAY);
 });

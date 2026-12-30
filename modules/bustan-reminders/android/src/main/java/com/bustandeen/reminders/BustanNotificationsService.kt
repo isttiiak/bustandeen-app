@@ -29,7 +29,7 @@ class BustanNotificationsService : NotificationsService() {
  *  fill Android's limit and shut out the prayers. */
 private val KINDS = mapOf(
   "prayer" to listOf("fajr", "dhuhr", "asr", "maghrib", "isha"),
-  "fasting" to listOf("suhoor", "iftar")
+  "fasting" to listOf("suhoor", "suhoor90", "suhoor60", "suhoor45", "suhoor30", "suhoor15", "iftar")
 )
 
 /** Kind and place in time of a tag such as "prayer:2027-01-05-asr"; null for anything else. */

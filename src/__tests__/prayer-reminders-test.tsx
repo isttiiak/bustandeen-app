@@ -427,7 +427,7 @@ describe('the page', () => {
   it('leads to the suhoor and iftar reminders', async () => {
     await open();
     await press('prayer-remind-fasting');
-    expect(mockPush).toHaveBeenCalledWith('/fasting?settings=1');
+    expect(mockPush).toHaveBeenCalledWith('/fasting-settings');
   });
   it('the row that opens it says what is on', async () => {
     await render(<PrayerRemindersRow testID="row" />);

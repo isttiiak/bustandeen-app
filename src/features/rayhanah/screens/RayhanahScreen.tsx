@@ -2,7 +2,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useProfileKnown } from '@/features/auth/profile';
+import { useAccountName, useProfileKnown } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
 import { useRamadanWindow } from '@/features/fasting/hooks/useFastDayRule';
 import { useFastDay } from '@/features/fasting/hooks/useFastingWrites';
@@ -57,9 +57,10 @@ function useFastsShown(): FastsShown | null {
 export function RayhanahScreen() {
   const auth = useAuth();
   const profileKnown = useProfileKnown();
+  const name = useAccountName();
   const her = useRayhanah();
   if (auth.status !== 'loading' && profileKnown && !her.female) return <Redirect href="/" />;
-  return <Page her={her} name={auth.user?.name?.trim().split(/\s+/)[0] || null} />;
+  return <Page her={her} name={name?.split(/\s+/)[0] ?? null} />;
 }
 
 function Page({ her, name }: { her: ReturnType<typeof useRayhanah>; name: string | null }) {

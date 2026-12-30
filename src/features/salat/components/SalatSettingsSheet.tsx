@@ -12,7 +12,7 @@ import { Card } from '@/ui/Card';
 import { Switch } from '@/ui/Inputs';
 import { OfflineNote, SectionTitle } from '@/ui/Layout';
 import { Dialog, Sheet } from '@/ui/Overlays';
-import { Icon } from '@/ui/Icon';
+import { pickedBox, PickedMark } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -107,21 +107,14 @@ export function SalatSettingsSheet({
                   accessibilityRole="radio"
                   accessibilityState={{ selected: active, checked: active }}
                   accessibilityLabel={`${label}, ${t(`salatSettings.tasbihMode.${m.id}.summary`)}`}
-                  className={`min-h-[48px] gap-2 rounded-control border p-3.5 ${active ? 'border-emerald bg-emerald/10' : 'border-border bg-surface/50'}`}
+                  className={`min-h-[48px] gap-2 rounded-control p-3.5 ${pickedBox(active)}`}
                   testID={`tasbih-mode-${m.id}`}
                 >
                   <View className="flex-row items-center gap-2">
                     <Text weight="bold" tone={active ? 'emerald' : 'ink'} className="flex-1">
                       {label}
                     </Text>
-                    {active ? (
-                      <View className="flex-row items-center gap-1">
-                        <Icon name="check" size={14} color="emerald" />
-                        <Text variant="caption" weight="bold" tone="emerald">
-                          {t('salatSettings.using')}
-                        </Text>
-                      </View>
-                    ) : null}
+                    <PickedMark on={active} />
                   </View>
                   <Text variant="caption" tone="muted">
                     {t(`salatSettings.tasbihMode.${m.id}.summary`)}

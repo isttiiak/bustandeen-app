@@ -1,6 +1,7 @@
 import { loadZoneLookup, type RamadanWindow } from '@bustandeen/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
 
 import { applyServerProfile } from '@/features/auth/profile';
 import { cautionsToConfirm } from '@/features/fasting/logic/dayRules';
@@ -13,6 +14,7 @@ import {
   parseOwed,
   qadaNoticeDays,
 } from '@/features/fasting/logic/page';
+import { FastingSettingsScreen } from '@/features/fasting/screens/FastingSettingsScreen';
 import { FastingScreen } from '@/features/fasting/screens/FastingScreen';
 import { fastingWrites, resetFastingWritesForTests } from '@/features/fasting/store';
 import type { FastingLog, FastingSummary } from '@/features/fasting/types';
@@ -167,15 +169,25 @@ const discreetOn = () =>
   );
 
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+const app = (over?: ReactNode) => (
+  <QueryClientProvider client={queryClient()}>
+    <ToastProvider>
+      <FastingScreen />
+      {over}
+    </ToastProvider>
+  </QueryClientProvider>
+);
 async function open() {
-  await render(
-    <QueryClientProvider client={queryClient()}>
-      <ToastProvider>
-        <FastingScreen />
-      </ToastProvider>
-    </QueryClientProvider>
-  );
+  await render(app());
   await settle();
+}
+/** Fasting settings over the page that opened them, as the app has them, then one of the fasts owed. */
+async function openSettings(row: 'qada' | 'vows' | 'kaffarah') {
+  await press('fasting-settings-open');
+  expect(mockPush).toHaveBeenLastCalledWith('/fasting-settings');
+  await screen.rerender(app(<FastingSettingsScreen />));
+  await settle();
+  await press(`fasting-owe-${row}`);
 }
 /** The app killed and opened again: the server copy and the stores are gone, the phone's database stays. */
 async function kill() {
@@ -194,6 +206,16 @@ const press = async (id: string) => {
   await fireEvent.press(screen.getByTestId(id));
   await settle();
 };
+/** Another kind of fast, from the sheet of the one chip. */
+const choose = async (debt: string) => {
+  await press('fast-type');
+  await press(`fast-debt-${debt}`);
+};
+/** What the chip says: "Qaḍā, 2/6 · 4 left". */
+const capsule = () =>
+  String(
+    screen.getByTestId('fast-type', { includeHiddenElements: true }).props.accessibilityLabel
+  ).replace('What kind of fast? ', '');
 const has = (id: string) => screen.queryByTestId(id) !== null;
 const puts = () => server.sent.filter((s) => s.method === 'PUT').map((s) => s.body);
 
@@ -366,19 +388,21 @@ describe('the caution before a voluntary fast', () => {
     server.summary = DEBTS;
     at(FRIDAY);
     await open();
-    await press('fast-debt-qada');
+    await choose('qada');
     await press('fast-log');
     expect(puts()).toMatchObject([{ category: 'qada' }]);
     expect(puts()[0]).not.toHaveProperty('voluntaryKind');
   });
-  it('an owed fast stays chosen on the next day, for logging several; a sunnah kind does not', async () => {
+  it('an owed fast is chosen for its own day only: the next one starts from its own fast (owner, 2026-12-30)', async () => {
     server.summary = DEBTS;
     at(FRIDAY);
     await open();
-    await press('fast-debt-qada');
+    await choose('qada');
     await press('fast-day-2026-12-17');
     await press('fast-log');
-    expect(puts()).toMatchObject([{ date: '2026-12-17', category: 'qada' }]);
+    expect(puts()).toMatchObject([
+      { date: '2026-12-17', category: 'voluntary', voluntaryKind: 'mon_thu' },
+    ]);
   });
   it('30 Shaʿbān always asks, even beside another fast', async () => {
     server.logs.set('2027-02-07', log('2027-02-07'));
@@ -858,13 +882,16 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
     });
     at('2027-04-10');
   });
-  const capsule = () =>
-    screen.getByTestId('fast-debt-qada', { includeHiddenElements: true }).props.accessibilityLabel;
+  /** Opens the page with qada chosen: its count stands on the chip. */
+  const openQada = async () => {
+    await open();
+    await choose('qada');
+  };
 
   it('3 entered, 7 from her periods, 5 made up: 5 left', async () => {
-    await open();
+    await openQada();
     expect(capsule()).toBe('Qaḍā, 5/10 · 5 left');
-    await press('fasting-settings-open');
+    await openSettings('qada');
     expect(screen.getByText('5 made up, 5 left')).toBeTruthy();
     expect(screen.getByText(/^Enter only your other fasts here\. 7 more/)).toBeTruthy();
     // Only the number she entered is edited.
@@ -876,7 +903,7 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
   });
   it('without an entered number her days alone are shown', async () => {
     server.summary = summaryOf();
-    await open();
+    await openQada();
     expect(capsule()).toBe('Qaḍā, 0/7 · 7 left');
   });
   it.each([
@@ -891,7 +918,7 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
     ],
   ])('%s no number is shown', async (_, arrange) => {
     arrange();
-    await open();
+    await openQada();
     expect(capsule()).toBe('Qaḍā, -');
   });
   // Ramadan is 8 February to 8 March by Umm al-Qura; -1 moves both ends a day later, -2 two days.
@@ -901,7 +928,7 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
   ])('a period over the %s day follows her own Hijri choice, at once', async (_, ep, left) => {
     server.cycle = { active: null, logs: [], fastEpisodes: [ep] };
     server.summary = summaryOf();
-    await open();
+    await openQada();
     expect(capsule()).toBe(`Qaḍā, 0/${left[0]} · ${left[0]} left`);
     for (const days of [1, 2]) {
       await act(async () => chooseHijri(-days));
@@ -914,10 +941,10 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
       if (path === '/cycle/summary') throw new ApiError({ kind: 'network' });
       return respond(path, opts);
     });
-    await open();
+    await openQada();
     expect(capsule()).toBe('Qaḍā, -');
     expect(screen.queryByText(/\d left/)).toBeNull();
-    await press('fasting-settings-open');
+    await openSettings('qada');
     expect(screen.getByText('- made up, - left')).toBeTruthy();
   });
   it('discreet mode leaves out a running period and never names her days', async () => {
@@ -932,7 +959,7 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
     });
     at('2027-02-17');
     await open();
-    await press('fasting-settings-open');
+    await openSettings('qada');
     expect(screen.getByText('0 made up, 3 left')).toBeTruthy();
     expect(has('qada-from-periods')).toBe(false);
     expect(screen.queryByText(/rayhanah/i)).toBeNull();
@@ -940,20 +967,30 @@ describe('her fasts to make up: the entered number and her days of Ramadan (web 
   it("a brother's number is the entered one, whatever the server sends", async () => {
     applyServerProfile('u1', { gender: 'male' });
     server.summary.profile.qadaOwed = 8;
-    await open();
+    await openQada();
     expect(capsule()).toBe('Qaḍā, 5/8 · 3 left');
   });
 });
 
 describe('what is owed', () => {
-  it('capsules, tiles and vows match the summary; a kept vow leaves the capsules', async () => {
+  it('one chip says what is chosen and its count; the rest is in its sheet, vows before kaffarah, a kept vow left out', async () => {
     server.summary = DEBTS;
     await open();
-    const label = (id: string) => screen.getByTestId(id).props.accessibilityLabel;
-    expect(label('fast-debt-qada')).toBe('Qaḍā, 2/6 · 4 left');
-    expect(label('fast-debt-kaffarah')).toBe('Kaffārah, 12/60 · 48 left');
-    expect(label('fast-debt-vow-v1')).toBe('Three for shifa, 1/3 · 2 left');
-    expect(has('fast-debt-vow-v3')).toBe(false);
+    expect(has('fast-debt-qada')).toBe(false);
+    expect(capsule()).not.toMatch(/Qaḍā/);
+    await press('fast-type');
+    expect(screen.getAllByTestId(/^fast-debt-/).map((o) => o.props.testID)).toEqual([
+      'fast-debt-qada',
+      'fast-debt-vow-v1',
+      'fast-debt-vow-v2',
+      'fast-debt-kaffarah',
+    ]);
+    await press('fast-debt-qada');
+    expect(capsule()).toBe('Qaḍā, 2/6 · 4 left');
+    await choose('kaffarah');
+    expect(capsule()).toBe('Kaffārah, 12/60 · 48 left');
+    await choose('vow-v1');
+    expect(capsule()).toBe('Three for shifa, 1/3 · 2 left');
     expect(screen.getByLabelText('Qada left: 4')).toBeTruthy();
     expect(screen.getByLabelText('This month: 3')).toBeTruthy();
     expect(has('kaffarah-broken')).toBe(false);
@@ -961,7 +998,7 @@ describe('what is owed', () => {
   it('each vow is logged as itself', async () => {
     server.summary = DEBTS;
     await open();
-    await press('fast-debt-vow-v2');
+    await choose('vow-v2');
     await press('fast-log');
     expect(puts()).toMatchObject([{ category: 'nadhr', vowId: 'v2' }]);
   });
@@ -983,24 +1020,20 @@ describe('what is owed', () => {
   it('the owed count is saved on the server, in Bangla digits too', async () => {
     server.summary = structuredClone(DEBTS);
     await open();
-    await press('fasting-settings-open');
+    await choose('qada');
+    await openSettings('qada');
     await fireEvent.changeText(screen.getByTestId('qada-input'), '১২');
     await press('qada-save');
     expect(server.sent).toEqual([
       { method: 'PATCH', path: '/fasting/profile', body: { qadaOwed: 12 } },
     ]);
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('fast-debt-qada', { includeHiddenElements: true }).props
-          .accessibilityLabel
-      ).toBe('Qaḍā, 2/12 · 10 left')
-    );
+    await waitFor(() => expect(capsule()).toBe('Qaḍā, 2/12 · 10 left'));
   });
   it('offline the owed count says so and keeps nothing', async () => {
     server.summary = structuredClone(DEBTS);
     await open();
     server.down = true;
-    await press('fasting-settings-open');
+    await openSettings('qada');
     await press('qada-more');
     await press('qada-save');
     expect(screen.getByText("You're offline. Connect and try again.")).toBeTruthy();
@@ -1014,14 +1047,14 @@ describe('setting up kaffarah and vows', () => {
   const summary = (over: Partial<FastingSummary> = {}) => {
     server.summary = structuredClone({ ...DEBTS, ...over });
   };
-  const settings = async () => {
+  const settings = async (row: 'vows' | 'kaffarah') => {
     await open();
-    await press('fasting-settings-open');
+    await openSettings(row);
   };
 
   it('a kaffarah is off until the person starts it, with the days they chose', async () => {
     server.summary = summaryOf();
-    await settings();
+    await settings('kaffarah');
     expect(has('kaffarah-stop')).toBe(false);
     expect(server.sent).toEqual([]);
     await press('kaffarah-save');
@@ -1036,7 +1069,7 @@ describe('setting up kaffarah and vows', () => {
   });
   it('the 3 days of an oath: feeding comes first, and "in a row" is not said as a rule', async () => {
     server.summary = summaryOf();
-    await settings();
+    await settings('kaffarah');
     await press('kaffarah-3');
     expect(screen.getByText(/feeding or clothing ten poor people comes first/)).toBeTruthy();
     expect(screen.getByText(/^Scholars differ on whether these 3 days/)).toBeTruthy();
@@ -1055,7 +1088,7 @@ describe('setting up kaffarah and vows', () => {
   });
   it('it can be changed and stopped; the days chosen are kept', async () => {
     summary();
-    await settings();
+    await settings('kaffarah');
     expect(screen.getByText('12 of 60 days in a row')).toBeTruthy();
     expect(screen.getByText('48 to go. 14 kept in all.')).toBeTruthy();
     await press('kaffarah-change');
@@ -1068,7 +1101,7 @@ describe('setting up kaffarah and vows', () => {
   });
   it('a vow is added with its name and days, in Bangla digits too', async () => {
     server.summary = summaryOf();
-    await settings();
+    await settings('vows');
     await press('vow-add');
     await fireEvent.changeText(screen.getByTestId('vow-title'), '  For recovery ');
     await press('vow-save');
@@ -1083,7 +1116,7 @@ describe('setting up kaffarah and vows', () => {
   });
   it('a vow is deleted only after the question', async () => {
     summary();
-    await settings();
+    await settings('vows');
     await press('vow-delete-v1');
     expect(server.sent).toEqual([]);
     await press('vow-delete-yes');
@@ -1093,7 +1126,7 @@ describe('setting up kaffarah and vows', () => {
   });
   it('offline nothing is kept for later, and it says so', async () => {
     server.summary = summaryOf();
-    await settings();
+    await settings('kaffarah');
     server.down = true;
     await press('kaffarah-save');
     expect(screen.getByText("You're offline. Connect and try again.")).toBeTruthy();
@@ -1126,9 +1159,9 @@ describe('page rules', () => {
     const none = { owed: 0, left: 0, known: true };
     expect(openDebts(debtsOf(DEBTS, { owed: 6, left: 4, known: true })).map((d) => d.id)).toEqual([
       'qada',
-      'kaffarah',
       'vow-v1',
       'vow-v2',
+      'kaffarah',
     ]);
     expect(debtsOf(DEBTS, { owed: 6, left: 4, known: true })[0]).toMatchObject({
       done: 2,

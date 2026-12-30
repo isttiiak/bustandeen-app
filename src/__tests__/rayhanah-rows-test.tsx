@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import { RayhanahMoreRow } from '@/features/rayhanah/components/MoreRow';
+import { RayhanahMoreCard } from '@/features/rayhanah/components/MoreCard';
 import { STATES } from '@/features/rayhanah/dev/fixtures';
 
 // The way in from Settings, for a signed-in sister only. No other page says anything about her days (owner, 2026-12-29).
@@ -44,7 +44,7 @@ it.each([
 ])('for %s nothing is read', async (_who, status, gender) => {
   mockStatus = status;
   mockGender = gender;
-  await render(<RayhanahMoreRow />);
+  await render(<RayhanahMoreCard />);
   expect(screen.queryByTestId('more-rayhanah')).toBeNull();
   expect(mockRead).not.toHaveBeenCalled();
 });
@@ -70,7 +70,7 @@ describe('the row in More', () => {
   it('discreet: a question that waits is a dot, and a screen reader hears it without what it is about', async () => {
     mockDiscreet = true;
     mockHer = long(null);
-    await render(<RayhanahMoreRow />);
+    await render(<RayhanahMoreCard />);
     expect(dot()).toBe(true);
     expect(screen.getByRole('button', { name: 'Wellness, something to answer' })).toBeTruthy();
     expect(screen.queryByText(/Rayhanah|period/i)).toBeNull();
@@ -79,14 +79,14 @@ describe('the row in More', () => {
   it('discreet: also for a period that ended late', async () => {
     mockDiscreet = true;
     mockHer = long(null, '2027-02-20');
-    await render(<RayhanahMoreRow />);
+    await render(<RayhanahMoreCard />);
     expect(dot()).toBe(true);
   });
 
   it('discreet: also when her page asks "Is it still going?"', async () => {
     mockDiscreet = true;
     mockHer = STATES.still;
-    await render(<RayhanahMoreRow />);
+    await render(<RayhanahMoreCard />);
     expect(dot()).toBe(true);
   });
 
@@ -99,7 +99,7 @@ describe('the row in More', () => {
       { record: undefined, today: '2027-02-22' },
     ]) {
       mockHer = her;
-      await render(<RayhanahMoreRow />);
+      await render(<RayhanahMoreCard />);
       expect(dot()).toBe(false);
       expect(screen.getByRole('button', { name: 'Wellness' })).toBeTruthy();
       await screen.unmount();
@@ -108,11 +108,11 @@ describe('the row in More', () => {
 
   it('outside discreet mode too: no other page tells her that a question waits', async () => {
     mockHer = long(null);
-    await render(<RayhanahMoreRow />);
+    await render(<RayhanahMoreCard />);
     expect(dot()).toBe(true);
     await screen.unmount();
     mockHer = STATES['on-days'];
-    await render(<RayhanahMoreRow />);
+    await render(<RayhanahMoreCard />);
     expect(dot()).toBe(false);
     await fireEvent.press(screen.getByRole('button', { name: 'Rayhanah Cycle' }));
     expect(mockPush).toHaveBeenCalledWith('/rayhanah');
@@ -120,7 +120,7 @@ describe('the row in More', () => {
 
   it('a brother has no row, and nothing is read', async () => {
     mockGender = 'male';
-    await render(<RayhanahMoreRow />);
+    await render(<RayhanahMoreCard />);
     expect(screen.queryByTestId('more-rayhanah')).toBeNull();
     expect(mockRead).not.toHaveBeenCalled();
   });

@@ -1,445 +1,169 @@
 import { getAsrMadhab, getCalcMethod } from '@bustandeen/core';
-import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { Initial } from '@/features/auth/components/ProfileHead';
+import { useAccountName } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
-import { CalendarSettingsSheet } from '@/features/events/components/CalendarSettingsSheet';
-import { useCalendarCountry } from '@/features/events/hooks/useCalendar';
-import { useCalendarPrefs } from '@/features/events/store';
-import { HIJRI_LABELS, HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
 import { formatHijri } from '@/features/hijri/logic/format';
-import { useHijriAnswers, useHijriChoice, useHijriToday } from '@/features/hijri/store';
-import { setOnHome, useOnHome, type HomeSection } from '@/features/home/sections';
-import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
-import { RayhanahMoreRow } from '@/features/rayhanah/components/MoreRow';
-import { usePrayerRemindersState } from '@/features/notifications/components/PrayerRemindersRow';
-import { useDayReminders, useReminderSettings } from '@/features/notifications/store';
+import { useHijriToday } from '@/features/hijri/store';
 import { placeLabel } from '@/features/place/logic/placeLabel';
 import { useSavedPlace } from '@/features/place/store';
 import { asrSchoolName, methodName } from '@/features/prayer-times/logic/methodName';
-import { GoalSheet } from '@/features/zikr/components/GoalSheet';
-import { useZikr, zikrStore } from '@/features/zikr/store';
-import { digits } from '@/lib/format';
+import { RayhanahMoreCard } from '@/features/rayhanah/components/MoreCard';
 import { subscribePrefs } from '@/lib/prefs';
-import { REDUCE_MOTION_MODES, uiPrefs, useUiPrefs, type ReduceMotionMode } from '@/lib/uiPrefs';
-import { openPage } from '@/platform/openPage';
-import { setThemeMode, useThemeMode } from '@/theme/ThemeProvider';
-import type { ThemeMode } from '@/theme/resolve';
-import { color, type ThemeName } from '@/theme/tokens';
+import { useUiPrefs } from '@/lib/uiPrefs';
+import { useThemeMode } from '@/theme/ThemeProvider';
 import { Card } from '@/ui/Card';
 import { Icon, type IconName } from '@/ui/Icon';
-import { Segmented, Switch } from '@/ui/Inputs';
 import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
-import { DayStartSetting } from '../components/DayStartSetting';
 import { DesignReview } from '../components/DesignReview';
-import { SettingSheet, SettingsGroup, SettingsRow } from '../components/SettingsList';
+import { SettingsGroup, SettingsRow } from '../components/SettingsList';
+import { themeModes } from '../components/themeModes';
 import { useDayStart } from '../dayStart';
-import { setLang, useLang } from '../langStore';
+import { DAY_START_LABEL } from '../dayStartLabel';
+import { useLang } from '../langStore';
+import { SECTION_TITLE, SETTINGS_SECTIONS, type SettingsSection } from '../sections';
 
-// Settings, the last tab (P2-17a; put in groups 2026-12-28). Every row says its choice now; what needs room opens in a sheet
-// or on its own page. Saved on the phone under the web's keys where the web has one (P2-14 syncs them). What belongs to one
-// tracker only stays with that tracker. Prototype review switches follow in dev builds only.
+// More, the last tab: who is signed in, the trackers without a tab or a card on Home, then the settings in seven rows
+// (owner, 2026-12-30). Each row says what it holds or its choice now and opens its own page (`SectionPages`). Prototype
+// review switches follow in dev builds only.
 
-// Mini preview of each theme (prototype): page, card and accent, read from the tokens.
-function Swatch({ theme }: { theme: ThemeName }) {
-  const dot = (name: Parameters<typeof color>[1]) => (
-    <View style={{ backgroundColor: color(theme, name) }} className="h-3 w-3 rounded-full" />
-  );
+const ICONS: Record<SettingsSection, IconName> = {
+  reminders: 'bell',
+  place: 'location',
+  dates: 'calendar',
+  look: 'sun',
+  home: 'home',
+  motion: 'sparkles',
+  help: 'info',
+};
+
+/** The person's own card. Only a guest is asked to sign in; while Firebase reads its session (`loading`) it is not
+ *  known yet who it is. */
+function AccountCard() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const auth = useAuth();
+  const name = useAccountName() ?? auth.user?.email;
+  const open = () => router.push('/sign-in');
+  if (auth.status === 'guest') {
+    return (
+      <Card className="overflow-hidden">
+        <SettingsRow
+          icon="user"
+          title={t('common.signIn')}
+          onPress={open}
+          testID="settings-sign-in"
+        />
+      </Card>
+    );
+  }
+  const title = name ?? t('app.profile.title');
   return (
-    <View
-      style={{ backgroundColor: color(theme, 'void'), borderColor: color(theme, 'border') }}
-      className="h-10 w-16 flex-row items-center justify-center gap-1 rounded-control border"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
+    <PressableScale
+      onPress={open}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}: ${t('app.profile.open')}`}
+      testID="settings-sign-in"
+      className="min-h-20 flex-row items-center gap-3 rounded-card bg-hero p-4"
     >
-      {dot('deep')}
-      {dot('hero')}
-      {dot('emerald')}
-      {dot('gold')}
-    </View>
+      <Initial name={name ?? ''} />
+      <View className="flex-1">
+        <Text variant="lead" weight="bold" tone="hero" fullWidth>
+          {title}
+        </Text>
+        <Text variant="small" tone="hero" fullWidth className="opacity-90">
+          {t('app.profile.open')}
+        </Text>
+      </View>
+      <Icon name="chevron-end" size={20} color="hero-ink" mirrorInRtl />
+    </PressableScale>
   );
 }
 
-const PREVIEW: Partial<Record<ThemeMode, ThemeName>> = {
-  dark: 'dark',
-  light: 'light',
-  night: 'night',
-  sand: 'sand',
-};
-
-type SheetName = 'theme' | 'dayStart' | 'hijri' | 'fasting' | 'goal' | 'calendar';
-const DAY_START_LABEL = {
-  fajr: 'settings.dayStartFajr',
-  midnight: 'settings.dayStartMidnight',
-  maghrib: 'settings.dayStartMaghrib',
-} as const;
-
-/** A tracker without a tab or a card on Home. */
-function TrackerTile(props: {
-  icon: IconName;
-  title: string;
-  onPress: () => void;
-  testID: string;
-}) {
+/** Until the phone test is over; then Ramadan is on Home only, in its month (owner, D62). */
+function RamadanCard() {
+  const { t } = useTranslation();
+  const router = useRouter();
   return (
     <View className="flex-1">
       <Card
-        onPress={props.onPress}
-        accessibilityLabel={props.title}
-        testID={props.testID}
-        className="min-h-14 flex-row items-center gap-2.5 p-3"
+        onPress={() => router.push('/ramadan')}
+        accessibilityLabel={t('ramadan.title')}
+        testID="more-ramadan"
+        containerClassName="grow"
+        className="min-h-28 grow justify-between gap-3 p-4"
       >
-        <Icon name={props.icon} size={22} color="emerald" />
-        <Text weight="bold" className="flex-1">
-          {props.title}
+        <Icon name="mosque" size={40} color="emerald" />
+        <Text variant="lead" display weight="bold" fullWidth>
+          {t('ramadan.title')}
         </Text>
       </Card>
     </View>
   );
 }
 
-/** One part of the Home page, shown or not. */
-function HomeSwitch(props: { icon: IconName; section: HomeSection; title: string }) {
-  const on = useOnHome(props.section);
-  return (
-    <SettingsRow
-      icon={props.icon}
-      title={props.title}
-      trailing={
-        <Switch
-          value={on}
-          onValueChange={(v) => setOnHome(props.section, v)}
-          label={props.title}
-          testID={`settings-home-${props.section}`}
-        />
-      }
-    />
-  );
-}
-
-export function MoreScreen() {
+/** What each row says under its name: its choices now, or what is on its page. */
+function useSectionValues(): Record<SettingsSection, string> {
+  const { t } = useTranslation();
   const lang = useLang();
   const mode = useThemeMode();
   const prefs = useUiPrefs();
-  const zikr = useZikr();
-  const [sheet, setSheet] = useState<SheetName | null>(null);
-  const close = () => setSheet(null);
-  const calendarCountry = useCalendarCountry();
-  const calendars = useCalendarPrefs(calendarCountry);
-  const router = useRouter();
   const place = useSavedPlace();
-  const auth = useAuth();
-  const num = (n: number) => digits(n, lang);
-  const { t } = useTranslation();
   const method = useSyncExternalStore(subscribePrefs, getCalcMethod);
   const madhab = useSyncExternalStore(subscribePrefs, getAsrMadhab);
   const dayStart = useDayStart();
-  const prayerReminders = usePrayerRemindersState();
-  const { suhoor, iftar } = useReminderSettings();
-  const days = useDayReminders();
-  const now = new Date();
-  const answered = !!useHijriAnswers(now)?.active;
-  const hijriChoice = useHijriChoice();
-  const { hijri, named } = useHijriToday(now);
-  const modes: { value: ThemeMode; label: string }[] = [
-    { value: 'dark', label: t('settings.themeDark') },
-    { value: 'night', label: t('app.themeNight') },
-    { value: 'sand', label: t('app.themeSand') },
-    { value: 'light', label: t('settings.themeLight') },
-    { value: 'system', label: t('app.themeSystem') },
-    { value: 'daylight', label: t('app.themeDaylight') },
-  ];
-  const join = (...parts: (string | null | undefined | false)[]) =>
-    parts.filter(Boolean).join(' · ');
-  const hijriLabel = HIJRI_LABELS[hijriChoice as keyof typeof HIJRI_LABELS];
-  // An answer about the month stands before the choice, so then only the date is said.
-  const hijriMode = answered
-    ? null
-    : hijriChoice === null
-      ? t('settings.hijriAuto')
-      : hijriLabel && t(hijriLabel);
+  const { hijri, named } = useHijriToday(new Date());
+  const join = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(' · ');
+  return {
+    reminders: t('app.settings.remindersDetail'),
+    place: join(
+      place ? placeLabel(place.name, lang) : t('place.notSet'),
+      methodName(t, method),
+      asrSchoolName(t, madhab)
+    ),
+    dates: join(formatHijri(hijri, lang, named), t(DAY_START_LABEL[dayStart])),
+    look: join(
+      themeModes(t).find((m) => m.value === mode)?.label,
+      lang === 'bn' ? 'বাংলা' : 'English'
+    ),
+    home: t('app.settings.homeDetail'),
+    motion: t(prefs.vibration ? 'app.settings.vibrationOn' : 'app.settings.vibrationOff'),
+    help: t('app.settings.helpDetail'),
+  };
+}
 
+export function MoreScreen() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const values = useSectionValues();
   return (
     <Screen scroll>
       <Text variant="h1">{t('app.moreTitle')}</Text>
-      <Card className="overflow-hidden">
-        {/* Only a guest is asked to sign in. While Firebase reads its session (`loading`) it is not known yet. */}
-        <SettingsRow
-          icon="user"
-          title={t(auth.status === 'guest' ? 'common.signIn' : 'app.auth.account')}
-          value={auth.user?.email ?? undefined}
-          onPress={() => router.push('/sign-in')}
-          testID="settings-sign-in"
-        />
-      </Card>
-      {/* Until the phone test is over; then Ramadan is on Home only, in its month (owner, D62). */}
+      <AccountCard />
       <View className="flex-row gap-3">
-        <TrackerTile
-          icon="mosque"
-          title={t('ramadan.title')}
-          onPress={() => router.push('/ramadan')}
-          testID="more-ramadan"
-        />
+        <RayhanahMoreCard />
+        <RamadanCard />
       </View>
-      <RayhanahMoreRow />
-
-      <SettingsGroup title={t('app.settings.home')}>
-        <HomeSwitch icon="mosque" section="today" title={t('home.timelineTitle')} />
-        <HomeSwitch icon="book" section="verse" title={t('app.verseOfDay')} />
-      </SettingsGroup>
-
-      <SettingsGroup title={t('nav.prayerTimes')}>
-        {/* The website's SavedLocationRow; the place screen has the Clear button and says where it is kept. */}
-        <SettingsRow
-          icon="location"
-          title={t('settings.prayerLocation')}
-          value={place ? placeLabel(place.name, lang) : t('place.notSet')}
-          onPress={() => router.push('/place')}
-          testID="settings-place"
-        />
-        <SettingsRow
-          icon="sliders"
-          title={t('app.settings.methodAndAsr')}
-          value={join(methodName(t, method), asrSchoolName(t, madhab))}
-          onPress={() => router.push('/prayer-times?settings=1')}
-          testID="settings-method"
-        />
-      </SettingsGroup>
-
-      <SettingsGroup title={t('fasting.remindersTitle')}>
-        <SettingsRow
-          icon="bell"
-          title={t('prayerReminders.title')}
-          value={prayerReminders}
-          onPress={() => router.push('/prayer-reminders')}
-          testID="settings-prayer-reminders"
-        />
-        <SettingsRow
-          icon="moon"
-          title={t('app.settings.fastingReminders')}
-          value={
-            join(
-              suhoor > 0 &&
-                `${t('fasting.suhoorReminder')}: ${t('fasting.reminderMinutes', { n: num(suhoor) })}`,
-              iftar && `${t('fasting.iftarReminder')}: ${t('settings.reduceMotionOn')}`,
-              days.monThu && t('app.dayReminders.monThu'),
-              days.oddNights && t('app.dayReminders.oddNights'),
-              days.eid && t('app.dayReminders.eid')
-            ) || t('fasting.reminderOff')
-          }
-          onPress={() => setSheet('fasting')}
-          testID="settings-fasting-reminders"
-        />
-      </SettingsGroup>
-
-      <SettingsGroup title={t('app.settings.look')}>
-        <SettingsRow
-          icon="sun"
-          title={t('settings.appearanceSection')}
-          value={modes.find((m) => m.value === mode)?.label}
-          onPress={() => setSheet('theme')}
-          testID="settings-theme"
-        />
-        <SettingsRow icon="book" title={t('settings.language')}>
-          <Segmented
-            options={[
-              { value: 'en', label: 'English' },
-              { value: 'bn', label: 'বাংলা' },
-            ]}
-            value={lang}
-            onChange={setLang}
+      <SettingsGroup title={t('app.settings.title')}>
+        {SETTINGS_SECTIONS.map((section) => (
+          <SettingsRow
+            key={section}
+            icon={ICONS[section]}
+            title={t(SECTION_TITLE[section])}
+            value={values[section]}
+            onPress={() => router.push({ pathname: '/settings/[section]', params: { section } })}
+            testID={`settings-open-${section}`}
           />
-        </SettingsRow>
+        ))}
       </SettingsGroup>
-
-      <SettingsGroup title={t('app.settings.dates')}>
-        <SettingsRow
-          icon="moon"
-          title={t('settings.hijriSection')}
-          value={join(hijriMode, formatHijri(hijri, lang, named))}
-          onPress={() => setSheet('hijri')}
-          testID="settings-hijri"
-        />
-        <SettingsRow
-          icon="clock"
-          title={t('settings.dayStartSection')}
-          value={t(DAY_START_LABEL[dayStart])}
-          onPress={() => setSheet('dayStart')}
-          testID="settings-day-start"
-        />
-        <SettingsRow
-          icon="calendar"
-          title={t('calendar.settings')}
-          value={calendars.layers.map((k) => t(`calendar.calLong.${k}`)).join(', ')}
-          onPress={() => setSheet('calendar')}
-          testID="settings-calendar"
-        />
-      </SettingsGroup>
-
-      <SettingsGroup title={t('home.quick.zikr')}>
-        <SettingsRow
-          icon="counter"
-          title={t('zikrAnalytics.dailyTarget')}
-          value={join(
-            num(zikr.goal.dailyTarget),
-            `${t('zikrAnalytics.graceDays')}: ${num(zikr.goal.graceDays)}`
-          )}
-          onPress={() => setSheet('goal')}
-          testID="settings-goal"
-        />
-        <SettingsRow
-          icon="book"
-          title={t('settings.zikrLibrary')}
-          value={num(zikr.list.length)}
-          onPress={() => router.push('/zikr/library')}
-          testID="settings-library"
-        />
-      </SettingsGroup>
-
-      <SettingsGroup title={t('settings.accessibilitySection')}>
-        <SettingsRow
-          icon="bell"
-          title={t('settings.vibration')}
-          value={t('app.settings.vibrationDetail')}
-          trailing={
-            <Switch
-              value={prefs.vibration}
-              onValueChange={(v) => uiPrefs.setVibration(v)}
-              label={t('settings.vibration')}
-              testID="settings-vibration"
-            />
-          }
-        />
-        <SettingsRow
-          icon="sparkles"
-          title={t('settings.reduceMotion')}
-          value={t('settings.reduceMotionDetail')}
-        >
-          <Segmented
-            options={REDUCE_MOTION_MODES.map((m) => ({
-              value: m,
-              label: t(`settings.reduceMotion${m[0]!.toUpperCase()}${m.slice(1)}`),
-            }))}
-            value={prefs.reduceMotion}
-            onChange={(v: ReduceMotionMode) => uiPrefs.setReduceMotion(v)}
-          />
-        </SettingsRow>
-      </SettingsGroup>
-
-      <SettingsGroup title={t('app.settings.about')}>
-        <SettingsRow
-          icon="pencil"
-          title={t('app.settings.feedback')}
-          value={t('app.settings.feedbackDetail')}
-          onPress={() => void openPage('https://bustandeen.com/feedback')}
-          link
-          testID="settings-feedback"
-        />
-        <SettingsRow
-          icon="lock"
-          title={t('legal.privacy')}
-          onPress={() => void openPage('https://bustandeen.com/privacy')}
-          link
-          testID="settings-privacy"
-        />
-        <SettingsRow
-          icon="clipboard"
-          title={t('legal.terms')}
-          onPress={() => void openPage('https://bustandeen.com/terms')}
-          link
-          testID="settings-terms"
-        />
-        <SettingsRow
-          icon="info"
-          title={t('app.settings.version')}
-          value={digits(Constants.expoConfig?.version ?? '-', lang)}
-          testID="settings-version"
-        />
-      </SettingsGroup>
-
       {__DEV__ ? <DesignReview /> : null}
-
-      <SettingSheet
-        visible={sheet === 'theme'}
-        onClose={close}
-        title={t('settings.appearanceSection')}
-        note={t('app.settings.appearanceNote')}
-      >
-        <View className="flex-row flex-wrap gap-3">
-          {modes.map((m) => {
-            const preview = PREVIEW[m.value];
-            const selected = mode === m.value;
-            return (
-              <View key={m.value} className="w-[47%] grow">
-                <PressableScale
-                  haptic="select"
-                  onPress={() => setThemeMode(m.value)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected, checked: selected }}
-                  accessibilityLabel={m.label}
-                  className={`min-h-24 items-center justify-center gap-2 rounded-card border p-3 ${
-                    selected ? 'border-emerald bg-emerald/10' : 'border-border bg-deep'
-                  }`}
-                >
-                  {preview ? (
-                    <Swatch theme={preview} />
-                  ) : (
-                    <View className="h-10 w-16 items-center justify-center rounded-control border border-border bg-surface">
-                      <Icon name={m.value === 'daylight' ? 'sun' : 'moon'} size={20} color="gold" />
-                    </View>
-                  )}
-                  <Text variant="small" weight={selected ? 'bold' : 'medium'} tight>
-                    {m.label}
-                  </Text>
-                </PressableScale>
-              </View>
-            );
-          })}
-        </View>
-      </SettingSheet>
-      <SettingSheet
-        visible={sheet === 'dayStart'}
-        onClose={close}
-        title={t('settings.dayStartSection')}
-        note={t('settings.dayStartSubtitle')}
-      >
-        <DayStartSetting />
-      </SettingSheet>
-      <SettingSheet
-        visible={sheet === 'hijri'}
-        onClose={close}
-        title={t('settings.hijriSection')}
-        note={t('settings.hijriSubtitle')}
-      >
-        <HijriDateSetting onLeave={close} />
-      </SettingSheet>
-      <SettingSheet
-        visible={sheet === 'fasting'}
-        onClose={close}
-        title={t('app.settings.fastingReminders')}
-      >
-        <FastingReminderSettings onLeave={close} heading={false} />
-      </SettingSheet>
-      {/* A new key each time it opens, so the sheet starts from the saved goal. */}
-      <GoalSheet
-        key={sheet === 'goal' ? 'open' : 'closed'}
-        visible={sheet === 'goal'}
-        onClose={close}
-        lang={lang}
-        goal={zikr.goal}
-        onSave={(g) => zikrStore().setGoal(g)}
-      />
-      <CalendarSettingsSheet
-        visible={sheet === 'calendar'}
-        onClose={close}
-        country={calendarCountry}
-      />
     </Screen>
   );
 }

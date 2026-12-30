@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
+import { useChosen } from '@/ui/chosen';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -24,6 +25,7 @@ export function ConfirmDays({
   label: (date: string) => string;
   onPick: (date: string) => void;
 }) {
+  const chosen = useChosen()('emerald');
   const { t } = useTranslation();
   if (dates.length === 0) return null;
   return (
@@ -47,10 +49,10 @@ export function ConfirmDays({
               onPress={() => onPick(d)}
               accessibilityRole="button"
               accessibilityState={{ selected: on }}
-              className={`min-h-[48px] justify-center rounded-control border px-3 ${on ? 'border-emerald bg-emerald/15' : 'border-border bg-surface'}`}
+              className={`min-h-[48px] justify-center rounded-control border px-3 ${on ? chosen.box : 'border-border bg-surface'}`}
               testID={`confirm-day-${d}`}
             >
-              <Text variant="small" weight="semibold" tone={on ? 'ink' : 'muted'}>
+              <Text variant="small" weight="semibold" tone={on ? chosen.text : 'muted'}>
                 {label(d)}
               </Text>
             </PressableScale>

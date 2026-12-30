@@ -119,6 +119,7 @@ export function FastTypeSheet({
             description={d.detail}
             selected={sameType(type, d.type)}
             onPress={() => onPick(d.type)}
+            testID={`fast-debt-${d.id}`}
           />
         ))}
         {logged ? (

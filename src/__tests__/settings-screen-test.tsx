@@ -1,8 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
+import { applyServerProfile } from '@/features/auth/profile';
 import { MoreScreen } from '@/features/settings/screens/MoreScreen';
+import { SettingsSectionScreen } from '@/features/settings/screens/SettingsSectionScreen';
+import type { SettingsSection } from '@/features/settings/sections';
 import { setLang } from '@/features/settings/langStore';
-import { zikrStore } from '@/features/zikr/store';
 import { kv } from '@/lib/kv';
 import { PREF_KEYS } from '@/lib/prefs';
 import { uiPrefs } from '@/lib/uiPrefs';
@@ -16,11 +18,14 @@ jest.mock('expo-haptics', () => ({
   NotificationFeedbackType: { Success: 'success', Warning: 'warning' },
 }));
 
-// The zikr store over Node's SQLite with the real migrations (the phone uses SQLCipher).
-jest.mock('@/features/zikr/data/sqlite', () => ({
-  openZikrDatabase: async () => {
-    const helpers = jest.requireActual('../../jest/sqlite');
-    return helpers.runner(await helpers.openMigrated());
+let mockSection: string;
+const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true };
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useLocalSearchParams: () => ({ section: mockSection }),
+  Redirect: ({ href }: { href: string }) => {
+    mockRouter.replace(href);
+    return null;
   },
 }));
 
@@ -33,51 +38,77 @@ jest.mock('@/features/auth/store', () => {
   return { authStore: () => store, useAuth: () => mockAuth };
 });
 
-async function renderSettings() {
-  await render(<MoreScreen />);
-  await act(async () => {
-    await zikrStore().start();
-  });
+const row = (section: SettingsSection) => screen.getByTestId(`settings-open-${section}`);
+/** The page a row of More opens. */
+async function openSection(section: string) {
+  mockSection = section;
+  await render(<SettingsSectionScreen />);
 }
 
-describe('Settings', () => {
+describe('More', () => {
   beforeAll(() => setLang('en'));
+  beforeEach(() => jest.clearAllMocks());
 
-  it('shows the sections that work today', async () => {
-    await renderSettings();
-    const groups = [
-      'Prayer Times',
-      'Reminders',
-      'Look and language',
-      'Dates and calendar',
-      'Zikr',
-      'Accessibility',
-      'About',
-    ];
-    for (const title of groups) expect(screen.getByText(title)).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: /^Daily target: 100 ·/ })).toBeOnTheScreen();
+  it('has seven rows, and each opens its own page', async () => {
+    await render(<MoreScreen />);
+    const rows = {
+      reminders: 'Reminders',
+      place: 'Place and prayer times',
+      dates: 'Dates and calendar',
+      look: 'Look and language',
+      home: 'Home page',
+      motion: 'Vibration and motion',
+      help: 'Help and about',
+    };
+    expect(screen.getAllByTestId(/^settings-open-/)).toHaveLength(7);
+    for (const [section, title] of Object.entries(rows)) {
+      expect(row(section as SettingsSection)).toHaveAccessibleName(new RegExp(`^${title}: `));
+      await fireEvent.press(row(section as SettingsSection));
+      expect(mockRouter.push).toHaveBeenLastCalledWith({
+        pathname: '/settings/[section]',
+        params: { section },
+      });
+    }
+    await screen.unmount();
+    for (const [section, title] of Object.entries(rows)) {
+      await openSection(section);
+      expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
+      await screen.unmount();
+    }
   });
 
-  it('asks only a guest to sign in, and shows the account otherwise', async () => {
-    await renderSettings();
+  it('a page that does not exist leads back to More', async () => {
+    await openSection('nothing');
+    expect(mockRouter.replace).toHaveBeenCalledWith('/more');
+  });
+
+  it('asks only a guest to sign in, and shows who is signed in otherwise', async () => {
+    await render(<MoreScreen />);
     expect(screen.getByRole('button', { name: 'Sign In' })).toBeOnTheScreen();
     await screen.unmount();
 
+    const card = 'Your profile and account';
     try {
       for (const status of ['signed_in', 'unverified']) {
         Object.assign(mockAuth, { status, user: { uid: 'u1', email: 'test@example.com' } });
-        await renderSettings();
-        expect(screen.getByRole('button', { name: 'Account: test@example.com' })).toBeOnTheScreen();
+        await render(<MoreScreen />);
+        expect(screen.getByRole('button', { name: `test@example.com: ${card}` })).toBeOnTheScreen();
         expect(screen.queryByText('Sign In')).toBeNull();
         await screen.unmount();
       }
+      Object.assign(mockAuth, { status: 'signed_in' });
+      applyServerProfile('u1', { displayName: 'Amina', gender: null });
+      await render(<MoreScreen />);
+      expect(screen.getByRole('button', { name: `Amina: ${card}` })).toBeOnTheScreen();
+      await fireEvent.press(screen.getByTestId('settings-sign-in'));
+      expect(mockRouter.push).toHaveBeenLastCalledWith('/sign-in');
     } finally {
       Object.assign(mockAuth, { status: 'guest', user: null });
     }
   });
 
   it('turns every haptic off and on, saved under the web key', async () => {
-    await renderSettings();
+    await openSection('motion');
     const toggle = screen.getByRole('switch', { name: 'Vibration feedback' });
     await fireEvent.press(toggle);
     expect(hapticsEnabled()).toBe(false);
@@ -88,49 +119,42 @@ describe('Settings', () => {
   });
 
   it('saves the reduce animations choice under the web key', async () => {
-    await renderSettings();
-    // The dev-only design review further down has its own On/Off; Accessibility comes first.
-    await fireEvent.press(screen.getAllByRole('radio', { name: 'On' })[0]!);
+    await openSection('motion');
+    await fireEvent.press(screen.getByRole('radio', { name: 'On' }));
     expect(uiPrefs.get().reduceMotion).toBe('on');
     expect(kv.getString(PREF_KEYS.reduceMotion)).toBe('on');
     await fireEvent.press(screen.getByRole('radio', { name: 'Auto' }));
     expect(kv.getString(PREF_KEYS.reduceMotion)).toBe('auto');
   });
 
-  it('sets the daily zikr goal and grace days, and refuses an out-of-range number', async () => {
-    await renderSettings();
-    await fireEvent.press(screen.getByTestId('settings-goal'));
-    await fireEvent.changeText(screen.getByTestId('goal-input'), '0');
-    await fireEvent.press(screen.getByTestId('goal-save'));
-    expect(screen.getByText('From 1 to 100000')).toBeOnTheScreen();
-    expect(zikrStore().get().goal.dailyTarget).toBe(100);
-
-    await fireEvent.changeText(screen.getByTestId('goal-input'), '');
-    await fireEvent.press(screen.getByTestId('goal-300'));
-    await fireEvent.press(screen.getByRole('radio', { name: '2' }));
-    await fireEvent.press(screen.getByTestId('goal-save'));
-    expect(zikrStore().get().goal).toEqual({ dailyTarget: 300, graceDays: 2 });
-    expect(screen.getByRole('button', { name: /^Daily target: 300 ·.*: 2$/ })).toBeOnTheScreen();
-  });
-
-  it('says each choice on its row and opens the choices from there', async () => {
-    await renderSettings();
-    await fireEvent.press(screen.getByTestId('settings-theme'));
+  it('says each choice on its row in More, and on its own page', async () => {
+    await openSection('look');
     await fireEvent.press(screen.getByRole('radio', { name: 'Sand' }));
-    expect(screen.getByRole('button', { name: 'Appearance: Sand' })).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('radio', { name: 'Dark' }));
+    expect(screen.getByRole('radio', { name: 'Sand' })).toBeChecked();
     await screen.unmount();
 
-    await renderSettings();
+    await openSection('dates');
     await fireEvent.press(screen.getByTestId('settings-day-start'));
     await fireEvent.press(screen.getByTestId('day-start-midnight'));
     expect(
       screen.getByRole('button', { name: 'Tracking day boundary: Midnight' })
     ).toBeOnTheScreen();
+    await screen.unmount();
+
+    await render(<MoreScreen />);
+    expect(row('look')).toHaveAccessibleName('Look and language: Sand · English');
+    expect(row('dates')).toHaveAccessibleName(/ · Midnight$/);
+    await screen.unmount();
+
+    await openSection('look');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Dark' }));
+    await screen.unmount();
+    await openSection('dates');
+    await fireEvent.press(screen.getByTestId('settings-day-start'));
     await fireEvent.press(screen.getByTestId('day-start-fajr'));
     await screen.unmount();
 
-    await renderSettings();
+    await openSection('dates');
     await fireEvent.press(screen.getByTestId('settings-hijri'));
     await fireEvent.press(screen.getByTestId('hijri-offset--1'));
     expect(screen.getByTestId('settings-hijri')).toHaveAccessibleName(/−1 day/);
@@ -138,15 +162,17 @@ describe('Settings', () => {
     expect(screen.getByTestId('settings-hijri')).toHaveAccessibleName(/Automatic/);
   });
 
-  it('has the suhoor and iftar reminders beside those of the prayers', async () => {
-    await renderSettings();
-    const row = screen.getByTestId('settings-fasting-reminders');
-    expect(row).toHaveAccessibleName('Fasting reminders: Off');
-    await fireEvent.press(row);
+  it('has the suhoor, iftar and special day reminders beside those of the prayers', async () => {
+    await openSection('reminders');
+    await fireEvent.press(screen.getByTestId('settings-prayer-reminders'));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/prayer-reminders');
+    expect(screen.getByTestId('remind-suhoor-0')).toBeChecked();
     await fireEvent.press(screen.getByTestId('remind-suhoor-30'));
-    await fireEvent.press(screen.getByTestId('remind-iftar'));
-    expect(row).toHaveAccessibleName(/Suhoor reminder: 30 min · Iftar reminder: On$/);
-    await fireEvent(screen.getByTestId('remind-monThu'), 'press');
-    expect(row).toHaveAccessibleName(/On · Mondays and Thursdays$/);
+    expect(screen.getByTestId('remind-suhoor-30')).toBeChecked();
+    for (const id of ['remind-iftar', 'remind-monThu']) {
+      expect(screen.getByTestId(id)).not.toBeChecked();
+      await fireEvent.press(screen.getByTestId(id));
+      expect(screen.getByTestId(id)).toBeChecked();
+    }
   });
 });
