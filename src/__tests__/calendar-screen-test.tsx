@@ -82,12 +82,16 @@ describe('calendar month page', () => {
   it('a coming Eid al-Fitr is only expected; one gone by keeps its plain name', async () => {
     await show({ d: '2027-03-09' });
     expect(
-      screen.getByLabelText(/9 March 2027, 30 Ramaḍān or 1 Shawwāl.*Eid al-Fiṭr \(expected\)$/)
+      screen.getByLabelText(
+        /9 March 2027, 30 Ramaḍān or 1 Shawwāl.*Eid al-Fiṭr \(expected\), Eid al-Fitr holiday$/
+      )
     ).toBeTruthy();
     await screen.unmount();
     // While today may be Eid, yesterday is not called Eid either; once it is over, the forecast stands.
     await show({ now: '2027-03-10', d: '2027-03-09' });
-    expect(screen.getByLabelText(/9 March 2027, 30 Ramaḍān or 1 .*\(expected\)$/)).toBeTruthy();
+    expect(
+      screen.getByLabelText(/9 March 2027, 30 Ramaḍān or 1 .*\(expected\), Eid al-Fitr holiday$/)
+    ).toBeTruthy();
     expect(screen.getByLabelText(/10 March 2027, 1 or 2 Shawwāl/)).toBeTruthy();
     await screen.unmount();
     await show({ now: '2027-03-11', d: '2027-03-09' });
@@ -125,7 +129,18 @@ describe('calendar month page', () => {
     });
     await fireEvent.press(screen.getByLabelText('Previous month'));
     expect(screen.getByText('November 2027')).toBeTruthy();
-    expect(screen.getByText('Government holidays for 2027 are not published yet.')).toBeTruthy();
+    expect(screen.queryByText(/are not published yet/)).toBeNull();
+  });
+
+  it('says when a year has no holiday list yet', async () => {
+    await show({ now: '2027-11-29', d: '2028-11-01' });
+    expect(screen.getByText('November 2028')).toBeTruthy();
+    expect(screen.getByText('Government holidays for 2028 are not published yet.')).toBeTruthy();
+  });
+
+  it('shows both government holidays of 20 May 2027', async () => {
+    await show({ now: '2027-01-01', d: '2027-05-20' });
+    expect(screen.getByLabelText(/20 May 2027.*Eid al-Adha holiday, Buddha Purnima$/)).toBeTruthy();
   });
 
   it('selects a day and says when its Hijri date began', async () => {

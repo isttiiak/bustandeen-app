@@ -4,6 +4,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  HOLIDAYS,
+  HOLIDAY_LISTS,
   NATIONAL_DAYS,
   SPECIAL_DAY_NAMES,
   type SpecialDayId,
@@ -197,10 +199,48 @@ describe('calendar months', () => {
   });
 
   it('says which years have no holiday list, only where lists exist', () => {
-    const jan = monthDays(dayOf, '2027-01-10', 'greg');
-    expect(missingHolidayYears(jan, 'BD')).toEqual([2027]);
+    const jan = monthDays(dayOf, '2028-01-10', 'greg');
+    expect(missingHolidayYears(jan, 'BD')).toEqual([2028]);
     expect(missingHolidayYears(jan, 'GB')).toEqual([]);
     expect(missingHolidayYears(monthDays(dayOf, '2026-06-01', 'greg'), 'BD')).toEqual([]);
+    expect(missingHolidayYears(monthDays(dayOf, '2027-01-10', 'greg'), 'BD')).toEqual([]);
+  });
+
+  it("holds Bangladesh's 2027 list as the notification of 5 Nov 2026 gives it", () => {
+    const list = HOLIDAYS.BD!.filter((h) => h.date.startsWith('2027-'));
+    const dates = (kind: string) =>
+      list.filter((h) => h.kind === kind).map((h) => `${h.date.slice(5)}${h.moon ? '*' : ''}`);
+    expect(list).toHaveLength(28);
+    // The same dates as the website's bd.test.ts. * = depends on the moon.
+    expect(dates('general')).toEqual(
+      (
+        '02-21 03-05 03-10* 03-26 05-01 05-17* 05-20* 08-05 08-15* 08-25 10-10 11-07 ' +
+        '12-16 12-25'
+      ).split(' ')
+    );
+    expect(dates('executive')).toEqual(
+      (
+        '01-24* 03-07* 03-08* 03-09* 03-11* 03-12* 04-14 05-15* 05-16* 05-18* 05-19* 05-20* ' +
+        '06-16* 10-09'
+      ).split(' ')
+    );
+    expect(HOLIDAY_LISTS.BD!.years.map((y) => y.year)).toEqual([2026, 2027]);
+    expect(HOLIDAY_LISTS.BD!.years[1]!.titles).toEqual([
+      'Ministry of Public Administration notification, 5 Nov 2026',
+    ]);
+  });
+
+  it('shows the 2027 holidays on their days, in Bangladesh only', () => {
+    const holidays = (ymd: string, country = 'BD') =>
+      eventsOf(dayOf(ymd), all(country)).flatMap((e) =>
+        e.type === 'holiday' ? [eventName(e, 'en')] : []
+      );
+    expect(holidays('2027-03-10')).toEqual(['Eid al-Fitr']);
+    expect(holidays('2027-05-20')).toEqual(['Eid al-Adha holiday', 'Buddha Purnima']);
+    expect(holidays('2027-11-07')).toEqual(['National Revolution and Solidarity Day']);
+    // Chaitra Sankranti is a holiday in three hill districts only.
+    expect(holidays('2027-04-13')).toEqual([]);
+    expect(holidays('2027-05-20', 'GB')).toEqual([]);
   });
 
   it('writes the months another calendar spans', () => {
