@@ -13,15 +13,15 @@ import { useDiscreet } from '../hooks/useRayhanahExcuse';
 import { questionWaits } from '../logic/record';
 import { Flower } from './Flower';
 
-/** The way in from More, for sisters. Discreet mode names it "Wellness", without the flower. */
-export function RayhanahMoreRow() {
+/** Her card in More, for sisters. Discreet mode names it "Wellness", without the flower. */
+export function RayhanahMoreCard() {
   // Nothing of it runs for anyone else.
   const signedIn = useAuth().status === 'signed_in';
   const female = useAccountGender() === 'female';
-  return signedIn && female ? <Row /> : null;
+  return signedIn && female ? <Tile /> : null;
 }
 
-function Row() {
+function Tile() {
   const { t } = useTranslation();
   const router = useRouter();
   const discreet = useDiscreet();
@@ -30,20 +30,24 @@ function Row() {
   // Nothing outside her page says that a question waits, so a plain dot does here (owner, 2026-12-29).
   const dot = !!record && questionWaits(record, today);
   return (
-    <Card
-      onPress={() => router.push('/rayhanah')}
-      accessibilityLabel={dot ? t('app.rayhanahDot', { title }) : title}
-      testID="more-rayhanah"
-      className="min-h-14 flex-row items-center gap-2.5 p-3"
-    >
-      {discreet ? <Icon name="leaf" size={22} color="emerald" /> : <Flower size={22} />}
-      <Text weight="bold" className="flex-1">
-        {title}
-      </Text>
-      {dot ? (
-        <View testID="more-rayhanah-dot" className="h-2.5 w-2.5 rounded-full bg-emerald" />
-      ) : null}
-      <Icon name="chevron-end" size={18} mirrorInRtl />
-    </Card>
+    <View className="flex-1">
+      <Card
+        onPress={() => router.push('/rayhanah')}
+        accessibilityLabel={dot ? t('app.rayhanahDot', { title }) : title}
+        testID="more-rayhanah"
+        containerClassName="grow"
+        className="min-h-28 grow justify-between gap-3 p-4"
+      >
+        <View className="h-10 flex-row items-start justify-between">
+          {discreet ? <Icon name="leaf" size={40} color="emerald" /> : <Flower size={40} />}
+          {dot ? (
+            <View testID="more-rayhanah-dot" className="h-2.5 w-2.5 rounded-full bg-emerald" />
+          ) : null}
+        </View>
+        <Text variant="lead" display weight="bold" fullWidth>
+          {title}
+        </Text>
+      </Card>
+    </View>
   );
 }

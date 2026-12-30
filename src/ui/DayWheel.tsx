@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { haptic } from './haptics';
+import { Icon } from './Icon';
 import { useReduceMotion } from './motion';
 import { PressableScale } from './PressableScale';
 import { useRaised } from './raised';
@@ -62,12 +63,75 @@ function OnWheel({
   return <Animated.View style={[{ width: STEP }, style]}>{children}</Animated.View>;
 }
 
+/** The days that have not come: faint, with a lock, and only to be seen. They turn with the wheel, which stops at its newest day. */
+function DaysAhead({
+  days,
+  day,
+  x,
+  start,
+  still,
+}: {
+  days: readonly string[];
+  day: (date: string) => WheelDay;
+  x: SharedValue<number>;
+  start: number;
+  still: boolean;
+}) {
+  const turn = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute inset-0 overflow-hidden"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID="days-ahead"
+    >
+      <Animated.View style={[{ flexDirection: 'row', paddingTop: 6, marginStart: start }, turn]}>
+        {days.map((d, i) => {
+          const shown = day(d);
+          return (
+            <OnWheel key={d} index={-i - 1} x={x} still={still}>
+              <View className="min-h-[60px] items-center justify-center gap-1 py-1.5">
+                <Text
+                  variant="caption"
+                  weight="bold"
+                  tone="muted"
+                  tight
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={LABEL_MAX_SCALE}
+                >
+                  {shown.top}
+                </Text>
+                <Text
+                  variant="body"
+                  weight="bold"
+                  tone="muted"
+                  tight
+                  tabular
+                  maxFontSizeMultiplier={LABEL_MAX_SCALE}
+                >
+                  {shown.number}
+                </Text>
+                <View className="h-2 items-center justify-center">
+                  <Icon name="lock" size={11} />
+                </View>
+              </View>
+            </OnWheel>
+          );
+        })}
+      </Animated.View>
+    </View>
+  );
+}
+
 /**
  * Days as a wheel, with a dot each: the day in the middle is the one shown. A faint tick a day, a firmer one where it stops
  * (owner's phone tests, 2026-12-28 to 2026-12-30). The list is inverted, so it opens at its newest end.
  */
 export function DayWheel({
   dates,
+  ahead = [],
+  shift = 0,
   selected,
   today,
   day,
@@ -77,6 +141,10 @@ export function DayWheel({
 }: {
   /** Oldest first. */
   dates: readonly string[];
+  /** The days after them, the next one first: they fill the empty side and cannot be opened (owner, 2026-12-30). */
+  ahead?: readonly string[];
+  /** How far the chosen day stands past the middle, towards the end: half the width of what stands beside the wheel. */
+  shift?: number;
   selected: string;
   today: string;
   /** What a day shows. Asked only for the days on screen: a year of them would be slow to write out. */
@@ -95,7 +163,8 @@ export function DayWheel({
   const screen = useWindowDimensions();
   /** `at`: the day in the middle when the width was measured. */
   const [{ width, at: opensAt }, setSize] = useState({
-    width: screen.width - PAGE_PADDING,
+    // What stands beside the wheel takes twice the shift; a wrong guess would show the days off the middle at first.
+    width: screen.width - PAGE_PADDING - 2 * shift,
     at: -1,
   });
   const newestFirst = [...dates].reverse();
@@ -104,6 +173,8 @@ export function DayWheel({
   const from = opensAt < 0 ? first : opensAt;
   /** So that the first and the last day can stand in the middle too. */
   const side = Math.max(0, (width - STEP) / 2);
+  /** The space after the newest day and before the oldest. */
+  const [after, before] = [side - shift, side + shift];
 
   const x = useSharedValue(first * STEP);
   const passed = useSharedValue(first);
@@ -178,11 +249,14 @@ export function DayWheel({
         <View pointerEvents="none" className="absolute inset-0 items-center">
           <View
             className={`h-full overflow-visible rounded-control ${raised.fill}`}
-            style={[{ width: STEP + 8 }, lift]}
+            style={[{ width: STEP + 8, transform: [{ translateX: shift }] }, lift]}
           >
             <View className="flex-1 rounded-control border-2 border-emerald bg-emerald/5" />
           </View>
         </View>
+      ) : null}
+      {ahead.length > 0 ? (
+        <DaysAhead days={ahead} day={day} x={x} start={before + STEP} still={reduce} />
       ) : null}
       <Animated.FlatList
         // A new width is a new list: Android keeps the old space at the sides, and no day stood in the middle.
@@ -192,8 +266,8 @@ export function DayWheel({
         inverted
         data={newestFirst}
         keyExtractor={(d) => d}
-        getItemLayout={(_, i) => ({ length: STEP, offset: side + STEP * i, index: i })}
-        contentContainerStyle={{ paddingHorizontal: side, paddingVertical: 6 }}
+        getItemLayout={(_, i) => ({ length: STEP, offset: after + STEP * i, index: i })}
+        contentContainerStyle={{ paddingStart: after, paddingEnd: before, paddingVertical: 6 }}
         contentOffset={{ x: from * STEP, y: 0 }}
         initialNumToRender={from + 10}
         snapToInterval={STEP}

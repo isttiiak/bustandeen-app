@@ -21,6 +21,7 @@ import { CounterDial, type DialBeat } from '../components/CounterDial';
 import { CustomizeSheet } from '../components/CustomizeSheet';
 import { FocusMode } from '../components/FocusMode';
 import { FullTextSheet } from '../components/FullTextSheet';
+import { GoalSheet } from '../components/GoalSheet';
 import { TargetSheet } from '../components/TargetSheet';
 import { ZikrListSheet } from '../components/ZikrListSheet';
 import {
@@ -89,6 +90,7 @@ export function ZikrCounterScreen() {
 
   const [sheet, setSheet] = useState(false);
   const [customize, setCustomize] = useState(false);
+  const [goal, setGoal] = useState(false);
   const [focus, setFocus] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -367,10 +369,24 @@ export function ZikrCounterScreen() {
           setCustomize(false);
           setSheet(true);
         }}
+        goalLabel={num(snap.goal.dailyTarget)}
+        onOpenGoal={() => {
+          setCustomize(false);
+          setGoal(true);
+        }}
         onOpenList={() => {
           setCustomize(false);
           setPicker(true);
         }}
+      />
+      {/* A new key each time it opens, so the sheet starts from the saved goal. */}
+      <GoalSheet
+        key={goal ? 'open' : 'closed'}
+        visible={goal}
+        onClose={() => setGoal(false)}
+        lang={lang}
+        goal={snap.goal}
+        onSave={(g) => store.setGoal(g)}
       />
       <ZikrListSheet
         visible={picker}

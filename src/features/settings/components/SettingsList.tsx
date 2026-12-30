@@ -3,6 +3,7 @@ import { useWindowDimensions, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useTranslation } from 'react-i18next';
 
+import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
 import { Card } from '@/ui/Card';
 import { Icon, type IconName } from '@/ui/Icon';
 import { SectionTitle } from '@/ui/Layout';
@@ -11,11 +12,11 @@ import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
 /** Settings that belong together: a heading, then one card with a line between its rows. */
-export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+export function SettingsGroup({ title, children }: { title?: string; children: ReactNode }) {
   const rows = Children.toArray(children).filter(isValidElement);
   return (
     <View className="gap-2">
-      <SectionTitle>{title}</SectionTitle>
+      {title ? <SectionTitle>{title}</SectionTitle> : null}
       <Card className="overflow-hidden">
         {rows.map((row, i) => (
           <Fragment key={row.key}>
@@ -35,6 +36,7 @@ export function SettingsRow({
   value,
   onPress,
   link = false,
+  danger = false,
   trailing,
   children,
   testID,
@@ -45,6 +47,8 @@ export function SettingsRow({
   onPress?: () => void;
   /** It opens a page outside the app. */
   link?: boolean;
+  /** Something that cannot be undone. */
+  danger?: boolean;
   trailing?: ReactNode;
   /** A control that needs the whole width, under the title. */
   children?: ReactNode;
@@ -52,9 +56,11 @@ export function SettingsRow({
 }) {
   const head = (
     <>
-      <Icon name={icon} size={20} color="gold" />
+      <Icon name={icon} size={20} color={danger ? 'danger' : 'gold'} />
       <View className="flex-1">
-        <Text weight="semibold">{title}</Text>
+        <Text weight="semibold" tone={danger ? 'danger' : 'ink'}>
+          {title}
+        </Text>
         {value ? (
           <Text variant="small" tone="muted">
             {value}
@@ -110,11 +116,13 @@ export function SettingSheet({
 }) {
   const { t } = useTranslation();
   const { height } = useWindowDimensions();
+  const keyboard = useKeyboardHeight();
   return (
     <Sheet visible={visible} onClose={onClose} title={title} closeLabel={t('app.closeSheet')}>
       {/* Plain style props: NativeWind class names are not wired to the gesture-handler ScrollView. */}
       <ScrollView
-        style={{ maxHeight: height * 0.7 }}
+        style={{ maxHeight: height * 0.7 - keyboard, marginBottom: keyboard }}
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ gap: 12, paddingBottom: 12 }}
       >
         {note ? (

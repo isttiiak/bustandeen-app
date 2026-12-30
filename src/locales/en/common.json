@@ -160,7 +160,8 @@
         "keepAwake": "Keep the screen on",
         "keepAwakeDetail": "Only while the counter is open.",
         "editList": "Manage my zikr list",
-        "editListDetail": "Add from the library, remove, or choose."
+        "editListDetail": "Add from the library, remove, or choose.",
+        "goal": "Daily goal"
       },
       "focus": {
         "open": "Full screen",
@@ -175,7 +176,7 @@
       "dates": "Dates and calendar",
       "about": "About",
       "version": "App version",
-      "dayStartNudge": "Fajr-to-Fajr and Hijri-day both need your prayer location to work. Add one under Prayer Times in More, or switch to Midnight instead.",
+      "dayStartNudge": "Fajr-to-Fajr and Hijri-day both need your prayer location to work. Add one under Place and prayer times in More, or switch to Midnight instead.",
       "appearanceNote": "Choose how Bustandeen looks.",
       "vibrationDetail": "A gentle pulse when you count and act in the app.",
       "goalDetail": "Used for your streak and today's goal moment.",
@@ -183,7 +184,16 @@
       "designReview": "Design review (dev builds only)",
       "home": "Home page",
       "feedback": "Send feedback",
-      "feedbackDetail": "Opens our form on bustandeen.com"
+      "feedbackDetail": "Opens our form on bustandeen.com",
+      "title": "Settings",
+      "remindersDetail": "Salat, suhoor, iftar, special days",
+      "place": "Place and prayer times",
+      "homeDetail": "What stands on Home",
+      "motion": "Vibration and motion",
+      "vibrationOn": "Vibration on",
+      "vibrationOff": "Vibration off",
+      "help": "Help and about",
+      "helpDetail": "Feedback, privacy, terms, version"
     },
     "events": {
       "calendarButton": "Open calendar",
@@ -464,6 +474,35 @@
       "suhoorEndsIn": "Suhoor ends in",
       "tonight": "Tonight",
       "tonightDot": "Dot: tonight."
+    },
+    "profile": {
+      "title": "Profile",
+      "open": "Your profile and account",
+      "since": "With Bustandeen since {{date}}",
+      "about": "About you",
+      "name": "Name",
+      "gender": "Gender",
+      "notSet": "Not set",
+      "sameOnWeb": "The same as on bustandeen.com. A change in one place shows in the other.",
+      "savedTitle": "Saved with your account",
+      "trackers": "Trackers and settings",
+      "allSaved": "Everything is saved",
+      "waiting": "Not saved yet: {{summary}}",
+      "onPhone": "Your place and your reminders stay on this phone.",
+      "account": "Account",
+      "signedInAs": "Signed in as",
+      "saveFailed": "Could not save. Check your connection and try again."
+    },
+    "fastingSettings": {
+      "owe": "Fasts I owe",
+      "openVows_one": "{{n}} open vow",
+      "openVows_other": "{{n}} open vows",
+      "noVows": "None",
+      "notStarted": "Not started",
+      "dates": "Dates",
+      "qadaValue": "{{done}} of {{owed}} made up · {{left}} left",
+      "kaffarahValue": "{{run}} of {{target}} · {{left}} left",
+      "noQada": "None"
     }
   },
   "home": {

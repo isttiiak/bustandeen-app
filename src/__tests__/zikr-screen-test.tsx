@@ -250,6 +250,28 @@ describe('Zikr counter screen', () => {
       expect(uiPrefs.get().vibration).toBe(false);
     });
 
+    it('sets the daily goal and grace days, and refuses an out-of-range number', async () => {
+      await renderCounter();
+      const openGoal = async () => {
+        await fireEvent.press(screen.getByRole('button', { name: 'Zikr settings' }));
+        await fireEvent.press(screen.getByTestId('customize-goal'));
+      };
+      await openGoal();
+      await fireEvent.changeText(screen.getByTestId('goal-input'), '0');
+      await fireEvent.press(screen.getByTestId('goal-save'));
+      expect(screen.getByText('From 1 to 100000')).toBeOnTheScreen();
+      expect(zikrStore().get().goal.dailyTarget).toBe(100);
+
+      await fireEvent.changeText(screen.getByTestId('goal-input'), '');
+      await fireEvent.press(screen.getByTestId('goal-300'));
+      await fireEvent.press(screen.getByRole('radio', { name: '2' }));
+      await fireEvent.press(screen.getByTestId('goal-save'));
+      expect(zikrStore().get().goal).toEqual({ dailyTarget: 300, graceDays: 2 });
+      await fireEvent.press(screen.getByRole('button', { name: 'Zikr settings' }));
+      expect(screen.getByTestId('customize-goal')).toHaveTextContent(/300/);
+      await act(async () => zikrStore().setGoal({ dailyTarget: 100, graceDays: 1 }));
+    });
+
     it('meanings can be in English in a Bangla app', async () => {
       setLang('bn');
       await renderCounter();

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { civil } from '@/features/events/logic/text';
 import { monthCells } from '@/features/salat/logic/calendar';
+import { addDays } from '@/lib/days';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { IconButton } from '@/ui/Button';
@@ -18,6 +19,9 @@ const DOT: Record<FastingStatus, string> = {
   intended: 'bg-info',
   broken: 'bg-danger',
 };
+
+/** The days shown after tomorrow, enough for a wide screen. */
+const AHEAD = [2, 3, 4, 5, 6];
 
 interface DaysProps {
   /** Only the status is drawn. */
@@ -45,6 +49,7 @@ export function FastingWeekStrip({
   return (
     <DayWheel
       dates={days}
+      ahead={AHEAD.map((n) => addDays(today, n))}
       selected={selected}
       today={today}
       onPick={onPick}

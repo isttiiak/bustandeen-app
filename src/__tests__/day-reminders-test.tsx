@@ -206,7 +206,7 @@ it('without a place there are none, and in Bangla the words are Bangla', async (
 
 it('turning one on in the settings asks the phone for its permission', async () => {
   Object.assign(phone, { shown: false, canAskAgain: true });
-  await render(<FastingReminderSettings onLeave={() => {}} />);
+  await render(<FastingReminderSettings />);
   await settle();
   expect(phone.asked).toBe(0);
   await fireEvent.press(screen.getByTestId('remind-eid'));

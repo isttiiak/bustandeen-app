@@ -40,9 +40,6 @@ export function KaffarahSettings({
   const oath = <OathNote />;
   return (
     <View className="gap-2.5" testID="kaffarah-settings">
-      <Text weight="bold" accessibilityRole="header">
-        {t('fasting.kaffarah')}
-      </Text>
       {active && !changing ? (
         <>
           <Text variant="lead" weight="bold">
@@ -170,9 +167,6 @@ export function VowSettings({ vows }: { vows: readonly FastingVow[] }) {
   };
   return (
     <View className="gap-2.5" testID="vow-settings">
-      <Text weight="bold" accessibilityRole="header">
-        {t('app.vows.title')}
-      </Text>
       <Text variant="small" tone="muted" fullWidth>
         {t('app.vows.hadith')}
       </Text>

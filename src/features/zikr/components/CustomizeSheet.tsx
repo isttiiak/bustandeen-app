@@ -11,7 +11,7 @@ import { Text } from '@/ui/Text';
 import { useZikrSettings, zikrSettings, type MeaningLang } from '../settings';
 
 /**
- * Everything a person sets for counting, behind one gear on the counter (P5-04): target, meaning language,
+ * Everything a person sets for counting, behind one gear on the counter (P5-04): target, daily goal, meaning language,
  * vibration, keeping the screen on, and the zikr list. Web `ZikrSettings` without tap sound, audio, streak fix
  * and fresh start (those stay on the website).
  */
@@ -20,6 +20,8 @@ export function CustomizeSheet({
   onClose,
   targetLabel,
   onOpenTarget,
+  goalLabel,
+  onOpenGoal,
   onOpenList,
 }: {
   visible: boolean;
@@ -27,6 +29,9 @@ export function CustomizeSheet({
   /** The target as the chip shows it ("No target", "33"). */
   targetLabel: string;
   onOpenTarget: () => void;
+  /** The daily goal as a number in the app's digits. */
+  goalLabel: string;
+  onOpenGoal: () => void;
   onOpenList: () => void;
 }) {
   const { t } = useTranslation();
@@ -47,6 +52,19 @@ export function CustomizeSheet({
             }
             onPress={onOpenTarget}
             testID="customize-target"
+          />
+        </View>
+        <View className="rounded-control border border-border bg-surface/50">
+          <ListItem
+            title={k('goal')}
+            subtitle={t('app.settings.goalDetail')}
+            trailing={
+              <Text tone="gold" weight="semibold">
+                {goalLabel}
+              </Text>
+            }
+            onPress={onOpenGoal}
+            testID="customize-goal"
           />
         </View>
 

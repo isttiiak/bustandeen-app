@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TextInputInstance } from 'react-native';
 
-import { ZikrAccountCard } from '@/features/zikr/components/ZikrAccountCard';
+import { SettingsGroup, SettingsRow } from '@/features/settings/components/SettingsList';
 import { Button, IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { GoogleButton, OrDivider } from '@/ui/GoogleButton';
@@ -12,15 +12,15 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { AuthHero, ErrorNote, HeroLine, LegalLine, TextAction } from '../components/parts';
-import { GenderCard } from '../components/GenderCard';
 import { SignOutButton } from '../components/SignOutButton';
 import { VerifyEmailCard } from '../components/VerifyEmailCard';
 import { useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { emailDraft } from '../logic/draft';
 import { signInErrorKey } from '../logic/errors';
 import { authStore, useAuth, type AuthStore } from '../store';
+import { ProfileScreen } from './ProfileScreen';
 
-// Sign-in with Google or email and, once signed in, the account (P2-11a, P2-11b).
+// Sign-in with Google or email and, once signed in, the profile page (P2-11a, P2-11b).
 export function SignInScreen({ store = authStore() }: { store?: AuthStore }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -65,7 +65,10 @@ export function SignInScreen({ store = authStore() }: { store?: AuthStore }) {
         ? 'authSignIn.errGeneric'
         : null;
   const message = errorKey ?? ended;
-  const inAccount = auth.status === 'signed_in' || auth.status === 'unverified';
+  const inAccount = auth.status === 'unverified';
+  if (auth.status === 'signed_in' && auth.user) {
+    return <ProfileScreen store={store} user={auth.user} verified={auth.verified} />;
+  }
 
   return (
     <Screen scroll form>
@@ -80,35 +83,17 @@ export function SignInScreen({ store = authStore() }: { store?: AuthStore }) {
       {auth.status === 'unverified' && auth.user ? (
         <VerifyEmailCard store={store} uid={auth.user.uid} email={auth.user.email ?? ''} />
       ) : null}
-      {inAccount ? (
-        <Card className="gap-3 p-4">
-          {auth.status === 'signed_in' ? (
-            <>
-              <Text weight="semibold">{auth.user?.email ?? ''}</Text>
-              <Text variant="small" tone="muted" accessibilityLiveRegion="polite">
-                {t(auth.verified ? 'app.auth.connected' : 'app.auth.connecting')}
-              </Text>
-            </>
-          ) : null}
-          {auth.user ? (
-            <SignOutButton key={auth.user.uid} store={store} uid={auth.user.uid} />
-          ) : null}
-        </Card>
-      ) : null}
-      {auth.status === 'signed_in' && auth.verified && auth.user ? (
-        <>
-          <GenderCard uid={auth.user.uid} />
-          <ZikrAccountCard />
-        </>
-      ) : null}
-      {inAccount ? (
-        <Button
-          fill
-          variant="danger"
-          label={t('settings.deleteAccount')}
-          onPress={() => router.push('/delete-account')}
-          testID="delete-account"
-        />
+      {inAccount && auth.user ? (
+        <SettingsGroup>
+          <SignOutButton key={auth.user.uid} store={store} uid={auth.user.uid} />
+          <SettingsRow
+            icon="trash"
+            title={t('settings.deleteAccount')}
+            onPress={() => router.push('/delete-account')}
+            danger
+            testID="delete-account"
+          />
+        </SettingsGroup>
       ) : null}
       {inAccount ? null : (
         <Card className="gap-4 p-4">

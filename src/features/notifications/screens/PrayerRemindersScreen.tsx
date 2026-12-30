@@ -244,7 +244,7 @@ export function PrayerRemindersScreen() {
         title={t('prayerReminders.fasting')}
         subtitle={t('prayerReminders.fastingDetail')}
         leading={<Icon name="moon" size={20} color="emerald" />}
-        onPress={() => router.push('/fasting?settings=1')}
+        onPress={() => router.push('/fasting-settings')}
         testID="prayer-remind-fasting"
       />
       {on ? (

@@ -1,9 +1,15 @@
 import { useTranslation } from 'react-i18next';
 
+import { addDays } from '@/lib/days';
 import { DayWheel } from '@/ui/DayWheel';
 
 import { beforeCounting, DOT_CLASS, dayDot } from '../logic/calendar';
 import type { SalatDayCount } from '../types';
+
+/** The days shown after today, enough for a wide screen. */
+const AHEAD = [1, 2, 3, 4, 5, 6];
+/** The calendar button stands beside the wheel: this puts the chosen day in the middle of the page. */
+const SHIFT = 28;
 
 /**
  * The prayer dates up to today as a wheel, with a dot each. It turns back as far as the calendar does and takes the place of the
@@ -47,6 +53,8 @@ export function WeekStrip({
   return (
     <DayWheel
       dates={days.map((d) => d.date)}
+      ahead={AHEAD.map((n) => addDays(today, n))}
+      shift={SHIFT}
       selected={selected}
       today={today}
       onPick={onPick}

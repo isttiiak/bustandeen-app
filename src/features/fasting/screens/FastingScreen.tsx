@@ -1,5 +1,5 @@
 import { fastDate, formatTime, type FastCautionId } from '@bustandeen/core';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -51,7 +51,6 @@ import {
   StatTile,
   WillSync,
 } from '../components/parts';
-import { FastingSettingsSheet } from '../components/FastingSettingsSheet';
 import { QadaNotice } from '../components/QadaNotice';
 import { HARAM_REFS, RAMADAN_REFS, VOLUNTARY_REFS } from '../content/refs';
 import { cautionsToConfirm } from '../logic/dayRules';
@@ -125,9 +124,6 @@ export function FastingScreen() {
     () => Array.from({ length: WHEEL_DAYS + 2 }, (_, i) => addDays(today, i - WHEEL_DAYS)),
     [today]
   );
-  // `/fasting?settings=1` opens them, from the prayer reminders page.
-  const params = useLocalSearchParams<{ settings?: string }>();
-  const [settings, setSettings] = useState(params.settings === '1');
   const [typeOpen, setTypeOpen] = useState(false);
   const [month, setMonth] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ day: string; type: FastType } | null>(null);
@@ -348,7 +344,7 @@ export function FastingScreen() {
         <IconButton
           icon="sliders"
           label={t('fasting.settingsTitle')}
-          onPress={() => setSettings(true)}
+          onPress={() => router.push('/fasting-settings')}
           testID="fasting-settings-open"
         />
       </View>
@@ -772,12 +768,6 @@ export function FastingScreen() {
         }
       />
 
-      <FastingSettingsSheet
-        visible={settings}
-        onClose={() => setSettings(false)}
-        fasts={signedIn && summary ? fasts : null}
-        debts={signedIn && summary ? summary : null}
-      />
       <FastTypeSheet
         visible={typeOpen}
         onClose={() => setTypeOpen(false)}

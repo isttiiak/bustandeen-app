@@ -622,7 +622,7 @@ describe('on the phone', () => {
 
 describe('the settings', () => {
   const open = async () => {
-    await render(app(<FastingReminderSettings onLeave={() => {}} />));
+    await render(app(<FastingReminderSettings />));
     await settle();
   };
 
@@ -661,7 +661,7 @@ describe('the settings', () => {
     const both = (
       <>
         <FastingReminders />
-        <FastingReminderSettings onLeave={() => {}} />
+        <FastingReminderSettings />
       </>
     );
     const { unmount } = await render(app(both));

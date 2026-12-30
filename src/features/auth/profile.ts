@@ -14,6 +14,8 @@ interface Saved {
   gender: Gender | null;
   /** The name of their profile, which they can change on the website; the sign-in's own (Google) may be another. */
   name?: string;
+  /** When the account was made (ISO). */
+  since?: string;
   /** The account has no answer at all, so the person can be asked. Not set for "other" or "prefer not to say". */
   missing?: boolean;
 }
@@ -33,6 +35,7 @@ function read(store: PrefStore = prefStore): Saved | null {
         gender: v.gender === 'male' || v.gender === 'female' ? v.gender : null,
         missing: v.missing === true,
         ...(typeof v.name === 'string' && v.name ? { name: v.name } : null),
+        ...(typeof v.since === 'string' ? { since: v.since } : null),
       };
     }
   } catch {
@@ -49,11 +52,22 @@ export function applyServerProfile(uid: string, user: unknown, store: PrefStore 
   if (user && !g) next.missing = true;
   // An answer about the gender only says nothing of the name.
   const sent = (user as { displayName?: unknown } | null | undefined)?.displayName;
-  const before = read(store);
-  const name =
-    typeof sent === 'string' ? sent.trim() : before?.uid === uid ? before.name : undefined;
+  const made = (user as { createdAt?: unknown } | null | undefined)?.createdAt;
+  const saved = read(store);
+  const before = saved?.uid === uid ? saved : null;
+  const name = typeof sent === 'string' ? sent.trim() : before?.name;
   if (name) next.name = name;
+  const since = typeof made === 'string' && !Number.isNaN(Date.parse(made)) ? made : before?.since;
+  if (since) next.since = since;
   store.setString(PREF_KEYS.profile, JSON.stringify(next));
+  listeners.forEach((l) => l());
+}
+
+/** A name the person has just saved. The rest of the profile stays as it is. */
+export function keepName(uid: string, name: string, store: PrefStore = prefStore): void {
+  const saved = read(store);
+  if (saved?.uid !== uid) return;
+  store.setString(PREF_KEYS.profile, JSON.stringify({ ...saved, name }));
   listeners.forEach((l) => l());
 }
 
@@ -94,6 +108,17 @@ export function useAccountName(): string | null {
     return uid && saved?.uid === uid ? (saved.name ?? null) : null;
   });
   return uid ? mine || user?.name?.trim() || null : null;
+}
+
+/** The saved profile as it is now: another object once anything in it changed. */
+export const savedProfile = (): Readonly<Saved> | null => read();
+
+/** What the server has told this phone about this account, or null. */
+export function useSavedProfile(uid: string): Readonly<Saved> | null {
+  return useSyncExternalStore(subscribe, () => {
+    const saved = read();
+    return saved?.uid === uid ? saved : null;
+  });
 }
 
 /** Whether the server has told this phone about the signed-in account at all: until then it is not known whose days to ask

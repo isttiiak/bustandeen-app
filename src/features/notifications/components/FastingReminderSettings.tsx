@@ -41,11 +41,9 @@ const DAYS = [
  * phone asks its question. What stands in the way is said below, one thing at a time, with the way to change it.
  */
 export function FastingReminderSettings({
-  onLeave,
   heading = true,
 }: {
-  onLeave: () => void;
-  /** False where the sheet's own title says it. */
+  /** False where the page says it. */
   heading?: boolean;
 }) {
   const { t } = useTranslation();
@@ -179,10 +177,7 @@ export function FastingReminderSettings({
         <ReminderNotice
           text={t('ramadan.setLocationPrompt')}
           action={t('home.setLocationShort')}
-          onPress={() => {
-            onLeave();
-            router.push('/place');
-          }}
+          onPress={() => router.push('/place')}
           testID="remind-place"
         />
       ) : allowed && allowed.notifications !== 'granted' ? (
