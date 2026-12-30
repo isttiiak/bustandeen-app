@@ -9,6 +9,7 @@ import { useAccountName } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
+import { replayStory } from '@/features/onboarding/store';
 import { placeLabel } from '@/features/place/logic/placeLabel';
 import { useSavedPlace } from '@/features/place/store';
 import { asrSchoolName, methodName } from '@/features/prayer-times/logic/methodName';
@@ -162,6 +163,17 @@ export function MoreScreen() {
             testID={`settings-open-${section}`}
           />
         ))}
+      </SettingsGroup>
+      <SettingsGroup>
+        <SettingsRow
+          icon="leaf"
+          title={t('onboarding.again')}
+          onPress={() => {
+            router.navigate('/');
+            replayStory();
+          }}
+          testID="settings-introduction"
+        />
       </SettingsGroup>
       {__DEV__ ? <DesignReview /> : null}
     </Screen>

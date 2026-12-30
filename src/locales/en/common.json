@@ -2279,5 +2279,77 @@
     "reopen": "Bring my account back",
     "signOut": "Sign out",
     "failed": "Your account could not be brought back. Please try again, or write to {{email}}."
+  },
+  "onboarding": {
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Continue",
+    "notNow": "Not now",
+    "step": "Step {{at}} of {{of}}",
+    "change": "Change",
+    "hiTitle": "Assalamu alaikum",
+    "hiBody": "Bustandeen is a quiet place to keep track of part of your worship and grow good habits, a little at a time.",
+    "begin": "Begin",
+    "haveAccount": "I already have an account",
+    "dayTitle": "One day, five salat",
+    "dayBody": "Watch one day pass and see what the app keeps for you.",
+    "placeTitle": "Where do you pray?",
+    "placeBody": "Salat times follow the sun, so the app needs your city.",
+    "placeType": "Type my city",
+    "placePick": "Pick your city",
+    "timesTitle": "Your day in {{place}}",
+    "timesBody": "The usual settings are ready. Compare them with your local mosque.",
+    "changePlace": "Change place",
+    "timesOk": "Looks right",
+    "noteTitle": "Before you begin",
+    "note1": "Bustandeen helps you keep track. It does not give rulings.",
+    "note2": "Where scholars differ, we start with a common position. You can change it in Settings.",
+    "note3": "It is open source and made by people, so it can be wrong. For your worship, ask someone of knowledge you trust.",
+    "note4": "If you find a mistake, tell us and help us improve it.",
+    "noteOk": "I understand",
+    "remindTitle": "Shall we remind you?",
+    "remindBody": "When each prayer time begins, with your phone's normal notification sound. Choose which ones.",
+    "remindNote": "Your phone will ask next. Bustandeen uses notifications only for the reminders you turn on.",
+    "remindYes": "Yes, remind me",
+    "remindNone": "Choose at least one salat, or tap \"Not now\".",
+    "remindOff": "Reminders stay off. You can turn them on later in Salat settings.",
+    "lookTitle": "Which light suits you?",
+    "lookBody": "You can change it any time in Settings.",
+    "accountTitle": "Keep it with you",
+    "accountBody": "With an account, your salat, fasts and Quran reading are saved, also for a new phone and for bustandeen.com.",
+    "accountGuest": "Without one you can still use prayer times, the Quran, Qibla and the zikr counter. Marking salat and fasts needs an account.",
+    "email": "Use email",
+    "guest": "Continue without an account",
+    "choicesTitle": "Two small choices",
+    "kaza": "Count kaza debt",
+    "kazaOn": "A salat not logged by the end of its day is counted as owed. You can change it in one tap.",
+    "kazaOff": "Nothing is counted for you. A salat you do not log stays open until you mark it.",
+    "gender": "Are you a brother or a sister? You can leave this empty.",
+    "openHome": "Open my Home",
+    "keeps": {
+      "times": {
+        "title": "Prayer times",
+        "body": "For your place, worked out on your phone."
+      },
+      "salat": {
+        "title": "Salat",
+        "body": "Mark each salat in one tap."
+      },
+      "quran": {
+        "title": "Quran",
+        "body": "Read, listen, and return to where you stopped."
+      },
+      "fasting": {
+        "title": "Fasting",
+        "body": "Suhoor and iftar times, and the fasts you keep."
+      },
+      "zikr": {
+        "title": "Zikr",
+        "body": "A calm counter, any time of the day."
+      }
+    },
+    "scene": "A garden in an arch. It grows with every page.",
+    "dayMove": "Swipe up or down to move through the day.",
+    "again": "See the introduction again"
   }
 }
