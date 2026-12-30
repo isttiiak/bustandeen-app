@@ -1,11 +1,9 @@
-import { getAsrMadhab, getCalcMethod } from '@bustandeen/core';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { useState, useSyncExternalStore } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { CalendarSettingsSheet } from '@/features/events/components/CalendarSettingsSheet';
 import { useCalendarCountry } from '@/features/events/hooks/useCalendar';
 import { useCalendarPrefs } from '@/features/events/store';
 import { HIJRI_LABELS, HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
@@ -14,11 +12,8 @@ import { useHijriAnswers, useHijriChoice, useHijriToday } from '@/features/hijri
 import { setOnHome, useOnHome, type HomeSection } from '@/features/home/sections';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
 import { usePrayerRemindersState } from '@/features/notifications/components/PrayerRemindersRow';
-import { placeLabel } from '@/features/place/logic/placeLabel';
-import { useSavedPlace } from '@/features/place/store';
-import { asrSchoolName, methodName } from '@/features/prayer-times/logic/methodName';
+import { PrayerTimeSettings } from '@/features/prayer-times/components/PrayerTimeSettings';
 import { digits } from '@/lib/format';
-import { subscribePrefs } from '@/lib/prefs';
 import { REDUCE_MOTION_MODES, uiPrefs, useUiPrefs, type ReduceMotionMode } from '@/lib/uiPrefs';
 import { openPage } from '@/platform/openPage';
 import { setThemeMode, useThemeMode } from '@/theme/ThemeProvider';
@@ -118,38 +113,11 @@ function Reminders() {
   );
 }
 
-function Place() {
-  const { t } = useTranslation();
-  const lang = useLang();
-  const router = useRouter();
-  const place = useSavedPlace();
-  const method = useSyncExternalStore(subscribePrefs, getCalcMethod);
-  const madhab = useSyncExternalStore(subscribePrefs, getAsrMadhab);
-  return (
-    <SettingsGroup>
-      {/* The website's SavedLocationRow; the place screen has the Clear button and says where it is kept. */}
-      <SettingsRow
-        icon="location"
-        title={t('settings.prayerLocation')}
-        value={place ? placeLabel(place.name, lang) : t('place.notSet')}
-        onPress={() => router.push('/place')}
-        testID="settings-place"
-      />
-      <SettingsRow
-        icon="sliders"
-        title={t('app.settings.methodAndAsr')}
-        value={joined(methodName(t, method), asrSchoolName(t, madhab))}
-        onPress={() => router.push('/prayer-times?settings=1')}
-        testID="settings-method"
-      />
-    </SettingsGroup>
-  );
-}
-
 function Dates() {
   const { t } = useTranslation();
+  const router = useRouter();
   const lang = useLang();
-  const [sheet, setSheet] = useState<'hijri' | 'dayStart' | 'calendar' | null>(null);
+  const [sheet, setSheet] = useState<'hijri' | 'dayStart' | null>(null);
   const close = () => setSheet(null);
   const calendarCountry = useCalendarCountry();
   const calendars = useCalendarPrefs(calendarCountry);
@@ -187,7 +155,7 @@ function Dates() {
           icon="calendar"
           title={t('calendar.settings')}
           value={calendars.layers.map((k) => t(`calendar.calLong.${k}`)).join(', ')}
-          onPress={() => setSheet('calendar')}
+          onPress={() => router.push('/calendar-settings')}
           testID="settings-calendar"
         />
       </SettingsGroup>
@@ -207,11 +175,6 @@ function Dates() {
       >
         <HijriDateSetting onLeave={close} />
       </SettingSheet>
-      <CalendarSettingsSheet
-        visible={sheet === 'calendar'}
-        onClose={close}
-        country={calendarCountry}
-      />
     </>
   );
 }
@@ -366,7 +329,7 @@ function Help() {
 
 export const SECTION_PAGE: Record<SettingsSection, () => React.JSX.Element> = {
   reminders: Reminders,
-  place: Place,
+  place: PrayerTimeSettings,
   dates: Dates,
   look: Look,
   home: Home,

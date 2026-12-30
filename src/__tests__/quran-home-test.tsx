@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { khatamAt, GUEST_SUMMARY } from '@/features/quran/logic/khatam';
 import { KhatamScreen } from '@/features/quran/screens/KhatamScreen';
 import { QuranHomeScreen } from '@/features/quran/screens/QuranHomeScreen';
+import { QuranSettingsScreen } from '@/features/quran/screens/QuranSettingsScreen';
 import type { QuranSummary } from '@/features/quran/types';
 import { setLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api/errors';
@@ -26,7 +27,7 @@ jest.mock('@/features/rayhanah/hooks/useRayhanahExcuse', () => ({
 }));
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => ({ push: mockPush, canGoBack: () => true, back: jest.fn() }),
   useFocusEffect: () => undefined,
 }));
 const mockSummary = jest.fn();
@@ -155,9 +156,11 @@ describe('the Quran home', () => {
 
   it('sets a goal, also one typed in Bangla digits; 0 is no goal', async () => {
     signIn(summary({ dailyGoalAyat: 5 }));
-    await render(<QuranHomeScreen {...go} />);
-    await screen.findByText('/ 5');
-    await fireEvent.press(screen.getByTestId('quran-goal-open'));
+    await render(<QuranSettingsScreen />);
+    expect(await screen.findByTestId('quran-settings-goal')).toHaveAccessibleName(
+      'Daily Quran goal: 5 āyāt a day'
+    );
+    await fireEvent.press(screen.getByTestId('quran-settings-goal'));
     await fireEvent.changeText(screen.getByTestId('goal-field'), '7000');
     await fireEvent.press(screen.getByTestId('goal-save'));
     expect(mockQueued).toEqual([]);
@@ -168,7 +171,7 @@ describe('the Quran home', () => {
       path: '/quran/profile',
       body: { dailyGoalAyat: 15 },
     });
-    await fireEvent.press(screen.getByTestId('quran-goal-open'));
+    await fireEvent.press(screen.getByTestId('quran-settings-goal'));
     await fireEvent.press(screen.getByTestId('goal-0'));
     await fireEvent.press(screen.getByTestId('goal-save'));
     expect(mockQueued.at(-1)).toMatchObject({ body: { dailyGoalAyat: 0 } });
@@ -176,9 +179,8 @@ describe('the Quran home', () => {
 
   it('session details: the switch shows the account’s choice and saves the other', async () => {
     signIn(summary({ sessionDetails: false }));
-    await render(<QuranHomeScreen {...go} />);
-    await screen.findByText(/day streak/);
-    await fireEvent.press(screen.getByTestId('quran-goal-open'));
+    await render(<QuranSettingsScreen />);
+    await screen.findByTestId('quran-settings-goal');
     const toggle = screen.getByRole('switch', { name: 'Keep session details' });
     expect(toggle).not.toBeChecked();
     await fireEvent.press(toggle);
@@ -189,9 +191,8 @@ describe('the Quran home', () => {
 
   it('session details are cleared only after a yes, and a failure says so in the question', async () => {
     signIn(summary({}));
-    await render(<QuranHomeScreen {...go} />);
-    await screen.findByText(/day streak/);
-    await fireEvent.press(screen.getByTestId('quran-goal-open'));
+    await render(<QuranSettingsScreen />);
+    await screen.findByTestId('quran-settings-goal');
     await fireEvent.press(screen.getByText('Clear the details of past sessions'));
     expect(screen.getByText(/This cannot be undone/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('Cancel'));
@@ -218,9 +219,18 @@ describe('the Quran home', () => {
     expect(screen.getByTestId('reading-guest')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('quran-khatam-go'));
     await fireEvent.press(screen.getByTestId('quran-goal-open'));
-    expect(mockPush.mock.calls).toEqual([['/sign-in'], ['/sign-in']]);
+    expect(mockPush.mock.calls).toEqual([['/sign-in'], ['/quran/settings']]);
     expect(mockQueued).toEqual([]);
     expect(mockSummary).not.toHaveBeenCalled();
+  });
+
+  it('settings for a guest: reading and listening, without a goal or a history to keep', async () => {
+    await render(<QuranSettingsScreen />);
+    expect(screen.getByTestId('reading-guest')).toBeTruthy();
+    expect(screen.queryByTestId('quran-settings-goal')).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Keep session details' })).toBeNull();
+    await fireEvent.press(screen.getByTestId('quran-settings-listening'));
+    expect(screen.getByTestId('listen-counts')).toBeTruthy();
   });
 });
 

@@ -503,6 +503,27 @@
       "qadaValue": "{{done}} of {{owed}} made up · {{left}} left",
       "kaffarahValue": "{{run}} of {{target}} · {{left}} left",
       "noQada": "None"
+    },
+    "salatSettings": {
+      "after": "After salat"
+    },
+    "calendarSettings": {
+      "week": "Week",
+      "noWeekend": "None chosen"
+    },
+    "quranSettings": {
+      "goal": "My goal",
+      "reading": "Reading and listening",
+      "privacy": "Privacy",
+      "goalValue": "{{n}} āyāt a day"
+    },
+    "rayhanahSettings": {
+      "privacy": "What others can see",
+      "mine": "My cycle"
+    },
+    "zikrSettings": {
+      "counting": "My counting",
+      "while": "While counting"
     }
   },
   "home": {

@@ -133,7 +133,7 @@ export function FastingMonth({
                 ]
                   .filter(Boolean)
                   .join(', ')}
-                className={`min-h-tap items-center justify-center gap-1 rounded-control border ${sel ? 'border-emerald bg-emerald/20' : d === today ? 'border-emerald/40' : 'border-transparent'}`}
+                className={`min-h-tap items-center justify-center gap-1 rounded-control border-2 ${sel ? 'border-emerald bg-emerald/20' : d === today ? 'border-emerald/40' : 'border-transparent'}`}
               >
                 <Text
                   variant="small"

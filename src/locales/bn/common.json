@@ -503,6 +503,27 @@
       "qadaValue": "{{owed}}টির মধ্যে {{done}}টি রাখা হয়েছে · বাকি {{left}}টি",
       "kaffarahValue": "{{target}} দিনের মধ্যে {{run}} দিন · বাকি {{left}} দিন",
       "noQada": "কোনো কাযা নেই"
+    },
+    "salatSettings": {
+      "after": "নামাজের পরে"
+    },
+    "calendarSettings": {
+      "week": "সপ্তাহ",
+      "noWeekend": "কোনোটি বাছা হয়নি"
+    },
+    "quranSettings": {
+      "goal": "আমার লক্ষ্য",
+      "reading": "পড়া ও শোনা",
+      "privacy": "গোপনীয়তা",
+      "goalValue": "দিনে {{n}} আয়াত"
+    },
+    "rayhanahSettings": {
+      "privacy": "অন্যরা যা দেখতে পারে",
+      "mine": "আমার চক্র"
+    },
+    "zikrSettings": {
+      "counting": "আমার গণনা",
+      "while": "গণনার সময়"
     }
   },
   "home": {

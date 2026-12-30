@@ -1,4 +1,5 @@
 import { dismissZoneMismatch, formatTime, placeZone, zoneMismatch } from '@bustandeen/core';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { placeLabel, placeShortLabel } from '@/features/place/logic/placeLabel';
@@ -15,6 +16,20 @@ export function useNow(ms = 1000): Date {
     const id = setInterval(() => setNow(new Date()), ms);
     return () => clearInterval(id);
   }, [ms]);
+  return now;
+}
+
+/** The second clock of a tab, which stays mounted behind the others: it stands still while its page is not open, and is right
+ *  again at once on return. */
+export function useFocusedNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useFocusEffect(
+    useCallback(() => {
+      setNow(new Date());
+      const id = setInterval(() => setNow(new Date()), 1000);
+      return () => clearInterval(id);
+    }, [])
+  );
   return now;
 }
 

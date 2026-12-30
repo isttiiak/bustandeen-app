@@ -18,7 +18,6 @@ import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
 
 import { Mark, UpcomingRows } from '../components/EventRows';
-import { CalendarSettingsSheet } from '../components/CalendarSettingsSheet';
 import { MonthGrid } from '../components/MonthGrid';
 import { SelectedDay } from '../components/SelectedDay';
 import {
@@ -75,7 +74,6 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
   const prefs = useCalendarPrefs(country);
   const { grid, gridKinds, layers, show } = prefs;
   const filters = useMemo(() => ({ country, show }), [country, show]);
-  const [settings, setSettings] = useState(false);
   // Which way the month last moved, for the slide.
   const [moved, setMoved] = useState<-1 | 0 | 1>(0);
 
@@ -125,7 +123,11 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
       <Text variant="title" display weight="bold" className="flex-1">
         {t('calendar.title')}
       </Text>
-      <IconButton icon="sliders" label={t('calendar.settings')} onPress={() => setSettings(true)} />
+      <IconButton
+        icon="sliders"
+        label={t('calendar.settings')}
+        onPress={() => router.push({ pathname: '/calendar-settings', params: link.carry })}
+      />
     </View>
   );
 
@@ -327,12 +329,6 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
           )}
         </View>
       ) : null}
-
-      <CalendarSettingsSheet
-        visible={settings}
-        onClose={() => setSettings(false)}
-        country={country}
-      />
     </Screen>
   );
 }

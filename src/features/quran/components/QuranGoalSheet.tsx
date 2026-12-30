@@ -15,17 +15,16 @@ import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { TOTAL_AYAT } from '../logic/ayahRanges';
 import { GOAL_PRESETS } from '../logic/khatam';
 import { latinDigits } from '../logic/surahSearch';
-import type { QuranSummary } from '../types';
 import { quranWrites } from '../writesStore';
-import { SessionDetails } from './SessionDetails';
 
-/** Web `QuranSettings`: the daily goal in āyāt, wholly optional and saved with its own button, and the privacy of the session
- *  history. Mount it when it opens, so it begins with the goal as it is. */
-export function QuranSettingsSheet({
-  profile: { dailyGoalAyat: goal, sessionDetails },
+/** The daily goal in āyāt (web `QuranSettings`), wholly optional and saved with its own button. Mount it when it opens, so it
+ *  begins with the goal as it is. */
+export function QuranGoalSheet({
+  goal,
   onClose,
 }: {
-  profile: QuranSummary['profile'];
+  /** Āyāt a day; 0 is no goal. */
+  goal: number;
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -63,7 +62,7 @@ export function QuranSettingsSheet({
       // Only its top drags, so that the rest scrolls.
       guarded
       onClose={onClose}
-      title={t('quranSettings.title')}
+      title={t('quranSettings.goalTitle')}
       closeLabel={t('app.closeSheet')}
     >
       <ScrollView
@@ -73,14 +72,9 @@ export function QuranSettingsSheet({
         // With the keyboard open, one tap on "Save goal" saves.
         keyboardShouldPersistTaps="handled"
       >
-        <View className="gap-1">
-          <Text weight="semibold" accessibilityRole="header">
-            {t('quranSettings.goalTitle')}
-          </Text>
-          <Text variant="small" tone="muted">
-            {t('quranSettings.goalDesc')}
-          </Text>
-        </View>
+        <Text variant="small" tone="muted" fullWidth>
+          {t('quranSettings.goalDesc')}
+        </Text>
         <View className="flex-row flex-wrap gap-x-2 gap-y-5">
           {GOAL_PRESETS.map((n) => (
             <Chip
@@ -120,14 +114,6 @@ export function QuranSettingsSheet({
           disabled={!valid || typed === goal}
           onPress={save}
           testID="goal-save"
-        />
-        <View className="h-px bg-border" />
-        <SessionDetails
-          on={sessionDetails}
-          onCleared={() => {
-            show(t('quranSettings.clearDetailsDone'), 'success');
-            onClose();
-          }}
         />
       </ScrollView>
     </Sheet>

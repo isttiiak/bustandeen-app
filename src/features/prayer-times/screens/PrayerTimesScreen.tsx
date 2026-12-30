@@ -1,5 +1,5 @@
 import { getCurrentAndNextPrayer } from '@bustandeen/core';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -28,7 +28,6 @@ import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
 import { DayNav } from '../components/DayNav';
 import { DefaultsSuggestion } from '../components/DefaultsSuggestion';
 import { LiveClock } from '../components/LiveClock';
-import { SettingsSheet } from '../components/SettingsSheet';
 import { Sources } from '../components/Sources';
 import { Timeline } from '../components/Timeline';
 import { useOtherPrayerDay, usePrayerDay } from '../hooks/usePrayerDay';
@@ -36,15 +35,14 @@ import { useOtherPrayerDay, usePrayerDay } from '../hooks/usePrayerDay';
 /**
  * The Prayer Times page (F-20, website `pages/PrayerTimes.tsx`), opened from Home's "Prayer times" card. In the
  * website's order: the toolbar (place, settings), the "usual times" card, the arch with the live clock, the day's
- * timeline, the way to the prayer reminders and the sources. `/prayer-times?settings=1` opens the settings sheet. The compass button opens the Qibla
- * screen (F-22). Musafir mode (F-26) is its own task, so its settings row waits for it.
+ * timeline, the way to the prayer reminders and the sources. The settings are the page in More
+ * (`/settings/place`). The compass button opens the Qibla screen (F-22). Musafir mode (F-26) is its own task, so its settings row waits for it.
  */
 export function PrayerTimesScreen() {
   const { t } = useTranslation();
   const lang = useLang();
   const router = useRouter();
   const { scrollRef, onSuggested, saySaved } = usePickerScreen();
-  const params = useLocalSearchParams<{ settings?: string }>();
   const proto = useProto();
   const sim = (d: Date) => applySim(d, proto.simMinutes, proto.simAt);
   // A minute tick for the timeline's past / now / next; the clock card ticks every second on its own.
@@ -52,7 +50,6 @@ export function PrayerTimesScreen() {
   const day = usePrayerDay(now);
   useRenameRawPlace();
 
-  const [settingsOpen, setSettingsOpen] = useState(params.settings === '1');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [sourcesOpen, setSourcesOpen] = useState(false);
 
@@ -103,7 +100,7 @@ export function PrayerTimesScreen() {
           {day ? (
             <Chip
               label={placeLabel(day.place.name, lang)}
-              onPress={() => setSettingsOpen(true)}
+              onPress={() => router.push('/settings/place')}
               maxScale={LABEL_MAX_SCALE}
               testID="pt-place-chip"
             />
@@ -112,7 +109,7 @@ export function PrayerTimesScreen() {
         <IconButton
           icon="sliders"
           label={t('prayerTimeSettings.title')}
-          onPress={() => setSettingsOpen(true)}
+          onPress={() => router.push('/settings/place')}
           testID="pt-settings"
         />
       </View>
@@ -172,8 +169,6 @@ export function PrayerTimesScreen() {
           <Sources open={sourcesOpen} onToggle={() => setSourcesOpen((o) => !o)} />
         </>
       ) : null}
-
-      <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </Screen>
   );
 }

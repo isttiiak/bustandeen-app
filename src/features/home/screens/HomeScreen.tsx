@@ -28,9 +28,9 @@ import { SkyHero } from '../components/SkyHero';
 import { VerseCard } from '../components/VerseCard';
 import { SetPlaceCard, ZoneMismatchCard } from '../components/PlaceCards';
 import { heroInfo } from '../heroInfo';
-import { useHomeDay, useNow, usePlaceLabel, useZoneMismatch } from '../hooks';
+import { useFocusedNow, useHomeDay, usePlaceLabel, useZoneMismatch } from '../hooks';
 import { applySim, setProto, useProto } from '../proto';
-import { type PrayerId } from '../schedule';
+import type { HomeDay, PrayerId } from '../schedule';
 import { verseOfDay } from '../verses';
 import { useTranslation } from 'react-i18next';
 import { formatTime } from '@bustandeen/core';
@@ -45,6 +45,7 @@ import { salatWrites } from '@/features/salat/store';
 import { haptic } from '@/ui/haptics';
 
 import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
+import { useMinute } from '@/features/fasting/hooks/useMinute';
 import { useCardFast, useTodayFast } from '@/features/fasting/hooks/useTodayFast';
 import { useOnHome } from '@/features/home/sections';
 import { useQuranSummary } from '@/features/quran/hooks/useQuranSummary';
@@ -63,16 +64,92 @@ function Block({ index, children }: { index: number; children: ReactNode }) {
 /** The five prayers a day; sunrise is shown but not tracked. */
 const TRACKED = 5;
 
+/** The arch with its countdown: the one part that changes every second, so the page around it is not worked out again each time
+ *  (owner's phone test of build 012: battery). */
+function LiveHero({
+  day,
+  fasting,
+  done,
+  names,
+  onToggle,
+}: {
+  day: HomeDay;
+  fasting: Parameters<typeof heroInfo>[4];
+  done: Record<string, boolean>;
+  names: Record<PrayerId, string>;
+  onToggle: () => void;
+}) {
+  const lang = useLang();
+  const { t } = useTranslation();
+  const proto = useProto();
+  const second = applySim(useFocusedNow(), proto.simMinutes, proto.simAt);
+  const info = heroInfo(day, second, t, lang, fasting);
+  const { prayers } = day;
+  const tracked = prayers.filter((p) => p.tracked);
+  // Minutes on the display clock, counted from the prayer date's midnight (schedule.ts); drawing only.
+  const nowMinutes = day.nowMinutes + second.getSeconds() / 60;
+  // The current prayer's window on the arc: from its start to where core ends it (Fajr ends at sunrise).
+  const end = day.widget.currentMandatoryEnd;
+  const current = info?.kind === 'prayer' ? day.prayers.find((p) => p.id === info.currentId) : null;
+  const window = current && end ? { start: current.minutes, end: day.toMinutes(end) } : null;
+  // The latest prayer whose time has started, so the timeline keeps a "you are here" through a
+  // forbidden time or a gap.
+  const startedId = [...tracked].reverse().find((p) => p.minutes <= nowMinutes)?.id ?? null;
+  return (
+    <HeroFrame frame={proto.frame}>
+      {proto.layout === 'a' ? (
+        <ArchInfo info={info}>
+          <PrayerTimeline
+            prayers={prayers}
+            nowMinutes={nowMinutes}
+            currentId={startedId}
+            done={done}
+            names={names}
+            onToggle={onToggle}
+            doneLabel={t('home.timelineDone')}
+            openHint={t('home.timelineOpenSalat')}
+          />
+        </ArchInfo>
+      ) : (
+        <SkyHero
+          day={day}
+          info={info}
+          nowMinutes={nowMinutes}
+          window={window}
+          done={done}
+          names={names}
+          onToggle={onToggle}
+          doneLabel={t('home.timelineDone')}
+          openHint={t('home.timelineOpenSalat')}
+          row={
+            proto.prayerRow ? (
+              <PrayerTimeline
+                prayers={prayers}
+                nowMinutes={nowMinutes}
+                currentId={startedId}
+                done={done}
+                names={names}
+                onToggle={onToggle}
+                doneLabel={t('home.timelineDone')}
+                openHint={t('home.timelineOpenSalat')}
+              />
+            ) : undefined
+          }
+        />
+      )}
+    </HeroFrame>
+  );
+}
+
 function HomeBody() {
   const lang = useLang();
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
   const proto = useProto();
-  // Only the countdown and the sun's place need the second. All other times are whole minutes, so the rest of the page
-  // is worked out once a minute.
-  const second = applySim(useNow(), proto.simMinutes, proto.simAt);
-  const minute = Math.floor(second.getTime() / 60_000);
+  // Whole minutes: only the arch needs the second, and has its own clock (`LiveHero`).
+  const at = applySim(useMinute(), proto.simMinutes, proto.simAt);
+  const minute = Math.floor(at.getTime() / 60_000);
   const now = useMemo(() => new Date(minute * 60_000), [minute]);
 
   // The real salat day (P4-15): the prayer date's log with queued marks laid over it, as on the Salat tab.
@@ -121,22 +198,10 @@ function HomeBody() {
   const todayOnHome = useOnHome('today');
   const verseOnHome = useOnHome('verse');
   const clock = (d: Date) => num(formatTime(d));
-  const info = useMemo(
-    () => (day ? heroInfo(day, second, t, lang, fast.fasting) : null),
-    [day, second, t, lang, fast.fasting]
-  );
+  /** For the Prayer times card: the next prayer, by the minute. */
+  const info = day ? heroInfo(day, now, t, lang, fast.fasting) : null;
   const prayers = day?.prayers ?? [];
   const tracked = prayers.filter((p) => p.tracked);
-  // Minutes on the display clock, counted from the prayer date's midnight (schedule.ts); drawing only.
-  const nowMinutes = day ? day.nowMinutes + second.getSeconds() / 60 : 0;
-  // The current prayer's window on the arc: from its start to where core ends it (Fajr ends at sunrise).
-  const end = day?.widget.currentMandatoryEnd;
-  const current =
-    info?.kind === 'prayer' ? day?.prayers.find((p) => p.id === info.currentId) : null;
-  const window = day && current && end ? { start: current.minutes, end: day.toMinutes(end) } : null;
-  // The latest prayer whose time has started, so the timeline keeps a "you are here" through a
-  // forbidden time or a gap.
-  const startedId = [...tracked].reverse().find((p) => p.minutes <= nowMinutes)?.id ?? null;
   const doneCount = tracked.filter((p) => done[p.id]).length;
   const names = {
     fajr: t('prayerTimes.fajr'),
@@ -248,7 +313,7 @@ function HomeBody() {
           place={mismatch.place}
           time={num(mismatch.time)}
           onKeep={mismatch.keep}
-          onUpdate={() => router.push('/prayer-times?settings=1')}
+          onUpdate={() => router.push('/settings/place')}
         />
       ) : null}
 
@@ -256,49 +321,14 @@ function HomeBody() {
       <MonthQuestionCard now={now} />
 
       <Block index={1}>
-        {day && info ? (
-          <HeroFrame frame={proto.frame}>
-            {proto.layout === 'a' ? (
-              <ArchInfo info={info}>
-                <PrayerTimeline
-                  prayers={prayers}
-                  nowMinutes={nowMinutes}
-                  currentId={startedId}
-                  done={done}
-                  names={names}
-                  onToggle={openSalat}
-                  doneLabel={t('home.timelineDone')}
-                  openHint={t('home.timelineOpenSalat')}
-                />
-              </ArchInfo>
-            ) : (
-              <SkyHero
-                day={day}
-                info={info}
-                nowMinutes={nowMinutes}
-                window={window}
-                done={done}
-                names={names}
-                onToggle={openSalat}
-                doneLabel={t('home.timelineDone')}
-                openHint={t('home.timelineOpenSalat')}
-                row={
-                  proto.prayerRow ? (
-                    <PrayerTimeline
-                      prayers={prayers}
-                      nowMinutes={nowMinutes}
-                      currentId={startedId}
-                      done={done}
-                      names={names}
-                      onToggle={openSalat}
-                      doneLabel={t('home.timelineDone')}
-                      openHint={t('home.timelineOpenSalat')}
-                    />
-                  ) : undefined
-                }
-              />
-            )}
-          </HeroFrame>
+        {day ? (
+          <LiveHero
+            day={day}
+            fasting={fast.fasting}
+            done={done}
+            names={names}
+            onToggle={openSalat}
+          />
         ) : (
           <SetPlaceCard onPress={() => router.push('/place')} />
         )}
