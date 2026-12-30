@@ -420,37 +420,68 @@ describe('Home screen', () => {
     );
   });
 
-  it('timeline: one-tap Kaza once a prayer is over (Fajr after sunrise), never Isha', async () => {
+  it('only the prayer that is on now is shown, and the next one takes its place', async () => {
+    const shown = () =>
+      ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].filter((id) =>
+        screen.queryByTestId(`timeline-${id}`)
+      );
     await renderHome();
-    expect(screen.queryByTestId('timeline-kaza-dhuhr')).toBeNull(); // Dhuhr is still on
-    expect(screen.queryByTestId('timeline-kaza-isha')).toBeNull();
+    expect(shown()).toEqual(['dhuhr']);
+    await atClock(16);
+    await act(async () => jest.advanceTimersByTime(60_000));
+    expect(shown()).toEqual(['asr']);
+  });
+
+  it('timeline: one-tap Kaza once its own time is over (Fajr after sunrise)', async () => {
+    await atClock(9);
+    await renderHome();
+    expect(screen.queryByText('Now')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Mark Fajr as Kaza' }));
     expect(mockMark).toHaveBeenCalledWith(
       expect.objectContaining({ prayer: 'fajr', status: 'kaza', date: '2026-12-21' })
     );
   });
 
-  it('timeline on the day her period starts: only the excused prayers read Excused', async () => {
+  it.each([
+    ['Dhuhr', 13, 'dhuhr'],
+    ['Isha', 23, 'isha'],
+  ])('timeline: no Kaza while %s can still be prayed', async (_, hour, id) => {
+    await atClock(hour);
+    await renderHome();
+    expect(screen.getByTestId(`timeline-done-${id}`)).toBeOnTheScreen();
+    expect(screen.getByText('Now')).toBeOnTheScreen();
+    expect(screen.queryByTestId(`timeline-kaza-${id}`)).toBeNull();
+  });
+
+  it('timeline on the day her period starts: only an excused prayer reads Excused', async () => {
     mockExcuse.prayers = ['asr', 'maghrib', 'isha'];
     try {
-      await renderHome();
-      expect(screen.getAllByText('Excused')).toHaveLength(3);
+      await renderHome(); // Dhuhr is on
+      expect(screen.queryByText('Excused')).toBeNull();
+      expect(screen.getByTestId('timeline-done-dhuhr')).toBeOnTheScreen();
+      await atClock(16);
+      await act(async () => jest.advanceTimersByTime(60_000));
+      expect(within(screen.getByTestId('timeline-asr')).getByText('Excused')).toBeTruthy();
+      expect(screen.queryByTestId('timeline-done-asr')).toBeNull();
     } finally {
       mockExcuse.prayers = [];
     }
   });
-  it('discreet mode: her excused prayers read Done from their time on, and nothing is written', async () => {
+  it.each([
+    ['fajr', 9],
+    ['dhuhr', 13],
+    ['asr', 16],
+    ['isha', 20],
+  ])('discreet mode: her excused %s reads Done, and nothing is written', async (id, hour) => {
     mockExcuse.prayers = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
     mockDiscreet = true;
     try {
-      await renderHome(); // Dhuhr is on
+      await atClock(hour);
+      await renderHome();
       expect(screen.queryByText('Excused')).toBeNull();
-      for (const id of ['fajr', 'dhuhr'])
-        expect(within(screen.getByTestId(`timeline-${id}`)).getByText('Done')).toBeTruthy();
-      for (const id of ['asr', 'maghrib', 'isha'])
-        expect(within(screen.getByTestId(`timeline-${id}`)).queryByText('Done')).toBeNull();
-      expect(screen.queryByTestId('timeline-done-dhuhr')).toBeNull();
-      expect(screen.queryByTestId('timeline-kaza-fajr')).toBeNull();
+      expect(within(screen.getByTestId(`timeline-${id}`)).getByText('Done')).toBeTruthy();
+      expect(screen.queryByTestId(`timeline-done-${id}`)).toBeNull();
+      expect(screen.queryByTestId(`timeline-kaza-${id}`)).toBeNull();
       expect(mockMark).not.toHaveBeenCalled();
     } finally {
       mockExcuse.prayers = [];
@@ -458,10 +489,10 @@ describe('Home screen', () => {
     }
   });
   it('timeline: a Done prayer offers nothing more and its card is one line; its tag says Done', async () => {
-    mockLog.prayers = { fajr: { status: 'completed' }, dhuhr: { status: 'completed' } };
+    mockLog.prayers = { dhuhr: { status: 'completed' } };
     await renderHome();
+    expect(within(screen.getByTestId('timeline-dhuhr')).getByText('Done')).toBeTruthy();
     expect(screen.queryByTestId('timeline-done-dhuhr')).toBeNull();
-    expect(screen.queryByTestId('timeline-kaza-fajr')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open the Salat page' })).toBeNull();
     expect(screen.queryByTestId('timeline-closing')).toBeNull();
     // The Tracker card still leads there.
@@ -582,6 +613,7 @@ describe('Home screen', () => {
     it('Kaza is quiet, also as the fifth: a check, no ring and no light', async () => {
       const { fajr: _, ...rest } = four();
       mockLog.prayers = { ...rest, dhuhr: { status: 'completed' } };
+      await atClock(9); // Fajr's time is over, Dhuhr's has not begun
       await renderHome();
       await fireEvent.press(screen.getByTestId('timeline-kaza-fajr'));
       expect(tracker()).toBe('Salat today: 5/5');

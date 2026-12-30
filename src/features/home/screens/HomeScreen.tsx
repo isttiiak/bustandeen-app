@@ -21,6 +21,7 @@ import {
   buildTimeline,
   canKazaFromHome,
   canMarkFromHome,
+  timeOver,
   TIMELINE_PRAYERS,
   type TimelinePrayer,
 } from '../logic/todayTimeline';
@@ -231,33 +232,33 @@ function HomeBody() {
     isha: t('prayerTimes.isha'),
   } satisfies Record<PrayerId, string>;
 
-  // The arch shows the day's marks; logging is in the timeline and on the Salat tab.
+  // The arch shows the day's marks; logging is in the card below it and on the Salat tab.
   const openSalat = () => router.navigate('/salat');
 
-  // The timeline (web `TodayTimeline`).
-  const timeline: TimelineItem[] = useMemo(() => {
-    if (!times) return [];
+  // The prayer to mark here: the one that is on now (rules of the web `TodayTimeline`).
+  const current: TimelineItem | null = useMemo(() => {
+    if (!times) return null;
     const statuses = Object.fromEntries(
       TIMELINE_PRAYERS.map((id) => [id, drawnDone(id) ? 'completed' : log?.prayers[id]?.status])
     ) as Record<TimelinePrayer, string | undefined>;
-    return buildTimeline(times, now, statuses).map((row) => {
-      // On the day her period starts or ends, only some of the five.
-      const excused = excuse.prayers.includes(row.id);
-      const rules = { status: row.status, times, now, excused, travelling: false };
-      return {
-        id: row.id,
-        name: names[row.id],
-        time: clock(row.time),
-        status: row.status,
-        current: row.current,
-        excused: excused && !discreet,
-        canMark: row.current && canMarkFromHome(rules),
-        canKaza: canKazaFromHome({ ...rules, prayer: row.id }),
-        waiting: ops.some(
-          (o) => o.kind === 'prayer' && o.body.date === salatDate && o.body.prayer === row.id
-        ),
-      };
-    });
+    const row = buildTimeline(times, now, statuses).find((each) => each.current);
+    if (!row) return null;
+    // On the day her period starts or ends, only some of the five.
+    const excused = excuse.prayers.includes(row.id);
+    const rules = { status: row.status, times, now, excused, travelling: false };
+    return {
+      id: row.id,
+      name: names[row.id],
+      time: clock(row.time),
+      status: row.status,
+      over: timeOver(row.id, times, now),
+      excused: excused && !discreet,
+      canMark: canMarkFromHome(rules),
+      canKaza: canKazaFromHome({ ...rules, prayer: row.id }),
+      waiting: ops.some(
+        (o) => o.kind === 'prayer' && o.body.date === salatDate && o.body.prayer === row.id
+      ),
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- names and clock follow lang, which `num` covers
   }, [times, now, log, excuse, discreet, ops, salatDate, lang]);
 
@@ -364,10 +365,10 @@ function HomeBody() {
         )}
       </Block>
 
-      {todayOnHome && day && timeline.length ? (
+      {todayOnHome && day && current ? (
         <Block index={2}>
           <TodayTimeline
-            items={timeline}
+            item={current}
             onDone={(id) => markFromHome(id, 'completed')}
             onKaza={(id) => markFromHome(id, 'kaza')}
             onOpenSalat={openSalat}
