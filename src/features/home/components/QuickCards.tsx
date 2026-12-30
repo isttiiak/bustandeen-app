@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -52,19 +53,24 @@ export function QuickCard({
   );
 }
 
-/** Soft rings that breathe from the card's corner on an empty zikr card, like a call going out. */
+/** Soft rings that breathe from the card's corner on an empty zikr card, like a call going out: three times when Home opens.
+ *  Without an end they kept the screen drawing all the time (owner's phone test of build 012: battery). */
 function CallingRings() {
   const reduce = useReduceMotion();
   const t = useSharedValue(0);
-  useEffect(() => {
-    if (reduce) return;
-    t.set(
-      withRepeat(
-        withSequence(withTiming(1, { duration: 2600 }), withTiming(0, { duration: 2600 })),
-        -1
-      )
-    );
-  }, [reduce, t]);
+  useFocusEffect(
+    useCallback(() => {
+      if (reduce) return;
+      t.set(
+        withRepeat(
+          withSequence(withTiming(1, { duration: 2600 }), withTiming(0, { duration: 2600 })),
+          3
+        )
+      );
+      // Setting it ends the movement.
+      return () => t.set(0);
+    }, [reduce, t])
+  );
   const inner = useAnimatedStyle(() => ({
     opacity: 0.5 - t.get() * 0.3,
     transform: [{ scale: 1 + t.get() * 0.18 }],
