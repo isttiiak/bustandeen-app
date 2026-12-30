@@ -310,7 +310,8 @@ function HomeBody() {
     met ? `${lbl(name)}, ${t('zikr.a11y.goalReached')}` : lbl(name);
 
   return (
-    <Screen scroll>
+    // The tab bar keeps the room at the bottom itself.
+    <Screen scroll edges={EDGES}>
       <Block index={0}>
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1">
@@ -508,6 +509,8 @@ function useProtoLink() {
     });
   }, [p.theme, p.layout, p.frame, p.t, p.lang]);
 }
+
+const EDGES = ['top', 'left', 'right'] as const;
 
 export function HomeScreen() {
   useProtoLink();

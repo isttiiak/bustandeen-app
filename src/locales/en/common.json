@@ -171,7 +171,6 @@
     "settings": {
       "methodAndAsr": "Method and ʿAṣr school",
       "fastingReminders": "Fasting reminders",
-      "look": "Look and language",
       "dates": "Dates and calendar",
       "about": "About",
       "version": "App version",
@@ -192,7 +191,10 @@
       "vibrationOn": "Vibration on",
       "vibrationOff": "Vibration off",
       "help": "Help and about",
-      "helpDetail": "Feedback, privacy, terms, version"
+      "helpDetail": "Feedback, privacy, terms, version",
+      "everyDay": "Every day",
+      "trackers": "Tracker settings",
+      "app": "The app"
     },
     "events": {
       "calendarButton": "Open calendar",
@@ -435,7 +437,7 @@
       "oddNights": "Odd nights of Ramadan",
       "oddNightsDetail": "In the last ten, an hour after Maghrib",
       "eid": "Eid",
-      "eidDetail": "The evening before and in the morning",
+      "eidDetail": "The evening before, and in the morning once the day is announced",
       "monday": "Tomorrow is Monday",
       "thursday": "Tomorrow is Thursday",
       "fastBody": "A sunnah fast, if you wish.",
@@ -490,7 +492,79 @@
       "onPhone": "Your place and your reminders stay on this phone.",
       "account": "Account",
       "signedInAs": "Signed in as",
-      "saveFailed": "Could not save. Check your connection and try again."
+      "saveFailed": "Could not save. Check your connection and try again.",
+      "birthDate": "Birth date",
+      "day": "Day",
+      "month": "Month",
+      "year": "Year",
+      "badDate": "This is not a date that has been.",
+      "removeDate": "Remove the date",
+      "occupation": "Occupation",
+      "bio": "About me",
+      "bioHint": "A short sentence about yourself",
+      "country": "Country",
+      "city": "City",
+      "whereTitle": "Where you live",
+      "totalZikr": "Total zikr",
+      "bestStreak": "Best zikr streak",
+      "changePicture": "Change picture",
+      "choosePicture": "Choose your picture",
+      "useLetter": "The first letter of my name",
+      "replacesPhoto": "This takes the place of your photo on bustandeen.com.",
+      "friendsSee": "From this page, friends see only your name, picture and country.",
+      "countryNote": "With the Hijri date on Automatic, it follows the moon announcements of this country.",
+      "noDetails": "These could not be read. Check your connection.",
+      "retry": "Try again",
+      "emails": "Emails",
+      "avatar": {
+        "leaf": "Leaf",
+        "palm": "Palm",
+        "crescent": "Crescent",
+        "star": "Star",
+        "lantern": "Lantern",
+        "arch": "Arch",
+        "dome": "Dome",
+        "olive": "Olive",
+        "rose": "Rose",
+        "mountain": "Mountain",
+        "wave": "Wave",
+        "book": "Book",
+        "sun": "Sun",
+        "sunrise": "Sunrise",
+        "stars": "Stars",
+        "cloud": "Rain",
+        "planet": "Planet",
+        "minaret": "Minaret",
+        "rehal": "Book stand",
+        "tasbih": "Tasbih",
+        "mat": "Salat mat",
+        "dunes": "Dunes",
+        "boat": "Boat",
+        "tent": "Tent",
+        "bridge": "Bridge",
+        "fountain": "Fountain",
+        "compass": "Compass",
+        "hourglass": "Hourglass",
+        "cup": "Cup",
+        "key": "Key",
+        "pen": "Pen",
+        "ewer": "Jug",
+        "rosette": "Rosette",
+        "weave": "Weave",
+        "tile": "Tile"
+      },
+      "avatarGroup": {
+        "sky": "Sky",
+        "masjid": "Masjid and worship",
+        "land": "Land and water",
+        "things": "Things",
+        "pattern": "Patterns",
+        "garden": "Garden"
+      },
+      "emailUpdates": "Update emails",
+      "emailUpdatesDetail": "News about Bustandeen, and a gentle note after a long break. Receipts, replies and sign-in emails always reach you.",
+      "days_one": "{{n}} day",
+      "days_other": "{{n}} days"
     },
     "fastingSettings": {
       "owe": "Fasts I owe",
@@ -523,6 +597,12 @@
     "zikrSettings": {
       "counting": "My counting",
       "while": "While counting"
+    },
+    "eveningReminder": {
+      "name": "Evening reminder",
+      "detail": "Once a day, to fill in your trackers",
+      "title": "How was your day?",
+      "body": "Take a moment to update your trackers."
     }
   },
   "home": {
@@ -1225,7 +1305,9 @@
     "friday": "Dhuhr / Jumu'ah",
     "notify": "{{name}}, {{time}}",
     "notifyAt": "{{name}}, {{time}} ({{place}})",
-    "lastDay": "This is the last day of reminders. Open the app to set the next ones."
+    "lastDay": "This is the last day of reminders. Open the app to set the next ones.",
+    "ends": "Ends {{time}}",
+    "endsIsha": "Best until {{best}}, ends {{time}}"
   },
   "salatSettings": {
     "usualIn": "Usual in {{country}}",

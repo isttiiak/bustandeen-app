@@ -60,8 +60,12 @@ export function AnalyticsSummary({
     { label: t('salatAnalytics.mosque'), count: data.mosqueCount, dot: 'bg-info' },
     { label: t('salatAnalytics.jamat'), count: data.jamaatCount, dot: 'bg-info' },
   ];
+  const formula = discreet
+    ? t('app.salat.completionFormula')
+    : t('salatAnalytics.completionFormula', { days: n(data.totalDays) });
   const notes = [
-    `${discreet ? t('app.salat.completionFormula') : t('salatAnalytics.completionFormula', { days: n(data.totalDays) })} ${rate}`,
+    // Without a rate the formula stands alone, not "= -".
+    rate === '-' ? formula.replace(/\s*=\s*$/, '') : `${formula} ${rate}`,
     t('salatAnalytics.missedNote'),
     t('salatAnalytics.mosqueJamatNote'),
   ];

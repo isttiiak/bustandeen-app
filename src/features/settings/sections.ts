@@ -1,9 +1,9 @@
-/** The pages behind the rows of More, in their order. */
+/** The pages behind the rows of More, in the order they stand there (owner, 2026-12-31). */
 export const SETTINGS_SECTIONS = [
+  'look',
   'reminders',
   'place',
   'dates',
-  'look',
   'home',
   'motion',
   'help',
@@ -15,7 +15,7 @@ export const SECTION_TITLE = {
   reminders: 'fasting.remindersTitle',
   place: 'app.settings.place',
   dates: 'app.settings.dates',
-  look: 'app.settings.look',
+  look: 'settings.appearanceSection',
   home: 'app.settings.home',
   motion: 'app.settings.motion',
   help: 'app.settings.help',

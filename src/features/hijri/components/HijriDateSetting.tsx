@@ -1,3 +1,5 @@
+import { resolveHijriDay } from '@bustandeen/core';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 
@@ -5,6 +7,7 @@ import { HIJRI_MONTHS } from '@/features/events/content/data';
 import { civil } from '@/features/events/logic/text';
 import { MonthReminderSetting } from '@/features/notifications/components/MonthReminderSetting';
 import { useLang } from '@/features/settings/langStore';
+import { islamicDay } from '@/lib/days';
 import { Button } from '@/ui/Button';
 import { useChosen } from '@/ui/chosen';
 import { Icon } from '@/ui/Icon';
@@ -26,12 +29,13 @@ import {
 import { YourAnswer } from './YourAnswer';
 
 // The Hijri date choice (web `components/settings/HijriDateSetting.tsx`, T4.1): Automatic (the country's
-// moon-sighting records) or the person's own -2 to +2 (D42). One setting with two doors, as on the website: the
-// Settings screen and the calendar's settings sheet render this same part.
+// moon-sighting records) or the person's own day. It has one place, More, Dates and calendar (owner, 2026-12-31), and opens
+// from the month question on Home.
 
-/** The person's own shifts, two days either way; no shift (Umm al-Qura) has its own row above them. */
-const SHIFTS = [-2, -1, 1, 2] as const;
-type Offset = 0 | (typeof SHIFTS)[number];
+/** Every shift the profile can hold (D42). Only a day either way is offered; the others are shown to who has one. */
+const SHIFTS = [-2, -1, 0, 1, 2] as const;
+type Offset = (typeof SHIFTS)[number];
+const OFFERED: readonly Offset[] = [-1, 1];
 export const HIJRI_LABELS = {
   [-2]: 'settings.hijriMinus2',
   [-1]: 'settings.hijriMinus',
@@ -109,24 +113,37 @@ function AutoDetail({ active }: { active: boolean }) {
 
 function OffsetButton({ offset, selected }: { offset: Offset; selected: boolean }) {
   const { t } = useTranslation();
+  const lang = useLang();
   const label = t(HIJRI_LABELS[offset]);
   const chosen = useChosen()('emerald');
+  // What today would be called, so that nobody has to work the shift out.
+  const { hijri } = resolveHijriDay({
+    manual: true,
+    userOffset: offset,
+    country: null,
+    records: [],
+    day: islamicDay(new Date()),
+  });
+  const date = formatHijri(hijri, lang, null);
   return (
     <PressableScale
       haptic="select"
       onPress={() => chooseHijri(offset)}
       accessibilityRole="radio"
       accessibilityState={{ selected, checked: selected }}
-      accessibilityLabel={label}
+      accessibilityLabel={date ? `${label}: ${date}` : label}
       testID={`hijri-offset-${offset}`}
-      containerClassName={offset === 0 ? undefined : 'flex-1'}
-      className={`min-h-tap items-center justify-center rounded-control border px-1 py-2 ${
-        offset === 0 ? '' : 'flex-1'
-      } ${selected ? chosen.box : 'border-border bg-surface/50'}`}
+      containerClassName="min-w-[45%] flex-1"
+      className={`min-h-tap flex-1 items-center justify-center gap-0.5 rounded-control border px-1 py-2 ${selected ? chosen.box : 'border-border bg-surface/50'}`}
     >
       <Text weight="bold" tone={selected ? chosen.text : 'ink'} className="text-center" tight>
         {label}
       </Text>
+      {date ? (
+        <Text variant="small" tone="muted" className="self-stretch text-center" fullWidth>
+          {date}
+        </Text>
+      ) : null}
     </PressableScale>
   );
 }
@@ -153,7 +170,7 @@ function EveryMonth() {
   );
 }
 
-/** Automatic or -2 to +2. Saved on the phone; signed in, also on the profile (through the outbox). `onLeave`: closes the
+/** Automatic, or a day either way. Saved on the phone; signed in, also on the profile (through the outbox). `onLeave`: closes the
  *  sheet it stands in before another page opens. */
 export function HijriDateSetting({ onLeave }: { onLeave?: () => void }) {
   const { t } = useTranslation();
@@ -166,6 +183,9 @@ export function HijriDateSetting({ onLeave }: { onLeave?: () => void }) {
   const { hijri, named } = useHijriToday(new Date());
   const offer = useAutoOffer(new Date());
   const today = formatHijri(hijri, lang, named);
+  // A choice from before, or from the website, stays in the list, also after another one is tapped here.
+  const [had] = useState(stored);
+  const shown = SHIFTS.filter((d) => OFFERED.includes(d) || d === had || d === stored);
 
   return (
     <View className="gap-2">
@@ -180,15 +200,10 @@ export function HijriDateSetting({ onLeave }: { onLeave?: () => void }) {
       <Text variant="small" tone="muted" className="mt-1">
         {t('settings.hijriManualLabel')}
       </Text>
-      {/* As on the website: Umm al-Qura on its own row, then four equal buttons; a label that wraps with large
-          text grows all four. */}
-      <View className="gap-2" accessibilityRole="radiogroup">
-        <OffsetButton offset={0} selected={choice === 0} />
-        <View className="flex-row gap-2">
-          {SHIFTS.map((d) => (
-            <OffsetButton key={d} offset={d} selected={choice === d} />
-          ))}
-        </View>
+      <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
+        {shown.map((d) => (
+          <OffsetButton key={d} offset={d} selected={choice === d} />
+        ))}
       </View>
       {offer ? (
         <View className="gap-2" testID="hijri-offer">

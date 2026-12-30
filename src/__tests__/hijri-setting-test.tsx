@@ -9,7 +9,7 @@ import { setLang } from '@/features/settings/langStore';
 import { PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 import { appOutbox, resetAppOutboxForTests } from '@/sync/appOutbox';
 
-// The Hijri date choice (EV-07 step 4, web `HijriDateSetting`): Automatic or -2 to +2, on the phone at once
+// The Hijri date choice (EV-07 step 4, web `HijriDateSetting`): Automatic or a day either way, on the phone at once
 // and, signed in, on the profile through the outbox.
 
 jest.mock('expo-haptics', () => ({
@@ -200,12 +200,10 @@ describe('the setting', () => {
   it('a chosen day wins over the record, and the date follows at once', async () => {
     withRecord();
     await render(<HijriDateSetting />);
-    await fireEvent.press(screen.getByRole('radio', { name: '+1 day' }));
-    expect(screen.getByRole('radio', { name: '+1 day' })).toBeSelected();
+    await fireEvent.press(screen.getByRole('radio', { name: /^\+1 day: / }));
+    expect(screen.getByRole('radio', { name: /^\+1 day: / })).toBeSelected();
     expect(screen.getByRole('radio', { name: /^Automatic/ })).not.toBeSelected();
     expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 13 Rajab 1448 AH/);
-    await fireEvent.press(screen.getByRole('radio', { name: 'Umm al-Qura' }));
-    expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 12 Rajab 1448 AH/);
     expect(prefStore.getString(PREF_KEYS.hijriManual)).toBe('1');
   });
 
@@ -213,7 +211,7 @@ describe('the setting', () => {
     withRecord();
     await render(<HijriDateSetting />);
     expect(screen.queryByTestId('hijri-offer')).toBeNull();
-    await fireEvent.press(screen.getByRole('radio', { name: '−1 day' }));
+    await fireEvent.press(screen.getByRole('radio', { name: /^−1 day: / }));
     expect(screen.getByText(/may differ from Bangladesh's announcements/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Use Automatic' }));
     expect(screen.getByRole('radio', { name: /^Automatic/ })).toBeSelected();
@@ -223,28 +221,41 @@ describe('the setting', () => {
   it('without announcements in the country nothing is offered', async () => {
     prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
     await render(<HijriDateSetting />);
-    await fireEvent.press(screen.getByRole('radio', { name: '−1 day' }));
+    await fireEvent.press(screen.getByRole('radio', { name: /^−1 day: / }));
     expect(screen.queryByTestId('hijri-offer')).toBeNull();
   });
 
-  it('goes two days either way, and sends it to the profile (D42)', async () => {
+  it('offers a day either way with the date each gives, and sends it to the profile', async () => {
     signIn();
     withRecord();
     await render(<HijriDateSetting />);
-    await fireEvent.press(screen.getByRole('radio', { name: '+2 days' }));
-    expect(screen.getByRole('radio', { name: '+2 days' })).toBeSelected();
-    expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 14 Rajab 1448 AH/);
-    await fireEvent.press(screen.getByRole('radio', { name: '−2 days' }));
-    expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 10 Rajab 1448 AH/);
+    expect(screen.getAllByTestId(/^hijri-offset-/)).toHaveLength(2);
+    expect(screen.getByTestId('hijri-offset--1')).toHaveAccessibleName('−1 day: 11 Rajab 1448 AH');
+    expect(screen.getByTestId('hijri-offset-1')).toHaveAccessibleName('+1 day: 13 Rajab 1448 AH');
+    await fireEvent.press(screen.getByTestId('hijri-offset--1'));
+    expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 11 Rajab 1448 AH/);
     await settle();
     const calls = api.request.mock.calls as [string, { body: unknown }][];
-    expect(calls.at(-1)?.[1].body).toEqual({ hijriOffset: -2 });
+    expect(calls.at(-1)?.[1].body).toEqual({ hijriOffset: -1 });
+  });
+
+  it('keeps a choice that is no longer offered, and lets the person come back to it (D42)', async () => {
+    for (const had of [0, 2, -2]) {
+      chooseHijri(had);
+      const view = await render(<HijriDateSetting />);
+      expect(screen.getAllByTestId(/^hijri-offset-/)).toHaveLength(3);
+      expect(screen.getByTestId(`hijri-offset-${had}`)).toBeSelected();
+      await fireEvent.press(screen.getByTestId('hijri-offset-1'));
+      await fireEvent.press(screen.getByTestId(`hijri-offset-${had}`));
+      expect(readHijriChoice(prefStore)).toBe(had);
+      await view.unmount();
+    }
   });
 
   it('shows a two-day choice made on the website as selected', async () => {
     await syncHijriFromServer('u1', { hijriOffset: -2, hijriManual: true }, () => true);
     await render(<HijriDateSetting />);
-    expect(screen.getByRole('radio', { name: '−2 days' })).toBeSelected();
+    expect(screen.getByRole('radio', { name: /^−2 days: / })).toBeSelected();
     expect(screen.getByRole('radio', { name: /^Automatic/ })).not.toBeSelected();
   });
 
@@ -252,8 +263,8 @@ describe('the setting', () => {
     setLang('bn');
     withRecord();
     await render(<HijriDateSetting />);
-    expect(screen.getByRole('radio', { name: '+১ দিন' })).toBeOnTheScreen();
-    expect(screen.getByRole('radio', { name: '−২ দিন' })).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: /^\+১ দিন: / })).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: /^−১ দিন: / })).toBeOnTheScreen();
     expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^আজ: ১১ রজব ১৪৪৮ হিজরি/);
   });
 });

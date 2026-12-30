@@ -1,3 +1,4 @@
+import { COUNTRY_NAMES_BN } from '@/content/countryNamesBn';
 import { countryName, type HijriYmd } from '@bustandeen/core';
 
 import { HIJRI_ERA, HIJRI_MONTHS, HOLIDAY_LISTS } from '@/features/events/content/data';
@@ -48,10 +49,11 @@ export const openNumbers = (open: OpenDate, lang: Lang): string =>
   (isThirtieth(open) ? [30, 1] : [1, 2]).map((n) => digits(n, lang)).join(' / ');
 
 /** The country's name in the app language. Hermes has no `Intl.DisplayNames` (core's `countryName` then gives
- *  back the code), so the app's own names stand in: the holiday lists' (Bangla for Bangladesh), then the English
- *  table of the place search. Other countries read in English in Bangla (a listed difference, EV-07). */
+ *  back the code), so the app's own names stand in: in Bangla those of the profile's countries, then the holiday lists',
+ *  then the English table of the place search. */
 export function countryNameIn(code: string, lang: Lang): string {
   const name = countryName(code, lang);
   if (name !== code) return name;
+  if (lang === 'bn' && COUNTRY_NAMES_BN[code]) return COUNTRY_NAMES_BN[code];
   return HOLIDAY_LISTS[code]?.country[lang] ?? countryLabel(code);
 }

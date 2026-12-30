@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import { PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 
+import { isAvatarId, type AvatarId } from './content/avatars';
 import { useAuth } from './store';
 
 // Profile fields the website reads from the sign-in reply (`/auth/verify`, `toClientUser`): gender and the profile's
@@ -14,6 +15,10 @@ interface Saved {
   gender: Gender | null;
   /** The name of their profile, which they can change on the website; the sign-in's own (Google) may be another. */
   name?: string;
+  /** Their ready-made picture (web `avatarId`). */
+  avatar?: AvatarId;
+  /** The profile's country, by its English name: Automatic follows its moon announcements, as on the website. */
+  country?: string;
   /** When the account was made (ISO). */
   since?: string;
   /** A new account that has not had its introduction yet, here or on the website (web `utils/onboarding`). */
@@ -37,6 +42,8 @@ function read(store: PrefStore = prefStore): Saved | null {
         gender: v.gender === 'male' || v.gender === 'female' ? v.gender : null,
         missing: v.missing === true,
         ...(typeof v.name === 'string' && v.name ? { name: v.name } : null),
+        ...(isAvatarId(v.avatar) ? { avatar: v.avatar } : null),
+        ...(typeof v.country === 'string' && v.country ? { country: v.country } : null),
         ...(typeof v.since === 'string' ? { since: v.since } : null),
         ...(v.fresh === true ? { fresh: true } : null),
       };
@@ -62,6 +69,13 @@ export function applyServerProfile(uid: string, user: unknown, store: PrefStore 
   if (name) next.name = name;
   const since = typeof made === 'string' && !Number.isNaN(Date.parse(made)) ? made : before?.since;
   if (since) next.since = since;
+  // The whole profile leaves out what is not set; an answer about one field only says nothing of these.
+  const whole = user as { uid?: unknown; avatarId?: unknown; country?: unknown } | null | undefined;
+  const isWhole = typeof whole?.uid === 'string';
+  const avatar = isWhole ? whole.avatarId : before?.avatar;
+  if (isAvatarId(avatar)) next.avatar = avatar;
+  const country = isWhole ? whole.country : before?.country;
+  if (typeof country === 'string' && country.trim()) next.country = country.trim();
   const intro = user as { onboardingRequired?: unknown; onboardedAt?: unknown } | null | undefined;
   // An answer without the flag says nothing of it.
   const fresh =
@@ -73,11 +87,15 @@ export function applyServerProfile(uid: string, user: unknown, store: PrefStore 
   listeners.forEach((l) => l());
 }
 
-/** A name the person has just saved. The rest of the profile stays as it is. */
-export function keepName(uid: string, name: string, store: PrefStore = prefStore): void {
+/** What the person has just saved. The rest of the profile stays as it is. */
+export function keepProfile(
+  uid: string,
+  patch: Partial<Pick<Saved, 'name' | 'avatar' | 'country'>>,
+  store: PrefStore = prefStore
+): void {
   const saved = read(store);
   if (saved?.uid !== uid) return;
-  store.setString(PREF_KEYS.profile, JSON.stringify({ ...saved, name }));
+  store.setString(PREF_KEYS.profile, JSON.stringify({ ...saved, ...patch }));
   listeners.forEach((l) => l());
 }
 
@@ -119,6 +137,20 @@ export function useAccountName(): string | null {
   });
   return uid ? mine || user?.name?.trim() || null : null;
 }
+
+/** One field of the signed-in account's saved profile. */
+function useAccountField<K extends 'avatar' | 'country'>(key: K): Saved[K] {
+  const { status, user } = useAuth();
+  const uid = status === 'signed_in' ? (user?.uid ?? null) : null;
+  return useSyncExternalStore(subscribe, () => {
+    const saved = read();
+    return uid && saved?.uid === uid ? saved[key] : undefined;
+  });
+}
+/** The signed-in account's ready-made picture. */
+export const useAccountPicture = () => useAccountField('avatar');
+/** The signed-in account's country (English name). */
+export const useAccountCountry = () => useAccountField('country');
 
 /** The saved profile as it is now: another object once anything in it changed. */
 export const savedProfile = (): Readonly<Saved> | null => read();

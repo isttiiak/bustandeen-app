@@ -65,6 +65,36 @@ export function chooseMonthReminder(on: boolean): void {
 }
 export const useMonthReminder = (): boolean => useSyncExternalStore(subscribe, readMonth);
 
+/** The times the evening reminder can have, in minutes after midnight on the phone's clock: 9:10 to 11:10 PM. */
+export const EVENING_TIMES = [
+  21 * 60 + 10,
+  21 * 60 + 40,
+  22 * 60 + 10,
+  22 * 60 + 40,
+  23 * 60 + 10,
+] as const;
+/** 10:10 PM (owner, 2026-12-31). */
+const EVENING_AT = 22 * 60 + 10;
+const readEvening = () => prefStore.getString(PREF_KEYS.notifEvening) === '1';
+const readEveningAt = () => {
+  const saved = Number(prefStore.getString(PREF_KEYS.notifEveningAt));
+  return EVENING_TIMES.find((m) => m === saved) ?? EVENING_AT;
+};
+/** The evening reminder to fill in the trackers. */
+export function chooseEveningReminder(on: boolean): void {
+  prefStore.setString(PREF_KEYS.notifEvening, on ? '1' : '0');
+  emit();
+}
+export function chooseEveningTime(minutes: (typeof EVENING_TIMES)[number]): void {
+  prefStore.setString(PREF_KEYS.notifEveningAt, String(minutes));
+  emit();
+}
+export function useEveningReminder(): { on: boolean; at: number } {
+  const on = useSyncExternalStore(subscribe, readEvening);
+  const at = useSyncExternalStore(subscribe, readEveningAt);
+  return { on, at };
+}
+
 const DAY_KEY = {
   monThu: PREF_KEYS.notifMonThu,
   oddNights: PREF_KEYS.notifOddNights,
@@ -157,6 +187,8 @@ export function resetRemindersForTests(): void {
   prefStore.remove(PREF_KEYS.notifSuhoor);
   prefStore.remove(PREF_KEYS.notifIftar);
   prefStore.remove(PREF_KEYS.notifMonth);
+  prefStore.remove(PREF_KEYS.notifEvening);
+  prefStore.remove(PREF_KEYS.notifEveningAt);
   Object.values(DAY_KEY).forEach((k) => prefStore.remove(k));
   prefStore.remove(PREF_KEYS.notifPrayers);
   prefStore.remove(PREF_KEYS.notifPrayersOff);

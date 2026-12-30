@@ -11,6 +11,7 @@ import { useAuthStart } from '@/features/auth/store';
 import { ErrorScreen } from '@/features/errors/ErrorScreen';
 import { installErrorHooks, useTrackRoute } from '@/features/errors/reporting';
 import { DayReminders } from '@/features/notifications/hooks/useDayReminderSync';
+import { EveningReminder } from '@/features/notifications/hooks/useEveningReminderSync';
 import { FastingReminders } from '@/features/notifications/hooks/useFastingReminderSync';
 import { MonthReminders } from '@/features/notifications/hooks/useMonthReminderSync';
 import { PrayerReminders } from '@/features/notifications/hooks/usePrayerReminderSync';
@@ -59,6 +60,7 @@ export default function RootLayout() {
               <FastingReminders />
               <MonthReminders />
               <DayReminders />
+              <EveningReminder />
               <PrayerReminders />
               <Stack
                 screenOptions={{

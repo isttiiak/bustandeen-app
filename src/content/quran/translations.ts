@@ -19,13 +19,19 @@ export interface Edition {
   /** As QuranEnc names it. */
   title: string;
   version: string;
-  /** In the list of choices, written as the website writes its own. */
-  label: string;
+  /** In the list of choices, written as the website writes its own, in each language of the app. */
+  label: Record<'en' | 'bn', string>;
 }
 
-const LABELS: Record<EditionKey, string> = {
-  english_saheeh: 'English: Noor International Center',
-  bengali_rwwad: 'Bengali: Rowwad Translation Center',
+const LABELS: Record<EditionKey, Edition['label']> = {
+  english_saheeh: {
+    en: 'English: Noor International Center',
+    bn: 'ইংরেজি: নূর ইন্টারন্যাশনাল সেন্টার',
+  },
+  bengali_rwwad: {
+    en: 'Bengali: Rowwad Translation Center',
+    bn: 'বাংলা: রুওয়াদ ট্রান্সলেশন সেন্টার',
+  },
 };
 
 export const EDITIONS: readonly Edition[] = FILED.map((e) => ({ ...e, label: LABELS[e.key] }));

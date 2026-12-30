@@ -22,7 +22,12 @@ import { Text } from '@/ui/Text';
 
 import { ReminderAsk, type AskStep } from '../components/ReminderAsk';
 import { askPhone, ReminderNotice } from '../components/ReminderNotice';
-import { prayerReminderTitle, prayerTimesAt } from '../hooks/usePrayerReminderSync';
+import {
+  prayerEndsAt,
+  prayerEndText,
+  prayerReminderTitle,
+  prayerTimesAt,
+} from '../hooks/usePrayerReminderSync';
 import { planPrayerReminders, PRAYER_HORIZON_DAYS, PRAYERS } from '../logic/prayerReminders';
 import {
   choosePrayerReminder,
@@ -56,14 +61,25 @@ export function PrayerRemindersScreen() {
   });
   const closeAsk = () => setAsk((a) => ({ ...a, open: false }));
 
-  const { times, next } = useMemo(() => {
-    if (!place) return { times: null, next: null };
+  const { times, ends, next, nextEnds } = useMemo(() => {
+    if (!place) return { times: null, ends: null, next: null, nextEnds: null };
     const timesOf = prayerTimesAt(place);
     const from = prayerDate(now);
+    const endsOf = prayerEndsAt(place);
+    // Iftar's reminder comes at Maghrib too, so it is not taken out here.
+    const [first] = planPrayerReminders({
+      now,
+      from,
+      prayers,
+      timesOf,
+      iftarDays: new Set(),
+      days: 3,
+    });
     return {
       times: timesOf(placeToday(now)),
-      // Iftar's reminder comes at Maghrib too, so it is not taken out here.
-      next: planPrayerReminders({ now, from, prayers, timesOf, iftarDays: new Set(), days: 3 })[0],
+      ends: endsOf(placeToday(now)),
+      next: first,
+      nextEnds: first ? endsOf(first.id.slice(0, 10))[first.prayer] : null,
     };
     // The versions are signals only: what they stand for is read from storage, outside React.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
@@ -178,11 +194,17 @@ export function PrayerRemindersScreen() {
           {PRAYERS.map((p) => {
             const name = t(PRAYER_NAME_KEY[p]);
             const at = times?.[p];
+            const end = ends?.[p];
             return (
               <View key={p} className="flex-row items-center gap-3 border-t border-border">
-                <Text weight="semibold" className="flex-1">
-                  {name}
-                </Text>
+                <View className="flex-1 py-1.5">
+                  <Text weight="semibold">{name}</Text>
+                  {at && end ? (
+                    <Text variant="small" tone="muted" fullWidth>
+                      {prayerEndText(end, lang, t).replace(/ (AM|PM)/g, '\u00a0$1')}
+                    </Text>
+                  ) : null}
+                </View>
                 {times ? (
                   <Text variant="small" tone="muted" tabular tight>
                     {at ? digits(formatTime(at), lang) : '–'}
@@ -214,6 +236,7 @@ export function PrayerRemindersScreen() {
                 {t('prayerReminders.next')}
               </Text>
               <Text weight="semibold">{prayerReminderTitle(next, place, lang, t)}</Text>
+              {nextEnds ? <Text variant="small">{prayerEndText(nextEnds, lang, t)}</Text> : null}
             </View>
           ) : null}
           <Allowed text={t('prayerReminders.allowed')} />

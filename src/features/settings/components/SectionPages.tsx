@@ -10,6 +10,7 @@ import { HIJRI_LABELS, HijriDateSetting } from '@/features/hijri/components/Hijr
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriAnswers, useHijriChoice, useHijriToday } from '@/features/hijri/store';
 import { setOnHome, useOnHome, type HomeSection } from '@/features/home/sections';
+import { EveningReminderSetting } from '@/features/notifications/components/EveningReminderSetting';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
 import { usePrayerRemindersState } from '@/features/notifications/components/PrayerRemindersRow';
 import { PrayerTimeSettings } from '@/features/prayer-times/components/PrayerTimeSettings';
@@ -29,7 +30,7 @@ import { Text } from '@/ui/Text';
 
 import { useDayStart } from '../dayStart';
 import { DAY_START_LABEL } from '../dayStartLabel';
-import { setLang, useLang } from '../langStore';
+import { useLang } from '../langStore';
 import type { SettingsSection } from '../sections';
 import { DayStartSetting } from './DayStartSetting';
 import { SettingSheet, SettingsGroup, SettingsRow } from './SettingsList';
@@ -102,6 +103,7 @@ function Reminders() {
           onPress={() => router.push('/prayer-reminders')}
           testID="settings-prayer-reminders"
         />
+        <EveningReminderSetting />
       </SettingsGroup>
       <View className="gap-2">
         <SectionTitle>{t('app.settings.fastingReminders')}</SectionTitle>
@@ -181,66 +183,50 @@ function Dates() {
 
 function Look() {
   const { t } = useTranslation();
-  const lang = useLang();
   const mode = useThemeMode();
   return (
-    <>
-      <View className="gap-3">
-        <SectionTitle>{t('settings.appearanceSection')}</SectionTitle>
-        <Text variant="small" tone="muted" fullWidth>
-          {t('app.settings.appearanceNote')}
-        </Text>
-        <View className="flex-row flex-wrap gap-3">
-          {themeModes(t).map((m) => {
-            const preview = PREVIEW[m.value];
-            const selected = mode === m.value;
-            return (
-              <View key={m.value} className="w-[47%] grow">
-                <PressableScale
-                  haptic="select"
-                  onPress={() => setThemeMode(m.value)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected, checked: selected }}
-                  accessibilityLabel={m.label}
-                  className={`min-h-24 items-center justify-center gap-2 rounded-card p-3 ${pickedBox(selected)}`}
-                >
-                  {preview ? (
-                    <Swatch theme={preview} />
-                  ) : (
-                    <View className="h-10 w-16 items-center justify-center rounded-control border border-border bg-surface">
-                      <Icon name={m.value === 'daylight' ? 'sun' : 'moon'} size={20} color="gold" />
-                    </View>
-                  )}
-                  <View className="flex-row items-center gap-2">
-                    <PickedMark on={selected} />
-                    <Text
-                      variant="small"
-                      weight={selected ? 'bold' : 'medium'}
-                      tight
-                      className="shrink"
-                    >
-                      {m.label}
-                    </Text>
+    <View className="gap-3">
+      <Text variant="small" tone="muted" fullWidth>
+        {t('app.settings.appearanceNote')}
+      </Text>
+      <View className="flex-row flex-wrap gap-3">
+        {themeModes(t).map((m) => {
+          const preview = PREVIEW[m.value];
+          const selected = mode === m.value;
+          return (
+            <View key={m.value} className="w-[47%] grow">
+              <PressableScale
+                haptic="select"
+                onPress={() => setThemeMode(m.value)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected, checked: selected }}
+                accessibilityLabel={m.label}
+                className={`min-h-24 items-center justify-center gap-2 rounded-card p-3 ${pickedBox(selected)}`}
+              >
+                {preview ? (
+                  <Swatch theme={preview} />
+                ) : (
+                  <View className="h-10 w-16 items-center justify-center rounded-control border border-border bg-surface">
+                    <Icon name={m.value === 'daylight' ? 'sun' : 'moon'} size={20} color="gold" />
                   </View>
-                </PressableScale>
-              </View>
-            );
-          })}
-        </View>
+                )}
+                <View className="flex-row items-center gap-2">
+                  <PickedMark on={selected} />
+                  <Text
+                    variant="small"
+                    weight={selected ? 'bold' : 'medium'}
+                    tight
+                    className="shrink"
+                  >
+                    {m.label}
+                  </Text>
+                </View>
+              </PressableScale>
+            </View>
+          );
+        })}
       </View>
-      <SettingsGroup>
-        <SettingsRow icon="book" title={t('settings.language')}>
-          <Segmented
-            options={[
-              { value: 'en', label: 'English' },
-              { value: 'bn', label: 'বাংলা' },
-            ]}
-            value={lang}
-            onChange={setLang}
-          />
-        </SettingsRow>
-      </SettingsGroup>
-    </>
+    </View>
   );
 }
 
@@ -260,7 +246,7 @@ function Motion() {
   return (
     <SettingsGroup>
       <SettingsRow
-        icon="bell"
+        icon="phone"
         title={t('settings.vibration')}
         value={t('app.settings.vibrationDetail')}
         trailing={
