@@ -9,7 +9,7 @@ import { Button } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Option, Segmented } from '@/ui/Inputs';
-import { pickedBox, PickedMark } from '@/ui/Picked';
+import { pickedBox, PickedMark, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -169,6 +169,7 @@ const LOOKS: { value: ThemeName; label: string }[] = [
 
 /** The garden above changes at once, so the choice is seen and not imagined. */
 export function LookPage({ top, stepOf, onNext }: PageProps) {
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   const mode = useThemeMode();
   const choose = (m: ThemeMode) => setThemeMode(m);
@@ -194,6 +195,7 @@ export function LookPage({ top, stepOf, onNext }: PageProps) {
                 accessibilityState={{ selected: mode === value, checked: mode === value }}
                 containerClassName="flex-1"
                 className={`min-h-tap flex-row items-center gap-2 rounded-control p-3 ${pickedBox(mode === value)}`}
+                shadow={pickedShadow(mode === value)}
                 testID={`story-look-${value}`}
               >
                 <Swatch theme={value} />

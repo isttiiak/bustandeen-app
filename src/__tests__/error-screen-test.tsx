@@ -17,6 +17,8 @@ jest.mock('expo-router', () => ({
   useSegments: () => [],
 }));
 
+jest.mock('@/lib/api', () => ({ api: { request: jest.fn(() => Promise.resolve()) } }));
+
 describe('Error screen', () => {
   beforeEach(() => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -37,6 +39,18 @@ describe('Error screen', () => {
     expect(retry).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Go to Home' }));
     expect(mockReplace).toHaveBeenCalledWith('/');
+  });
+
+  it("writes only the kind of error to the phone's log in a release build", async () => {
+    const build = globalThis as unknown as { __DEV__: boolean };
+    build.__DEV__ = false;
+    try {
+      const error = new TypeError('her day 2026-12-01');
+      await render(<ErrorScreen error={error} retry={() => Promise.resolve()} />);
+      expect(console.error).toHaveBeenCalledWith('Unhandled render error:', 'TypeError');
+    } finally {
+      build.__DEV__ = true;
+    }
   });
 
   it('speaks Bangla in Bangla', async () => {

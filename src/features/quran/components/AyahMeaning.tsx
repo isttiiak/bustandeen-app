@@ -87,7 +87,7 @@ function Meaning({
         script={script}
         fullWidth
         accessibilityLanguage={lang}
-        className={centered ? 'text-center' : undefined}
+        className={`${tone === 'muted' ? 'text-reader-soft' : ''} ${centered ? 'text-center' : ''}`}
         style={line(size)}
         testID={`meaning-${id}`}
       >

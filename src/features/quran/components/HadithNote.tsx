@@ -22,7 +22,7 @@ export function HadithNote({ id }: { id: keyof typeof HADITH }) {
       <Text variant="small" tone="muted">
         {t(text)}
       </Text>
-      <Text variant="caption" tone="faint">
+      <Text variant="caption" tone="muted">
         {translateReference(source, i18n.language as Lang)}
       </Text>
     </View>

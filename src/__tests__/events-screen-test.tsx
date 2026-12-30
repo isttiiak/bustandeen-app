@@ -152,8 +152,16 @@ describe('real dates', () => {
     it('Eid is only expected until it is announced, before and on the day', async () => {
       records(start(9, '2027-02-09'));
       await show({ now: '2027-03-09' });
-      expect(screen.getByLabelText(/^Eid al-Fiṭr \(expected\), /)).toBeTruthy();
-      expect(screen.getByText('10 Mar · 30 Ramaḍān or 1 Shawwāl')).toBeTruthy();
+      expect(
+        screen.getByLabelText(/^Eid al-Fiṭr \(expected\), .*10 Mar · 30 Ramaḍān or 1 Shawwāl/)
+      ).toBeTruthy();
+      // The government's Eid holiday is listed on the same day.
+      expect(
+        screen.getByLabelText(
+          /^Eid al-Fitr, Government holiday, .*10 Mar · 30 Ramaḍān or 1 Shawwāl/
+        )
+      ).toBeTruthy();
+      expect(screen.getAllByText('10 Mar · 30 Ramaḍān or 1 Shawwāl')).toHaveLength(2);
       expect(screen.getByText('Date changes: 30 Ramaḍān or 1 Shawwāl')).toBeTruthy();
       await screen.unmount();
       await show({ now: '2027-03-10' });

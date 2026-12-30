@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { banglaFont } from '@/theme/fonts';
-import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Sheet } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
+import { TextBox } from '@/ui/TextBox';
 
 import { useKeyboardHeight } from '../hooks/useKeyboardHeight';
 import { latinDigits } from '../logic/surahSearch';
@@ -26,7 +26,6 @@ export function JumpSheet({
   onJump: (ayah: number) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const theme = useTheme();
   const keyboard = useKeyboardHeight();
   const [draft, setDraft] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -56,7 +55,7 @@ export function JumpSheet({
           {range}
         </Text>
         <View className="flex-row items-center gap-2">
-          <TextInput
+          <TextBox
             value={draft}
             onChangeText={(v) => {
               setDraft(v);
@@ -65,9 +64,9 @@ export function JumpSheet({
             keyboardType="number-pad"
             maxLength={3}
             accessibilityLabel={`${t('quranReader.jumpToAyah')}, ${range}`}
-            selectionColor={theme.color('emerald')}
             onSubmitEditing={jump}
-            className="min-h-tap flex-1 rounded-control border border-border bg-surface/50 px-3 text-ink"
+            containerClassName="flex-1"
+            className="min-h-tap px-3 text-ink"
             style={{ fontSize: 16, ...banglaFont(i18n.language) }}
             testID="jump-field"
           />

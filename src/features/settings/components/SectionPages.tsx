@@ -24,7 +24,7 @@ import { Card } from '@/ui/Card';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Segmented, Switch } from '@/ui/Inputs';
 import { SectionTitle } from '@/ui/Layout';
-import { pickedBox, PickedMark } from '@/ui/Picked';
+import { pickedBox, PickedMark, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -182,6 +182,7 @@ function Dates() {
 }
 
 function Look() {
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   const mode = useThemeMode();
   return (
@@ -202,6 +203,7 @@ function Look() {
                 accessibilityState={{ selected, checked: selected }}
                 accessibilityLabel={m.label}
                 className={`min-h-24 items-center justify-center gap-2 rounded-card p-3 ${pickedBox(selected)}`}
+                shadow={pickedShadow(selected)}
               >
                 {preview ? (
                   <Swatch theme={preview} />

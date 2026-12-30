@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useRef, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { digits } from '@/lib/format';
@@ -9,8 +9,10 @@ import { Icon } from '@/ui/Icon';
 import { Switch } from '@/ui/Inputs';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
-import { useCardShadow } from '@/ui/raised';
+import { pickedBox, usePickedShadow } from '@/ui/Picked';
+import { useElevation } from '@/ui/raised';
 import { Text } from '@/ui/Text';
+import { TextBox } from '@/ui/TextBox';
 import { banglaFont } from '@/theme/fonts';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -62,7 +64,8 @@ export function KazaDebtCard({
   selected?: string;
   lang: Lang;
 }) {
-  const shadow = useCardShadow();
+  const { card: shadow } = useElevation();
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   const theme = useTheme();
   // What is being typed, per prayer; gone once committed, so the server's count shows again. The ref is read on
@@ -164,7 +167,7 @@ export function KazaDebtCard({
                   <Text variant="small" weight="semibold" className="flex-1">
                     {names[id]}
                   </Text>
-                  <TextInput
+                  <TextBox
                     testID={`kaza-debt-${id}`}
                     value={drafts[id] ?? digits(n, lang)}
                     onChangeText={(v) => setDrafts({ ...draftsRef.current, [id]: v })}
@@ -178,7 +181,7 @@ export function KazaDebtCard({
                     accessibilityHint={t('salatTracker.kazaDebtOwed', { count: digits(n, lang) })}
                     selectionColor={theme.color('gold')}
                     style={{ fontSize: 16, fontVariant: ['tabular-nums'], ...banglaFont(lang) }}
-                    className={`min-h-[48px] w-20 rounded-control border px-2 text-center font-bold ${n > 0 ? 'border-gold/50 text-gold' : 'border-border text-ink'} bg-surface/50`}
+                    className={`min-h-[48px] w-20 px-2 text-center font-bold ${n > 0 ? 'text-gold' : 'text-ink'}`}
                   />
                 </View>
               );
@@ -197,7 +200,8 @@ export function KazaDebtCard({
                     onPress={() => onPickDay(d)}
                     accessibilityRole="button"
                     accessibilityState={{ selected: d === selected }}
-                    className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control border-2 px-3 ${d === selected ? 'border-gold bg-gold/20' : 'border-gold/25 bg-deep'}`}
+                    className={`min-h-[48px] flex-row items-center gap-1.5 rounded-control px-3 ${pickedBox(d === selected, 'gold')}`}
+                    shadow={pickedShadow(d === selected, 'gold')}
                     testID={`kaza-jump-${d}`}
                   >
                     {d === selected ? <Icon name="check" size={14} color="gold" /> : null}

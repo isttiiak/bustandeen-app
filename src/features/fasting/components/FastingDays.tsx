@@ -9,6 +9,7 @@ import type { Lang } from '@/lib/i18n';
 import { IconButton } from '@/ui/Button';
 import { Card } from '@/ui/Card';
 import { DayWheel } from '@/ui/DayWheel';
+import { dayBox, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -83,6 +84,7 @@ export function FastingMonth({
   onPick,
   lang,
 }: DaysProps & { month: string; onMonth: (delta: 1 | -1) => void }) {
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   return (
     <Card className="gap-2 p-3" testID="fasting-month">
@@ -133,7 +135,8 @@ export function FastingMonth({
                 ]
                   .filter(Boolean)
                   .join(', ')}
-                className={`min-h-tap items-center justify-center gap-1 rounded-control border-2 ${sel ? 'border-emerald bg-emerald/20' : d === today ? 'border-emerald/40' : 'border-transparent'}`}
+                className={`min-h-tap items-center justify-center gap-1 rounded-control ${dayBox(sel, d === today)}`}
+                shadow={pickedShadow(sel)}
               >
                 <Text
                   variant="small"

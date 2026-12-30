@@ -3,7 +3,7 @@
 # A preview build uses `launchApp` with `permissions: { all: unset }` instead of the dev-client link.
 appId: com.bustandeen.app
 ---
-- openLink: exp+bustandeen-app://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081
+- openLink: bustandeen://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081
 - extendedWaitUntil:
     visible:
       id: 'tab-salat'

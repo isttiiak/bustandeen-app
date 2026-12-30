@@ -7,7 +7,7 @@ import { ScrollView } from 'react-native-gesture-handler';
 import { useSavedPlace } from '@/features/place/store';
 import { Icon } from '@/ui/Icon';
 import { Sheet } from '@/ui/Overlays';
-import { pickedBox, PickedMark } from '@/ui/Picked';
+import { pickedBox, PickedMark, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -42,11 +42,15 @@ function Choice({
   selected: boolean;
   onInfo: () => void;
 }) {
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   const label = t(WORDS[mode].label);
   const detail = t(WORDS[mode].detail);
   return (
-    <View className={`flex-row items-center rounded-control ${pickedBox(selected)}`}>
+    <View
+      className={`flex-row items-center rounded-control ${pickedBox(selected)}`}
+      style={pickedShadow(selected)}
+    >
       <PressableScale
         haptic="select"
         onPress={() => chooseDayStart(mode)}

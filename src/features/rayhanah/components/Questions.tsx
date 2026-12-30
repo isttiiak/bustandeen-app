@@ -2,6 +2,7 @@ import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 
+import { pickedBox, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Sheet } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
@@ -71,6 +72,7 @@ export function Answer({
   disabled?: boolean;
   testID?: string;
 }) {
+  const pickedShadow = usePickedShadow();
   return (
     <PressableScale
       haptic="select"
@@ -81,12 +83,13 @@ export function Answer({
       accessibilityLabel={label.replace('\n', ', ')}
       testID={testID}
       containerClassName={center ? 'flex-1' : 'self-stretch'}
-      className={`min-h-tap flex-row items-center gap-2 rounded-control px-3 py-2 ${center ? 'grow justify-center' : ''} ${on ? 'border-2 border-pink bg-pink/15' : 'border border-border bg-surface/50'} ${disabled ? 'opacity-40' : ''}`}
+      className={`min-h-tap flex-row items-center gap-2 rounded-control px-3 py-2 ${center ? 'grow justify-center' : ''} ${pickedBox(on, 'pink')} ${disabled ? 'opacity-40' : ''}`}
+      shadow={pickedShadow(on, 'pink')}
     >
       <Text
         tight
         variant="small"
-        weight="bold"
+        weight={on ? 'bold' : 'medium'}
         tone={on ? 'pink' : 'ink'}
         className={center ? 'text-center' : 'flex-1'}
       >

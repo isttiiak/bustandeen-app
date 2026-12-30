@@ -317,7 +317,8 @@ describe('Prayer Times screen', () => {
     const shadowOf = (id: string) =>
       (screen.getByTestId(id).props.style as { boxShadow?: string } | undefined)?.boxShadow;
     for (const id of ['pt-prayer-dhuhr', 'pt-prayer-asr', 'pt-forbidden-forbidden-sunset']) {
-      expect(shadowOf(id)).toMatch(/^0px/);
+      // An outer shadow; a card has the lit line of its top edge before it.
+      expect(shadowOf(id)).toMatch(/(^|\), )0px \d+px/);
     }
     expect(screen.getByTestId('pt-prayer-asr').props.className).toContain('bg-surface');
     expect(shadowOf('pt-prayer-fajr')).toBeUndefined();

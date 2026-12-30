@@ -25,6 +25,7 @@ import type { Lang } from '@/lib/i18n';
 import { Button, IconButton } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { useReduceMotion } from '@/ui/motion';
+import { useElevation } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
 import type { Recitation } from '../hooks/useRecitation';
@@ -466,6 +467,7 @@ export function ScrollReader({
     else texts.current.delete(key);
   }, []);
 
+  const { float } = useElevation();
   return (
     <View ref={box} className="flex-1" collapsable={false}>
       <FlatList
@@ -576,7 +578,7 @@ export function ScrollReader({
       {picked || reciting ? (
         <View
           className="absolute inset-x-0 bottom-0 rounded-t-card border border-b-0 border-border bg-deep px-4 pt-1"
-          style={{ paddingBottom: insets.bottom + 8 }}
+          style={[{ paddingBottom: insets.bottom + 8 }, float]}
           onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
           testID="picked-bar"
         >
@@ -679,12 +681,16 @@ const Row = memo(function Row({
       <View
         ref={(el) => setText(key, el)}
         collapsable={false}
-        className={
-          page
-            ? 'px-5'
-            : `px-5 pb-1 pt-5 ${from > 1 ? 'border-t border-border/60' : ''} ${reciting ? 'bg-emerald/15' : ''}`
-        }
+        className={page ? 'px-5' : `px-5 pb-1 pt-5 ${from > 1 ? 'border-t border-border' : ''}`}
       >
+        {/* Beside the text, never behind it. */}
+        {!page && reciting ? (
+          <View
+            pointerEvents="none"
+            className="absolute bottom-3 start-1.5 top-3 w-1 rounded-full bg-emerald"
+            testID="reciting-bar"
+          />
+        ) : null}
         {page ? (
           <PageText
             ayahs={ayahs}

@@ -8,7 +8,7 @@ import { useChosen } from '@/ui/chosen';
 import { Icon } from '@/ui/Icon';
 import { useReduceMotion } from '@/ui/motion';
 import { PressableScale } from '@/ui/PressableScale';
-import { useCardShadow } from '@/ui/raised';
+import { useElevation } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
 import { MIN_RAKAT, naflMeta, type NaflTypeMeta } from '../logic/nafl';
@@ -45,7 +45,7 @@ export function NaflCard({
   onExpand: () => void;
   lang: Lang;
 }) {
-  const shadow = useCardShadow();
+  const { card: shadow } = useElevation();
   const on = useChosen()('info');
   const { t } = useTranslation();
   const reduce = useReduceMotion();
@@ -103,7 +103,7 @@ export function NaflCard({
           accessibilityRole="button"
           accessibilityState={{ selected: done }}
           accessibilityLabel={`${t('salatTracker.naflPrayer')}, ${done ? t('salatTracker.done') : t('salatTracker.markDoneBtn')}`}
-          className={`min-h-[48px] flex-row items-center gap-1 rounded-control border px-3 ${done ? on.box : 'border-border bg-deep'}`}
+          className={`min-h-[48px] flex-row items-center gap-1 rounded-control border px-3 ${done ? on.box : 'border-edge bg-deep'}`}
           testID="nafl-done"
         >
           {done ? <Icon name="check" size={14} color={on.icon} /> : null}
@@ -134,7 +134,7 @@ export function NaflCard({
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: selected }}
                     accessibilityLabel={`${name(m.id)}, ${t(`salatTracker.naflNote.${m.id}`)}`}
-                    className={`min-h-[48px] gap-1 rounded-control border p-2.5 ${selected ? on.box : 'border-border bg-deep'}`}
+                    className={`min-h-[48px] gap-1 rounded-control border p-2.5 ${selected ? on.box : 'border-edge bg-deep'}`}
                     testID={`nafl-type-${m.id}`}
                   >
                     <View className="flex-row items-start justify-between">
@@ -235,7 +235,7 @@ function Step({
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       accessibilityLabel={label}
-      className={`h-[48px] w-[48px] items-center justify-center rounded-control border border-border bg-deep ${disabled ? 'opacity-30' : ''}`}
+      className={`h-[48px] w-[48px] items-center justify-center rounded-control border border-edge bg-deep ${disabled ? 'opacity-30' : ''}`}
     >
       <Icon name={icon} size={16} color="ink" />
     </PressableScale>

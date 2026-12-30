@@ -6,7 +6,7 @@ import { useLang } from '@/features/settings/langStore';
 import { addDays } from '@/lib/days';
 import { digits } from '@/lib/format';
 import { Button } from '@/ui/Button';
-import { pickedBox } from '@/ui/Picked';
+import { pickedBox, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -38,6 +38,7 @@ export function LastDayForm({
   onSave: (lastExcusedDay: string) => void;
   onCancel: () => void;
 }) {
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   const lang = useLang();
   const num = (n: number) => digits(n, lang);
@@ -141,6 +142,7 @@ export function LastDayForm({
               accessibilityLabel={day(d)}
               testID={`last-day-${d}`}
               className={`min-h-tap justify-center rounded-control px-3 ${pickedBox(other === d)}`}
+              shadow={pickedShadow(other === d)}
             >
               <Text variant="small" weight="bold" tight>
                 {day(d)}

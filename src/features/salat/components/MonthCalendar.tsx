@@ -4,7 +4,9 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { IconButton } from '@/ui/Button';
 import { useReduceMotion } from '@/ui/motion';
+import { dayBox, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
+import { useElevation } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
 import { beforeCounting, DOT_CLASS, canOpenDay, dayDot, monthCells } from '../logic/calendar';
@@ -49,11 +51,14 @@ export function MonthCalendar({
 }) {
   const { t } = useTranslation();
   const reduce = useReduceMotion();
+  const { card } = useElevation();
+  const pickedShadow = usePickedShadow();
   const atLatest = month >= today.slice(0, 7);
   return (
     <Animated.View
       entering={reduce ? undefined : FadeIn.duration(200)}
       className="gap-2 rounded-card border border-border bg-deep p-3"
+      style={card}
       testID="month-calendar"
     >
       <View className="flex-row items-center justify-between">
@@ -78,7 +83,7 @@ export function MonthCalendar({
             key={i}
             variant="caption"
             weight="bold"
-            tone="faint"
+            tone="muted"
             className="flex-1 text-center"
             accessibilityElementsHidden
             importantForAccessibility="no"
@@ -107,13 +112,14 @@ export function MonthCalendar({
                     ? `${dayName(date)}, ${t('salatTracker.excusedPrayer')}`
                     : dayName(date)
                 }
-                className={`min-h-[48px] items-center justify-center gap-0.5 rounded-control ${isSel ? 'border-2 border-emerald bg-emerald/25' : isToday ? 'border border-emerald/30' : ''} ${open ? '' : 'opacity-20'}`}
+                className={`min-h-[48px] items-center justify-center gap-0.5 rounded-control ${dayBox(isSel, isToday)} ${open ? '' : 'opacity-20'}`}
+                shadow={pickedShadow(isSel)}
                 testID={`calendar-day-${date}`}
               >
                 <Text
                   variant="small"
                   weight="bold"
-                  tone={isToday ? 'emerald' : 'muted'}
+                  tone={isToday ? 'emerald' : isSel ? 'ink' : 'muted'}
                   tight
                   tabular
                 >

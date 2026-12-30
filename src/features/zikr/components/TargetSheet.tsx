@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { banglaFont } from '@/theme/fonts';
-import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Option } from '@/ui/Inputs';
 import { Sheet } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
+import { TextBox } from '@/ui/TextBox';
 
 import { TARGET_MAX, TARGET_MIN, TARGET_PRESETS } from '../logic/target';
 
@@ -32,7 +32,6 @@ export function TargetSheet({
   onChoose: (target: number | null) => void;
 }) {
   const { t } = useTranslation();
-  const theme = useTheme();
   const keyboard = useKeyboardHeight();
   const [draft, setDraft] = useState('');
   const [invalid, setInvalid] = useState(false);
@@ -91,7 +90,7 @@ export function TargetSheet({
           {targetOn && !isPreset ? `: ${digits(target, lang)}` : ''}
         </Text>
         <View className="flex-row items-center gap-2">
-          <TextInput
+          <TextBox
             value={draft}
             onChangeText={(v) => {
               setDraft(v);
@@ -100,13 +99,10 @@ export function TargetSheet({
             keyboardType="number-pad"
             maxLength={4}
             placeholder={t('app.zikr.customHint')}
-            placeholderTextColor={theme
-              .color('ink')
-              .replace('rgb(', 'rgba(')
-              .replace(')', ', 0.5)')}
             accessibilityLabel={`${t('zikr.tasbihCustom')}, ${t('app.zikr.customHint')}`}
             onSubmitEditing={applyCustom}
-            className="min-h-tap flex-1 rounded-control border border-border bg-surface/50 px-3 text-ink"
+            containerClassName="flex-1"
+            className="min-h-tap px-3 text-ink"
             style={{ fontSize: 16, ...banglaFont(lang) }}
           />
           <Button label={t('app.zikr.useCustom')} variant="secondary" onPress={applyCustom} />

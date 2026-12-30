@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 
 import { useKeyboardHeight } from '@/features/quran/hooks/useKeyboardHeight';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { banglaFont } from '@/theme/fonts';
-import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/ui/Button';
 import { Chip, Segmented } from '@/ui/Inputs';
 import { Sheet } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
+import { TextBox } from '@/ui/TextBox';
 
 import { GOAL_PRESETS, GRACE_OPTIONS, isValidTarget, type ZikrGoal } from '../logic/goal';
 
@@ -33,7 +33,6 @@ export function GoalSheet({
   onSave: (goal: ZikrGoal) => void;
 }) {
   const { t } = useTranslation();
-  const theme = useTheme();
   const keyboard = useKeyboardHeight();
   // The draft starts from the saved goal each time the sheet opens (a new key remounts it).
   const [target, setTarget] = useState(goal.dailyTarget);
@@ -82,7 +81,7 @@ export function GoalSheet({
             />
           ))}
         </View>
-        <TextInput
+        <TextBox
           value={typed}
           onChangeText={(v) => {
             setTyped(v);
@@ -95,9 +94,8 @@ export function GoalSheet({
               ? t('zikrAnalytics.enterGoal')
               : digits(target, lang)
           }
-          placeholderTextColor={theme.color('ink').replace('rgb(', 'rgba(').replace(')', ', 0.5)')}
           accessibilityLabel={`${t('zikrAnalytics.enterGoal')}, ${t('app.settings.goalRange')}`}
-          className="min-h-tap rounded-control border border-border bg-surface/50 px-3 text-ink"
+          className="min-h-tap px-3 text-ink"
           style={{ fontSize: 16, ...banglaFont(lang) }}
           testID="goal-input"
         />

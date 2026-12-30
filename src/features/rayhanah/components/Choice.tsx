@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 
-import { pickedBox, PickedMark } from '@/ui/Picked';
+import { pickedBox, PickedMark, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -18,6 +18,7 @@ export function Choice({
   onPress: () => void;
   testID?: string;
 }) {
+  const pickedShadow = usePickedShadow();
   return (
     <PressableScale
       haptic="select"
@@ -27,6 +28,7 @@ export function Choice({
       accessibilityLabel={`${title}, ${detail}`}
       testID={testID}
       className={`min-h-tap flex-row items-center gap-3 rounded-control px-3 py-2.5 ${pickedBox(on)}`}
+      shadow={pickedShadow(on)}
     >
       <PickedMark on={on} />
       <View className="flex-1">

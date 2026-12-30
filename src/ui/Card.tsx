@@ -1,22 +1,21 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { useCardShadow } from './raised';
 import { PressableScale, type PressableScaleProps } from './PressableScale';
+import { useElevation } from './raised';
 
-const CARD = 'rounded-card border border-border bg-deep';
+const CARD = 'rounded-card border bg-deep';
 
 export interface CardProps extends Omit<PressableScaleProps, 'children' | 'className'> {
   className?: string;
   children?: ReactNode;
 }
 
-/** A raised surface. On the dark themes border and surface contrast carry the lift (doc 06 section 4); on
- *  the light ones, whose page and card are nearly the same, a soft shadow does (owner's phone test, 2026-12-28).
+/** A raised surface: height 1 of `raised.ts`.
  *  Pass `onPress` to make the whole card tappable (with press feedback and a label). */
 export function Card({ className, children, onPress, ...rest }: CardProps) {
-  const shadow = useCardShadow();
-  const classes = className ? `${CARD} ${className}` : CARD;
+  const { card: shadow } = useElevation();
+  const classes = `${CARD} ${onPress ? 'border-edge' : 'border-border'} ${className ?? ''}`.trim();
   if (onPress) {
     return (
       <PressableScale

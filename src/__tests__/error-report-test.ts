@@ -42,6 +42,21 @@ describe('crash report: what it may carry', () => {
     ).toBe('/unknown');
   });
 
+  it('never names a private page', () => {
+    const pages = [
+      ['rayhanah'],
+      ['rayhanah-settings'],
+      ['settings', '[section]'],
+      ['delete-account'],
+      ['sign-in'],
+      ['sign-up'],
+      ['forgot-password'],
+    ];
+    for (const page of pages) expect(routePattern(page)).toBe('/private');
+    // Only the page itself: others keep their name, or a crash could not be found.
+    expect(routePattern(['salat-settings'])).toBe('/salat-settings');
+  });
+
   it('skips network aborts and a version the server would refuse; clips long messages', () => {
     expect(buildReport(new Error('AbortError: aborted'), 'rejection', ctx)).toBeNull();
     expect(buildReport(new Error('x'), 'error', { route: '/', version: 'dev' })).toBeNull();

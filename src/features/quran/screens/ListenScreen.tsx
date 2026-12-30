@@ -229,7 +229,7 @@ function Transport({
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
-      className={`h-tap w-tap items-center justify-center rounded-full border border-hero-ink/25 ${disabled ? 'opacity-40' : ''}`}
+      className={`h-tap w-tap items-center justify-center rounded-full border border-hero-ink/60 ${disabled ? 'opacity-40' : ''}`}
     >
       <Icon name={icon} size={22} color="hero-ink" mirrorInRtl />
     </PressableScale>
@@ -253,7 +253,7 @@ function PlayButton({
       accessibilityLabel={label}
       accessibilityState={{ busy: phase === 'loading' }}
       testID="listen-play"
-      className="h-16 w-16 items-center justify-center rounded-full bg-emerald-dim"
+      className="h-16 w-16 items-center justify-center rounded-full border border-emerald bg-emerald-dim"
     >
       {phase === 'loading' ? (
         <ActivityIndicator color={theme.color('on-color')} />

@@ -6,7 +6,7 @@ import type { Lang } from '@/lib/i18n';
 import { useChosen } from '@/ui/chosen';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
-import { useCardShadow } from '@/ui/raised';
+import { useElevation } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
 import { MAX_RAKAT, MIN_RAKAT } from '../logic/nafl';
@@ -36,7 +36,7 @@ export function TahajjudCard({
   onRakat: (next: number) => void;
   lang: Lang;
 }) {
-  const shadow = useCardShadow();
+  const { card: shadow } = useElevation();
   const on = useChosen()('info');
   const { t } = useTranslation();
   const title = t('salatNames.tahajjud');
@@ -79,7 +79,7 @@ export function TahajjudCard({
           accessibilityRole="button"
           accessibilityState={{ selected: done }}
           accessibilityLabel={`${title}, ${heading}, ${done ? t('salatTracker.done') : t('salatTracker.markDone')}`}
-          className={`min-h-[48px] flex-row items-center gap-1 rounded-control border px-3 ${done ? on.box : 'border-border bg-deep'}`}
+          className={`min-h-[48px] flex-row items-center gap-1 rounded-control border px-3 ${done ? on.box : 'border-edge bg-deep'}`}
           testID="tahajjud-done"
         >
           {done ? <Icon name="check" size={14} color={on.icon} /> : null}
@@ -130,7 +130,7 @@ function Step({
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       accessibilityLabel={label}
-      className={`h-[48px] w-[48px] items-center justify-center rounded-control border border-border bg-deep ${disabled ? 'opacity-40' : ''}`}
+      className={`h-[48px] w-[48px] items-center justify-center rounded-control border border-edge bg-deep ${disabled ? 'opacity-40' : ''}`}
     >
       <Icon name={icon} size={16} color="ink" />
     </PressableScale>

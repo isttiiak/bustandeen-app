@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useMoonOpen } from '@/features/hijri/store';
 import { useLang } from '@/features/settings/langStore';
 import { useTheme } from '@/theme/ThemeProvider';
+import { pickedBox, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
@@ -45,6 +46,7 @@ export interface MonthGridProps {
 
 /** The month: seven columns, every calendar's number on each day, the weekend shaded, a mark per kind. */
 export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   const theme = useTheme();
   const lang = useLang();
@@ -108,11 +110,12 @@ export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
                 accessibilityState={{ selected: on }}
                 accessibilityLabel={label(d, events, weekend)}
                 containerClassName="flex-1"
-                className={`min-h-[62px] items-center rounded-control border-2 py-1 ${
+                className={`min-h-[62px] items-center rounded-control py-1 ${
                   on
-                    ? 'border-emerald bg-emerald/20'
-                    : `${isToday ? 'border-gold' : 'border-transparent'} ${weekend ? 'bg-warm/10' : ''}`
+                    ? pickedBox(true)
+                    : `border ${isToday ? 'border-gold' : 'border-transparent'} ${weekend ? 'bg-warm/10' : ''}`
                 }`}
+                shadow={pickedShadow(on)}
               >
                 <Text
                   weight="bold"

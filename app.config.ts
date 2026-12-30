@@ -37,7 +37,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // Predictive back is the default for apps targeting API 36 (doc 06).
     predictiveBackGestureEnabled: true,
     // The encrypted DB, MMKV files and the SecureStore key must not leave the phone through Auto Backup
-    // or device transfer (doc 04 section 13, D16). The server is the backup.
+    // or device transfer (doc 04 section 13, D16). The server is the backup. See also plugins/withPrivateBuild.js.
     allowBackup: false,
     // Suhoor, iftar and prayer reminders on time (D43): the person grants it in Android's settings, or not.
     permissions: ['android.permission.SCHEDULE_EXACT_ALARM'],
@@ -61,7 +61,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   plugins: [
     'expo-router',
-    'expo-secure-store',
+    // Its backup rules would allow the other preferences; withPrivateBuild allows nothing.
+    ['expo-secure-store', { configureAndroidBackup: false }],
+    './plugins/withPrivateBuild',
+    // Development builds open with our own scheme, so a store build does not answer `exp+bustandeen-app` links too.
+    ['expo-dev-client', { addGeneratedScheme: false }],
     // "Use my location": one approximate fix while the app is open (D31). No background location, ever (rule 6).
     [
       'expo-location',

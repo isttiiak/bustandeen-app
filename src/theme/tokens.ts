@@ -4,8 +4,10 @@
 // calls it `white`); `danger-soft` / `danger` are the web's `red-300` / `red-400`.
 
 /** Tokens that exist only in the app (no `--c-*` twin on the web): `on-color` is always-white text on
- *  a solid coloured fill (doc 06 section 1). The web-equality test skips these. */
+ *  a solid coloured fill (doc 06 section 1); `edge` is the border of whatever can be tapped, chosen or typed in, 3:1 or
+ *  more on every surface (`border` is for what only stands there). The web-equality test skips these. */
 export const appOnlyTokens = [
+  'edge',
   'on-color',
   'hero-ink',
   'hero-gold',
@@ -52,6 +54,7 @@ const dark = {
   'reader-text': [244, 239, 225],
   'reader-soft': [226, 221, 206],
   'reader-note': [228, 221, 200],
+  edge: [128, 114, 84],
   'on-color': [255, 255, 255],
   'hero-ink': [255, 250, 240],
   'hero-gold': [226, 190, 120],
@@ -93,6 +96,7 @@ const light: Record<ColorName, Rgb> = {
   'reader-text': [31, 36, 24],
   'reader-soft': [60, 66, 50],
   'reader-note': [60, 66, 50],
+  edge: [118, 130, 94],
   'on-color': [255, 255, 255],
   'hero-ink': [31, 36, 24],
   'hero-gold': [122, 88, 12],
@@ -134,6 +138,7 @@ const night: Record<ColorName, Rgb> = {
   'reader-text': [226, 234, 242],
   'reader-soft': [200, 210, 222],
   'reader-note': [204, 214, 226],
+  edge: [88, 112, 152],
   'on-color': [255, 255, 255],
   'hero-ink': [233, 240, 248],
   'hero-gold': [242, 205, 126],
@@ -175,6 +180,7 @@ const sand: Record<ColorName, Rgb> = {
   'reader-text': [34, 20, 10],
   'reader-soft': [86, 62, 40],
   'reader-note': [86, 62, 40],
+  edge: [140, 104, 62],
   'on-color': [255, 255, 255],
   'hero-ink': [255, 241, 216],
   'hero-gold': [250, 214, 128],

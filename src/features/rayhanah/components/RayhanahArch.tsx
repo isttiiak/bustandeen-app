@@ -9,6 +9,7 @@ import { ArchHero } from '@/ui/Art';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { PressableScale } from '@/ui/PressableScale';
+import { useElevation } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
 import { dayText } from '../logic/dayText';
@@ -77,7 +78,7 @@ function PinkButton({
       accessibilityLabel={label}
       testID={testID}
       containerClassName="self-stretch"
-      className="min-h-tap flex-row items-center justify-center gap-2 rounded-control border border-hero-pink/50 bg-hero-pink/10 px-4 py-2"
+      className="min-h-tap flex-row items-center justify-center gap-2 rounded-control border border-hero-pink bg-hero-pink/10 px-4 py-2"
     >
       {flower ? <Flower size={20} onHero /> : null}
       <Text tight weight="bold" tone="heroPink" className="shrink text-center">
@@ -169,6 +170,7 @@ function Active({
   ArchActions,
   'onStart'
 >) {
+  const { card } = useElevation();
   const { t } = useTranslation();
   const lang = useLang();
   const [changing, setChanging] = useState(false);
@@ -286,6 +288,7 @@ function Active({
             {still ? (
               <View
                 className="gap-3 self-stretch rounded-card border border-border bg-deep p-4"
+                style={card}
                 testID="still-going"
               >
                 <Text variant="lead" display weight="bold" fullWidth className="text-center">
@@ -310,7 +313,7 @@ function Active({
                     accessibilityState={{ busy }}
                     testID="still-yes"
                     containerClassName="flex-1"
-                    className="min-h-tap flex-1 items-center justify-center rounded-control border border-pink/50 bg-pink/10 px-2 py-2"
+                    className="min-h-tap flex-1 items-center justify-center rounded-control border border-pink bg-pink/10 px-2 py-2"
                   >
                     <Text tight weight="bold" tone="pink" className="text-center">
                       {t('rayhanah.still.yes')}

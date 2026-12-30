@@ -116,7 +116,7 @@ export function Timeline({
                   {name}
                 </Text>
                 {active ? (
-                  <View className="mt-1 self-start rounded-full bg-emerald px-2.5 py-0.5">
+                  <View className="mt-1 self-start rounded-full bg-emerald-dim px-2.5 py-0.5">
                     <Text variant="caption" tone="onColor" weight="bold" className="uppercase">
                       {t('prayerTimes.currentBadge')}
                     </Text>

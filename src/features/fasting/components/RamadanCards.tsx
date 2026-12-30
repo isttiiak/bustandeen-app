@@ -11,9 +11,10 @@ import type { RamadanDay } from '@bustandeen/core';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
 import { Card } from '@/ui/Card';
+import { useChosen } from '@/ui/chosen';
 import { Icon } from '@/ui/Icon';
 import { ListItem } from '@/ui/Layout';
-import { pickedBox, PickedMark } from '@/ui/Picked';
+import { pickedBox, PickedMark, usePickedShadow } from '@/ui/Picked';
 import { PressableScale } from '@/ui/PressableScale';
 import { useTheme } from '@/theme/ThemeProvider';
 import { LABEL_MAX_SCALE, Text } from '@/ui/Text';
@@ -54,7 +55,7 @@ export function WorshipStrip({
               onPress={x.onPress}
               accessibilityRole="button"
               accessibilityLabel={`${x.label}: ${x.value}, ${x.hint}`}
-              className="min-h-[104px] rounded-control border border-border bg-surface/50 p-3"
+              className="min-h-[104px] rounded-control border border-edge bg-deep p-3"
               testID={`worship-${x.id}`}
             >
               <Text variant="caption" tone="muted" weight="semibold">
@@ -95,6 +96,7 @@ export function GivingCard({
   onToggle: (g: Giving) => void;
   lang: Lang;
 }) {
+  const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
   return (
     <Card className="gap-3 p-4" testID="ramadan-giving">
@@ -113,6 +115,7 @@ export function GivingCard({
               accessibilityState={{ checked: on }}
               accessibilityLabel={t(`ramadan.${g}`)}
               className={`min-h-tap flex-row items-center gap-3 rounded-control px-3 ${pickedBox(on)}`}
+              shadow={pickedShadow(on)}
               testID={`giving-${g}`}
             >
               <Text weight="semibold" className="flex-1 py-2">
@@ -373,12 +376,6 @@ function NightRow({
   );
 }
 
-const MARK_ON = {
-  emerald: 'border-data-good/60 bg-data-good/20',
-  gold: 'border-gold/60 bg-gold/20',
-  info: 'border-info/60 bg-info/20',
-} as const;
-
 function Mark({
   label,
   name,
@@ -390,10 +387,11 @@ function Mark({
   label: string;
   name: string;
   on: boolean;
-  tone: keyof typeof MARK_ON;
+  tone: 'emerald' | 'gold' | 'info';
   onPress: () => void;
   testID?: string;
 }) {
+  const look = useChosen()(tone);
   return (
     <PressableScale
       haptic="select"
@@ -402,9 +400,9 @@ function Mark({
       accessibilityState={{ selected: on }}
       accessibilityLabel={`${name}, ${label}`}
       testID={testID}
-      className={`min-h-tap min-w-tap items-center justify-center rounded-control border px-3 ${on ? MARK_ON[tone] : 'border-border bg-deep'}`}
+      className={`min-h-tap min-w-tap items-center justify-center rounded-control border px-3 ${on ? look.box : 'border-edge bg-deep'}`}
     >
-      <Text variant="small" weight="bold" tone={on ? tone : 'muted'} tight>
+      <Text variant="small" weight="bold" tone={on ? look.text : 'muted'} tight>
         {label}
       </Text>
     </PressableScale>

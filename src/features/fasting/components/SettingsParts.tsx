@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api';
 import { banglaFont } from '@/theme/fonts';
 import { IconButton } from '@/ui/Button';
 import { Text } from '@/ui/Text';
+import { TextBox } from '@/ui/TextBox';
 
 import { MAX_QADA } from '../logic/page';
 
@@ -39,14 +40,15 @@ export function CountInput({
         onPress={() => onStep(-1)}
         testID={`${testID}-fewer`}
       />
-      <TextInput
+      <TextBox
         value={typed}
         onChangeText={onTyped}
         keyboardType="number-pad"
         maxLength={5}
         selectTextOnFocus
         accessibilityLabel={label}
-        className="min-h-tap flex-1 rounded-control border border-border bg-surface/50 px-3 text-center text-ink"
+        containerClassName="flex-1"
+        className="min-h-tap px-3 text-center text-ink"
         style={{ fontSize: 18, ...banglaFont(lang) }}
         testID={`${testID}-input`}
       />

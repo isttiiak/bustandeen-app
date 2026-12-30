@@ -1,18 +1,18 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, TextInput, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getSurah, JUZ_STARTS, type AyahSpot, type Surah } from '@/content/quran/text';
 import { digits } from '@/lib/format';
 import type { Lang } from '@/lib/i18n';
-import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/fonts';
 import { IconButton } from '@/ui/Button';
 import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Segmented } from '@/ui/Inputs';
 import { isArabic, Text } from '@/ui/Text';
+import { TextBox } from '@/ui/TextBox';
 
 import { TanzilCredit } from '../components/TanzilCredit';
 import { surahName } from '../logic/names';
@@ -34,7 +34,6 @@ export function SurahListScreen({
   note?: string;
 }) {
   const { t, i18n } = useTranslation();
-  const theme = useTheme();
   const insets = useSafeAreaInsets();
   const lang = i18n.language as Lang;
   const [tab, setTab] = useState<'surah' | 'juz'>('surah');
@@ -64,16 +63,11 @@ export function SurahListScreen({
           onChange={setTab}
         />
         {tab === 'surah' ? (
-          <TextInput
+          <TextBox
             value={query}
             onChangeText={setQuery}
             placeholder={t('quranBrowse.searchPlaceholder')}
             accessibilityLabel={t('quranBrowse.searchAriaLabel')}
-            placeholderTextColor={theme
-              .color('ink')
-              .replace('rgb(', 'rgba(')
-              .replace(')', ', 0.6)')}
-            selectionColor={theme.color('emerald')}
             autoCorrect={false}
             autoCapitalize="none"
             returnKeyType="search"
@@ -85,7 +79,7 @@ export function SurahListScreen({
                   ? fonts.bangla
                   : fonts.body,
             }}
-            className="min-h-tap rounded-control border border-border bg-surface/50 px-3 text-ink"
+            className="min-h-tap px-3 text-ink"
             testID="surah-search"
           />
         ) : null}
@@ -123,7 +117,7 @@ export function SurahListScreen({
 }
 
 const ROW =
-  'min-h-tap flex-row items-center gap-3 rounded-card border border-border bg-deep px-4 py-3';
+  'min-h-tap flex-row items-center gap-3 rounded-card border border-edge bg-deep px-4 py-3';
 
 function NumberTile({ children }: { children: string }) {
   return (
