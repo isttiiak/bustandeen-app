@@ -156,6 +156,8 @@ export const PREF_KEYS = {
   /** App-only, this phone: '1' for reminders at the prayer times; and the prayers taken out of them, "fajr,isha". */
   notifPrayers: 'device_notif_prayers',
   notifPrayersOff: 'device_notif_prayers_off',
+  /** App-only, this phone: the first-start story, 'done' or the page it is on ("place:0"; '1' once the note was read). */
+  onboarding: 'device_onboarding',
   /** App-only, this phone: the counter day on which the light of each reached goal was seen, JSON `{ uid, days }`, so it
    *  shows once a day. Forgotten with the account. */
   goalLight: 'device_goal_light',

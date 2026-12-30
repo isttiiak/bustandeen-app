@@ -14,6 +14,7 @@ import { DayReminders } from '@/features/notifications/hooks/useDayReminderSync'
 import { FastingReminders } from '@/features/notifications/hooks/useFastingReminderSync';
 import { MonthReminders } from '@/features/notifications/hooks/useMonthReminderSync';
 import { PrayerReminders } from '@/features/notifications/hooks/usePrayerReminderSync';
+import { Onboarding } from '@/features/onboarding/screens/Onboarding';
 import { startPrayerPlace } from '@/features/place/store';
 import { I18nProvider } from '@/features/settings/I18nProvider';
 import { usePrefsSync } from '@/features/settings/prefsSync';
@@ -65,6 +66,7 @@ export default function RootLayout() {
                   contentStyle: { backgroundColor: 'transparent' },
                 }}
               />
+              <Onboarding />
               <ClosedAccountGate />
               <UpdateGate />
             </ToastProvider>
