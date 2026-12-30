@@ -402,7 +402,7 @@ describe('on the phone', () => {
     expect(ids()).toEqual([...day29, '2027-03-10-iftar', '2027-03-10-suhoor30']);
     expect(waiting('2027-03-09-suhoor30')?.content.title).toMatch(/^সাহরির শেষ সময়/);
     expect(waiting('2027-03-10-suhoor30')?.content.title).toMatch(/^রমজান ৩০ দিনের হলে/);
-    expect(waiting('2027-03-10-suhoor30')?.content.body).toMatch(/^আজ ঈদও হতে পারে/);
+    expect(waiting('2027-03-10-suhoor30')?.content.body).toMatch(/^আজ ইদও হতে পারে/);
     expect(waiting('2027-03-10-iftar')?.content.title).toMatch(/^আজ ৩০তম রোজা হলে/);
     await unmount();
     prefStore.setString(
