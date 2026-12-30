@@ -32,6 +32,7 @@ import { Skeleton } from '@/ui/Feedback';
 import { haptic } from '@/ui/haptics';
 import { Icon } from '@/ui/Icon';
 import { EmptyState, OfflineNote } from '@/ui/Layout';
+import { CardLight } from '@/ui/Moments';
 import { Rise } from '@/ui/motion';
 import { useToast } from '@/ui/Overlays';
 import { Screen } from '@/ui/Screen';
@@ -78,7 +79,7 @@ import {
   type RakatOverrides,
 } from '../logic/nafl';
 import { salatOpenDay, salatToday } from '../logic/salatDay';
-import { momentOfMark } from '../logic/moments';
+import { ALL_AT, momentOfMark } from '../logic/moments';
 import { confirmGroups, firstDayOpen, isCounting, isPastDay, waitingFrom } from '../logic/status';
 import { tahajjudNight } from '../logic/tahajjud';
 import {
@@ -340,6 +341,8 @@ export function SalatScreen() {
   };
   const { moment, play, stop } = useSalatMoment();
   const here = moment?.date === selected ? moment : null;
+  /** The prayer whose Done has just completed the day, once the day shows it. */
+  const fifth = here?.all && prayed === PRAYER_IDS.length ? here.prayer : null;
   const guest = () => setAskSignIn(true);
   const ctx = { signedIn, date: selected, isToday, log, clock, now: new Date() };
 
@@ -635,38 +638,43 @@ export function SalatScreen() {
             const entry = log?.prayers[id] ?? { status: 'pending' as const };
             const kind = cardKind(kinds[id], timing, !!entry.jam);
             return (
-              <PrayerCard
-                key={`${selected}-${id}`}
-                id={id}
-                name={t(`prayerTimes.${id}`)}
-                entry={entry}
-                kind={kind}
-                mark={kinds[id]}
-                fixed={discreet && excuse.prayers.includes(id) && kind === 'done'}
-                discreet={discreet}
-                marksAt={
-                  isToday && !discreet && kind === 'open'
-                    ? clockText(willMarkAt(id) ?? undefined)
-                    : undefined
-                }
-                timing={timing}
-                start={isToday ? clockText(clock?.starts[id]) : undefined}
-                end={isToday ? clockText(clock?.ends[id]) : undefined}
-                ishaFinal={isToday && id === 'isha' ? clockText(clock?.ishaFinal) : undefined}
-                jumuah={isJumuah(selected, id, female, entry)}
-                placeFixed={isBrothersFriday(selected, id, female) && entry.qasr !== true}
-                sisterFriday={
-                  female && id === 'dhuhr' && new Date(`${selected}T12:00:00`).getDay() === 5
-                }
-                waiting={waiting(id)}
-                moment={here?.prayer === id ? here : null}
-                expanded={expanded === id}
-                onMark={(s) => mark(id, s)}
-                onToggle={() => setExpanded(expanded === id ? null : id)}
-                onLocation={(l) => onLocation(id, l)}
-                onReason={(r) => onReason(id, r)}
-                onTick={(type, on) => onTick(id, type, on)}
-              />
+              <View key={`${selected}-${id}`}>
+                <PrayerCard
+                  id={id}
+                  name={t(`prayerTimes.${id}`)}
+                  entry={entry}
+                  kind={kind}
+                  mark={kinds[id]}
+                  fixed={discreet && excuse.prayers.includes(id) && kind === 'done'}
+                  discreet={discreet}
+                  marksAt={
+                    isToday && !discreet && kind === 'open'
+                      ? clockText(willMarkAt(id) ?? undefined)
+                      : undefined
+                  }
+                  timing={timing}
+                  start={isToday ? clockText(clock?.starts[id]) : undefined}
+                  end={isToday ? clockText(clock?.ends[id]) : undefined}
+                  ishaFinal={isToday && id === 'isha' ? clockText(clock?.ishaFinal) : undefined}
+                  jumuah={isJumuah(selected, id, female, entry)}
+                  placeFixed={isBrothersFriday(selected, id, female) && entry.qasr !== true}
+                  sisterFriday={
+                    female && id === 'dhuhr' && new Date(`${selected}T12:00:00`).getDay() === 5
+                  }
+                  waiting={waiting(id)}
+                  moment={here?.prayer === id ? here : null}
+                  expanded={expanded === id}
+                  onMark={(s) => mark(id, s)}
+                  onToggle={() => setExpanded(expanded === id ? null : id)}
+                  onLocation={(l) => onLocation(id, l)}
+                  onReason={(r) => onReason(id, r)}
+                  onTick={(type, on) => onTick(id, type, on)}
+                />
+                {/* The fifth is often Isha, far below the arch: the light goes round its own card too (owner, 2026-12-30). */}
+                {fifth === id ? (
+                  <CardLight key={here?.id} delay={ALL_AT} testID="fifth-light" />
+                ) : null}
+              </View>
             );
           })}
         </Block>

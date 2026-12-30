@@ -13,6 +13,7 @@ import { setLang } from '@/features/settings/langStore';
 import { ApiError } from '@/lib/api/errors';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { queryClient, setCacheOwner } from '@/lib/query';
+import { uiPrefs } from '@/lib/uiPrefs';
 import { resetAppOutboxForTests } from '@/sync/appOutbox';
 import { answerSettingsFresh } from '@/sync/settingsFresh';
 import { ToastProvider } from '@/ui/Overlays';
@@ -983,7 +984,8 @@ describe('the small lights: only for a tap of the person', () => {
 
   const hidden = { includeHiddenElements: true };
   const count = (id: string) => screen.queryAllByTestId(id, hidden).length;
-  const still = () => expect(['drawn-check', 'ripple', 'card-light'].map(count)).toEqual([0, 0, 0]);
+  const still = () =>
+    expect(['drawn-check', 'ripple', 'card-light', 'fifth-light'].map(count)).toEqual([0, 0, 0, 0]);
   const done = (...ids: string[]) =>
     Object.fromEntries(ids.map((id) => [id, { status: 'completed' }]));
   const tap = async (id: string) => {
@@ -1008,6 +1010,7 @@ describe('the small lights: only for a tap of the person', () => {
     still();
     await tap('mark-dhuhr-completed');
     expect([count('drawn-check'), count('ripple'), count('card-light')]).toEqual([1, 1, 0]);
+    expect(count('fifth-light')).toBe(0);
     expect(await saved()).toBe(1);
   });
   it('what was done before the page opened is still, also when all five are', async () => {
@@ -1023,6 +1026,38 @@ describe('the small lights: only for a tap of the person', () => {
     await open();
     await tap('mark-isha-completed');
     expect([count('ripple'), count('card-light')]).toEqual([6, 1]);
+  });
+  // To mark Isha the page is scrolled down and the arch is out of view.
+  it('the fifth by Done: the light also goes round the card that was marked, and only that one', async () => {
+    server.prayers = done('fajr', 'dhuhr', 'asr', 'maghrib');
+    at('2026-12-24', 20);
+    await open();
+    await tap('mark-isha-completed');
+    expect(count('fifth-light')).toBe(1);
+    const card = screen.getByTestId('prayer-isha').parent!;
+    expect(within(card).getByTestId('fifth-light', hidden)).toBeTruthy();
+    expect(within(card).queryByTestId('prayer-maghrib')).toBeNull();
+  });
+  it('the fifth as a Kaza has no light on its card either', async () => {
+    server.prayers = done('dhuhr', 'asr', 'maghrib', 'isha');
+    at('2026-12-24', 20);
+    await open();
+    await tap('mark-fajr-kaza');
+    expect(screen.getByText('All five salat done', { exact: false })).toBeTruthy();
+    still();
+  });
+  it('reduce animations: the fifth by Done has no light', async () => {
+    uiPrefs.setReduceMotion('on');
+    try {
+      server.prayers = done('fajr', 'dhuhr', 'asr', 'maghrib');
+      at('2026-12-24', 20);
+      await open();
+      await tap('mark-isha-completed');
+      expect(screen.getByText('All five salat done', { exact: false })).toBeTruthy();
+      expect([count('ripple'), count('card-light'), count('fifth-light')]).toEqual([0, 0, 0]);
+    } finally {
+      uiPrefs.setReduceMotion('auto');
+    }
   });
   it('Kaza, Miss and a mark taken back have no ring and no light', async () => {
     server.prayers = done('dhuhr');
