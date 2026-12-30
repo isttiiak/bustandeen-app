@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, View } from 'react-native';
 
 import { EDITIONS } from '@/content/quran/translations';
+import { useLang } from '@/features/settings/langStore';
 import { Option, Segmented } from '@/ui/Inputs';
 import { Sheet } from '@/ui/Overlays';
 import { Text } from '@/ui/Text';
@@ -32,6 +33,7 @@ import { TranslitCredit } from './Transliteration';
 /** How to read: the view, the sizes and the translations. */
 export function ReaderOptions({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { t } = useTranslation();
+  const lang = useLang();
   const { view, size, meaningSize, editions } = useReaderPrefs();
   const { reciter, autoPlay, autoNext } = useRecitePrefs();
   const [first, second] = editions;
@@ -100,7 +102,7 @@ export function ReaderOptions({ visible, onClose }: { visible: boolean; onClose:
               {EDITIONS.map((e) => (
                 <Option
                   key={e.key}
-                  label={e.label}
+                  label={e.label[lang]}
                   selected={e.key === first}
                   onPress={() => setEditions(withFirst(editions, e.key))}
                   testID={`first-${e.key}`}
@@ -118,7 +120,7 @@ export function ReaderOptions({ visible, onClose }: { visible: boolean; onClose:
               {EDITIONS.filter((e) => e.key !== first).map((e) => (
                 <Option
                   key={e.key}
-                  label={e.label}
+                  label={e.label[lang]}
                   selected={e.key === second}
                   onPress={() => setEditions(withSecond(editions, e.key))}
                   testID={`second-${e.key}`}

@@ -68,7 +68,7 @@ export function ZikrSettingsScreen() {
       </SettingsGroup>
       <SettingsGroup title={t('app.zikrSettings.while')}>
         <SwitchSetting
-          icon="bell"
+          icon="phone"
           title={k('vibration')}
           detail={k('vibrationDetail')}
           value={ui.vibration}

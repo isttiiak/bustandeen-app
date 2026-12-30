@@ -41,7 +41,7 @@ export function QuranSettingsScreen() {
   const [sheet, setSheet] = useState<'goal' | 'reading' | 'listening' | null>(null);
   const close = () => setSheet(null);
   const profile = signedIn ? summary?.profile : undefined;
-  const meanings = EDITIONS.filter((e) => editions.includes(e.key)).map((e) => e.label);
+  const meanings = EDITIONS.filter((e) => editions.includes(e.key)).map((e) => e.label[lang]);
 
   return (
     <Screen scroll testID="quran-settings">

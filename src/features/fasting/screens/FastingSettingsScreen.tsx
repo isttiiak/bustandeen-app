@@ -4,9 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { useAuth } from '@/features/auth/store';
-import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
-import { formatHijri } from '@/features/hijri/logic/format';
-import { useHijriToday } from '@/features/hijri/store';
 import { FastingReminderSettings } from '@/features/notifications/components/FastingReminderSettings';
 import {
   SettingSheet,
@@ -26,12 +23,11 @@ import { useFastClock } from '../hooks/useFastDayRule';
 import { useFastingSummary } from '../hooks/useFastingReads';
 import { useFastsToMakeUp } from '../hooks/useFastsToMakeUp';
 
-type SheetName = 'qada' | 'vows' | 'kaffarah' | 'hijri';
+type SheetName = 'qada' | 'vows' | 'kaffarah';
 
 /**
  * Fasting settings (owner, 2026-12-30): what is changed often first, the reminders (P7-10); then the fasts owed, each on its
- * own row (web `FastingSettingsSheet`; kaffarah and vows, owner, 2026-12-29); last the Hijri date, the same setting as in
- * More and on the calendar.
+ * own row (web `FastingSettingsSheet`; kaffarah and vows, owner, 2026-12-29). The Hijri date is set in More.
  */
 export function FastingSettingsScreen() {
   const { t } = useTranslation();
@@ -42,7 +38,6 @@ export function FastingSettingsScreen() {
   const { data } = useFastingSummary(now);
   const summary = signedIn ? data : undefined;
   const fasts = useFastsToMakeUp(now);
-  const { hijri, named } = useHijriToday(now);
   const [sheet, setSheet] = useState<SheetName | null>(null);
   const close = () => setSheet(null);
   const num = (n: number) => digits(n, lang);
@@ -113,15 +108,6 @@ export function FastingSettingsScreen() {
           />
         </SettingsGroup>
       ) : null}
-      <SettingsGroup title={t('app.fastingSettings.dates')}>
-        <SettingsRow
-          icon="moon"
-          title={t('settings.hijriSection')}
-          value={formatHijri(hijri, lang, named) ?? undefined}
-          onPress={() => setSheet('hijri')}
-          testID="fasting-hijri"
-        />
-      </SettingsGroup>
 
       <SettingSheet visible={sheet === 'qada'} onClose={close} title={t('fasting.qada')}>
         {/* A new key when the server's count changes, so the draft starts from it. */}
@@ -132,14 +118,6 @@ export function FastingSettingsScreen() {
       </SettingSheet>
       <SettingSheet visible={sheet === 'kaffarah'} onClose={close} title={t('fasting.kaffarah')}>
         {summary ? <KaffarahSettings summary={summary} /> : null}
-      </SettingSheet>
-      <SettingSheet
-        visible={sheet === 'hijri'}
-        onClose={close}
-        title={t('settings.hijriSection')}
-        note={t('settings.hijriSubtitle')}
-      >
-        <HijriDateSetting onLeave={close} />
       </SettingSheet>
     </Screen>
   );

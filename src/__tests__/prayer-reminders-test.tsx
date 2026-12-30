@@ -3,6 +3,9 @@ import { join } from 'node:path';
 
 import {
   calcPrayerTimesForDay,
+  formatTime,
+  getNight,
+  getPrayerEndTime,
   loadZoneLookup,
   setAsrMadhab,
   setCalcMethod,
@@ -12,6 +15,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { PrayerRemindersRow } from '@/features/notifications/components/PrayerRemindersRow';
 import {
   PrayerReminders,
+  prayerEndsAt,
   prayerTimesAt,
 } from '@/features/notifications/hooks/usePrayerReminderSync';
 import {
@@ -133,6 +137,24 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+describe('when a salat ends', () => {
+  it('is left out where the sun gives no time for it, or for its end', () => {
+    const ends = prayerEndsAt(TROMSO)('2027-06-20');
+    for (const p of ['fajr', 'maghrib', 'isha'] as const) expect(ends[p]).toBeNull();
+    expect(+ends.dhuhr!.end).toBe(+timesOf('2027-06-20', TROMSO).asr);
+  });
+  it('of an Isha is the Fajr that follows it, also on a short summer night', () => {
+    const { isha } = prayerEndsAt(LONDON)('2027-05-20');
+    expect(+isha!.end).toBe(+timesOf('2027-05-21', LONDON).fajr);
+    expect(+isha!.best!).toBeGreaterThan(+timesOf('2027-05-20', LONDON).isha);
+    expect(+isha!.best!).toBeLessThan(+isha!.end);
+  });
+  it('is not said where Isha and Fajr fall on the same minute', () => {
+    expect(+timesOf('2027-06-20', LONDON).isha).toBe(+timesOf('2027-06-21', LONDON).fajr);
+    expect(prayerEndsAt(LONDON)('2027-06-20').isha).toBeNull();
+  });
+});
+
 describe('the plan', () => {
   it('has the five prayers of a day at the times of core', () => {
     const day = plan().filter((r) => r.id.startsWith('2027-01-05'));
@@ -219,10 +241,23 @@ describe('the waiting reminders', () => {
       content: { title: 'Asr, 03:49 PM' },
       trigger: { channelId: 'prayer-reminders' },
     });
-    expect(waiting('2027-01-04-asr')!.content.body).toBeUndefined();
+    // When it ends, by core, as on the Salat page: Asr before the sun sets, Isha at its best and at its last time.
+    const today = timesOf('2027-01-04');
+    const at = (d: Date) => formatTime(d);
+    expect(waiting('2027-01-04-asr')!.content.body).toBe(
+      `Ends ${at(getPrayerEndTime('asr', today, DHAKA))}`
+    );
+    const night = getNight(today, DHAKA);
+    expect(+night.end).toBe(+timesOf('2027-01-05').fajr);
+    expect(waiting('2027-01-04-isha')!.content.body).toBe(
+      `Best until ${at(night.middle)}, ends ${at(night.end)}`
+    );
+    expect(waiting('2027-01-05-fajr')!.content.body).toBe(
+      `Ends ${at(timesOf('2027-01-05').sunrise)}`
+    );
     expect(waiting('2027-01-08-dhuhr')!.content.title).toBe("Dhuhr / Jumu'ah, 12:06 PM");
-    expect(waiting('2027-03-04-isha')!.content.body).toBe(
-      'This is the last day of reminders. Open the app to set the next ones.'
+    expect(waiting('2027-03-04-isha')!.content.body).toMatch(
+      /^Best until .*, ends .*\nThis is the last day of reminders\. Open the app to set the next ones\.$/
     );
     await act(async () => choosePrayerReminders(false));
     await settle();

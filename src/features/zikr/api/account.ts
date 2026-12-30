@@ -53,6 +53,20 @@ export async function fetchStreak(
   );
 }
 
+/** The longest streak the account has had, for the profile page; null when the answer does not say. */
+export async function fetchBestStreak(
+  uid: string,
+  today: string,
+  timezoneOffset: number
+): Promise<number | null> {
+  const res = await api.request<{ streak?: { longestStreak?: unknown } } | null>(
+    '/analytics/streak',
+    { query: { today, timezoneOffset }, asUid: uid }
+  );
+  const best = res?.streak?.longestStreak;
+  return typeof best === 'number' && Number.isFinite(best) ? Math.max(0, Math.floor(best)) : null;
+}
+
 export async function fetchGoal(uid: string): Promise<ZikrGoal | null> {
   return readGoal(await api.request('/analytics/goal', { asUid: uid }));
 }

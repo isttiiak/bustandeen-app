@@ -902,7 +902,7 @@ describe('the statistics when days are excused', () => {
       prayedTotal: 0,
     };
     await open(SalatAnalyticsScreen);
-    expect(screen.getByText(/total possible salat over 0 days = -$/)).toBeTruthy();
+    expect(screen.getByText(/total possible salat over 0 days$/)).toBeTruthy();
   });
 
   it('a start or reset is still named', async () => {

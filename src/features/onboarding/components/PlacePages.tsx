@@ -237,7 +237,7 @@ export function TimesPage({ top, stepOf, onNext, onPlace }: PageProps & { onPlac
               <View
                 key={p}
                 accessible
-                className={`flex-row items-center justify-between py-1.5 ${i ? 'border-t border-border/60' : ''}`}
+                className={`flex-row items-center justify-between py-1 ${i ? 'border-t border-border/60' : ''}`}
               >
                 <Text weight="semibold">{t(PRAYER_NAME_KEY[p])}</Text>
                 <Text tabular tight testID={`story-time-${p}`}>

@@ -21,6 +21,8 @@ const FOLLOW = { mass: 1, stiffness: 90, damping: 20, overshootClamping: false }
 /** A tick every 10 degrees and its number every 30, except where a letter stands (native addition, owner 2026-12-28). */
 const TICKS = Array.from({ length: 36 }, (_, i) => i * 10);
 
+const BANGLA_POINTS = { N: 'উ', E: 'পূ', S: 'দ', W: 'প' } as const;
+
 /**
  * The website's dial (`QiblaCompass.tsx`): a fixed gold pointer at the top (the top of the phone), the dial turned
  * by `-heading` so north on the dial points to real north, and the Kaaba marker on the dial at the bearing. Still
@@ -58,11 +60,11 @@ export function Dial({
   const border = theme.color('border');
   const ring = aligned ? theme.color('emerald') : gold;
   const r = C - 2;
-  const cardinal = [
-    { label: 'N', x: C, y: 22, color: gold },
-    { label: 'E', x: SIZE - 18, y: C + 4, color: ink },
-    { label: 'S', x: C, y: SIZE - 12, color: ink },
-    { label: 'W', x: 18, y: C + 4, color: ink },
+  const cardinal: { id: keyof typeof BANGLA_POINTS; x: number; y: number; color: string }[] = [
+    { id: 'N', x: C, y: 22, color: gold },
+    { id: 'E', x: SIZE - 18, y: C + 4, color: ink },
+    { id: 'S', x: C, y: SIZE - 12, color: ink },
+    { id: 'W', x: 18, y: C + 4, color: ink },
   ];
   // Marker centre: near the rim, at the top before the bearing turn (web: top-9, 44 px wide).
   const markerY = 36 + 22;
@@ -132,16 +134,16 @@ export function Dial({
           ))}
           {cardinal.map((c) => (
             <SvgText
-              key={c.label}
+              key={c.id}
               x={c.x}
               y={c.y}
               fill={c.color}
-              fillOpacity={c.label === 'N' ? 1 : 0.7}
+              fillOpacity={c.id === 'N' ? 1 : 0.7}
               fontSize={12}
               fontWeight="bold"
               textAnchor="middle"
             >
-              {c.label}
+              {lang === 'bn' ? BANGLA_POINTS[c.id] : c.id}
             </SvgText>
           ))}
           <G rotation={bearing} origin={`${C}, ${C}`} testID="qibla-marker">

@@ -79,7 +79,7 @@ function Meaning({
     <View>
       {named ? (
         <Text variant="caption" weight="bold" tone="muted" fullWidth>
-          {`${label} · QuranEnc.com ${version}`}
+          {`${label[i18n.language as Lang]} · QuranEnc.com ${version}`}
         </Text>
       ) : null}
       <Text

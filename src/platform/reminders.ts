@@ -26,9 +26,15 @@ export interface ReminderPermissions {
   muted: { fasting: boolean; prayer: boolean };
 }
 
+/** Every day at this time of the phone's clock. */
+export interface DailyTime {
+  hour: number;
+  minute: number;
+}
+
 export interface Reminder {
   id: string;
-  fireAt: Date;
+  fireAt: Date | DailyTime;
   title: string;
   body?: string;
 }
@@ -40,6 +46,7 @@ const GROUPS = {
   fasting: { channel: 'fasting-reminders', prefix: 'fasting:', toTheMinute: true },
   month: { channel: 'month-reminders', prefix: 'month:', toTheMinute: false },
   days: { channel: 'day-reminders', prefix: 'days:', toTheMinute: false },
+  evening: { channel: 'evening-reminder', prefix: 'evening:', toTheMinute: false },
   prayer: { channel: 'prayer-reminders', prefix: 'prayer:', toTheMinute: true },
 } as const;
 export type ReminderGroup = keyof typeof GROUPS;
@@ -109,8 +116,14 @@ export async function waitingReminders(group: ReminderGroup): Promise<string[]> 
     .map((r) => r.identifier.slice(prefix.length));
 }
 
-const schedule = (group: ReminderGroup, identifier: string, r: Omit<Reminder, 'id'>) =>
-  scheduleNotificationAsync({
+const schedule = (group: ReminderGroup, identifier: string, r: Omit<Reminder, 'id'>) => {
+  const how = {
+    channelId: GROUPS[group].channel,
+    // Some phones hold an ordinary exact alarm back by minutes to save battery, never an alarm clock's (owner's phone test
+    // of build 012). The phone shows its alarm icon while one waits. Without the permission it is an ordinary one.
+    delivery: GROUPS[group].toTheMinute ? 'alarmClock' : 'bestEffort',
+  } as const;
+  return scheduleNotificationAsync({
     identifier,
     content: {
       title: r.title,
@@ -120,15 +133,12 @@ const schedule = (group: ReminderGroup, identifier: string, r: Omit<Reminder, 'i
       // silent: suhoor came without a sound while Isha was still on the screen (measured 2026-12-30).
       threadIdentifier: GROUPS[group].channel,
     },
-    trigger: {
-      type: SchedulableTriggerInputTypes.DATE,
-      date: r.fireAt,
-      channelId: GROUPS[group].channel,
-      // Some phones hold an ordinary exact alarm back by minutes to save battery, never an alarm clock's (owner's phone test
-      // of build 012). The phone shows its alarm icon while one waits. Without the permission it is an ordinary one.
-      delivery: GROUPS[group].toTheMinute ? 'alarmClock' : 'bestEffort',
-    },
+    trigger:
+      r.fireAt instanceof Date
+        ? { type: SchedulableTriggerInputTypes.DATE, date: r.fireAt, ...how }
+        : { type: SchedulableTriggerInputTypes.DAILY, ...r.fireAt, ...how },
   });
+};
 
 /** One reminder in a few seconds, to see and hear that they arrive. Setting a group never takes it away. */
 export async function sendTestReminder(
@@ -179,7 +189,7 @@ export function setReminders(
     for (const r of reminders) {
       if (newest.get(group) !== turn) return;
       const identifier = prefix + r.id;
-      const content = JSON.stringify([+r.fireAt, r.title, r.body, unlessSet?.exact]);
+      const content = JSON.stringify([r.fireAt, r.title, r.body, unlessSet?.exact]);
       if (unlessSet && waiting.has(identifier) && setHere.get(identifier) === content) continue;
       await schedule(group, identifier, r);
       setHere.set(identifier, content);

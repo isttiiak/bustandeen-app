@@ -3,9 +3,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { HijriDateSetting } from '@/features/hijri/components/HijriDateSetting';
-import { formatHijri } from '@/features/hijri/logic/format';
-import { useHijriToday } from '@/features/hijri/store';
 import {
   SettingSheet,
   SettingsGroup,
@@ -49,8 +46,7 @@ export function CalendarSettingsScreen() {
   const { layers, show, weekend, weekStart } = prefs;
   const save = calendarStore.update;
   const list = country ? HOLIDAY_LISTS[country] : undefined;
-  const { hijri, named } = useHijriToday(new Date());
-  const [sheet, setSheet] = useState<'layers' | 'weekend' | 'weekStart' | 'hijri' | null>(null);
+  const [sheet, setSheet] = useState<'layers' | 'weekend' | 'weekStart' | null>(null);
   const close = () => setSheet(null);
 
   // The ones that are on first, in their order: it is the order a day shows them in.
@@ -148,16 +144,6 @@ export function CalendarSettingsScreen() {
           }
           onPress={() => setSheet('weekend')}
           testID="calendar-weekend"
-        />
-      </SettingsGroup>
-      {/* The Hijri date: the same setting as in More, as on the website. */}
-      <SettingsGroup title={t('app.fastingSettings.dates')}>
-        <SettingsRow
-          icon="moon"
-          title={t('settings.hijriSection')}
-          value={formatHijri(hijri, lang, named) ?? undefined}
-          onPress={() => setSheet('hijri')}
-          testID="calendar-hijri"
         />
       </SettingsGroup>
 
@@ -261,14 +247,6 @@ export function CalendarSettingsScreen() {
             }}
           />
         ))}
-      </SettingSheet>
-      <SettingSheet
-        visible={sheet === 'hijri'}
-        onClose={close}
-        title={t('settings.hijriSection')}
-        note={t('settings.hijriSubtitle')}
-      >
-        <HijriDateSetting onLeave={close} />
       </SettingSheet>
     </Screen>
   );

@@ -1,4 +1,11 @@
-import { calcPrayerTimesForDay, foreignPlaceZone, formatTime, prayerDate } from '@bustandeen/core';
+import {
+  calcPrayerTimesForDay,
+  foreignPlaceZone,
+  formatTime,
+  getNight,
+  getPrayerEndTime,
+  prayerDate,
+} from '@bustandeen/core';
 import type { TFunction } from 'i18next';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -35,14 +42,47 @@ export const prayerTimesAt =
     }
   };
 
+/** When a prayer's time ends, as the Salat page shows it (core). Isha has two: its best time ends in the middle of the night,
+ *  its last at Fajr. */
+export interface PrayerEnd {
+  end: Date;
+  best?: Date;
+}
+
+/** The ends of a prayer date at the saved place; null where the sun gives none after the start. */
+export const prayerEndsAt =
+  (place: StoredPlace) =>
+  (day: string): Record<Prayer, PrayerEnd | null> => {
+    const none = { fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null };
+    try {
+      const times = calcPrayerTimesForDay(place.latitude, place.longitude, day);
+      const endOf = (p: Prayer): PrayerEnd | null => {
+        const first = getPrayerEndTime(p, times, place);
+        // Also false for a time that is not one.
+        if (!(+first > +times[p])) return null;
+        return p === 'isha' ? { best: first, end: getNight(times, place).end } : { end: first };
+      };
+      return { ...none, ...Object.fromEntries(PRAYERS.map((p) => [p, endOf(p)])) };
+    } catch {
+      return none;
+    }
+  };
+
+interface DayAhead {
+  times: Record<Prayer, Date | null>;
+  ends: Record<Prayer, PrayerEnd | null>;
+}
+
 /** The times of every day the plan looks at. Sixty days take a phone a second or two, so they are worked out a few at a
  *  time: the screen that changed the place or the method moves first. Null once `wanted` says no. */
 async function timesAhead(
-  timesOf: ReturnType<typeof prayerTimesAt>,
+  place: StoredPlace,
   from: string,
   wanted: () => boolean
-): Promise<Map<string, ReturnType<typeof timesOf>> | null> {
-  const out = new Map<string, ReturnType<typeof timesOf>>();
+): Promise<Map<string, DayAhead> | null> {
+  const timesOf = prayerTimesAt(place);
+  const endsOf = prayerEndsAt(place);
+  const out = new Map<string, DayAhead>();
   let since = -Infinity;
   for (const day of prayerReminderDays(from)) {
     if (performance.now() - since > 8) {
@@ -50,12 +90,12 @@ async function timesAhead(
       if (!wanted()) return null;
       since = performance.now();
     }
-    out.set(day, timesOf(day));
+    out.set(day, { times: timesOf(day), ends: endsOf(day) });
   }
   return out;
 }
 
-/** "Asr, 03:49 PM": the name and the time, nothing else. */
+/** "Asr, 03:49 PM": the name and the time it begins; when it ends stands under it (`prayerEndText`). */
 export function prayerReminderTitle(
   r: { prayer: Prayer; fireAt: Date; friday: boolean },
   place: StoredPlace,
@@ -69,6 +109,14 @@ export function prayerReminderTitle(
   return zone
     ? t('prayerReminders.notifyAt', { name, time, place: placeShortLabel(place, zone, lang) })
     : t('prayerReminders.notify', { name, time });
+}
+
+/** "Ends 5:21 PM"; for Isha "Best until 11:32 PM, ends 5:17 AM". */
+export function prayerEndText(ends: PrayerEnd, lang: Lang, t: TFunction): string {
+  const time = digits(formatTime(ends.end), lang);
+  return ends.best
+    ? t('prayerReminders.endsIsha', { best: digits(formatTime(ends.best), lang), time })
+    : t('prayerReminders.ends', { time });
 }
 
 const iftarDaysWaiting = async (): Promise<string> =>
@@ -128,7 +176,7 @@ export function PrayerReminders(): null {
       const at = new Date();
       const from = prayerDate(at);
       const wanted = on && shown && place;
-      const times = wanted ? await timesAhead(prayerTimesAt(place), from, () => live) : null;
+      const times = wanted ? await timesAhead(place, from, () => live) : null;
       // Something changed meanwhile: the newer run sets them.
       if (!live) return;
       const planned = times
@@ -136,19 +184,28 @@ export function PrayerReminders(): null {
             now: at,
             from,
             prayers,
-            timesOf: (day) => times.get(day)!,
+            timesOf: (day) => times.get(day)!.times,
             iftarDays: new Set(iftarDays ? iftarDays.split(',') : []),
           })
         : [];
       await setReminders(
         'prayer',
         place
-          ? planned.map((r) => ({
-              id: r.id,
-              fireAt: r.fireAt,
-              title: prayerReminderTitle(r, place, lang, t),
-              body: r.last ? t('prayerReminders.lastDay') : undefined,
-            }))
+          ? planned.map((r) => {
+              const ends = times?.get(r.id.slice(0, 10))?.ends[r.prayer];
+              return {
+                id: r.id,
+                fireAt: r.fireAt,
+                title: prayerReminderTitle(r, place, lang, t),
+                body:
+                  [
+                    ends && prayerEndText(ends, lang, t),
+                    r.last ? t('prayerReminders.lastDay') : null,
+                  ]
+                    .filter(Boolean)
+                    .join('\n') || undefined,
+              };
+            })
           : [],
         { channelName: t('prayerReminders.title'), unlessSet: { exact: exact === true } }
       );

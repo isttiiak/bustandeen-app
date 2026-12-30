@@ -76,7 +76,7 @@ export function Button({
         accessibilityHint={accessibilityHint}
         accessibilityState={{ busy: !!loading }}
         testID={testID}
-        className={`min-h-tap flex-row items-center justify-center gap-2 rounded-control px-4 ${surface[variant]} ${disabled ? 'opacity-50' : ''}`}
+        className={`min-h-tap flex-row items-center justify-center gap-2 rounded-control px-4 py-2 ${surface[variant]} ${disabled ? 'opacity-50' : ''}`}
       >
         {loading ? (
           <ActivityIndicator color={theme.color(variant === 'primary' ? 'on-color' : 'ink')} />

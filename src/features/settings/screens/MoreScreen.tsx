@@ -4,8 +4,8 @@ import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { Initial } from '@/features/auth/components/ProfileHead';
-import { useAccountName } from '@/features/auth/profile';
+import { ProfilePicture } from '@/features/auth/components/ProfilePicture';
+import { useAccountName, useAccountPicture } from '@/features/auth/profile';
 import { useAuth } from '@/features/auth/store';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
@@ -19,6 +19,7 @@ import { useUiPrefs } from '@/lib/uiPrefs';
 import { useThemeMode } from '@/theme/ThemeProvider';
 import { Card } from '@/ui/Card';
 import { Icon, type IconName } from '@/ui/Icon';
+import { Segmented } from '@/ui/Inputs';
 import { PressableScale } from '@/ui/PressableScale';
 import { Screen } from '@/ui/Screen';
 import { Text } from '@/ui/Text';
@@ -28,12 +29,14 @@ import { SettingsGroup, SettingsRow } from '../components/SettingsList';
 import { themeModes } from '../components/themeModes';
 import { useDayStart } from '../dayStart';
 import { DAY_START_LABEL } from '../dayStartLabel';
-import { useLang } from '../langStore';
-import { SECTION_TITLE, SETTINGS_SECTIONS, type SettingsSection } from '../sections';
+import { setLang, useLang } from '../langStore';
+import { SECTION_TITLE, type SettingsSection } from '../sections';
 
-// More, the last tab: who is signed in, the trackers without a tab or a card on Home, then the settings in seven rows
-// (owner, 2026-12-30). Each row says what it holds or its choice now and opens its own page (`SectionPages`). Prototype
-// review switches follow in dev builds only.
+// More, the last tab (order: owner, 2026-12-31): who is signed in, language and theme, the trackers without a tab or a card
+// on Home, what is used every day, each tracker's own settings, the app, and help. Each row says what it holds or its choice
+// now and opens its own page (`SectionPages`). Prototype review switches follow in dev builds only.
+
+const EDGES = ['top', 'left', 'right'] as const;
 
 const ICONS: Record<SettingsSection, IconName> = {
   reminders: 'bell',
@@ -41,7 +44,7 @@ const ICONS: Record<SettingsSection, IconName> = {
   dates: 'calendar',
   look: 'sun',
   home: 'home',
-  motion: 'sparkles',
+  motion: 'phone',
   help: 'info',
 };
 
@@ -52,6 +55,7 @@ function AccountCard() {
   const router = useRouter();
   const auth = useAuth();
   const name = useAccountName() ?? auth.user?.email;
+  const picture = useAccountPicture();
   const open = () => router.push('/sign-in');
   if (auth.status === 'guest') {
     return (
@@ -74,7 +78,7 @@ function AccountCard() {
       testID="settings-sign-in"
       className="min-h-20 flex-row items-center gap-3 rounded-card bg-hero p-4"
     >
-      <Initial name={name ?? ''} />
+      <ProfilePicture avatar={picture} name={name ?? ''} />
       <View className="flex-1">
         <Text variant="lead" weight="bold" tone="hero" fullWidth>
           {title}
@@ -130,41 +134,78 @@ function useSectionValues(): Record<SettingsSection, string> {
       asrSchoolName(t, madhab)
     ),
     dates: join(formatHijri(hijri, lang, named), t(DAY_START_LABEL[dayStart])),
-    look: join(
-      themeModes(t).find((m) => m.value === mode)?.label,
-      lang === 'bn' ? 'বাংলা' : 'English'
-    ),
+    look: themeModes(t).find((m) => m.value === mode)?.label ?? '',
     home: t('app.settings.homeDetail'),
     motion: t(prefs.vibration ? 'app.settings.vibrationOn' : 'app.settings.vibrationOff'),
     help: t('app.settings.helpDetail'),
   };
 }
 
+/** Each tracker's own settings, also behind the button on its page. */
+const TRACKERS = [
+  { id: 'salat', icon: 'clock', title: 'app.tabSalat', href: '/salat-settings' },
+  { id: 'fasting', icon: 'moon', title: 'home.quick.fasting', href: '/fasting-settings' },
+  { id: 'quran', icon: 'book', title: 'home.quick.quran', href: '/quran/settings' },
+  { id: 'zikr', icon: 'counter', title: 'home.quick.zikr', href: '/zikr/settings' },
+] as const satisfies readonly { id: string; icon: IconName; title: string; href: string }[];
+
 export function MoreScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const lang = useLang();
   const values = useSectionValues();
+  const section = (id: SettingsSection) => (
+    <SettingsRow
+      key={id}
+      icon={ICONS[id]}
+      title={t(SECTION_TITLE[id])}
+      value={values[id]}
+      onPress={() => router.push({ pathname: '/settings/[section]', params: { section: id } })}
+      testID={`settings-open-${id}`}
+    />
+  );
   return (
-    <Screen scroll>
+    // The tab bar keeps the room at the bottom itself.
+    <Screen scroll edges={EDGES}>
       <Text variant="h1">{t('app.moreTitle')}</Text>
       <AccountCard />
+      <SettingsGroup>
+        <SettingsRow icon="globe" title={t('settings.language')}>
+          <Segmented
+            options={[
+              { value: 'en', label: 'English' },
+              { value: 'bn', label: 'বাংলা' },
+            ]}
+            value={lang}
+            onChange={setLang}
+          />
+        </SettingsRow>
+        {section('look')}
+      </SettingsGroup>
       <View className="flex-row gap-3">
         <RayhanahMoreCard />
         <RamadanCard />
       </View>
-      <SettingsGroup title={t('app.settings.title')}>
-        {SETTINGS_SECTIONS.map((section) => (
+      <SettingsGroup title={t('app.settings.everyDay')}>
+        {section('reminders')}
+        {section('place')}
+        {section('dates')}
+      </SettingsGroup>
+      <SettingsGroup title={t('app.settings.trackers')}>
+        {TRACKERS.map(({ id, icon, title, href }) => (
           <SettingsRow
-            key={section}
-            icon={ICONS[section]}
-            title={t(SECTION_TITLE[section])}
-            value={values[section]}
-            onPress={() => router.push({ pathname: '/settings/[section]', params: { section } })}
-            testID={`settings-open-${section}`}
+            key={id}
+            icon={icon}
+            title={t(title)}
+            onPress={() => router.push(href)}
+            testID={`settings-tracker-${id}`}
           />
         ))}
       </SettingsGroup>
-      <SettingsGroup>
+      <SettingsGroup title={t('app.settings.app')}>
+        {section('home')}
+        {section('motion')}
+        {section('help')}
         <SettingsRow
           icon="leaf"
           title={t('onboarding.again')}

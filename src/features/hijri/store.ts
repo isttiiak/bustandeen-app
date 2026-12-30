@@ -8,6 +8,7 @@ import {
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
+import { useAccountCountry } from '@/features/auth/profile';
 import { usePlaceVersion } from '@/features/place/store';
 import { addDays, calendarDay, islamicDay } from '@/lib/days';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
@@ -313,29 +314,31 @@ export function refreshMoonSighting(now = Date.now()): Promise<void> {
   return inFlight;
 }
 
-/** The country for Automatic: core's rule. The profile's country is not read yet (the app has no profile), so it
- *  is the saved place's country, else the phone's (task EV-07, a listed difference). */
-export function syncHijriCountry(): void {
-  if (writeHijriInput(prefStore, PREF_KEYS.hijriCountry, autoHijriCountry(null))) bump();
+/** The country for Automatic: core's rule, as on the website. The profile's country, else the saved place's, else the
+ *  phone's. */
+export function syncHijriCountry(profileCountry?: string): void {
+  const code = autoHijriCountry(profileCountry ?? null);
+  if (writeHijriInput(prefStore, PREF_KEYS.hijriCountry, code)) bump();
 }
 
-/** Mounted once at the root: the outbox; records on start and on return to the app; the country when the place changes
- *  and once the zone map has loaded. */
+/** Mounted once at the root: the outbox; records on start and on return to the app; the country when the place or the
+ *  profile's country changes and once the zone map has loaded. */
 export function useHijriSync(): void {
   // The app's outbox runs from here: route files import only from features, and this is the first feature
   // with a write in release builds (zikr sync is development only, D27).
   useAppOutbox();
   const placeVersion = usePlaceVersion();
+  const country = useAccountCountry();
   useEffect(() => {
     let live = true;
-    syncHijriCountry();
+    syncHijriCountry(country);
     void loadZoneLookup().then(() => {
-      if (live) syncHijriCountry();
+      if (live) syncHijriCountry(country);
     });
     return () => {
       live = false;
     };
-  }, [placeVersion]);
+  }, [placeVersion, country]);
 
   useEffect(() => {
     void refreshMoonSighting();

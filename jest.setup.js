@@ -151,7 +151,7 @@ jest.mock('expo-notifications', () => {
   return {
     __phone: phone,
     AndroidImportance: { NONE: 2, HIGH: 6 },
-    SchedulableTriggerInputTypes: { DATE: 'date' },
+    SchedulableTriggerInputTypes: { DATE: 'date', DAILY: 'daily' },
     setNotificationHandler: () => {},
     setNotificationChannelAsync: async () => null,
     getNotificationChannelAsync: async (id) => ({ importance: phone.muted.includes(id) ? 2 : 6 }),

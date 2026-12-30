@@ -49,18 +49,20 @@ describe('More', () => {
   beforeAll(() => setLang('en'));
   beforeEach(() => jest.clearAllMocks());
 
-  it('has seven rows, and each opens its own page', async () => {
+  it('has language and theme first, then seven pages in their order, and each opens', async () => {
     await render(<MoreScreen />);
     const rows = {
+      look: 'Appearance',
       reminders: 'Reminders',
       place: 'Place and prayer times',
       dates: 'Dates and calendar',
-      look: 'Look and language',
       home: 'Home page',
       motion: 'Vibration and motion',
       help: 'Help and about',
     };
-    expect(screen.getAllByTestId(/^settings-open-/)).toHaveLength(7);
+    expect(
+      screen.getAllByTestId(/^settings-open-/).map((r) => (r.props as { testID: string }).testID)
+    ).toEqual(Object.keys(rows).map((s) => `settings-open-${s}`));
     for (const [section, title] of Object.entries(rows)) {
       expect(row(section as SettingsSection)).toHaveAccessibleName(new RegExp(`^${title}: `));
       await fireEvent.press(row(section as SettingsSection));
@@ -74,6 +76,29 @@ describe('More', () => {
       await openSection(section);
       expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
       await screen.unmount();
+    }
+  });
+
+  it('changes the language in place', async () => {
+    await render(<MoreScreen />);
+    try {
+      await fireEvent.press(screen.getByRole('radio', { name: 'বাংলা' }));
+      expect(screen.getByText('প্রতিদিনের')).toBeOnTheScreen();
+    } finally {
+      await fireEvent.press(screen.getByRole('radio', { name: 'English' }));
+    }
+  });
+
+  it("opens each tracker's own settings", async () => {
+    await render(<MoreScreen />);
+    for (const [id, href] of [
+      ['salat', '/salat-settings'],
+      ['fasting', '/fasting-settings'],
+      ['quran', '/quran/settings'],
+      ['zikr', '/zikr/settings'],
+    ]) {
+      await fireEvent.press(screen.getByTestId(`settings-tracker-${id}`));
+      expect(mockRouter.push).toHaveBeenLastCalledWith(href);
     }
   });
 
@@ -142,7 +167,7 @@ describe('More', () => {
     await screen.unmount();
 
     await render(<MoreScreen />);
-    expect(row('look')).toHaveAccessibleName('Look and language: Sand · English');
+    expect(row('look')).toHaveAccessibleName('Appearance: Sand');
     expect(row('dates')).toHaveAccessibleName(/ · Midnight$/);
     await screen.unmount();
 
