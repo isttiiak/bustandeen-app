@@ -129,7 +129,8 @@ it('can be skipped: nothing is sent, and it is not asked again, also after a sig
   const first = await open(account('u1'), { uid: 'u1' });
   await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
   expect(asked()).toBe(false);
-  expect(mockRequest).not.toHaveBeenCalled();
+  // The page only reads the profile when it opens.
+  expect(mockRequest.mock.calls).toEqual([['/user/me', { asUid: 'u1' }]]);
   await first.unmount();
 
   forgetAccountPrefs('u1');
