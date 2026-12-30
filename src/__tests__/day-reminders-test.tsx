@@ -186,9 +186,17 @@ describe('Eid', () => {
     expect(of('2027-03-09-eid').content.title).toBe('Eid Mubarak! Today is Eid al-Fitr');
     expect(+of('2027-03-09-eid').trigger.date).toBe(+times('2027-03-09').fajr + 20 * 60_000);
   });
-  it('al-Adha, and not the days of Tashriq', async () => {
+  it('al-Adha by a calculated date only: it may be Eid, and no morning is called Eid', async () => {
     chooseDayReminder('eid', true);
     await start('2027-05-12T12:00:00Z');
+    expect(ids()).toEqual(['days:2027-05-16-eve']);
+    expect(of('2027-05-16-eve').content.title).toBe('Eid may be tomorrow');
+  });
+  it('al-Adha of a month the person answered for, and not the days of Tashriq', async () => {
+    chooseDayReminder('eid', true);
+    await start('2027-05-12T12:00:00Z');
+    await act(async () => void answerMonth({ year: 1448, month: 12 }, '2027-05-07'));
+    await settle();
     expect(ids()).toEqual(['days:2027-05-16-eid', 'days:2027-05-16-eve']);
     expect(of('2027-05-16-eve').content.title).toBe('Eid al-Adha is tomorrow');
   });

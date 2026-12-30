@@ -119,12 +119,15 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   /** A second tap takes it back, as on the website. */
   const yes = () => {
     if (!signedIn) return toast.show(t('fasting.guestTap'));
+    // Her day in discreet mode: the button is there as on every day, but nothing is saved.
+    if (excused) return router.push('/fasting');
     if (log) return void fastingWrites().clearFast(today).catch(failed('clearFail'));
     if (plan.kind !== 'log') return router.push('/fasting');
     save({ category: 'voluntary', voluntaryKind: plan.voluntaryKind, status: 'intended' });
   };
   const broke = () => {
     if (!log) return;
+    if (excused) return router.push('/fasting');
     const { category, voluntaryKind, vowId, note } = log;
     save({ category, voluntaryKind, vowId, note, status: 'broken' });
   };
@@ -133,8 +136,8 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   const openPage = () => router.push(ramadan ? '/ramadan' : '/fasting');
   // Said to be hers only outside discreet mode; then the card says nothing else.
   const resting = excused && !discreet;
-  // In discreet mode her day has no question. A day of Ramadan looks as it does for everyone, or it would be a hint.
-  const asks = !excused && !open && (plan.kind === 'log' || plan.kind === 'caution');
+  // In discreet mode her day looks as every day does, question and button too, or what is missing would be a hint.
+  const asks = !resting && !open && (plan.kind === 'log' || plan.kind === 'caution');
   const following = ramadan || (asks && on && !fast.tomorrow);
   const progress = following && todayTimes ? fastProgress(now, todayTimes) : null;
   const over = following && !!todayTimes && now >= todayTimes.maghrib;
@@ -220,7 +223,7 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
           ) : null}
         </View>
 
-        {excused ? null : open ? (
+        {resting ? null : open ? (
           <View className="gap-2" testID="home-fasting-open-day">
             <Text variant="small" weight="semibold">
               {openNote(t, open)}

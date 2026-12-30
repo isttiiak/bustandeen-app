@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AppState } from 'react-native';
 
 import { readHijriInputs } from '@/features/hijri/logic/inputs';
-import { noFastSuggested, openRamadan } from '@/features/hijri/logic/openDay';
+import { isAnnounced, noFastSuggested, openRamadan } from '@/features/hijri/logic/openDay';
 import { useHijriRev } from '@/features/hijri/store';
 import type { StoredPlace } from '@/features/place/logic/places';
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
@@ -44,6 +44,7 @@ function factsAt(place: StoredPlace, today: string): (day: string) => DayFacts {
         !noFastSuggested(inputs, day),
       oddNight: odd.get(day) ?? null,
       haram: rule.haram ?? null,
+      announced: isAnnounced(inputs, day),
       times,
     };
   };

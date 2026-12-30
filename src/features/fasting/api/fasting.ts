@@ -2,7 +2,7 @@ import { getUserTimezoneOffset } from '@bustandeen/core';
 
 import { api } from '@/lib/api';
 
-import type { FastingLog, FastingSummary } from '../types';
+import type { FastingLog, FastingSummary, KaffarahProfile } from '../types';
 
 // Fasting reads (web `hooks/useFasting.ts`). Every one sends the phone's `timezoneOffset` (CLAUDE.md rule 5); the
 // fasting routes do not read it yet, so it changes nothing today and is there when they do. Writes go through the
@@ -63,11 +63,9 @@ export async function setQadaOwed(uid: string, qadaOwed: number): Promise<void> 
   await api.request('/fasting/profile', { method: 'PATCH', body: { qadaOwed }, asUid: uid });
 }
 
-/** Turns the kaffarah count on or off, with its days (same route). Online only, never queued. */
-export async function setKaffarah(
-  uid: string,
-  kaffarah: { active: boolean; targetDays: number }
-): Promise<void> {
+/** Turns the kaffarah count on, with its days, first day and how an oath's days count, or off (same route). Online only,
+ *  never queued. */
+export async function setKaffarah(uid: string, kaffarah: KaffarahProfile): Promise<void> {
   await api.request('/fasting/profile', { method: 'PATCH', body: { kaffarah }, asUid: uid });
 }
 

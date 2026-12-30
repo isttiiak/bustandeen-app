@@ -132,7 +132,12 @@ export function FastingScreen() {
   const [typeOpen, setTypeOpen] = useState(false);
   const [month, setMonth] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ day: string; type: FastType } | null>(null);
-  const [ask, setAsk] = useState<{ cautions: FastCautionId[]; status: FastingStatus } | null>(null);
+  const [ask, setAsk] = useState<{
+    cautions: FastCautionId[];
+    status: FastingStatus;
+    /** A logged fast that is to become this kind. */
+    to?: FastType;
+  } | null>(null);
 
   const num = (n: number | string) => digits(n, lang);
   const { hijri, rule, named, open: unsettled } = useFastDayRule(selected);
@@ -295,15 +300,17 @@ export function FastingScreen() {
     if (status === 'completed') kept.play(selected);
     else kept.stop();
   };
-  const request = (status: FastingStatus) => {
-    if (!signedIn) return toast.show(t('fasting.guestTap'));
-    if (rule.level !== 'normal' || open) return;
-    const cautions = cautionsToConfirm(
+  const cautionsFor = (category: FastType['category']) =>
+    cautionsToConfirm(
       named,
-      type.category,
+      category,
       logs[addDays(selected, -1)]?.status,
       logs[addDays(selected, 1)]?.status
     );
+  const request = (status: FastingStatus) => {
+    if (!signedIn) return toast.show(t('fasting.guestTap'));
+    if (rule.level !== 'normal' || open) return;
+    const cautions = cautionsFor(type.category);
     if (cautions.length) return setAsk({ cautions, status });
     save(status);
   };
@@ -322,7 +329,15 @@ export function FastingScreen() {
   const choose = (x: FastType) => {
     if (!signedIn && x.category !== 'voluntary') return toast.show(t('fasting.guestTap'));
     setTypeOpen(false);
-    if (log) return change(log.status, x);
+    if (log) {
+      // A fast that was no sunnah fast becomes one: the note it was logged without comes now.
+      const cautions =
+        rule.level === 'normal' && !open && log.category !== 'voluntary' && log.status !== 'broken'
+          ? cautionsFor(x.category)
+          : [];
+      if (cautions.length) return setAsk({ cautions, status: log.status, to: x });
+      return change(log.status, x);
+    }
     setPicked({ day: selected, type: x });
   };
 
@@ -819,7 +834,12 @@ export function FastingScreen() {
       <CautionSheet
         cautions={ask?.cautions ?? []}
         onClose={() => setAsk(null)}
-        onLog={() => ask && save(ask.status)}
+        onLog={() => {
+          if (!ask) return;
+          if (!ask.to) return save(ask.status);
+          setAsk(null);
+          change(ask.status, ask.to);
+        }}
       />
     </Screen>
   );
