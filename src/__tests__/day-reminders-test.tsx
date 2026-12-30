@@ -111,7 +111,7 @@ describe('Mondays and Thursdays', () => {
     );
     const monday = of('2027-01-04-fast');
     expect(+monday.trigger.date).toBe(+times('2027-01-03').maghrib + HOUR);
-    expect(monday.trigger.channelId).toBe('day-reminders');
+    expect(monday.trigger.channelId).toBe('day-reminders-2');
     expect(monday.content).toMatchObject({
       title: 'Tomorrow is Monday',
       body: 'A sunnah fast, if you wish.',
