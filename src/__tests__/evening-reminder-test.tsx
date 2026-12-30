@@ -61,7 +61,7 @@ it('is off at first, then one alarm that repeats every day at 10:10 PM', async (
     type: 'daily',
     hour: 22,
     minute: 10,
-    channelId: 'evening-reminder',
+    channelId: 'evening-reminder-2',
   });
   expect(waiting()!.content).toMatchObject({
     title: 'How was your day?',

@@ -239,7 +239,7 @@ describe('the waiting reminders', () => {
     expect(ids()).toHaveLength(298);
     expect(waiting('2027-01-04-asr')).toMatchObject({
       content: { title: 'Asr, 03:49 PM' },
-      trigger: { channelId: 'prayer-reminders' },
+      trigger: { channelId: 'prayer-reminders-2' },
     });
     // When it ends, by core, as on the Salat page: Asr before the sun sets, Isha at its best and at its last time.
     const today = timesOf('2027-01-04');
@@ -312,7 +312,7 @@ describe('the waiting reminders', () => {
   it("Maghrib's own comes when the iftar reminders are turned off in the phone's settings", async () => {
     const iftar = { id: '2027-01-05-iftar', fireAt: timesOf('2027-01-05').maghrib, title: 'x' };
     await setReminders('fasting', [iftar], { channelName: 'Reminders' });
-    phone.muted = ['fasting-reminders'];
+    phone.muted = ['fasting-reminders-2'];
     choosePrayerReminders(true);
     await start();
     expect(waiting('2027-01-05-maghrib')).toBeDefined();
@@ -320,7 +320,7 @@ describe('the waiting reminders', () => {
   it("none while they are turned off in the phone's settings, and back after", async () => {
     choosePrayerReminders(true);
     await start();
-    for (const off of [{ shown: false }, { shown: true, muted: ['prayer-reminders'] }]) {
+    for (const off of [{ shown: false }, { shown: true, muted: ['prayer-reminders-2'] }]) {
       Object.assign(phone, off);
       await act(async () => refreshReminderPermissions());
       await settle();
@@ -428,7 +428,7 @@ describe('the page', () => {
     expect(screen.queryByTestId('prayer-remind-check')).toBeNull();
   });
   it("says when they are turned off in the phone's settings", async () => {
-    phone.muted = ['prayer-reminders'];
+    phone.muted = ['prayer-reminders-2'];
     choosePrayerReminders(true);
     await open();
     expect(screen.getByTestId('prayer-remind-muted')).toBeOnTheScreen();

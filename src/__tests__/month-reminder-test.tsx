@@ -114,7 +114,7 @@ describe('the waiting reminders', () => {
     expect(ids()).toEqual(['month:1448-10', 'month:1448-9']);
     const ramadan = of('1448-9')!;
     expect(+ramadan.trigger.date).toBe(maghrib('2027-02-07') + 3_600_000);
-    expect(ramadan.trigger.channelId).toBe('month-reminders');
+    expect(ramadan.trigger.channelId).toBe('month-reminders-2');
     expect(ramadan.content).toMatchObject({
       title: 'When is the first fast of Ramadan where you are?',
       body: 'When you know, tell the app. Your dates follow your answer.',

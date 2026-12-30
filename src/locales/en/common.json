@@ -603,6 +603,15 @@
       "detail": "Once a day, to fill in your trackers",
       "title": "How was your day?",
       "body": "Take a moment to update your trackers."
+    },
+    "about": {
+      "row": "Our intention, our sources and your privacy",
+      "inside": "What is inside",
+      "sources": "Every verse and hadith in this app was checked against its source on quran.com or sunnah.com,",
+      "data": "Export or delete your records feature by feature on bustandeen.com. You can close your account from your profile in this app.",
+      "write": "Write to us",
+      "times": "Calculated on your phone from your location. Your exact location never leaves it.",
+      "rayhanah": "A private companion for sisters: predictions, gentle guidance for excused days, and fasting makeup, kept out of everyone else's sight."
     }
   },
   "home": {
@@ -2451,5 +2460,49 @@
     "asrStandardDetail": "ʿAṣr when an object's shadow equals its length.",
     "asrHanafi": "Ḥanafī",
     "asrHanafiDetail": "ʿAṣr when an object's shadow is twice its length."
+  },
+  "about": {
+    "heading": "About Bustandeen",
+    "bustandeenDefinition": "A name born of بستان (bustān, garden) and دين (dīn, religion/faith): a garden of faith, tended daily.",
+    "hadithQuote": "\"The most beloved deeds to Allah are those most consistent, even if small.\"",
+    "intentionLabel": "Our intention",
+    "intentionText": "Worship deserves better than noisy apps that treat it like a game. Bustandeen is calm by design: it counts what you ask it to count, reminds you gently, and leaves the rest between you and Allah. It is free, has no ads, and never sells your data. It was built in the hope of being a ṣadaqah jāriyah.",
+    "authenticityLabel": "Authenticity first",
+    "authenticityText2": "with the grading shown where it matters. Nothing is quoted from memory, so verify everything yourself, always. For personal rulings, please consult a qualified scholar.",
+    "quranTextSource": "The Arabic Quran text is the Tanzil Project's Uthmani text (version 1.1), used exactly as published and never altered. It is part of the app, so it also reads offline. Updates are listed at tanzil.net.",
+    "referencesLink": "See every reference and how it was checked",
+    "dataTitle": "Your data stays yours",
+    "helpTitle": "Help & updates",
+    "helpDesc": "Short guides, what is new in each release, and how prayer times and kaza are worked out.",
+    "developedBy": "Made by",
+    "founderNote": "Have a question only the founder can answer, or want to talk directly? Reach out any time.",
+    "feature": {
+      "salatTracker": {
+        "title": "Salat Tracker",
+        "desc": "All five salat with on-time and qaḍā states, congregation, nafl, a kaza record that keeps itself, and plain, truthful statistics."
+      },
+      "prayerTimes": {
+        "title": "Prayer Times"
+      },
+      "quranHabit": {
+        "title": "Quran Habit",
+        "desc": "A reader, audio listening, a gentle daily goal, reading and listening time, and a khatm journey across the whole muṣḥaf."
+      },
+      "hifzTracker": {
+        "title": "Hifz Tracker",
+        "desc": "Memorise the Quran with spaced-repetition reviews that bring each āyah back just before you would forget it."
+      },
+      "zikrCounter": {
+        "title": "Zikr Counter",
+        "desc": "A tasbih with daily goals that works offline too. Miss a day, and there is still room to come back."
+      },
+      "fastingTracker": {
+        "desc": "Fiqh-aware: qaḍā, kaffārah and vows alongside every sunnah day, and it blocks the days fasting is forbidden.",
+        "title": "Fasting Tracker"
+      },
+      "rayhanah": {
+        "title": "Rayhanah Cycle"
+      }
+    }
   }
 }

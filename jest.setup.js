@@ -147,13 +147,18 @@ jest.mock('expo-notifications', () => {
     exact: true,
     asked: 0,
     muted: [],
+    channels: new Map(),
   };
   return {
     __phone: phone,
     AndroidImportance: { NONE: 2, HIGH: 6 },
     SchedulableTriggerInputTypes: { DATE: 'date', DAILY: 'daily' },
     setNotificationHandler: () => {},
-    setNotificationChannelAsync: async () => null,
+    setNotificationChannelAsync: async (id, channel) => {
+      phone.channels.set(id, channel);
+      return null;
+    },
+    deleteNotificationChannelAsync: async (id) => void phone.channels.delete(id),
     getNotificationChannelAsync: async (id) => ({ importance: phone.muted.includes(id) ? 2 : 6 }),
     getPermissionsAsync: async () => ({ granted: phone.shown, canAskAgain: phone.canAskAgain }),
     requestPermissionsAsync: async () => {

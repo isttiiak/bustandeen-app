@@ -1,6 +1,7 @@
 import {
   AndroidImportance,
   cancelScheduledNotificationAsync,
+  deleteNotificationChannelAsync,
   getAllScheduledNotificationsAsync,
   getExactAlarmPermissionsAsync,
   getNotificationChannelAsync,
@@ -39,15 +40,52 @@ export interface Reminder {
   body?: string;
 }
 
+/** Vibration of a reminder, in milliseconds: wait, buzz, wait, buzz. Firm for a salat, longest where a time runs out (suhoor),
+ *  one soft buzz for what can wait. A phone on silent without vibration, or on Do not disturb, stays still. */
+const FIRM = [0, 350, 200, 350];
+const LONG = [0, 500, 200, 500, 200, 500];
+const SOFT = [0, 300];
+
 /** Each kind of reminder has its own Android channel, which the person can turn off by itself, and its own ids, so
  *  setting one kind never touches another. On the screen a new prayer or fasting one takes the place of its older ones
- *  (modules/bustan-reminders). */
+ *  (modules/bustan-reminders). Android never changes the vibration of a channel that exists, so another one needs a new
+ *  channel id: `before` is the one it takes over from. */
 const GROUPS = {
-  fasting: { channel: 'fasting-reminders', prefix: 'fasting:', toTheMinute: true },
-  month: { channel: 'month-reminders', prefix: 'month:', toTheMinute: false },
-  days: { channel: 'day-reminders', prefix: 'days:', toTheMinute: false },
-  evening: { channel: 'evening-reminder', prefix: 'evening:', toTheMinute: false },
-  prayer: { channel: 'prayer-reminders', prefix: 'prayer:', toTheMinute: true },
+  fasting: {
+    channel: 'fasting-reminders-2',
+    before: 'fasting-reminders',
+    prefix: 'fasting:',
+    toTheMinute: true,
+    vibration: LONG,
+  },
+  month: {
+    channel: 'month-reminders-2',
+    before: 'month-reminders',
+    prefix: 'month:',
+    toTheMinute: false,
+    vibration: SOFT,
+  },
+  days: {
+    channel: 'day-reminders-2',
+    before: 'day-reminders',
+    prefix: 'days:',
+    toTheMinute: false,
+    vibration: SOFT,
+  },
+  evening: {
+    channel: 'evening-reminder-2',
+    before: 'evening-reminder',
+    prefix: 'evening:',
+    toTheMinute: false,
+    vibration: SOFT,
+  },
+  prayer: {
+    channel: 'prayer-reminders-2',
+    before: 'prayer-reminders',
+    prefix: 'prayer:',
+    toTheMinute: true,
+    vibration: FIRM,
+  },
 } as const;
 export type ReminderGroup = keyof typeof GROUPS;
 
@@ -61,8 +99,11 @@ setNotificationHandler({
   }),
 });
 
+const channelOf = async ({ channel, before }: (typeof GROUPS)[ReminderGroup]) =>
+  (await getNotificationChannelAsync(channel)) ?? (await getNotificationChannelAsync(before));
+
 const isMuted = async (group: ReminderGroup) =>
-  (await getNotificationChannelAsync(GROUPS[group].channel))?.importance === AndroidImportance.NONE;
+  (await channelOf(GROUPS[group]))?.importance === AndroidImportance.NONE;
 
 export async function reminderPermissions(): Promise<ReminderPermissions> {
   const [shown, exact, fasting, prayer] = await Promise.all([
@@ -89,8 +130,18 @@ export async function askExactAlarms(): Promise<void> {
   await requestExactAlarmPermissionsAsync();
 }
 
-const ensureChannel = (group: ReminderGroup, name: string) =>
-  setNotificationChannelAsync(GROUPS[group].channel, { name, importance: AndroidImportance.HIGH });
+async function ensureChannel(group: ReminderGroup, name: string): Promise<void> {
+  const { channel, before, vibration } = GROUPS[group];
+  // What the person chose for the older channel (off, or quieter) stays; Android keeps it for one that exists.
+  const importance = (await channelOf(GROUPS[group]))?.importance ?? AndroidImportance.HIGH;
+  await setNotificationChannelAsync(channel, {
+    name,
+    importance,
+    enableVibrate: true,
+    vibrationPattern: [...vibration],
+  });
+  await deleteNotificationChannelAsync(before);
+}
 
 let last: Promise<void> = Promise.resolve();
 /** The newest call of each group: an older one that is still setting its reminders stops. */
