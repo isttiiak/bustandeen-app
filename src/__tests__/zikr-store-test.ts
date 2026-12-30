@@ -235,6 +235,8 @@ describe('zikr store: persistence', () => {
     await store.start();
     expect(store.get().status).toBe('error');
     expect(store.increment()).toBeNull();
+    // Only the kind of error: the phone's log keeps what a release build writes.
+    expect(spy).toHaveBeenCalledWith('Zikr storage could not be opened', 'Error');
     spy.mockRestore();
   });
 

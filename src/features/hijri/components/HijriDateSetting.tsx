@@ -44,8 +44,8 @@ export const HIJRI_LABELS = {
   2: 'settings.hijriPlus2',
 } as const satisfies Record<Offset, string>;
 
-/** The announcement's site, for the link text (React Native's `URL` has no `hostname`). Only http(s). */
-const hostOf = (url: string): string | null => /^https?:\/\/([^/?#]+)/i.exec(url)?.[1] ?? null;
+/** The announcement's site, for the link text (React Native's `URL` has no `hostname`). Only https. */
+const hostOf = (url: string): string | null => /^https:\/\/([^/?#]+)/i.exec(url)?.[1] ?? null;
 
 /** What Automatic does today, whichever option is chosen now. */
 function AutoDetail({ active }: { active: boolean }) {

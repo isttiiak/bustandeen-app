@@ -35,7 +35,9 @@ function ErrorBody({ error, retry }: ErrorBoundaryProps) {
   const reduce = useReduceMotion();
 
   useEffect(() => {
-    console.error('Unhandled render error:', error);
+    // A release build writes only the kind of error to the phone's log: a message can hold what a person entered.
+    const kind = error instanceof Error ? error.name : 'unknown';
+    console.error('Unhandled render error:', __DEV__ ? error : kind);
     reportError(error, 'render');
     haptic('medium');
   }, [error]);

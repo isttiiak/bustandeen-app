@@ -20,6 +20,16 @@ export interface ClientErrorPayload {
 const MAX_MESSAGE = 1000;
 const MAX_ROUTE = 100;
 const ROUTE_RE = /^\/[\w/:.-]*$/;
+/** Pages whose name alone says something private: the report says "/private", as the website does (`analyticsPath`). */
+const PRIVATE_PAGES: ReadonlySet<string> = new Set([
+  'rayhanah',
+  'rayhanah-settings',
+  'settings',
+  'delete-account',
+  'sign-in',
+  'sign-up',
+  'forgot-password',
+]);
 const VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,4}$/;
 /** The web sends at most 10 per page load; here per app session. */
 export const MAX_PER_SESSION = 10;
@@ -56,10 +66,12 @@ export function scrubMessage(raw: string): string {
 
 /**
  * The route pattern from expo-router segments: groups such as `(tabs)` dropped, dynamic segments kept
- * as their pattern (`[id]`, never the value). Anything the server would refuse becomes "/unknown".
+ * as their pattern (`[id]`, never the value). A private page becomes "/private", anything the server would refuse
+ * "/unknown".
  */
 export function routePattern(segments: readonly string[]): string {
   const parts = segments.filter((s) => s && !/^\(.*\)$/.test(s));
+  if (parts[0] && PRIVATE_PAGES.has(parts[0])) return '/private';
   const path = `/${parts.map((s) => s.replace(/^\[(\.\.\.)?(.+)\]$/, ':$2')).join('/')}`;
   return path.length <= MAX_ROUTE && ROUTE_RE.test(path) ? path : '/unknown';
 }
