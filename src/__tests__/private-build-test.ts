@@ -38,11 +38,29 @@ describe('private Android build', () => {
     }
   });
 
+  it('builds the database with SQLCipher', () => {
+    const { plugins } = appConfig({ config: {} } as ConfigContext);
+    expect(plugins).toContainEqual(['expo-sqlite', { useSQLCipher: true }]);
+  });
+
   it('is part of the app, without other backup rules or a development link name', () => {
     const { plugins, android } = appConfig({ config: {} } as ConfigContext);
     expect(android?.allowBackup).toBe(false);
     expect(plugins).toContain('./plugins/withPrivateBuild');
     expect(plugins).toContainEqual(['expo-secure-store', { configureAndroidBackup: false }]);
     expect(plugins).toContainEqual(['expo-dev-client', { addGeneratedScheme: false }]);
+  });
+
+  it('tells iOS users where the location can go, in English and Bangla', () => {
+    const { plugins, locales } = appConfig({ config: {} } as ConfigContext);
+    const location = plugins?.find((p) => Array.isArray(p) && p[0] === 'expo-location');
+    const en = (Array.isArray(location) ? location[1] : {}).locationWhenInUsePermission as string;
+    const bn = (locales?.bn as { ios: Record<string, string> }).ios
+      .NSLocationWhenInUseUsageDescription;
+    for (const text of [en, bn]) {
+      expect(text).toContain('OpenStreetMap');
+      expect(text).not.toMatch(/never sent anywhere/);
+    }
+    expect(bn).toMatch(/[\u0980-\u09ff]/);
   });
 });

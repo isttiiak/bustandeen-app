@@ -15,7 +15,7 @@ import {
   noteClosed,
 } from '@/sync/closedAccounts';
 import type { SqlRunner } from '@/sync/outbox/repo';
-import { wipeDeletedAccounts } from '@/sync/wipeAccount';
+import { forgetExpiredWrites, wipeDeletedAccounts } from '@/sync/wipeAccount';
 
 import { openMigrated, runner } from '../../jest/sqlite';
 
@@ -239,6 +239,30 @@ describe('after the day', () => {
     // What the person signed in now chose is not touched.
     expect(prefStore.getString(PREF_KEYS.discreetMode)).toBe('1');
     prefStore.remove(PREF_KEYS.discreetMode);
+  });
+
+  it('clears what a signed-out account can never send any more, but not its notes and zikr', async () => {
+    const add = (id: string, uid: string, path: string, state = 'pending') =>
+      mockDb.run(
+        `INSERT INTO outbox (id, owner_uid, domain, method, path, body, created_at, state)
+         VALUES (?, ?, 'd', 'POST', ?, '{}', ?, ?)`,
+        [id, uid, path, at, state]
+      );
+    const left = () =>
+      mockDb.all<{ id: string }>('SELECT id FROM outbox ORDER BY id').map((r) => r.id);
+    add('cycle', 'u1', '/cycle/start');
+    add('cut-off', 'u1', '/salat', 'sending');
+    add('note', 'u1', '/quran/notes');
+    add('zikr', 'u1', '/zikr/increment/batch');
+    add('mine', 'u2', '/salat');
+    const all = ['cut-off', 'cycle', 'mine', 'note', 'zikr'];
+    // An account closed for almost its 30 days can still come back and send a write of 28 days.
+    await forgetExpiredWrites('u2', at + 28 * DAY);
+    expect(left()).toEqual(all);
+    await forgetExpiredWrites('u2', at + 28 * DAY + 1);
+    expect(left()).toEqual(['mine', 'note', 'zikr']);
+    await forgetExpiredWrites(null, at + 28 * DAY + 1);
+    expect(left()).toEqual(['note', 'zikr']);
   });
 
   it('never clears an account that came back', async () => {
