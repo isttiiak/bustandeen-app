@@ -478,6 +478,21 @@ describe('discreet mode (a shared phone)', () => {
     for (const id of ['home-open-ramadan', 'home-fasting-left', 'home-ramadan-fasted'])
       expect(has(id)).toBe(shown);
   });
+  it.each([
+    ['on', '1', false],
+    ['off', '0', true],
+  ])('%s: the number of fasts to make up', async (_name, v, shown) => {
+    // 19 January 2027, within the 30 days of the make-up notice, and no period going on.
+    at('2027-01-19');
+    applyServerProfile('u1', { gender: 'female' } as never);
+    server.cycle = { active: null, logs: [] };
+    server.qadaOwed = 4;
+    prefs(() => ({ prefs: { bustandeen_discreet_mode: { v, t: 1 } } }));
+    await open();
+    expect(has('home-fasting-month')).toBe(true);
+    expect(has('home-fasting-qada')).toBe(shown);
+    expect(has('qada-notice')).toBe(shown);
+  });
   it('off: it says she is excused', async () => {
     hers();
     prefs(() => ({ prefs: { bustandeen_discreet_mode: { v: '0', t: 1 } } }));

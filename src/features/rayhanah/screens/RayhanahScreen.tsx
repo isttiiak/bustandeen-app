@@ -23,6 +23,7 @@ import { GhuslSheet } from '../components/GhuslSheet';
 import { PastSheet } from '../components/PastSheet';
 import { StartSheet } from '../components/StartSheet';
 import { useFertileDaysChoice } from '../hooks/useHerChoices';
+import { usePrivatePage } from '../hooks/usePrivatePage';
 import { useCycleEdit, useRayhanah } from '../hooks/useRayhanah';
 import { expectedPeriod, ramadanPlan } from '../logic/expected';
 import { excusesOn, lastDayQuestion } from '../logic/record';
@@ -64,6 +65,7 @@ export function RayhanahScreen() {
 }
 
 function Page({ her, name }: { her: ReturnType<typeof useRayhanah>; name: string | null }) {
+  usePrivatePage();
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();

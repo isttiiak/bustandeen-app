@@ -77,7 +77,8 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   const summary = signedIn ? data : undefined;
   const month = useRamadanWindow(today, true);
   const fasts = useFastsToMakeUp(now);
-  const qadaLeft = signedIn && fasts.known ? fasts.left : 0;
+  // Discreet mode: no number here, since whoever knows how many fasts she missed could compare. The Fasting page has it.
+  const qadaLeft = signedIn && fasts.known && !discreet ? fasts.left : 0;
   const soon = qadaNoticeDays(month, qadaLeft);
   const next = useNextSunnahFast(today);
   const nextTimes = useFastTimes(next?.day ?? today);
@@ -409,12 +410,14 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
                   tone="emerald"
                   testID="home-fasting-month"
                 />
-                <Fact
-                  value={amount(!signedIn ? 0 : fasts.known ? fasts.left : null)}
-                  label={t('fasting.qadaLeft')}
-                  tone="gold"
-                  testID="home-fasting-qada"
-                />
+                {discreet ? null : (
+                  <Fact
+                    value={amount(!signedIn ? 0 : fasts.known ? fasts.left : null)}
+                    label={t('fasting.qadaLeft')}
+                    tone="gold"
+                    testID="home-fasting-qada"
+                  />
+                )}
                 {next ? (
                   <Fact
                     value={civil(next.day, lang, { weekday: 'short' })}
