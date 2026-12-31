@@ -76,6 +76,8 @@
     "check:dev-routes": "node scripts/check-no-dev-routes.mjs",
     "check:core": "node scripts/check-core.mjs",
     "sync:core": "node scripts/sync-core.mjs",
+    "check:audit": "node scripts/check-audit.mjs",
+    "check:encryption": "node --experimental-strip-types --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-encryption.mjs",
     "db:generate": "drizzle-kit generate && node scripts/build-migrations.mjs",
     "db:check": "node scripts/build-migrations.mjs --check",
     "i18n:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-i18n.mjs",

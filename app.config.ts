@@ -6,6 +6,12 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 export const APP_ID = 'com.bustandeen.app';
 export const APP_SCHEME = 'bustandeen';
 
+/** The words iOS shows when the app asks for the location. OpenStreetMap is used only by a person who chose it (promise 1). */
+const LOCATION_REASON = {
+  en: 'Your location is used on this phone for prayer times and the Qibla compass. It is never sent to Bustandeen. If you chose OpenStreetMap for place names, it gets your location rounded to about 1 km.',
+  bn: 'নামাজের সময় ও কিবলা কম্পাসের জন্য এই ফোনেই আপনার অবস্থান ব্যবহার করা হয়। এটি কখনো Bustandeen-এ পাঠানো হয় না। জায়গার নামের জন্য OpenStreetMap বেছে নিলে প্রায় ১ কিমি পর্যন্ত গোল করা অবস্থান সেখানে পাঠানো হয়।',
+};
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Bustandeen',
@@ -17,6 +23,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   icon: './assets/images/icon.png',
+  locales: { bn: { ios: { NSLocationWhenInUseUsageDescription: LOCATION_REASON.bn } } },
   ios: {
     bundleIdentifier: APP_ID,
     // Never in git (rule 11), as for Android below.
@@ -70,8 +77,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-location',
       {
-        locationWhenInUsePermission:
-          'Bustandeen uses your location on this phone to work out prayer times for where you are and to turn the Qibla compass. It is never sent anywhere.',
+        locationWhenInUsePermission: LOCATION_REASON.en,
         isAndroidBackgroundLocationEnabled: false,
         isAndroidForegroundServiceEnabled: false,
         isIosBackgroundLocationEnabled: false,

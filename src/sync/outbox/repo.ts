@@ -272,6 +272,20 @@ export function createOutboxRepo(db: SqlRunner) {
       );
     },
 
+    /** Deletes the waiting writes that accounts other than `current` made before `before`, except those sent to
+     *  `keepPaths`. */
+    forgetExpiredOfOthers(
+      current: string | null,
+      before: number,
+      keepPaths: readonly string[]
+    ): void {
+      db.run(
+        `DELETE FROM outbox WHERE state IN ('pending', 'sending') AND owner_uid != ? AND created_at < ?
+         ${keepPaths.length > 0 ? `AND path NOT IN (${keepPaths.map(() => '?').join(', ')})` : ''}`,
+        [current ?? '', before, ...keepPaths]
+      );
+    },
+
     list(owner: string): OutboxOp[] {
       return db.all<OutboxOp>(`SELECT ${COLUMNS} FROM outbox WHERE owner_uid = ? ORDER BY rowid`, [
         owner,

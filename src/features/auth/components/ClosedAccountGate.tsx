@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLang } from '@/features/settings/langStore';
 import { useUpdateView } from '@/features/update/store';
 import type { ClosedAccount } from '@/lib/api/errors';
-import { wipeDeletedAccounts } from '@/sync/wipeAccount';
+import { forgetExpiredWrites, wipeDeletedAccounts } from '@/sync/wipeAccount';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Text } from '@/ui/Text';
@@ -28,6 +28,9 @@ export function ClosedAccountGate({ store = authStore() }: { store?: AuthStore }
     if (status === 'loading') return;
     void wipeDeletedAccounts(uid).catch((e: unknown) =>
       console.error('Deleted account not cleared', e instanceof Error ? e.name : 'unknown')
+    );
+    void forgetExpiredWrites(uid).catch((e: unknown) =>
+      console.error('Expired writes not cleared', e instanceof Error ? e.name : 'unknown')
     );
   }, [status, uid]);
 

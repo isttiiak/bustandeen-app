@@ -4,6 +4,7 @@ import * as SQLite from 'expo-sqlite';
 
 import { getStorageKeys } from '@/lib/storageKey';
 
+import { keyPragma } from './key';
 import { journal, migrations } from './migrations';
 import * as schema from './schema';
 
@@ -13,8 +14,6 @@ import * as schema from './schema';
 export const DB_NAME = 'bustandeen.db';
 
 export type Db = ExpoSQLiteDatabase<typeof schema>;
-
-const keyPragma = (hexKey: string) => `PRAGMA key = "x'${hexKey}'";`;
 
 /** True when this build has SQLCipher compiled in. Without it `PRAGMA key` is silently ignored. */
 export function hasSqlCipher(db: SQLite.SQLiteDatabase): boolean {
