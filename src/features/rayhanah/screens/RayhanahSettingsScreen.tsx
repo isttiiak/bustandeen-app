@@ -5,11 +5,13 @@ import { useToast } from '@/ui/Overlays';
 
 import { RayhanahSettings } from '../components/RayhanahSettings';
 import { useCalendarFlowersChoice, useDiscreetChoice } from '../hooks/useHerChoices';
+import { usePrivatePage } from '../hooks/usePrivatePage';
 import { useRayhanah, useSetPregnancy } from '../hooks/useRayhanah';
 import { cycleWrites } from '../store';
 
 /** Rayhanah settings. Opened from her page, which has read her days; without them it goes back there. */
 export function RayhanahSettingsScreen() {
+  usePrivatePage();
   const { t } = useTranslation();
   const router = useRouter();
   const toast = useToast();
