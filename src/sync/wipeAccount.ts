@@ -1,11 +1,14 @@
 import { openSqlRunner } from '@/db/runner';
 import { forgetGenderSkip } from '@/features/auth/profile';
 import { forgetHijriChoice } from '@/features/hijri/store';
+import { NOTES_PATH } from '@/features/quran/logic/writes';
 import { forgetDayStart } from '@/features/settings/dayStart';
+import { BATCH_PATH } from '@/features/zikr/data/sync';
 import { forgetAccountPrefs, PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 
 import { closedNotes, forgetClosedNote } from './closedAccounts';
-import type { SqlRunner } from './outbox/repo';
+import { createOutboxRepo, type SqlRunner } from './outbox/repo';
+import { MAX_OP_AGE_RETURNED_MS } from './outbox/rules';
 import { DELETED_ACCOUNT } from './prefsSync';
 
 // After an account is deleted nothing of it stays on this phone (doc 04 section 12), also what a sign-out keeps:
@@ -74,4 +77,20 @@ export async function wipeDeletedAccounts(
     wipeAccountRows(db, uid);
     forgetOwner(uid, store);
   }
+}
+
+/**
+ * What signed-out accounts left waiting here and can never be sent any more goes: an account may have been closed on the
+ * website, and then this phone never hears of it. 28 days is the longest any write can wait. Quran notes (the person's own
+ * words) and zikr counts stay for the next sign-in. `current` is left alone: the outbox tells that person what it gives up.
+ */
+export async function forgetExpiredWrites(
+  current: string | null,
+  now: number = Date.now()
+): Promise<void> {
+  createOutboxRepo(await openSqlRunner()).forgetExpiredOfOthers(
+    current,
+    now - MAX_OP_AGE_RETURNED_MS,
+    [NOTES_PATH, BATCH_PATH]
+  );
 }
