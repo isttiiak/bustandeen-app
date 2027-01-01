@@ -240,6 +240,11 @@ describe('the garden', () => {
 });
 
 describe('the story', () => {
+  it('covers Home as one layer, or Android 10 draws the tab bar over its buttons', async () => {
+    await open();
+    expect(screen.getByTestId('onboarding').props.renderToHardwareTextureAndroid).toBe(true);
+  });
+
   it('walks from the first page to Home by a typed city, and saves what was chosen', async () => {
     await open();
     await press('story-next');

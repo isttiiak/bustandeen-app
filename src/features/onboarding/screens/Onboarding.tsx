@@ -222,6 +222,8 @@ function Story({ store }: { store: AuthStore }) {
       className="bg-void"
       pointerEvents={closing ? 'none' : 'auto'}
       accessibilityViewIsModal
+      // Android 10 drew the tab bar of the Home behind it over the story's own buttons. As one layer it covers Home.
+      renderToHardwareTextureAndroid
       testID="onboarding"
     >
       <Animated.View
