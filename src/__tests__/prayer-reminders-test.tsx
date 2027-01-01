@@ -13,6 +13,7 @@ import {
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { PrayerRemindersRow } from '@/features/notifications/components/PrayerRemindersRow';
+import { timeOver } from '@/features/home/logic/todayTimeline';
 import {
   PrayerReminders,
   prayerEndsAt,
@@ -138,6 +139,21 @@ afterEach(() => {
 });
 
 describe('when a salat ends', () => {
+  it('of an Asr is sunset, as Home counts it, not the start of the disliked last minutes', () => {
+    const day = calcPrayerTimesForDay(DHAKA.latitude, DHAKA.longitude, '2027-01-04');
+    const { asr } = prayerEndsAt(DHAKA)('2027-01-04');
+    expect(+asr!.end).toBe(+day.sunset);
+    expect(+asr!.best!).toBe(+day.sunset - 17 * 60_000);
+    expect(timeOver('asr', day, new Date(+asr!.end - 1))).toBe(false);
+    expect(timeOver('asr', day, asr!.end)).toBe(true);
+  });
+  it('of an Asr that begins in those last minutes is still sunset, with no best time', () => {
+    // Near the Arctic Circle, Asr begins 16 minutes before the sun sets.
+    const north = { ...TROMSO, latitude: 67.25 };
+    const day = calcPrayerTimesForDay(north.latitude, north.longitude, '2027-01-02');
+    expect(+day.sunset - +day.asr).toBe(16 * 60_000);
+    expect(prayerEndsAt(north)('2027-01-02').asr).toEqual({ end: day.sunset });
+  });
   it('is left out where the sun gives no time for it, or for its end', () => {
     const ends = prayerEndsAt(TROMSO)('2027-06-20');
     for (const p of ['fajr', 'maghrib', 'isha'] as const) expect(ends[p]).toBeNull();
@@ -241,11 +257,11 @@ describe('the waiting reminders', () => {
       content: { title: 'Asr, 03:49 PM' },
       trigger: { channelId: 'prayer-reminders-2' },
     });
-    // When it ends, by core, as on the Salat page: Asr before the sun sets, Isha at its best and at its last time.
+    // When it ends, by core: Asr at sunset and Isha at Fajr, each with the end of its best time before that.
     const today = timesOf('2027-01-04');
     const at = (d: Date) => formatTime(d);
     expect(waiting('2027-01-04-asr')!.content.body).toBe(
-      `Ends ${at(getPrayerEndTime('asr', today, DHAKA))}`
+      `Best until ${at(getPrayerEndTime('asr', today, DHAKA))}, ends ${at(today.sunset)}`
     );
     const night = getNight(today, DHAKA);
     expect(+night.end).toBe(+timesOf('2027-01-05').fajr);

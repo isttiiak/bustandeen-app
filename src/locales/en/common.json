@@ -607,7 +607,7 @@
     "about": {
       "row": "Our intention, our sources and your privacy",
       "inside": "What is inside",
-      "sources": "Every verse and hadith in this app was checked against its source on quran.com or sunnah.com,",
+      "sources": "The verses and hadith in this app name their source,",
       "data": "Export or delete your records feature by feature on bustandeen.com. You can close your account from your profile in this app.",
       "write": "Write to us",
       "times": "Calculated on your phone from your location. Your exact location never leaves it.",
@@ -874,10 +874,10 @@
     "forbiddenSunsetNote": "Salat is forbidden during the ~17 minutes the sun visibly sets (turns yellow and descends to the horizon). This is the \"time of sunset\" mentioned in the hadith. Nafl is allowed between Asr and this window (Abū Dāwūd 1274). Obligatory (qada) make-up salat are permitted. Maghrib begins shortly after sunset.",
     "forbiddenSunsetHadith": "\"At three times the Prophet ﷺ forbade us to pray: ... when it is about to set.\" · Sahih Muslim 831; Sahih al-Bukhari 586",
     "ishraqDuha": "Salat al-Ishraq / Duha",
-    "ishraqDuhaNote": "2–8 voluntary rak'ahs. Best time is when the sun has risen well (Ishraq = 20 min after sunrise). Duha can continue until just before the solar zenith. Immense reward equivalent to Hajj and 'Umrah.",
+    "ishraqDuhaNote": "2–8 voluntary rak'ahs. Best time is when the sun has risen well (Ishraq = 20 min after sunrise). Duha can continue until just before the solar zenith. A hadith reports a reward like Hajj and 'Umrah; scholars differ on its grade (see below).",
     "ishraqDuhaHadith": "\"Whoever prays Fajr in congregation, then sits remembering Allah until the sun rises, then prays two rak'ahs — he will have a reward like that of Hajj and 'Umrah, complete, complete, complete.\" · Tirmidhi 586 (ḥasan, al-Albānī; ḍaʿīf, Darussalam); Duha: \"The Prophet ﷺ used to pray Duha four rak'ahs and would add more as Allah willed.\" · Sahih Muslim 719; Abu Hurayrah (RA): \"My close friend advised me to pray two rak'ahs of Duha and not to sleep before praying Witr.\" · Sahih al-Bukhari 1981",
     "awwabin": "Salat al-Awwabin",
-    "awwabinNote": "2–6 voluntary rak'ahs between Maghrib and Isha. Recommended for those who often return (awwab) to Allah with remembrance and repentance.",
+    "awwabinNote": "2–6 voluntary rak'ahs between Maghrib and Isha. Voluntary salat here is good; the hadith about its special reward is very weak.",
     "awwabinHadith": "\"Whoever prays six rak'ahs after Maghrib without speaking anything bad between them, those six rak'ahs will be counted for him as equivalent to twelve years of worship.\" · Sunan Ibn Majah 1167 (very weak: ḍaʿīf jiddan, al-Albānī)",
     "tahajjud": "Tahajjud",
     "tahajjudNote": "Night salat in the last third of the night. The most virtuous voluntary salat after the obligatory ones. 2–12 rak'ahs; finish with Witr.",
@@ -1316,7 +1316,7 @@
     "notifyAt": "{{name}}, {{time}} ({{place}})",
     "lastDay": "This is the last day of reminders. Open the app to set the next ones.",
     "ends": "Ends {{time}}",
-    "endsIsha": "Best until {{best}}, ends {{time}}"
+    "endsBest": "Best until {{best}}, ends {{time}}"
   },
   "salatSettings": {
     "usualIn": "Usual in {{country}}",
@@ -2141,7 +2141,7 @@
   },
   "quranListen": {
     "listeningCounts": "Listening to ayah counts toward your daily ayat goal.",
-    "listeningVirtue": "\"When the Quran is recited, listen to it and be silent.\"",
+    "listeningVirtue": "\"So when the Qur'ān is recited, then listen to it and pay attention that you may receive mercy.\"",
     "title": "Listen"
   },
   "signInGate": {

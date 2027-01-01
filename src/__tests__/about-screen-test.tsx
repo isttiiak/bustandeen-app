@@ -36,6 +36,11 @@ it('names what the app has, and the hadith with its source', async () => {
   await render(<AboutScreen />);
   expect(screen.getAllByTestId(/^about-\w+(Tracker|Times|Habit|Counter)$/)).toHaveLength(6);
   expect(screen.getByText('Ṣaḥīḥ al-Bukhārī 6464')).toBeOnTheScreen();
+  // It does not say that every one was checked: the website's register still has open ones.
+  expect(
+    screen.getByText(/^The verses and hadith in this app name their source, with the/)
+  ).toBeOnTheScreen();
+  expect(screen.queryByText(/was checked against/)).toBeNull();
   // Not in the app yet.
   expect(screen.queryByText('Friends')).toBeNull();
   // No tag of the website's texts is left over.
