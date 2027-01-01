@@ -42,8 +42,8 @@ export const prayerTimesAt =
     }
   };
 
-/** When a prayer's time ends, as the Salat page shows it (core). Isha has two: its best time ends in the middle of the night,
- *  its last at Fajr. */
+/** When a prayer's time ends (core). Two have a better part before it: Isha, best until the middle of the night, ends at Fajr;
+ *  Asr, best until the disliked last minutes, ends at sunset, as Home counts it (`KAZA_AFTER` in `todayTimeline.ts`). */
 export interface PrayerEnd {
   end: Date;
   best?: Date;
@@ -58,9 +58,11 @@ export const prayerEndsAt =
       const times = calcPrayerTimesForDay(place.latitude, place.longitude, day);
       const endOf = (p: Prayer): PrayerEnd | null => {
         const first = getPrayerEndTime(p, times, place);
-        // Also false for a time that is not one.
-        if (!(+first > +times[p])) return null;
-        return p === 'isha' ? { best: first, end: getNight(times, place).end } : { end: first };
+        const end = p === 'isha' ? getNight(times, place).end : p === 'asr' ? times.sunset : first;
+        // Also true for a time that is not one.
+        const none = (at: Date) => !(+at > +times[p]);
+        if (none(end) || (p === 'isha' && none(first))) return null;
+        return first < end && !none(first) ? { best: first, end } : { end };
       };
       return { ...none, ...Object.fromEntries(PRAYERS.map((p) => [p, endOf(p)])) };
     } catch {
@@ -111,11 +113,11 @@ export function prayerReminderTitle(
     : t('prayerReminders.notify', { name, time });
 }
 
-/** "Ends 5:21 PM"; for Isha "Best until 11:32 PM, ends 5:17 AM". */
+/** "Ends 5:21 PM"; for Asr and Isha "Best until 11:32 PM, ends 5:17 AM". */
 export function prayerEndText(ends: PrayerEnd, lang: Lang, t: TFunction): string {
   const time = digits(formatTime(ends.end), lang);
   return ends.best
-    ? t('prayerReminders.endsIsha', { best: digits(formatTime(ends.best), lang), time })
+    ? t('prayerReminders.endsBest', { best: digits(formatTime(ends.best), lang), time })
     : t('prayerReminders.ends', { time });
 }
 
