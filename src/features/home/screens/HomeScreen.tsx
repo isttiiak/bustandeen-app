@@ -6,6 +6,7 @@ import { setLang, useLang } from '@/features/settings/langStore';
 import { useZikr, zikrStore } from '@/features/zikr/store';
 import { setThemeMode } from '@/theme/ThemeProvider';
 import { themeModes, type ThemeMode } from '@/theme/resolve';
+import { haptic } from '@/ui/haptics';
 import { Chip } from '@/ui/Inputs';
 import { Rise } from '@/ui/motion';
 import { useToast } from '@/ui/Overlays';
@@ -34,16 +35,17 @@ import { applySim, setProto, useProto } from '../proto';
 import type { HomeDay, PrayerId } from '../schedule';
 import { verseOfDay } from '../verses';
 import { useTranslation } from 'react-i18next';
+import { getCacheOwner } from '@/lib/query';
 import { formatTime } from '@bustandeen/core';
 import { useAuth } from '@/features/auth/store';
 import { placeOf } from '@/features/place/logic/placeLabel';
 import { useSavedPlace } from '@/features/place/store';
 import { useDiscreet, useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
-import { useGoalLight, useOwnRoll } from '@/features/moments/hooks';
+import { useGoalLight, useOwnRoll, useWaitingLight } from '@/features/moments/hooks';
 import { ownActions } from '@/features/moments/ownActions';
 import { useSalatMoment, type SalatMoment } from '@/features/salat/hooks/useSalatMoment';
 import { useSalatDayLog, useSalatWrites } from '@/features/salat/hooks/useSalatWrites';
-import { ALL_AT, momentOfMark } from '@/features/salat/logic/moments';
+import { ALL_AT, ALL_FIVE_LATER, momentOfMark } from '@/features/salat/logic/moments';
 import { prayerDateTimes, salatToday } from '@/features/salat/logic/salatDay';
 import { dayClock, planStatus } from '@/features/salat/logic/tracker';
 import { salatWrites } from '@/features/salat/store';
@@ -217,6 +219,12 @@ function HomeBody() {
   const { moment, play, stop } = useSalatMoment();
   const doneRoll = useOwnRoll('salat', doneCount);
   const allDoneNow = !!moment?.all && doneCount === TRACKED;
+  // All five completed on the Salat tab or the Ramadan page: their light once more here, the first time Home is opened.
+  const showFive = useCallback(
+    () => play(ALL_FIVE_LATER, salatDate, null, () => haptic('success')),
+    [play, salatDate]
+  );
+  useWaitingLight('salat', salatDate, showFive, doneCount === TRACKED);
   const zikrRoll = useOwnRoll('zikr', zikr.todayTotal);
   const zikrLight = useGoalLight('zikr', zikr.day);
   const zikrMet = zikr.todayTotal >= zikr.goal.dailyTarget;
@@ -293,6 +301,7 @@ function HomeBody() {
     // The message brings the success pattern (doc 06 section 7) with it.
     const allDone = () => toast.show(t('app.allDone'), 'success');
     if (m) play(m, salatDate, id, allDone);
+    if (m?.all) ownActions.goalShown('salat', getCacheOwner(), salatDate);
     // The fifth as a Kaza stays quiet: the words only.
     if (othersDone && !m?.all) allDone();
   };

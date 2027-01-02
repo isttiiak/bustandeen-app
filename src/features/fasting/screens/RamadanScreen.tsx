@@ -9,6 +9,7 @@ import { useAuth } from '@/features/auth/store';
 import { usePlaceLabel } from '@/features/home/hooks';
 import { useOnce } from '@/features/moments/hooks';
 import { ownActions } from '@/features/moments/ownActions';
+import { getCacheOwner } from '@/lib/query';
 import { useSavedPlace } from '@/features/place/store';
 import { useReminderSettings } from '@/features/notifications/store';
 import { useQuranToday } from '@/features/quran/hooks/useQuranToday';
@@ -26,7 +27,7 @@ import {
   useTahajjudNight,
 } from '@/features/salat/hooks/useSalatWrites';
 import { countsAsPrayed, rowKind } from '@/features/salat/logic/display';
-import { momentOfMark } from '@/features/salat/logic/moments';
+import { isDone, momentOfMark } from '@/features/salat/logic/moments';
 import { MIN_RAKAT } from '@/features/salat/logic/nafl';
 import { salatToday } from '@/features/salat/logic/salatDay';
 import { tahajjudNight } from '@/features/salat/logic/tahajjud';
@@ -289,12 +290,15 @@ export function RamadanScreen() {
     if (plan.kind === 'guest') return toast.show(t('salatTracker.guestTap'));
     if (plan.kind === 'tooEarly') return toast.show(t('salatTracker.tooEarly'), 'warning');
     // Home's number of today rolls once when the person is back there.
-    const takeBack = momentOfMark(salatLog, plan.vars, false)?.counts
-      ? ownActions.note('salat')
-      : undefined;
+    const m = momentOfMark(salatLog, plan.vars, plan.allDone);
+    const takeBack = m?.counts ? ownActions.note('salat') : undefined;
+    // And so does the light of all five.
+    if (m?.all) ownActions.goalReached('salat', getCacheOwner(), prayerDay);
+    else if (!isDone(plan.vars.status)) ownActions.goalLost('salat', getCacheOwner(), prayerDay);
     for (const type of ticksLost(salatLog?.prayers[id], plan.vars.status)) credit(id, type, false);
     void salat.markPrayer(plan.vars).catch((e: unknown) => {
       takeBack?.();
+      if (m?.all) ownActions.goalLost('salat', getCacheOwner(), prayerDay);
       salatFailed(e);
     });
     if (plan.allDone) haptic('success');

@@ -29,7 +29,7 @@ import { Garden } from '../components/Garden';
 import { PlacePage, RemindersPage, TimesPage } from '../components/PlacePages';
 import { useGardenDay } from '../hooks';
 import { canSkip, nextStep, previousStep, progress, skipTo, type Step } from '../logic/flow';
-import { finishStory, goTo, leaveAfterNote, noteRead, useStory } from '../store';
+import { endReplay, finishStory, goTo, leaveAfterNote, noteRead, useStory } from '../store';
 
 /** The app's own sign-in pages, which the story steps aside for. */
 const AUTH_PAGES = ['/sign-in', '/sign-up', '/forgot-password', '/delete-account'];
@@ -69,12 +69,12 @@ function Story({ store }: { store: AuthStore }) {
   const insets = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
   const still = useReduceMotion();
-  const { step, noteSeen, leaving } = useStory();
+  const { step, noteSeen, leaving, again } = useStory();
   const auth = useAuth(store);
   const signedIn = auth.status === 'signed_in';
   const uid = signedIn ? (auth.user?.uid ?? '') : '';
   const fresh = useSavedProfile(uid)?.fresh === true;
-  const facts = { hasPlace: useSavedPlace() !== null, signedIn };
+  const facts = { hasPlace: useSavedPlace() !== null, signedIn, again };
 
   const [typing, setTyping] = useState(false);
   const [opened, setOpened] = useState(still);
@@ -139,11 +139,11 @@ function Story({ store }: { store: AuthStore }) {
     if (step === 'note') noteRead();
     if (step === 'choices') void saveOnboarded(uid);
     // Read now: a place saved a moment ago is not in this render yet.
-    const now = { signedIn, hasPlace: getSavedPlace() !== null };
+    const now = { signedIn, hasPlace: getSavedPlace() !== null, again };
     go(step === 'note' && leaving ? null : nextStep(step, now));
   };
   const skip = () => {
-    if (skipTo(noteSeen)) leaveAfterNote();
+    if (!again && skipTo(noteSeen)) leaveAfterNote();
     else finish();
   };
   const back = () => {
@@ -154,23 +154,28 @@ function Story({ store }: { store: AuthStore }) {
     }
     const before = previousStep(step, facts);
     if (before) go(before);
+    else if (again) finish();
   };
 
-  // The phone's back button: a page back, and out of the app from the first one.
+  // The phone's back button: a page back, and out of the app from the first one. Who only looks again is in the app already,
+  // so there the first page leads back to Home.
   const onBack = useRef(back);
   useEffect(() => {
     onBack.current = back;
   });
-  const first = step === 'welcome';
+  const leavesApp = step === 'welcome' && !again;
   useEffect(() => {
     if (away) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (first) BackHandler.exitApp();
+      if (leavesApp) BackHandler.exitApp();
       else onBack.current();
       return true;
     });
     return () => sub.remove();
-  }, [away, first]);
+  }, [away, leavesApp]);
+
+  // Android may keep the code running after the app is closed. Looking again ends with the page, so the app opens on Home.
+  useEffect(() => endReplay, []);
 
   // Signed in on the first page or on a sign-in page: that question is answered, and the story goes on.
   const { hasPlace } = facts;
@@ -233,7 +238,7 @@ function Story({ store }: { store: AuthStore }) {
         {opened ? (
           <View key={step} style={{ flex: 1 }}>
             {step === 'welcome' ? (
-              <WelcomePage {...page} onSignIn={signedIn ? null : toSignIn} />
+              <WelcomePage {...page} onSignIn={signedIn || again ? null : toSignIn} />
             ) : step === 'day' ? (
               <DayPage {...page} part={part} onMove={move} />
             ) : step === 'place' ? (
@@ -306,7 +311,7 @@ function Story({ store }: { store: AuthStore }) {
               />
             ) : null}
           </View>
-          {canSkip(step) ? (
+          {canSkip(step, again) ? (
             <PressableScale
               onPress={skip}
               accessibilityRole="button"

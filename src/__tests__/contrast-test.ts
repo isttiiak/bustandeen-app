@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { themeNames, tokens, type ColorName, type Rgb, type ThemeName } from '@/theme/tokens';
+import { SELECTION_ALPHA } from '@/ui/TextBox';
 
 // WCAG 2.2 AA for the colour pairs the app draws, in every theme: 4.5:1 for text, 3:1 for what shows that something can be
 // tapped, chosen or typed in (doc 06 section 1). A new colour or a changed one has to pass here first.
@@ -39,12 +40,21 @@ const PICKED: readonly (readonly Paint[])[] = [
 ];
 const READER: readonly (readonly Paint[])[] = [['reader-from'], ['reader-via'], ['reader-to']];
 
+// A selected text: the field (`surface/50` on a card or in the Kaza debt card) under the light green of `TextBox`.
+const SELECTED = `emerald/${SELECTION_ALPHA * 100}` as Paint;
+const SELECTIONS: readonly (readonly Paint[])[] = [
+  ['void', 'surface/50', SELECTED],
+  ['deep', 'surface/50', SELECTED],
+  ['void', 'gold/5', 'surface/50', SELECTED],
+];
+
 const TEXT: readonly { text: readonly Paint[]; on: readonly (readonly Paint[])[] }[] = [
   {
     text: ['ink', 'ink/70', 'emerald', 'gold', 'info', 'warm', 'pink', 'danger'],
     on: PAGES,
   },
   { text: ['ink', 'ink/70', 'emerald'], on: PICKED },
+  { text: ['ink'], on: SELECTIONS },
   { text: ['pink'], on: [['deep', 'pink/15']] },
   { text: ['gold'], on: [['deep', 'gold/15']] },
   { text: ['hero-ink', 'hero-ink/70', 'hero-gold', 'hero-danger', 'hero-pink'], on: [['hero']] },

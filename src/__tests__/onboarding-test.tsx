@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { getCalcMethod } from '@bustandeen/core';
 import * as Notifications from 'expo-notifications';
+import { BackHandler } from 'react-native';
 
 import { applyServerProfile } from '@/features/auth/profile';
 import type { AuthSnapshot, AuthStore } from '@/features/auth/store';
@@ -207,6 +208,102 @@ describe('the order', () => {
   it('has no Skip on the honest note', () => {
     expect(STEPS.filter((s) => !canSkip(s))).toEqual(['welcome', 'note', 'account', 'choices']);
     expect(progress('note', { hasPlace: false, signedIn: false })).toEqual({ at: 4, of: 6 });
+  });
+});
+
+describe('looking again, from More', () => {
+  const again = async (store = fakeStore(SIGNED_IN).store) => {
+    finishStory();
+    replayStory();
+    return open(store);
+  };
+  const walked = (hasPlace: boolean, signedIn: boolean) => {
+    const seen: Step[] = [];
+    const facts = { hasPlace, signedIn, again: true };
+    for (let s = nextStep('welcome', facts); s; s = nextStep(s, facts)) seen.push(s);
+    return seen;
+  };
+  /** The phone's back button: the newest listener answers. */
+  const phoneBack = async () => {
+    const calls = jest.mocked(BackHandler.addEventListener).mock.calls;
+    await act(async () => void calls[calls.length - 1]![1](undefined as never));
+    await wait(50);
+  };
+  let exit: jest.SpyInstance;
+  beforeEach(() => {
+    jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation(() => ({ remove: () => undefined }) as never);
+    exit = jest.spyOn(BackHandler, 'exitApp').mockImplementation(() => true);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('every page has Skip, the first one too, and it leaves at once without the note', async () => {
+    for (const step of ['welcome', 'day', 'note'] as const) {
+      const view = await again();
+      await act(async () => goTo(step));
+      await wait(50);
+      expect(screen.getByTestId(`story-${step}`)).toBeTruthy();
+      await press('story-skip');
+      expect(storyNow().open).toBe(false);
+      expect(screen.queryByTestId('onboarding')).toBeNull();
+      await view.unmount();
+    }
+  });
+
+  it('is never saved as unfinished: after a restart the app opens on Home', async () => {
+    await again();
+    await press('story-next');
+    await press('story-next');
+    expect(screen.getByTestId('story-note')).toBeTruthy();
+    expect(prefStore.getString(PREF_KEYS.onboarding)).toBe('done');
+    restartStoryForTests();
+    expect(storyNow().open).toBe(false);
+  });
+
+  it('is over when the app was closed but Android kept its code running', async () => {
+    const view = await again();
+    await press('story-next');
+    await view.unmount();
+    expect(storyNow().open).toBe(false);
+  });
+
+  it("the phone's back button goes a page back, and from the first page to Home, not out of the app", async () => {
+    await again();
+    await press('story-next');
+    await phoneBack();
+    expect(screen.getByTestId('story-welcome')).toBeTruthy();
+    await phoneBack();
+    expect(storyNow().open).toBe(false);
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  it('shows the pages that explain and none that asks: no place, reminders, look or account, also for a guest', async () => {
+    const all: Step[][] = [true, false].flatMap((hasPlace) =>
+      [true, false].map((signedIn) =>
+        STEPS.filter((s) => s === 'welcome' || walked(hasPlace, signedIn).includes(s))
+      )
+    );
+    for (const seen of all) expect(seen).toEqual(['welcome', 'day', 'note']);
+    await again(fakeStore().store);
+    expect(screen.queryByTestId('story-have-account')).toBeNull();
+    await press('story-next');
+    await press('story-next');
+    expect(screen.getByTestId('story-note')).toBeTruthy();
+    await press('story-next');
+    expect(storyNow().open).toBe(false);
+  });
+
+  it('the real first start stays as it was: no Skip on its first page, kept when closed, back leaves the app', async () => {
+    const view = await open();
+    expect(screen.queryByTestId('story-skip')).toBeNull();
+    await phoneBack();
+    expect(exit).toHaveBeenCalledTimes(1);
+    await press('story-next');
+    await view.unmount();
+    expect(storyNow()).toMatchObject({ open: true, step: 'day' });
+    restartStoryForTests();
+    expect(storyNow()).toMatchObject({ open: true, step: 'day' });
   });
 });
 

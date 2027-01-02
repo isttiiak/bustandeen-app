@@ -46,7 +46,10 @@ const mockRouter = {
 let mockParams: Record<string, string> = {};
 jest.mock('expo-keep-awake', () => ({ useKeepAwake: jest.fn() }));
 jest.mock('@/features/auth/profile', () => ({ useAccountGender: () => null }));
-jest.mock('@/features/rayhanah/hooks/useRayhanahExcuse', () => ({ useDiscreet: () => false }));
+jest.mock('@/features/rayhanah/hooks/useRayhanahExcuse', () => ({
+  useDiscreet: () => false,
+  useRayhanahExcuse: () => ({ running: false }),
+}));
 jest.mock('@/platform/recitation', () => ({ openSound: jest.fn() }));
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,

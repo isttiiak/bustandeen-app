@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { useEffect as mockUseEffect } from 'react';
+import { AppState } from 'react-native';
 
 import { islamicDay } from '@/lib/days';
 import { digits } from '@/lib/format';
@@ -31,7 +32,7 @@ import { setOnHome } from '@/features/home/sections';
 import { verseOfDay, VERSES } from '@/features/home/verses';
 import { setLang } from '@/features/settings/langStore';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
-import { ownActions } from '@/features/moments/ownActions';
+import { createOwnActions, ownActions } from '@/features/moments/ownActions';
 import { setCacheOwner } from '@/lib/query';
 import { uiPrefs } from '@/lib/uiPrefs';
 import { ToastProvider } from '@/ui/Overlays';
@@ -577,6 +578,7 @@ describe('Home screen', () => {
       mockQuran = undefined;
       Object.assign(mockZikr, { todayTotal: 0 });
       mockDiscreet = false;
+      mockExcuse.running = false;
       mockExcuse.prayers = [];
       uiPrefs.setReduceMotion('auto');
       setCacheOwner(null);
@@ -688,6 +690,115 @@ describe('Home screen', () => {
       await renderHome();
       expect(lights()).toEqual([]);
       expect(screen.getAllByTestId('goal-check')).toHaveLength(1); // the gold check stays
+    });
+
+    /** As the app killed by Android left it: nothing in memory, the goal of that day saved. */
+    const reachedBefore = (topic: 'salat' | 'zikr' | 'quran', day = DAY) =>
+      createOwnActions(prefStore).goalReached(topic, 'u1', day);
+
+    it('the goal was reached and the app was closed: the light comes on the first Home of that day, once', async () => {
+      reachedBefore('zikr');
+      mockZikr.todayTotal = 100;
+      await renderHome(); // the account is known a moment later
+      expect(lights()).toEqual([]);
+      await act(async () => setCacheOwner('u1'));
+      expect(lights()).toContain('card-light');
+      expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
+      await screen.unmount();
+      await renderHome();
+      expect(lights()).toEqual([]);
+    });
+
+    const five = () => ({ ...four(), dhuhr: { status: 'completed' } });
+
+    it('all five completed on the Salat tab: Home shows their light once, and no single check moves', async () => {
+      setCacheOwner('u1');
+      reachedBefore('salat'); // the app was closed in between
+      mockLog.prayers = five();
+      await renderHome();
+      expect(lights()).toEqual(['ripple', 'card-light']);
+      // One for each of the five points, and none for a tap.
+      expect(screen.getAllByTestId('ripple', { includeHiddenElements: true })).toHaveLength(5);
+      await pass(5000);
+      expect(lights()).toEqual([]);
+      expect(Haptics.notificationAsync).toHaveBeenCalledTimes(1);
+      await screen.unmount();
+      await renderHome();
+      expect(lights()).toEqual([]);
+    });
+
+    it('the light of all five waits until Home shows five, and is not for yesterday', async () => {
+      setCacheOwner('u1');
+      reachedBefore('salat');
+      mockLog.prayers = four();
+      await renderHome();
+      expect(lights()).toEqual([]);
+      mockLog.prayers = five();
+      await pass(60_000);
+      expect(lights()).toContain('card-light');
+      await screen.unmount();
+      prefStore.remove(PREF_KEYS.goalLight);
+      reachedBefore('salat', '2026-12-20');
+      await renderHome();
+      expect(lights()).toEqual([]);
+    });
+
+    it('reduce animations: the light of all five is not drawn later either', async () => {
+      uiPrefs.setReduceMotion('on');
+      setCacheOwner('u1');
+      reachedBefore('salat');
+      mockLog.prayers = five();
+      await renderHome();
+      expect(lights()).toEqual([]);
+    });
+
+    it('the fifth marked on Home had its light there: it does not come again', async () => {
+      setCacheOwner('u1');
+      mockLog.prayers = four();
+      await renderHome();
+      await fireEvent.press(screen.getByTestId('timeline-done-dhuhr'));
+      expect(lights()).toContain('card-light');
+      await screen.unmount();
+      ownActions.goalReached('salat', 'u1', DAY);
+      await renderHome();
+      expect(lights()).toEqual([]);
+    });
+
+    it('a goal of yesterday has no light today', async () => {
+      setCacheOwner('u1');
+      reachedBefore('zikr', '2026-12-20');
+      await renderHome();
+      expect(lights()).toEqual([]);
+    });
+
+    it.each(['discreet mode', 'a Rayhanah day'])(
+      'in %s no light comes by itself when the app is opened again',
+      async (which) => {
+        mockDiscreet = which === 'discreet mode';
+        mockExcuse.running = !mockDiscreet;
+        setCacheOwner('u1');
+        reachedBefore('zikr');
+        reachedBefore('salat');
+        mockLog.prayers = five();
+        await renderHome();
+        expect(lights()).toEqual([]);
+        expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+      }
+    );
+
+    it('a goal reached by listening with the phone locked waits until the app is in front', async () => {
+      const watch = jest.mocked(AppState.addEventListener);
+      watch.mockClear();
+      const before = AppState.currentState;
+      AppState.currentState = 'background';
+      setCacheOwner('u1');
+      await renderHome();
+      await act(async () => ownActions.goalReached('quran', 'u1', DAY));
+      expect(lights()).toEqual([]);
+      AppState.currentState = 'active';
+      await act(async () => watch.mock.calls.forEach(([, changed]) => changed('active')));
+      expect(lights()).toContain('card-light');
+      AppState.currentState = before;
     });
 
     it("another account's goal is not shown", async () => {

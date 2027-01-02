@@ -52,8 +52,15 @@ export function useDiscreetChoice(): ChoiceState {
   return [on, set];
 }
 
+/** On until she turns it off (owner, 2027-01-03). The website starts with it off; a choice made there counts here too. */
+const useFlowersOn = (): boolean =>
+  useSyncExternalStore(
+    subscribePrefs,
+    () => prefStore.getString(PREF_KEYS.calendarFlowers) !== '0'
+  );
+
 export function useCalendarFlowersChoice(): ChoiceState {
-  const on = useSaved(PREF_KEYS.calendarFlowers);
+  const on = useFlowersOn();
   const set = useCallback((next: boolean) => {
     choose(PREF_KEYS.calendarFlowers, next);
     void queueSettingsNow();
@@ -71,8 +78,8 @@ export function useFertileDaysChoice(): ChoiceState {
   return [on, set];
 }
 
-/** Whether the prayer calendar marks her excused days: her choice, off at first. Discreet mode always hides them. */
+/** Whether the prayer calendar marks her excused days: her choice, on at first. Discreet mode always hides them. */
 export function useCalendarFlowers(): boolean {
-  const on = useSaved(PREF_KEYS.calendarFlowers);
+  const on = useFlowersOn();
   return !useDiscreet() && on;
 }

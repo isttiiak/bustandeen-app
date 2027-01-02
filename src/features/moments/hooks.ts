@@ -1,6 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
+import { useDiscreet, useRayhanahExcuse } from '@/features/rayhanah/hooks/useRayhanahExcuse';
+import { salatToday } from '@/features/salat/logic/salatDay';
 import { useCacheOwner } from '@/lib/query';
 import { haptic } from '@/ui/haptics';
 import { LIGHT_MS } from '@/ui/Moments';
@@ -63,19 +66,42 @@ export function useOwnRoll(topic: OwnTopic, value: number): OwnRoll {
 /** The goal's light waits for the page to slide into view, or its first part would not be seen. */
 export const GOAL_LIGHT_AT = 300;
 
-/** The light of a goal the person has reached, once a day, on the page that is in front: Home for zikr, and for the Quran
- *  whichever of Home and the Quran tab is opened first. */
-export function useGoalLight(topic: GoalTopic, day: string): { on: boolean; id: number } {
+const onAppState = (changed: () => void) => {
+  const sub = AppState.addEventListener('change', changed);
+  return () => sub.remove();
+};
+/** A recitation goes on with the phone locked: a light shown then would be over before anyone sees it. */
+const inBackground = () => AppState.currentState === 'background';
+
+/** Calls `show` for a goal the person has reached, once a day, when the page is in front. It waits for that, also when the
+ *  app was closed in between, and until the page is `ready`: it shows the goal as reached. */
+export function useWaitingLight(
+  topic: GoalTopic,
+  day: string,
+  show: () => void,
+  ready = true
+): void {
   const owner = useCacheOwner();
   const rev = useSyncExternalStore(ownActions.subscribe, ownActions.goalRev);
-  const { on, id, play } = useOnce<true>(GOAL_LIGHT_AT + LIGHT_MS + 200);
+  const away = useSyncExternalStore(onAppState, inBackground);
+  const discreet = useDiscreet();
+  const quiet = useRayhanahExcuse(salatToday()).running || discreet;
   useFocusEffect(
     useCallback(() => {
       // `rev`: a goal can be saved a moment after this page is back in front.
-      if (rev === 0 || !ownActions.takeGoal(topic, owner, day)) return;
-      haptic('success');
-      play(true);
-    }, [rev, topic, owner, day, play])
+      if (!away && ready && ownActions.takeGoal(topic, owner, day, quiet)) show();
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- `rev` is what makes it look again
+    }, [rev, away, ready, topic, owner, day, quiet, show])
   );
+}
+
+/** The light round a card for a goal: Home for zikr, and for the Quran whichever of Home and the Quran tab is opened first. */
+export function useGoalLight(topic: GoalTopic, day: string): { on: boolean; id: number } {
+  const { on, id, play } = useOnce<true>(GOAL_LIGHT_AT + LIGHT_MS + 200);
+  const show = useCallback(() => {
+    haptic('success');
+    play(true);
+  }, [play]);
+  useWaitingLight(topic, day, show);
   return { on: on !== null, id };
 }

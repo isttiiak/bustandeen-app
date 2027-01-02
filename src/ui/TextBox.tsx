@@ -1,11 +1,21 @@
 import { useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
+import {
+  Platform,
+  TextInput,
+  View,
+  type TextInputInstance,
+  type TextInputProps,
+} from 'react-native';
 
 import { banglaFont } from '@/theme/fonts';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { useElevation } from './raised';
+
+/** How much of the green lies behind selected text. Android draws it exactly as given, so a solid colour would hide the
+ *  text (owner's phone test, 2027-01-03). Checked in `contrast-test.ts`. */
+export const SELECTION_ALPHA = 0.3;
 
 /** The bare field to type in: every text field of the app is this one. Its border is clear, and green with a ring while it
  *  is being typed in. `className` adds the size, the padding and the text
@@ -27,6 +37,7 @@ export function TextBox({
   const { i18n } = useTranslation();
   const { focus } = useElevation();
   const [focused, setFocused] = useState(false);
+  const green = theme.color('emerald');
   const border = invalid ? 'border-danger' : focused ? 'border-emerald' : 'border-edge';
   return (
     // The ring is on a box of its own: Android drops the padding of a text field whose shadow changes.
@@ -39,7 +50,14 @@ export function TextBox({
       <TextInput
         // Muted, not faint: what a field asks for has to be read.
         placeholderTextColor={theme.color('ink').replace('rgb(', 'rgba(').replace(')', ', 0.7)')}
-        selectionColor={theme.color('emerald')}
+        // iOS makes the selection lighter by itself and takes the cursor's colour from it, so there it stays solid.
+        selectionColor={
+          Platform.OS === 'ios'
+            ? green
+            : green.replace('rgb(', 'rgba(').replace(')', `, ${SELECTION_ALPHA})`)
+        }
+        cursorColor={green}
+        selectionHandleColor={green}
         {...rest}
         onFocus={(e) => {
           setFocused(true);

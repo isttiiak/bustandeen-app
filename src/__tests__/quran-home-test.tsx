@@ -24,6 +24,7 @@ jest.mock('expo-haptics', () => ({
 let mockDiscreet = false;
 jest.mock('@/features/rayhanah/hooks/useRayhanahExcuse', () => ({
   useDiscreet: () => mockDiscreet,
+  useRayhanahExcuse: () => ({ running: false }),
 }));
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({

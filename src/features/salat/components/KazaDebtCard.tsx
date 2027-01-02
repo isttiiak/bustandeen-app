@@ -14,7 +14,6 @@ import { useElevation } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 import { TextBox } from '@/ui/TextBox';
 import { banglaFont } from '@/theme/fonts';
-import { useTheme } from '@/theme/ThemeProvider';
 
 import { chipsShown } from '../logic/calendar';
 import { PRAYER_IDS, type PrayerId, type SalatDebt } from '../types';
@@ -67,7 +66,6 @@ export function KazaDebtCard({
   const { card: shadow } = useElevation();
   const pickedShadow = usePickedShadow();
   const { t } = useTranslation();
-  const theme = useTheme();
   // What is being typed, per prayer; gone once committed, so the server's count shows again. The ref is read on
   // commit: Enter and the blur that follows both commit, before the state has re-rendered, and must send once.
   const [drafts, setDraftState] = useState<Partial<Record<PrayerId, string>>>({});
@@ -84,6 +82,8 @@ export function KazaDebtCard({
     setDrafts(next);
     onCommit(id, raw);
   };
+  // While a number is edited it is plain text: gold on the green of a selection cannot be read in Light and Sand.
+  const [editing, setEditing] = useState<PrayerId | null>(null);
   const reduce = useReduceMotion();
   const [moreDates, setMoreDates] = useState(false);
   const chips = chipsShown(missed.length, moreDates);
@@ -171,7 +171,11 @@ export function KazaDebtCard({
                     testID={`kaza-debt-${id}`}
                     value={drafts[id] ?? digits(n, lang)}
                     onChangeText={(v) => setDrafts({ ...draftsRef.current, [id]: v })}
-                    onBlur={() => commit(id)}
+                    onFocus={() => setEditing(id)}
+                    onBlur={() => {
+                      setEditing((e) => (e === id ? null : e));
+                      commit(id);
+                    }}
                     onSubmitEditing={() => commit(id)}
                     keyboardType="number-pad"
                     returnKeyType="done"
@@ -179,9 +183,8 @@ export function KazaDebtCard({
                     selectTextOnFocus
                     accessibilityLabel={`${names[id]}, ${t('salatTracker.kazaDebtSetCount')}`}
                     accessibilityHint={t('salatTracker.kazaDebtOwed', { count: digits(n, lang) })}
-                    selectionColor={theme.color('gold')}
                     style={{ fontSize: 16, fontVariant: ['tabular-nums'], ...banglaFont(lang) }}
-                    className={`min-h-[48px] w-20 px-2 text-center font-bold ${n > 0 ? 'text-gold' : 'text-ink'}`}
+                    className={`min-h-[48px] w-20 px-2 text-center font-bold ${n > 0 && editing !== id ? 'text-gold' : 'text-ink'}`}
                   />
                 </View>
               );

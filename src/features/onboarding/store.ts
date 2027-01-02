@@ -14,6 +14,8 @@ export interface Story {
   noteSeen: boolean;
   /** Skip was tapped before the note was read: the note is the last page. */
   leaving: boolean;
+  /** "See the introduction again" in More: every page can be left at once, and it is never saved as unfinished. */
+  again: boolean;
 }
 
 /** Saved by using the app before this story existed: such a person is not new. */
@@ -28,7 +30,13 @@ const USED_BEFORE = [
   PREF_KEYS.quranLast,
 ] as const;
 
-const CLOSED: Story = { open: false, step: 'welcome', noteSeen: false, leaving: false };
+const CLOSED: Story = {
+  open: false,
+  step: 'welcome',
+  noteSeen: false,
+  leaving: false,
+  again: false,
+};
 
 export function loadStory(): Story {
   const saved = prefStore.getString(PREF_KEYS.onboarding);
@@ -52,7 +60,7 @@ function set(next: Story): void {
   story = next;
   prefStore.setString(
     PREF_KEYS.onboarding,
-    next.open ? `${next.step}:${next.noteSeen ? 1 : 0}` : 'done'
+    next.open && !next.again ? `${next.step}:${next.noteSeen ? 1 : 0}` : 'done'
   );
   listeners.forEach((l) => l());
 }
@@ -63,8 +71,12 @@ export const goTo = (step: Step): void => set({ ...read(), open: true, step });
 export const noteRead = (): void => set({ ...read(), noteSeen: true });
 export const leaveAfterNote = (): void => set({ ...read(), step: 'note', leaving: true });
 export const finishStory = (): void => set(CLOSED);
+/** The page is gone while the person was only looking again: that is over. */
+export const endReplay = (): void => {
+  if (read().again) finishStory();
+};
 /** "See the introduction again" in More. Nothing the person chose is changed by it. */
-export const replayStory = (): void => set({ ...CLOSED, open: true });
+export const replayStory = (): void => set({ ...CLOSED, open: true, again: true });
 
 export function useStory(): Story {
   return useSyncExternalStore((l) => {

@@ -79,7 +79,7 @@ import {
   type RakatOverrides,
 } from '../logic/nafl';
 import { salatOpenDay, salatToday } from '../logic/salatDay';
-import { ALL_AT, momentOfMark } from '../logic/moments';
+import { ALL_AT, isDone, momentOfMark } from '../logic/moments';
 import { confirmGroups, firstDayOpen, isCounting, isPastDay, waitingFrom } from '../logic/status';
 import { tahajjudNight } from '../logic/tahajjud';
 import {
@@ -365,8 +365,12 @@ export function SalatScreen() {
     const takeBack = m?.counts && isToday ? ownActions.note('salat') : undefined;
     send(plan.vars, () => {
       takeBack?.();
+      if (m?.all) ownActions.goalLost('salat', owner, selected);
       stop();
     });
+    // Home shows the light of all five too, the next time it is opened on this prayer date.
+    if (isToday && m?.all) ownActions.goalReached('salat', owner, selected);
+    else if (!isDone(plan.vars.status)) ownActions.goalLost('salat', owner, selected);
     setExpanded(plan.expand);
     // All five done: the success pattern (doc 06 section 7), with the light when there is one.
     const allDone = () => haptic('success');

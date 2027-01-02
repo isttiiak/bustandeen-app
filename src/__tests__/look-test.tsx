@@ -1,12 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+// eslint-disable-next-line no-restricted-imports -- Android draws the selection its own way, and Jest runs as iOS
+import { Platform, StyleSheet } from 'react-native';
 
 import { setThemeMode, ThemeProvider } from '@/theme/ThemeProvider';
-import { themeNames } from '@/theme/tokens';
+import { color, themeNames } from '@/theme/tokens';
 import { Card } from '@/ui/Card';
 import { Option } from '@/ui/Inputs';
 import { Text } from '@/ui/Text';
-import { TextBox } from '@/ui/TextBox';
+import { SELECTION_ALPHA, TextBox } from '@/ui/TextBox';
 
 type Node = ReturnType<typeof screen.getByTestId>;
 type Shadow = { boxShadow?: string } | undefined;
@@ -49,6 +50,22 @@ describe.each(themeNames)('the look of %s', (theme) => {
     await act(async () => void fireEvent(screen.getByTestId('card'), 'pressOut'));
     expect(shadowOf(card())).toBe(up);
     expect(screen.queryByTestId('pressed-veil')).toBeNull();
+  });
+
+  it('selected text is read through a light green on Android; the cursor and the handles are solid', async () => {
+    const os = jest.replaceProperty(Platform, 'OS', 'android');
+    const green = color(theme, 'emerald');
+    await render(
+      <ThemeProvider>
+        <TextBox testID="field" />
+      </ThemeProvider>
+    );
+    expect(screen.getByTestId('field').props).toMatchObject({
+      selectionColor: green.replace('rgb(', 'rgba(').replace(')', `, ${SELECTION_ALPHA})`),
+      cursorColor: green,
+      selectionHandleColor: green,
+    });
+    os.restore();
   });
 
   it('a field has the ring while it is typed in, and red when it is wrong', async () => {

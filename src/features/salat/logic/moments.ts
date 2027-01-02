@@ -21,7 +21,7 @@ export interface Moment {
   counts: boolean;
 }
 
-const isDone = (s: PrayerStatus) => s === 'completed' || s === 'kaza';
+export const isDone = (s: PrayerStatus) => s === 'completed' || s === 'kaza';
 
 export function momentOf(
   before: PrayerStatus,
@@ -45,6 +45,9 @@ export const momentOfMark = (
   othersDone: boolean
 ): Moment | null =>
   momentOf(normaliseStatus(log?.prayers[mark.prayer]?.status), mark.status, othersDone);
+
+/** All five were completed on another page: Home shows their light when it is opened, and no single mark moves. */
+export const ALL_FIVE_LATER: Moment = { kind: 'done', all: true, counts: false };
 
 /** The page already shows what was tapped. It does so once the mark is in the outbox, so nothing moves before that. */
 export const hasLanded = (kind: MomentKind, shown: RowKind): boolean =>

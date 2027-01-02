@@ -5,7 +5,7 @@ import { Text } from 'react-native';
 import { useOwnRoll } from '@/features/moments/hooks';
 import { createOwnActions, ownActions } from '@/features/moments/ownActions';
 import { hasLanded, momentOf, momentOfMark } from '@/features/salat/logic/moments';
-import { PREF_KEYS, type PrefStore } from '@/lib/prefs';
+import { forgetAccountPrefs, PREF_KEYS, prefStore, type PrefStore } from '@/lib/prefs';
 import { uiPrefs } from '@/lib/uiPrefs';
 import { CardLight, DrawnCheck, outline, RollingNumber } from '@/ui/Moments';
 
@@ -92,6 +92,43 @@ describe('the light of a goal', () => {
     expect(own.takeGoal('zikr', 'u1', '2026-12-22')).toBe(false);
     own.goalReached('zikr', 'u1', '2026-12-22');
     expect(own.takeGoal('zikr', 'u2', '2026-12-22')).toBe(false);
+  });
+  it('waits when Android closes the app: the same day, the same account, once', () => {
+    const prefs = memory();
+    createOwnActions(prefs).goalReached('zikr', 'u1', '2026-12-21');
+    createOwnActions(prefs).goalReached('quran', 'u1', '2026-12-21');
+    const later = createOwnActions(prefs);
+    expect(later.takeGoal('zikr', null, '2026-12-21')).toBe(false); // the account is not known yet
+    expect(later.takeGoal('zikr', 'u2', '2026-12-21')).toBe(false);
+    expect(later.takeGoal('zikr', 'u1', '2026-12-22')).toBe(false);
+    expect(later.takeGoal('zikr', 'u1', '2026-12-21')).toBe(true); // none of that used it up
+    expect(createOwnActions(prefs).takeGoal('zikr', 'u1', '2026-12-21')).toBe(false);
+    expect(createOwnActions(prefs).takeGoal('quran', 'u1', '2026-12-21')).toBe(true);
+  });
+  it('on a Rayhanah day or in discreet mode: right after her own reading, never by itself on opening the app', () => {
+    const prefs = memory();
+    const own = createOwnActions(prefs);
+    own.goalReached('quran', 'u1', '2026-12-21');
+    expect(createOwnActions(prefs).takeGoal('quran', 'u1', '2026-12-21', true)).toBe(false);
+    expect(own.takeGoal('quran', 'u1', '2026-12-21', true)).toBe(true);
+  });
+  it('a goal that is lost again, or was shown where it was reached, has no light later', () => {
+    const own = createOwnActions(memory());
+    own.goalReached('salat', 'u1', '2026-12-21');
+    own.goalLost('salat', 'u1', '2026-12-21');
+    expect(own.takeGoal('salat', 'u1', '2026-12-21')).toBe(false);
+    own.goalReached('salat', 'u1', '2026-12-21');
+    own.goalLost('salat', 'u1', '2026-12-20'); // a mark on another day
+    expect(own.takeGoal('salat', 'u1', '2026-12-21')).toBe(true);
+    own.goalShown('salat', 'u1', '2026-12-22');
+    own.goalReached('salat', 'u1', '2026-12-22');
+    expect(own.takeGoal('salat', 'u1', '2026-12-22')).toBe(false);
+  });
+  it('leaves with the account', () => {
+    prefStore.remove(PREF_KEYS.goalLight);
+    createOwnActions(prefStore).goalReached('zikr', 'u1', '2026-12-21');
+    forgetAccountPrefs('u1');
+    expect(createOwnActions(prefStore).takeGoal('zikr', 'u1', '2026-12-21')).toBe(false);
   });
   it('a broken saved value is no reason to fail', () => {
     const prefs = memory();

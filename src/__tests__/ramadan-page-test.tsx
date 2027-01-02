@@ -875,6 +875,19 @@ describe('worship and guests', () => {
     });
     expect(screen.getByTestId('worship-salat').props.accessibilityLabel).toContain('2/5');
   });
+  it('the last of the five, marked here, is kept for the light on Home', async () => {
+    const waits = () =>
+      prefStore.getString(PREF_KEYS.goalLight)?.includes('"salat":"2027-02-20"') === true;
+    prefStore.remove(PREF_KEYS.goalLight);
+    server.prayers = Object.fromEntries(
+      ['fajr', 'asr', 'maghrib', 'isha'].map((id) => [id, { status: 'completed' }])
+    );
+    await open();
+    expect(waits()).toBe(false);
+    await fireEvent.press(screen.getByLabelText('Dhuhr, Done'));
+    await settle();
+    expect(waits()).toBe(true);
+  });
   it('a guest sees the month, is asked to sign in, and nothing is sent', async () => {
     Object.assign(mockAuth, { status: 'guest', user: null });
     setCacheOwner(null);

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { Flower } from '@/features/rayhanah/components/Flower';
 import { IconButton } from '@/ui/Button';
 import { useReduceMotion } from '@/ui/motion';
 import { dayBox, usePickedShadow } from '@/ui/Picked';
@@ -37,7 +38,7 @@ export function MonthCalendar({
   /** Seven narrow weekday names, Sunday first. */
   weekdays: readonly string[];
   counts: Map<string, number>;
-  /** Rayhanah days: a flower-coloured dot, never a missed one. Empty in discreet mode. */
+  /** Rayhanah days: her flower, never a missed one. Empty in discreet mode. */
   excused: ReadonlySet<string>;
   /** The day counting began, or null while that is not known. */
   since: string | null;
@@ -126,7 +127,13 @@ export function MonthCalendar({
                   {dayNumber(date)}
                 </Text>
                 {excused.has(date) && open ? (
-                  <View className="h-1 w-1 rounded-full bg-pink" />
+                  // In the place of a dot, so the numbers of the week stay in one line.
+                  <View
+                    className="top-[3px] h-1 w-1 items-center justify-center"
+                    testID={`calendar-flower-${date}`}
+                  >
+                    <Flower size={22} />
+                  </View>
                 ) : count != null && open && (isToday || !beforeCounting(date, count, since)) ? (
                   <View className={`h-1 w-1 rounded-full ${DOT_CLASS[dayDot(count)]}`} />
                 ) : null}

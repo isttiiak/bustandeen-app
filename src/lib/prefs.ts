@@ -122,7 +122,7 @@ export const PREF_KEYS = {
   calcMethod: 'bustandeen_calc_method',
   /** Web key: '1' hides her days on a shared phone. Leaves with the account. */
   discreetMode: 'bustandeen_discreet_mode',
-  /** Web key: '1' marks her excused days on the prayer calendar. Leaves with the account. */
+  /** Web key: '0' leaves her excused days unmarked in Salat Analytics; not set: marked (on the website: not). Leaves with the account. */
   calendarFlowers: 'bustandeen_salat_calendar_flowers',
   /** App-only, this phone, never sent: '1' shows the estimated fertile days on her calendar. Leaves with the account. */
   fertileDays: 'device_fertile_days',
@@ -166,8 +166,8 @@ export const PREF_KEYS = {
   notifPrayersOff: 'device_notif_prayers_off',
   /** App-only, this phone: the first-start story, 'done' or the page it is on ("place:0"; '1' once the note was read). */
   onboarding: 'device_onboarding',
-  /** App-only, this phone: the counter day on which the light of each reached goal was seen, JSON `{ uid, days }`, so it
-   *  shows once a day. Forgotten with the account. */
+  /** App-only, this phone: the counter day on which the light of each reached goal was seen, and of the goals whose light
+   *  still waits, JSON `{ uid, days, waiting }`, so it shows once a day, also after the app was closed. Forgotten with the account. */
   goalLight: 'device_goal_light',
 } as const;
 
