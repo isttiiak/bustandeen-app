@@ -1382,7 +1382,6 @@
     "notifyAt": "{{name}}, {{time}} ({{place}})",
     "lastDay": "This is the last day of reminders. Open the app to set the next ones.",
     "ends": "Ends {{time}}",
-    "endsBest": "Best until {{best}}, ends {{time}}",
     "endsBetter": "Better before {{best}}, ends {{time}}"
   },
   "salatSettings": {

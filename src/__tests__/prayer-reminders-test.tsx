@@ -176,6 +176,13 @@ describe('when a salat ends', () => {
     expect(text('en')).toMatch(/^Better before 11:22 PM, ends 0?5:\d\d AM$/);
     expect(text('bn')).toMatch(/^১১:২২ .*-এর আগে পড়া উত্তম, শেষ ০?৫:/);
   });
+  it('of an Asr says both ends in the words of Home', () => {
+    const { asr } = prayerEndsAt(DHAKA)('2027-01-02');
+    const text = (lang: 'en' | 'bn') =>
+      prayerEndText(asr!, lang, i18n.getFixedT(lang)).replace(/\s/g, ' ');
+    expect(text('en')).toMatch(/^Best until 0?5:06 PM, ends at sunset 0?5:23 PM$/);
+    expect(text('bn')).toMatch(/^উত্তম সময় ০?৫:০৬ PM পর্যন্ত, শেষ সূর্যাস্তে ০?৫:২৩ PM$/);
+  });
   it('is not said where Isha and Fajr fall on the same minute', () => {
     expect(+timesOf('2027-06-20', LONDON).isha).toBe(+timesOf('2027-06-21', LONDON).fajr);
     expect(prayerEndsAt(LONDON)('2027-06-20').isha).toBeNull();
@@ -272,7 +279,7 @@ describe('the waiting reminders', () => {
     const today = timesOf('2027-01-04');
     const at = (d: Date) => formatTime(d);
     expect(waiting('2027-01-04-asr')!.content.body).toBe(
-      `Best until ${at(getPrayerEndTime('asr', today, DHAKA))}, ends ${at(today.sunset)}`
+      `Best until ${at(getPrayerEndTime('asr', today, DHAKA))}, ends at sunset ${at(today.sunset)}`
     );
     const night = getNight(today, DHAKA);
     expect(+night.end).toBe(+timesOf('2027-01-05').fajr);
