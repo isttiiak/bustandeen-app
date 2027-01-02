@@ -12,6 +12,7 @@ import {
 } from '@/features/events/content/data';
 import {
   calendarEventsOf,
+  eventKind,
   eventsOf,
   hijriMonthOf,
   isSpecialOn,
@@ -210,7 +211,7 @@ describe('calendar months', () => {
     const list = HOLIDAYS.BD!.filter((h) => h.date.startsWith('2027-'));
     const dates = (kind: string) =>
       list.filter((h) => h.kind === kind).map((h) => `${h.date.slice(5)}${h.moon ? '*' : ''}`);
-    expect(list).toHaveLength(28);
+    expect(list).toHaveLength(30);
     // The same dates as the website's bd.test.ts. * = depends on the moon.
     expect(dates('general')).toEqual(
       (
@@ -224,6 +225,8 @@ describe('calendar months', () => {
         '06-16* 10-09'
       ).split(' ')
     );
+    // From the optional list, Shab-e-Meraj alone (owner, 3 January 2027).
+    expect(dates('optional')).toEqual(['01-06*', '12-26*']);
     expect(HOLIDAY_LISTS.BD!.years.map((y) => y.year)).toEqual([2026, 2027]);
     expect(HOLIDAY_LISTS.BD!.years[1]!.titles).toEqual([
       'Ministry of Public Administration notification, 5 Nov 2026',
@@ -241,6 +244,15 @@ describe('calendar months', () => {
     // Chaitra Sankranti is a holiday in three hill districts only.
     expect(holidays('2027-04-13')).toEqual([]);
     expect(holidays('2027-05-20', 'GB')).toEqual([]);
+  });
+
+  it('keeps an optional holiday apart from the government holidays', () => {
+    const kinds = (ymd: string, country = 'BD') =>
+      eventsOf(dayOf(ymd), all(country)).map((e) => eventKind(e));
+    expect(kinds('2027-01-06')).toEqual(['optional']);
+    expect(kinds('2027-12-26')).toEqual(['optional']);
+    expect(kinds('2027-01-06', 'GB')).toEqual([]);
+    expect(kinds('2027-03-10')).toContain('holiday');
   });
 
   it('writes the months another calendar spans', () => {

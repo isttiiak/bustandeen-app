@@ -14,7 +14,7 @@ import {
   type SpecialDayName,
 } from '../content/data';
 import type { CalendarKind } from './calendarPrefs';
-import { type DayEvent, type EventDay, type GridKind, type Ymd } from '../data/source';
+import { eventKind, type DayEvent, type EventDay, type GridKind, type Ymd } from '../data/source';
 
 // Words of the Today's tab. Dates come from the source; this only writes them out.
 
@@ -108,13 +108,26 @@ export function eventTitle(
     : name;
 }
 
+/** The name where no line under it says the kind: an optional holiday says so itself. */
+export function eventTitleWithKind(
+  e: DayEvent,
+  ymd: string,
+  expected: (ymd: string) => boolean,
+  t: TFunction,
+  lang: Lang
+): string {
+  const title = eventTitle(e, ymd, expected, t, lang);
+  return eventKind(e) === 'optional' ? `${title} (${t('calendar.holidayKind.optional')})` : title;
+}
+
 /** The line under a name: what kind of day it is. */
 export function eventDetail(e: DayEvent, t: TFunction, lang: Lang): string {
   if (e.type === 'islamic') return special(e.id).badge[lang];
   if (e.type === 'national') return t('calendar.kind.national');
+  const kind = eventKind(e);
   return [
-    t('calendar.kind.holiday'),
-    t(`calendar.holidayKind.${e.holiday.kind}`),
+    t(`calendar.kind.${kind}`),
+    ...(kind === 'holiday' ? [t(`calendar.holidayKind.${e.holiday.kind}`)] : []),
     ...(e.holiday.moon ? [t('calendar.moonDependent')] : []),
   ].join(' · ');
 }

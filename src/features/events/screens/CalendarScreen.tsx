@@ -23,6 +23,7 @@ import { SelectedDay } from '../components/SelectedDay';
 import {
   calendarEventsOf,
   daysBetween,
+  eventKind,
   hasHolidays,
   hasNationalDays,
   inYearsShown,
@@ -33,6 +34,7 @@ import {
   todayFor,
   type DayEvent,
   type EventDay,
+  type EventKind,
   type GridKind,
   type UpcomingEvent,
 } from '../data/source';
@@ -164,9 +166,11 @@ function CalendarBody({ link }: { link: ReturnType<typeof useReviewLink> }) {
     : moved === 0
       ? FadeIn.duration(duration.fast)
       : ((moved === 1) === !I18nManager.isRTL ? FadeInRight : FadeInLeft).duration(duration.base);
-  const legend: DayEvent['type'][] = [
+  const legend: EventKind[] = [
     ...(show.islamic ? (['islamic'] as const) : []),
     ...(show.holiday && hasHolidays(country) ? (['holiday'] as const) : []),
+    // Only in a month that has one.
+    ...(thisMonth.some((r) => eventKind(r.event) === 'optional') ? (['optional'] as const) : []),
     ...(show.national && hasNationalDays(country) ? (['national'] as const) : []),
   ];
 

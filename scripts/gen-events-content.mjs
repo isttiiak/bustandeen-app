@@ -76,9 +76,9 @@ try {
       },
     ])
   );
-  const strip = ({ date, monthDay, kind, en: e, bn: b, moon }) =>
+  const strip = ({ date, monthDay, kind, en: e, bn: b, moon, dayAfterNight }) =>
     Object.fromEntries(
-      Object.entries({ date, monthDay, kind, en: e, bn: b, moon }).filter(
+      Object.entries({ date, monthDay, kind, en: e, bn: b, moon, dayAfterNight }).filter(
         ([, v]) => v !== undefined
       )
     );
@@ -134,9 +134,12 @@ export interface SpecialDayName {
 }
 export interface Holiday extends BiText {
   date: string;
-  kind: 'general' | 'executive';
+  /** \`optional\`: not a day off for everyone, never shown as a government holiday. */
+  kind: 'general' | 'executive' | 'optional';
   /** Depends on the moon. */
   moon?: boolean;
+  /** The holiday is the day after the night it is named for. */
+  dayAfterNight?: boolean;
 }
 export interface NationalDay extends BiText {
   /** MM-DD, every year. */
