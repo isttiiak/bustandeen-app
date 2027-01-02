@@ -84,7 +84,7 @@ export const CAUTION_REFS: Record<FastCautionId, FastRef> = {
   day_of_doubt: {
     source: 'Jāmiʿ al-Tirmidhī 686',
     url: 'https://sunnah.com/tirmidhi:686',
-    grade: SAHIH,
+    grade: 'Ṣaḥīḥ (al-Albānī); ḍaʿīf (Darussalam)',
   },
 };
 

@@ -42,11 +42,15 @@ export const prayerTimesAt =
     }
   };
 
-/** When a prayer's time ends (core). Two have a better part before it: Isha, best until the middle of the night, ends at Fajr;
- *  Asr, best until the disliked last minutes, ends at sunset, as Home counts it (`KAZA_AFTER` in `todayTimeline.ts`). */
+/** When a prayer's time ends (core). Two have a better part before it: Isha, better before the middle of the
+ *  night, ends at Fajr (its sources do not call that part "best": core CHANGELOG 0.20.0); Asr, best until the disliked last
+ *  minutes, ends at sunset, as Home counts it (`KAZA_AFTER` in `todayTimeline.ts`). */
 export interface PrayerEnd {
   end: Date;
+  /** Asr. */
   best?: Date;
+  /** Isha. */
+  better?: Date;
 }
 
 /** The ends of a prayer date at the saved place; null where the sun gives none after the start. */
@@ -62,7 +66,8 @@ export const prayerEndsAt =
         // Also true for a time that is not one.
         const none = (at: Date) => !(+at > +times[p]);
         if (none(end) || (p === 'isha' && none(first))) return null;
-        return first < end && !none(first) ? { best: first, end } : { end };
+        if (!(first < end) || none(first)) return { end };
+        return p === 'isha' ? { better: first, end } : { best: first, end };
       };
       return { ...none, ...Object.fromEntries(PRAYERS.map((p) => [p, endOf(p)])) };
     } catch {
@@ -113,12 +118,13 @@ export function prayerReminderTitle(
     : t('prayerReminders.notify', { name, time });
 }
 
-/** "Ends 5:21 PM"; for Asr and Isha "Best until 11:32 PM, ends 5:17 AM". */
+/** "Ends 5:21 PM"; for Asr "Best until 4:59 PM, ends 5:16 PM", for Isha "Better before 11:22 PM, ends 5:17 AM". */
 export function prayerEndText(ends: PrayerEnd, lang: Lang, t: TFunction): string {
   const time = digits(formatTime(ends.end), lang);
-  return ends.best
-    ? t('prayerReminders.endsBest', { best: digits(formatTime(ends.best), lang), time })
-    : t('prayerReminders.ends', { time });
+  const at = (d: Date) => digits(formatTime(d), lang);
+  if (ends.best) return t('prayerReminders.endsBest', { best: at(ends.best), time });
+  if (ends.better) return t('prayerReminders.endsBetter', { best: at(ends.better), time });
+  return t('prayerReminders.ends', { time });
 }
 
 const iftarDaysWaiting = async (): Promise<string> =>

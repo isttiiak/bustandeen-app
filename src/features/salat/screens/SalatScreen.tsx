@@ -84,6 +84,7 @@ import { confirmGroups, firstDayOpen, isCounting, isPastDay, waitingFrom } from 
 import { tahajjudNight } from '../logic/tahajjud';
 import {
   dayClock,
+  finalEndOf,
   isBrothersFriday,
   isJumuah,
   offsetDate,
@@ -655,7 +656,8 @@ export function SalatScreen() {
                   timing={timing}
                   start={isToday ? clockText(clock?.starts[id]) : undefined}
                   end={isToday ? clockText(clock?.ends[id]) : undefined}
-                  ishaFinal={isToday && id === 'isha' ? clockText(clock?.ishaFinal) : undefined}
+                  finalEnd={isToday && clock ? clockText(finalEndOf(id, clock)) : undefined}
+                  ishaLate={id === 'isha' && !!clock && now > clock.ends.isha}
                   jumuah={isJumuah(selected, id, female, entry)}
                   placeFixed={isBrothersFriday(selected, id, female) && entry.qasr !== true}
                   sisterFriday={

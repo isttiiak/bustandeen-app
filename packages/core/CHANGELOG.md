@@ -3,6 +3,53 @@
 Core has its own version. A change in a rule's result is at least a minor version and is listed under
 "Rule changes" with its source.
 
+## 0.20.0
+
+### Rule changes
+
+- The night is counted from sunset to the next Fajr, no longer from ʿIshāʾ, for its middle (ʿIshāʾ's earlier end) and
+  its last third (Tahajjud) (owner, 2027-01-02). In Dhaka the middle is about 40 minutes earlier and the last third
+  about 30: on 2 January 2027 23:22 (was 00:02) and 01:21 (was 01:48). ʿIshāʾ still begins when it did and lasts until
+  Fajr.
+  - Sources: Ustadh Tabraze Azam, Ḥanafī (islamqa.org, SeekersGuidance 107403): the night is Maghrib to Fajr, ʿIshāʾ
+    permitted up to its half and disliked after it without an excuse; Ustadh Fadi Qutub Zada, Ḥanafī (islamqa.org,
+    Qibla.com 43841): the same night for Tahajjud's last third; Dr Waleed Basyouni (AMJA 22706); Shaykh Faraz Rabbani,
+    Ḥanafī (SeekersGuidance, "What the Night Means"): the night begins as the sun's disc disappears, and night prayer is
+    between ʿIshāʾ and Fajr. Sahih Muslim 612a: ʿIshāʾ up to the middle of the night. The books these answers quote were
+    not opened.
+  - From the sun's own sunset, not a Maghrib shown minutes later as a precaution (Bangladesh: 3).
+  - Far north in summer ʿIshāʾ can begin after the middle. Then `getPrayerEndTime('isha')` and the timeline's ʿIshāʾ
+    `endTime` are Fajr, `getIshaPhase` is never `best`, and Tahajjud does not open before ʿIshāʾ.
+  - In the polar night (no sunset, though ʿIshāʾ and Fajr exist) the night is still counted from ʿIshāʾ.
+
+Changed: `getNight` (`middle`, `lastThirdStart`), `getPrayerEndTime('isha')`, `getIshaPhase`, `getCurrentNaflWindow`,
+`getMandatoryWidget` and `dayTimeline`, with and without a place. Unchanged: every other time, `getNight().start` (ʿIshāʾ)
+and `end`. A client should not call the time before the middle ʿIshāʾ's "best": these sources call it permitted, and the
+best earlier.
+
+### Added
+
+- `getNight().sunset`: the sunset that opened the night.
+- `getIshaPhase().middle`: the middle of the night, or null when ʿIshāʾ begins after it; `getMandatoryWidget().isha`:
+  that phase while ʿIshāʾ is the current prayer.
+
+## 0.19.0
+
+### New
+
+- ʿAṣr until sunset (owner, 2027-01-02): best before the sun turns pale (Sahih Muslim 612d), on time until sunset
+  (Sahih al-Bukhari 579), not to be delayed so late without a need (Sahih Muslim 622 blames waiting for it). The 17
+  minutes before sunset stay our estimate of that moment.
+  - `getPrayerFinalEndTime(prayer, times, place)`: ʿAṣr at sunset, ʿIshāʾ at the next Fajr, the others as
+    `getPrayerEndTime`.
+  - `getAsrPhase(times, now)`: `{ best, bestEnd, end }` from ʿAṣr until sunset, else null.
+  - `getMandatoryWidget().asr`: that phase.
+  - `getCurrentAndNextPrayer().currentEnded`: true from sunset until Maghrib begins.
+
+No recorded answer changes: `getPrayerEndTime('asr')`, `currentMandatory`, `inForbiddenGap` and `dayTimeline` answer as
+in 0.18.0. A client that calls ʿAṣr over when `currentMandatory` is null, or when `inForbiddenGap` is true, should use
+`asr` and `currentEnded` instead.
+
 ## 0.18.0
 
 ### Rule changes

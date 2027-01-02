@@ -11,6 +11,7 @@ import { useMemo } from 'react';
 import { usePlaceVersion, useSavedPlace } from '@/features/place/store';
 import type { StoredPlace } from '@/features/place/logic/places';
 
+import { withFinalEnds } from '../logic/timeline';
 import { usePrayerSettingsRev } from '../settingsStore';
 
 export interface PrayerDay {
@@ -46,7 +47,7 @@ export function usePrayerDay(now: Date): PrayerDay | null {
 
   const beforeFajr = !!times && now < times.fajr;
   const entries = useMemo(
-    () => (times && place ? dayTimeline(times, place, now) : []),
+    () => (times && place ? withFinalEnds(dayTimeline(times, place, now), times, place, now) : []),
     // The timeline changes only with the times, the place and when Fajr passes.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` is read for the before-Fajr night only
     [times, place, beforeFajr]
@@ -66,7 +67,9 @@ export function useOtherPrayerDay(day: string | null): PrayerDay | null {
       const times = calcPrayerTimesForDay(place.latitude, place.longitude, day);
       if (Number.isNaN(+times.fajr) || Number.isNaN(+times.maghrib)) return null;
       // Asked at its noon, the timeline is the date's own: before Fajr core gives the night that is ending.
-      return { place, times, entries: dayTimeline(times, place, times.dhuhr) };
+      const noon = times.dhuhr;
+      const entries = withFinalEnds(dayTimeline(times, place, noon), times, place, noon);
+      return { place, times, entries };
     } catch {
       return null;
     }

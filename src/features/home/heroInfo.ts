@@ -1,6 +1,7 @@
 import { formatTime, translateSalatName, type PrayerKey } from '@bustandeen/core';
 import type { TFunction } from 'i18next';
 
+import { asrEndText, ishaEndText } from '@/features/prayer-times/logic/endText';
 import type { Lang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
 
@@ -17,8 +18,9 @@ import {
 // Everything the Home hero shows, worked out once so layout A and B stay identical in content and the
 // hurried user always gets the same answer: what is now, when it ends, what is next, iftar or suhoor.
 // The states are the website's (`HomePrayerHero.tsx`), from core's `getMandatoryWidget`: a forbidden time,
-// else the current prayer (ʿIshāʾ: its best time to the middle of the night, then valid until Fajr), else a
-// nafl window, else free time until the next prayer.
+// else the current prayer (ʿAṣr: best until 17 minutes before sunset, then valid until sunset, also in the forbidden
+// minutes; ʿIshāʾ: better before the middle of the night, then valid until Fajr), else a nafl window, else free time
+// until the next prayer.
 export interface HeroInfo {
   kind: 'prayer' | 'forbidden' | 'nafl' | 'between';
   /** Small line above the title: "Current prayer", "Forbidden time"... */
@@ -27,12 +29,14 @@ export interface HeroInfo {
   clock: string;
   /** Prayer name, the forbidden-time reason, the nafl name, or "Next prayer coming up". */
   title: string;
-  /** Start to end of the window, or ʿIshāʾ's best / late line, or the next prayer. */
+  /** Start to end of the window, or the line of ʿAṣr's or ʿIshāʾ's two ends, or the next prayer. */
   window: string;
   countLabel: string;
   countdown: string;
   /** A nafl window open beside the current prayer (Awwabin in Maghrib, Tahajjud in ʿIshāʾ), or null. */
   extra: string | null;
+  /** The forbidden time beside the current prayer, in ʿAṣr's last minutes, or null. */
+  warning: string | null;
   /** 0 to 1 through the window; null when there is no window to show. */
   progress: number | null;
   currentId: PrayerId | null;
@@ -74,9 +78,14 @@ export function heroInfo(
   let progress: number | null = null;
   let currentId: PrayerId | null = null;
   let extra: string | null = null;
+  let warning: string | null = null;
   const naflName = w.naflWindow ? translateSalatName(w.naflWindow.id, w.naflWindow.name, tr) : '';
 
-  if (w.forbiddenWindow) {
+  // ʿAṣr stays the current prayer until sunset (Sahih al-Bukhari 579): core's `currentMandatory` is null in its last minutes.
+  const current = w.asr ? 'asr' : w.currentMandatory;
+  const currentEnd = w.asr ? (w.asr.best ? w.asr.bestEnd : w.asr.end) : w.currentMandatoryEnd;
+
+  if (w.forbiddenWindow && !w.asr) {
     kind = 'forbidden';
     label = t('app.forbiddenTime');
     const reason = forbiddenReason(day.times, w.forbiddenWindow);
@@ -91,22 +100,22 @@ export function heroInfo(
     window = `${clock(w.forbiddenWindow.start)} - ${clock(w.forbiddenWindow.end)}`;
     countLabel = t('prayerTimes.endsIn');
     msLeft = left(w.forbiddenWindow.end);
-  } else if (w.currentMandatory && w.currentMandatoryEnd) {
+  } else if (current && currentEnd) {
     kind = 'prayer';
     label = t('app.currentPrayer');
-    currentId = w.currentMandatory;
-    title = prayerName(w.currentMandatory);
-    const end = w.currentMandatoryEnd;
-    const start = currentStart(day, w.currentMandatory, now);
-    if (w.ishaBest === true) {
-      window = t('home.bestUntil', { time: clock(end) });
-      countLabel = t('home.bestTimeLeftLabel');
-    } else if (w.ishaBest === false) {
-      window = t('home.ishaLate', { time: clock(end) });
-      countLabel = t('prayerTimes.endsIn');
+    currentId = current;
+    title = prayerName(current);
+    const end = currentEnd;
+    const start = currentStart(day, current, now);
+    countLabel = t('prayerTimes.endsIn');
+    if (w.asr) {
+      window = asrEndText(w.asr, t, clock);
+      if (w.asr.best) countLabel = t('home.bestTimeLeftLabel');
+    } else if (w.isha) {
+      window = ishaEndText(w.isha, t, clock);
+      if (w.isha.best) countLabel = t('home.ishaMiddleInLabel');
     } else {
       window = start ? `${clock(start)} - ${clock(end)}` : clock(end);
-      countLabel = t('prayerTimes.endsIn');
     }
     msLeft = left(end);
     const span = start ? end.getTime() - start.getTime() : 0;
@@ -115,6 +124,8 @@ export function heroInfo(
     if (w.naflWindow) {
       extra = t('home.naflAlongside', { name: naflName, time: clock(w.naflWindow.end) });
     }
+    // Only ʿAṣr's last minutes get here: the time is forbidden for other prayers.
+    if (w.forbiddenWindow) warning = t('home.forbiddenBesideAsr');
   } else if (w.naflWindow) {
     kind = 'nafl';
     label = t('home.naflTime');
@@ -140,6 +151,7 @@ export function heroInfo(
     `${label}: ${title}`,
     kind === 'between' ? '' : window,
     `${countLabel} ${countdown}`,
+    warning ?? '',
     extra ?? '',
     `${t('home.next')}: ${next.name} ${next.time}`,
     fast ? `${fast.label} ${fast.time}` : '',
@@ -156,6 +168,7 @@ export function heroInfo(
     countLabel,
     countdown,
     extra,
+    warning,
     progress,
     currentId,
     next,

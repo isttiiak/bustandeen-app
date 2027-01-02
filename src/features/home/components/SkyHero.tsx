@@ -13,7 +13,7 @@ import type { HeroInfo } from '../heroInfo';
 import type { HomeDay, PrayerId } from '../schedule';
 import type { SalatMoment } from '@/features/salat/hooks/useSalatMoment';
 import { WAVE_AT, WAVE_MS } from '@/features/salat/logic/moments';
-import { HeroClock, NextFastRow, StatusPill } from './HeroParts';
+import { HeroClock, HeroWarning, NextFastRow, StatusPill } from './HeroParts';
 import { Moon, Sun } from './SkyBody';
 
 const ORDER: PrayerId[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -267,6 +267,7 @@ export function SkyHero({
         <Text variant="small" tone="hero" tabular className="text-center">
           {`${info.countLabel} ${info.countdown}`}
         </Text>
+        <HeroWarning info={info} />
         {info.extra ? (
           <Text variant="caption" tone="heroGold" className="text-center">
             {info.extra}

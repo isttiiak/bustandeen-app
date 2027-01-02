@@ -1,3 +1,5 @@
+import { CAUTION_REFS } from '@/features/fasting/content/refs';
+import { translateReference } from '@/lib/reference';
 import bn from '@/locales/bn/common.json';
 import en from '@/locales/en/common.json';
 
@@ -41,4 +43,11 @@ it.each([
   ],
 ])("%s: a text is the website's", (_lang, app, website) => {
   expect(app).toBe(website);
+});
+
+// Website v5.255.1: sunnah.com/tirmidhi:686 (Darussalam) and sunnah.com/abudawud:2334, the same report (al-Albānī).
+it('the day of doubt names both graders of Tirmidhi 686', () => {
+  const { grade = '' } = CAUTION_REFS.day_of_doubt;
+  expect(translateReference(grade, 'en')).toBe('Ṣaḥīḥ (al-Albānī); ḍaʿīf (Darussalam)');
+  expect(translateReference(grade, 'bn')).toBe('সহীহ (আলবানী); যঈফ (দারুসসালাম)');
 });

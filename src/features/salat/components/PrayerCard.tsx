@@ -202,8 +202,10 @@ export interface PrayerCardProps {
   /** Today's window, already formatted. */
   start?: string;
   end?: string;
-  /** Isha only: its final end, the next Fajr (web "window until"). */
-  ishaFinal?: string;
+  /** Its later end, already formatted: Asr's sunset, Isha's next Fajr (web "window until"). */
+  finalEnd?: string;
+  /** Isha only: its earlier end, the middle of the night, has passed. */
+  ishaLate?: boolean;
   jumuah: boolean;
   /** A brother's Friday Dhuhr: the server saves any place he picks as the mosque, so none is offered. When it is not
    *  Jumu'ah (marked while travelling) a tick would turn it into that too, so there are no details at all. */
@@ -239,6 +241,8 @@ export function PrayerCard(p: PrayerCardProps) {
   // A traveller's Dhuhr that may still be joined is not late: it is marked later (web `isOverdue`).
   const overdue = isOverdue(kind, timing) && (!p.marksAt || p.id === 'isha');
   const current = kind === 'open' && timing === 'current';
+  // Isha after the middle of the night: still its time until Fajr, with the label beside "Now" (as on the website).
+  const ishaLate = current && !!p.ishaLate;
   const auto = kind === 'autoMiss';
   const autoDone = !p.discreet && isAutoDone(p.entry, kind);
   const ticked = kind === 'done' || kind === 'kaza' ? p.entry : undefined;
@@ -310,6 +314,14 @@ export function PrayerCard(p: PrayerCardProps) {
   const outline = auto ? 'border-dashed' : 'border-solid';
 
   const showTime = p.start && p.end;
+  // What the first of two ends is. Not for Isha once its tag says the same.
+  const firstEnd = !p.finalEnd
+    ? null
+    : p.id !== 'isha'
+      ? t('salatTracker.best')
+      : ishaLate
+        ? null
+        : t('prayerTimes.betterBefore');
   const details = hasDetails(kind) && !(kind === 'done' && p.placeFixed && !p.jumuah);
   const owedLabel = auto
     ? t('salatTracker.autoMissed')
@@ -352,11 +364,12 @@ export function PrayerCard(p: PrayerCardProps) {
               </Text>
               {current ? <Tag label={t('salatTracker.nowTag')} tone="emerald" /> : null}
               {overdue ? (
+                <Tag icon="warning" label={t('salatTracker.overdueTag')} tone="gold" />
+              ) : null}
+              {ishaLate ? (
                 <Tag
                   icon="warning"
-                  label={
-                    p.id === 'isha' ? t('salatTracker.ishaLateTag') : t('salatTracker.overdueTag')
-                  }
+                  label={t('salatTracker.ishaLateTag', { time: p.end })}
                   tone="gold"
                 />
               ) : null}
@@ -369,14 +382,14 @@ export function PrayerCard(p: PrayerCardProps) {
             </View>
             {showTime ? (
               <Text variant="small" tone="muted" tabular>
-                {(current
+                {(current && !p.finalEnd
                   ? `${p.start} · ${t('salatTracker.until', { time: p.end })}`
-                  : `${p.start} – ${p.end}`) + (p.ishaFinal ? ` (${t('salatTracker.best')})` : '')}
+                  : `${p.start} – ${p.end}`) + (firstEnd ? ` (${firstEnd})` : '')}
               </Text>
             ) : null}
-            {showTime && p.ishaFinal ? (
+            {showTime && p.finalEnd ? (
               <Text variant="caption" tone="muted" tabular>
-                {t('salatTracker.ishaFinalWindow', { time: p.ishaFinal })}
+                {t('salatTracker.ishaFinalWindow', { time: p.finalEnd })}
               </Text>
             ) : null}
             {owedLabel ? (

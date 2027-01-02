@@ -486,6 +486,22 @@ describe('"Auto-mark prayers" (turned on at the website)', () => {
       expect(server.sent.at(-1)?.body).toMatchObject({ prayer: 'dhuhr', status: 'missed' });
     });
 
+    it('Isha says "better before" the middle of the night, not "best", and then that time in its tag', async () => {
+      at('2026-12-24', 20);
+      await open();
+      const isha = () => within(screen.getByTestId('prayer-isha'));
+      expect(isha().getByText(/– 11:\d\d\sPM \(better before\)$/)).toBeTruthy();
+      expect(isha().queryByText(/best/)).toBeNull();
+      expect(
+        within(screen.getByTestId('prayer-asr')).getByText(/– 0?5:0\d\sPM \(best\)$/)
+      ).toBeTruthy();
+      await screen.unmount();
+      at('2026-12-24', 23, 50);
+      await open();
+      expect(isha().getByText(/^Better before 11:\d\d\sPM$/)).toBeTruthy();
+      expect(isha().queryByText(/\(better before\)/)).toBeNull();
+    });
+
     it('Isha names Fajr', async () => {
       at('2026-12-24', 20);
       await open();

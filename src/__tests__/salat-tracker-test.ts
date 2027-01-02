@@ -4,6 +4,7 @@ import { clearPlace, savePlace } from '@/features/place/store';
 
 import {
   dayClock,
+  finalEndOf,
   isJumuah,
   offsetDate,
   planLocation,
@@ -216,9 +217,22 @@ describe('the prayer clock', () => {
       return prayerTiming('asr', dayClock(DAY, now, DHAKA), now);
     };
     expect(at(-30)).toBe('current');
-    expect(at(-10)).toBe('earlier');
-    expect(at(-1)).toBe('earlier');
+    // Still its time, and the prayer of now, until sunset (core 0.19.0; owner, 2027-01-02).
+    expect(at(-10)).toBe('current');
+    expect(at(-1)).toBe('current');
     expect(at(1)).toBe('overdue');
+  });
+
+  it('Asr and Isha have a later end: sunset and the next Fajr, the others none', () => {
+    const clock = dayClock(DAY, new Date(`${DAY}T13:00:00`), DHAKA)!;
+    expect(finalEndOf('asr', clock)).toEqual(clock.sunset);
+    expect(finalEndOf('isha', clock)).toEqual(clock.ishaFinal);
+    for (const id of ['fajr', 'dhuhr', 'maghrib'] as const)
+      expect(finalEndOf(id, clock)).toBeUndefined();
+    // Far north in summer Isha can begin after the middle of the night: Fajr is its only end.
+    expect(
+      finalEndOf('isha', { ...clock, ends: { ...clock.ends, isha: clock.ishaFinal } })
+    ).toBeUndefined();
   });
 
   it('without a place there is no clock and no timing', () => {

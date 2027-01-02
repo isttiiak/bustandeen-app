@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { useNow } from '@/features/home/hooks';
+import { useMinute } from '@/features/fasting/hooks/useMinute';
 import { applySim, useProto } from '@/features/home/proto';
 import { PrayerRemindersRow } from '@/features/notifications/components/PrayerRemindersRow';
 import { PlacePicker } from '@/features/place/components/PlacePicker';
@@ -45,8 +45,8 @@ export function PrayerTimesScreen() {
   const { scrollRef, onSuggested, saySaved } = usePickerScreen();
   const proto = useProto();
   const sim = (d: Date) => applySim(d, proto.simMinutes, proto.simAt);
-  // A minute tick for the timeline's past / now / next; the clock card ticks every second on its own.
-  const now = sim(useNow(60_000));
+  // Changes on the minute, for the timeline's past / now / next; the clock card ticks every second on its own.
+  const now = sim(useMinute());
   const day = usePrayerDay(now);
   useRenameRawPlace();
 
@@ -161,7 +161,7 @@ export function PrayerTimesScreen() {
             now={listNow}
             current={away ? null : info.current}
             next={away ? null : { id: info.next, time: info.nextTime }}
-            inForbiddenGap={!away && info.inForbiddenGap}
+            currentEnded={!away && info.currentEnded}
             expanded={expanded}
             onToggle={(key) => setExpanded((k) => (k === key ? null : key))}
           />

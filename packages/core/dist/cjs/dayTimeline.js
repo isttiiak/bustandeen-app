@@ -16,7 +16,8 @@ function entryTime(e) {
  *   ʿIshāʾ at the place to today's Fajr, with ʿIshāʾ's `finalEndTime` that Fajr; after Fajr tonight's, from today's
  *   ʿIshāʾ to tomorrow's Fajr at the place. Without a place it is tonight's night with tomorrow's Fajr taken as
  *   today's + 24 h, as before 0.9.0.
- * - Tahajjud: the last third of that night. ʿIshāʾ's best end: its middle (the Islamic midnight).
+ * - Tahajjud: the last third of that night, counted from sunset, but never before ʿIshāʾ. ʿIshāʾ's `endTime`: the
+ *   middle of that night.
  *
  * Entries are sorted by start (prayers and events by their time); equal times keep the order above.
  */
@@ -27,8 +28,7 @@ function dayTimeline(times, place, now) {
     const night = place ? (0, prayerTimes_js_1.getNight)(times, place, now) : (0, prayerTimes_js_1.getNight)(times, null);
     const ishaTime = night.start;
     const nightEnd = night.end; // the Fajr that closes this night
-    const tahajjudStart = night.lastThirdStart;
-    const islamicMidnight = night.middle;
+    const tahajjudStart = (0, prayerTimes_js_1.getTahajjudStart)(night);
     const [sunriseWindow, zenithWindow, sunsetWindow] = (0, prayerTimes_js_1.getForbiddenWindows)(times);
     const entries = [
         { kind: 'prayer', id: 'fajr', time: times.fajr, endTime: (0, prayerTimes_js_1.getPrayerEndTime)('fajr', times) },
@@ -65,7 +65,7 @@ function dayTimeline(times, place, now) {
             kind: 'prayer',
             id: 'isha',
             time: ishaTime,
-            endTime: islamicMidnight,
+            endTime: (0, prayerTimes_js_1.getIshaEarlyEnd)(night),
             ...(isBeforeFajr ? { finalEndTime: nightEnd } : {}),
         },
         { kind: 'nafl', id: 'tahajjud', start: tahajjudStart, end: nightEnd },

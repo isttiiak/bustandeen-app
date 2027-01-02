@@ -25,6 +25,22 @@ export function StatusPill({ info }: { info: HeroInfo }) {
   );
 }
 
+/** The forbidden time beside ʿAṣr in its last minutes: a warning, unlike the gold nafl line (website: a red pill). */
+export function HeroWarning({ info }: { info: HeroInfo }) {
+  if (!info.warning) return null;
+  return (
+    <View
+      className="mt-1 flex-row items-center gap-1.5 rounded-full border border-hero-danger/50 bg-hero-danger/10 px-3 py-1"
+      testID="hero-warning"
+    >
+      <Icon name="ban" size={14} color="hero-danger" />
+      <Text variant="caption" tone="hero" weight="semibold" tight>
+        {info.warning}
+      </Text>
+    </View>
+  );
+}
+
 /** The time now, small, between the pill and the prayer name (P3-03). Part of the hero's one spoken sentence, so
  *  it is not announced on its own every minute. */
 export function HeroClock({ info }: { info: HeroInfo }) {
@@ -97,6 +113,7 @@ export function ArchInfo({
           {info.countdown}
         </Text>
       </View>
+      <HeroWarning info={info} />
       {info.extra ? (
         <Text variant="caption" tone="heroGold" className="text-center">
           {info.extra}

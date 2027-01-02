@@ -19,7 +19,7 @@ import { clearPlace, savePlace } from '@/features/place/store';
 import { DefaultsSuggestion } from '@/features/prayer-times/components/DefaultsSuggestion';
 import { PrayerTimeSettings } from '@/features/prayer-times/components/PrayerTimeSettings';
 import { clockState, formatCountdown, nextFast } from '@/features/prayer-times/logic/clock';
-import { entryKey } from '@/features/prayer-times/logic/timeline';
+import { entryKey, withFinalEnds } from '@/features/prayer-times/logic/timeline';
 import { PrayerTimesScreen } from '@/features/prayer-times/screens/PrayerTimesScreen';
 import { setLang } from '@/features/settings/langStore';
 import { digits } from '@/lib/format';
@@ -80,22 +80,71 @@ describe('the page reads every time from core (fiqh-adjacent, rule 4)', () => {
     expect(isha?.kind === 'prayer' && isha.time.getTime()).toBe(yesterday.isha.getTime());
   });
 
-  it('the sunset forbidden window: "After" ʿAṣr, no end to count to, the window open', async () => {
+  it('the last minutes before sunset: still ʿAṣr, which ends at sunset, with the forbidden window open', async () => {
     const now = dhakaAt(17, 5);
     const { times, entries } = dayAt(now);
     const s = clockState(times, entries, DHAKA, now);
     expect(s.current).toBe('asr');
-    expect(s.currentTrackable).toBe(false);
-    expect(s.currentEnd).toBeNull();
+    // ʿAṣr is on time until sunset (Sahih al-Bukhari 579; owner, 2027-01-02).
+    expect(s.currentTrackable).toBe(true);
+    expect(s.currentEnd?.getTime()).toBe(times.sunset.getTime());
+    expect(s.asr?.best).toBe(false);
     expect(s.forbidden?.id).toBe('forbidden-sunset');
     expect(s.next).toBe('maghrib');
   });
 
-  it("Home and the page agree on the Tahajjud start and ʿIshāʾ's preferred end (core 0.9.0 getNight)", async () => {
-    // Dhaka, December: ʿIshāʾ's best time at 19:00 and 23:30; the last third (Tahajjud) at 02:00 and 04:50.
+  it('from sunset until Maghrib begins: "After" ʿAṣr, no end to count to', async () => {
+    const { times, entries } = dayAt(dhakaAt(17, 5));
+    const at = (d: Date) => clockState(times, entries, DHAKA, d);
+    expect(at(new Date(times.sunset.getTime() - 1)).currentTrackable).toBe(true);
+    const over = at(times.sunset);
+    expect([over.current, over.currentTrackable, over.currentEnd, over.asr]).toEqual([
+      'asr',
+      false,
+      null,
+      null,
+    ]);
+  });
+
+  it('ʿIshāʾ counts to Fajr all night, and both prayers show their later end all day', async () => {
+    const now = dhakaAt(19);
+    const { times, entries } = dayAt(now);
+    const night = getNight(times, DHAKA, now);
+    expect(clockState(times, entries, DHAKA, now).currentEnd?.getTime()).toBe(night.end.getTime());
+    const finals = withFinalEnds(entries, times, DHAKA, now).flatMap((e) =>
+      e.kind === 'prayer' && e.finalEndTime ? [[e.id, e.finalEndTime.getTime()]] : []
+    );
+    expect(finals).toEqual([
+      ['asr', times.sunset.getTime()],
+      ['isha', night.end.getTime()],
+    ]);
+  });
+
+  it('London in summer, ʿIshāʾ after the middle of the night: Fajr is its only end', async () => {
+    setCalcMethod('MuslimWorldLeague');
+    try {
+      const times = calcPrayerTimesForDay(LONDON.latitude, LONDON.longitude, '2027-05-20');
+      const night = getNight(times, LONDON);
+      expect(night.middle.getTime()).toBeLessThan(times.isha.getTime());
+      const rows = withFinalEnds(
+        dayTimeline(times, LONDON, times.dhuhr),
+        times,
+        LONDON,
+        times.dhuhr
+      );
+      const isha = rows.find((e) => e.kind === 'prayer' && e.id === 'isha');
+      expect(isha).toMatchObject({ endTime: night.end, finalEndTime: undefined });
+    } finally {
+      prefStore.remove(PREF_KEYS.calcMethod);
+    }
+  });
+
+  it("Home and the page agree on the Tahajjud start and ʿIshāʾ's earlier end (core getNight)", async () => {
+    // Dhaka, December, the night counted from sunset (core 0.20.0): before its middle (23:15) at 19:00 and 23:00; the
+    // last third (Tahajjud) at 02:00 and 04:50.
     const cases: [Date, 'isha-best' | 'tahajjud'][] = [
       [dhakaAt(19), 'isha-best'],
-      [dhakaAt(23, 30), 'isha-best'],
+      [dhakaAt(23), 'isha-best'],
       [dhakaAt(2, 0, 22), 'tahajjud'],
       [dhakaAt(4, 50, 22), 'tahajjud'],
     ];
@@ -213,6 +262,46 @@ describe('Prayer Times screen', () => {
         });
       }
     }
+  });
+
+  it("in the last minutes before sunset: ʿAṣr is lit, and the card says today's can still be prayed, with its sources", async () => {
+    jest.setSystemTime(dhakaAt(17, 5));
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await renderPage();
+    expect(screen.getByTestId('pt-prayer-asr')).toHaveTextContent(/Current/);
+    expect(screen.getByTestId('prayer-times-ends')).toHaveTextContent(
+      /^Best time has passed, still valid until 0?5:16\sPM$/
+    );
+    const text =
+      /^If you have not prayed today's Asr, pray it now, before sunset \(Bukhārī 579\)\./;
+    expect(screen.getAllByText(text)).toHaveLength(1); // on the clock
+    await fireEvent.press(screen.getByRole('button', { name: /^Forbidden: At Sunset/ }));
+    expect(screen.getAllByText(text)).toHaveLength(2);
+    await fireEvent.press(screen.getByRole('link', { name: /Muslim 622/ }));
+    expect(open).toHaveBeenCalledWith('https://sunnah.com/muslim:622');
+  });
+
+  it('the clock in ʿIshāʾ: better before the middle of the night, then valid until Fajr', async () => {
+    jest.setSystemTime(dhakaAt(20));
+    const first = await renderPage();
+    expect(screen.getByTestId('prayer-times-ends')).toHaveTextContent(
+      /^Better before 11:\d\d\sPM$/
+    );
+    await first.unmount();
+    jest.setSystemTime(dhakaAt(1, 0, 22));
+    await renderPage();
+    expect(screen.getByTestId('prayer-times-ends')).toHaveTextContent(
+      /^Better earlier, still valid until 0?5:\d\d\sAM$/
+    );
+  });
+
+  it('that line is not on the sunset card at another time, and ʿIshāʾ says "better before", not "best"', async () => {
+    await renderPage();
+    await fireEvent.press(screen.getByRole('button', { name: /^Forbidden: At Sunset/ }));
+    expect(screen.queryByTestId('asr-still-open')).toBeNull();
+    expect(screen.getByTestId('pt-prayer-isha')).toHaveTextContent(/better before/);
+    expect(screen.getByTestId('pt-prayer-isha')).not.toHaveTextContent(/best/);
+    expect(screen.getByTestId('pt-prayer-asr')).toHaveTextContent(/\(best\)/);
   });
 
   it('a window opens to its note, hadith and sunnah.com link', async () => {

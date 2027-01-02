@@ -95,8 +95,8 @@ function LiveHero({
   const tracked = prayers.filter((p) => p.tracked);
   // Minutes on the display clock, counted from the prayer date's midnight (schedule.ts); drawing only.
   const nowMinutes = day.nowMinutes + second.getSeconds() / 60;
-  // The current prayer's window on the arc: from its start to where core ends it (Fajr ends at sunrise).
-  const end = day.widget.currentMandatoryEnd;
+  // The current prayer's window on the arc: from its start to where core ends it (Fajr ends at sunrise, ʿAṣr at sunset).
+  const end = day.widget.asr?.end ?? day.widget.currentMandatoryEnd;
   const current = info?.kind === 'prayer' ? day.prayers.find((p) => p.id === info.currentId) : null;
   const window = current && end ? { start: current.minutes, end: day.toMinutes(end) } : null;
   // The latest prayer whose time has started, so the timeline keeps a "you are here" through a

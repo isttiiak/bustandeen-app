@@ -20,7 +20,9 @@ import { useRaised } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
 import { clockState, formatCountdown, nextFast, spentShare } from '../logic/clock';
+import { asrEndText, ishaEndText } from '../logic/endText';
 import { NAFL_WORDS, FORBIDDEN_WORDS } from '../logic/timeline';
+import { AsrStillOpenText } from './AsrStillOpen';
 
 /** The clock as the website shows it: `hh:mm:ss AM`, on the saved place's clock when the phone is on another zone. */
 export function clockText(now: Date, zone: string | null): string {
@@ -77,6 +79,11 @@ export function LiveClock({
   // Sunrise is a "current" period too (after Fajr, "After: Sunrise"); Home's keys name it in both languages.
   const currentName = state ? t(PRAYER_KEY[state.current]) : '';
   const nextName = state ? t(PRAYER_KEY[state.next]) : '';
+  const ends = state?.asr
+    ? asrEndText(state.asr, t, time)
+    : state?.isha
+      ? ishaEndText(state.isha, t, time)
+      : null;
 
   return (
     <ArchHero testID="prayer-times-hero">
@@ -116,6 +123,7 @@ export function LiveClock({
           accessibilityLabel={[
             `${state.currentTrackable ? t('prayerTimes.current') : t('prayerTimes.after')} ${currentName}`,
             `${counting ? t('prayerTimes.endsIn') : t('prayerTimes.nextIn')} ${countdown}`,
+            ...(ends ? [ends] : []),
             `${t('prayerTimes.next')} ${nextName} ${t('prayerTimes.startsAt')} ${time(state.nextTime)}`,
           ].join('. ')}
         >
@@ -159,6 +167,11 @@ export function LiveClock({
                 </Text>
               </View>
             </View>
+            {ends ? (
+              <Text variant="caption" tone="hero" tabular testID="prayer-times-ends">
+                {ends}
+              </Text>
+            ) : null}
             {spent !== null ? (
               <View
                 className="h-1.5 overflow-hidden rounded-full bg-hero-ink/20"
@@ -238,6 +251,7 @@ export function LiveClock({
             <Text variant="caption" tone="hero" className="opacity-80">
               {`${t('prayerTimes.endsAt')} ${time(state.forbidden.end)}`}
             </Text>
+            {state.asr ? <AsrStillOpenText hero /> : null}
           </View>
         </View>
       ) : state?.nafl ? (
