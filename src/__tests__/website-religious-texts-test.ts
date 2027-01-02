@@ -51,3 +51,21 @@ it('the day of doubt names both graders of Tirmidhi 686', () => {
   expect(translateReference(grade, 'en')).toBe('Ṣaḥīḥ (al-Albānī); ḍaʿīf (Darussalam)');
   expect(translateReference(grade, 'bn')).toBe('সহীহ (আলবানী); যঈফ (দারুসসালাম)');
 });
+
+// Website v5.257.1: sunnah.com/tirmidhi:744 (al-Tirmidhī, Darussalam) and sunnah.com/abudawud:2421, the same report (al-Albānī).
+it('singling out Saturday names the graders of Tirmidhi 744', () => {
+  const { grade = '' } = CAUTION_REFS.saturday_alone;
+  expect(translateReference(grade, 'en')).toBe(
+    'Ḥasan (al-Tirmidhī, Darussalam); ṣaḥīḥ (al-Albānī)'
+  );
+  expect(translateReference(grade, 'bn')).toBe('হাসান (তিরমিযী, দারুসসালাম); সহীহ (আলবানী)');
+});
+
+// Website v5.257.1, the owner's decision of 2027-01-02: no salat in the forbidden time but today's own ʿAṣr.
+it('the sunset card does not say that make-up salat are permitted', () => {
+  expect(en.prayerTimes.forbiddenSunsetNote).toBe(
+    'Salat is forbidden during the ~17 minutes the sun visibly sets (turns yellow and descends to the horizon). This is the "time of sunset" mentioned in the hadith. Nafl is allowed between Asr and this window (Abū Dāwūd 1274). Maghrib begins shortly after sunset.'
+  );
+  expect(bn.prayerTimes.forbiddenSunsetNote).not.toMatch(/কাযা/);
+  expect(bn.prayerTimes.forbiddenSunsetNote).toMatch(/\(আবু দাউদ ১২৭৪\)। মাগরিব সূর্যাস্তের/);
+});

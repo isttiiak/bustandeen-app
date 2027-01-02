@@ -79,7 +79,7 @@ export const CAUTION_REFS: Record<FastCautionId, FastRef> = {
   saturday_alone: {
     source: 'Jāmiʿ al-Tirmidhī 744',
     url: 'https://sunnah.com/tirmidhi:744',
-    grade: 'Ḥasan (al-Tirmidhī) — graded differently by other scholars',
+    grade: 'Ḥasan (al-Tirmidhī, Darussalam); ṣaḥīḥ (al-Albānī)',
   },
   day_of_doubt: {
     source: 'Jāmiʿ al-Tirmidhī 686',

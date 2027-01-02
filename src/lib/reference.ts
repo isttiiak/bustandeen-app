@@ -45,6 +45,8 @@ const GRADE_BN: [string, string][] = [
 
 // Who graded it: apart from the grades so a grader's name is never read as a grade word.
 const GRADER_BN: [string, string][] = [
+  // The collection map has already turned the name itself into Bangla.
+  ['al-তিরমিযী', 'তিরমিযী'],
   ['al-Albānī', 'আলবানী'],
   ['Darussalam', 'দারুসসালাম'],
 ];
