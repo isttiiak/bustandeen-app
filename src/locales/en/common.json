@@ -513,7 +513,7 @@
       "useLetter": "The first letter of my name",
       "replacesPhoto": "This takes the place of your photo on bustandeen.com.",
       "friendsSee": "From this page, friends see only your name, picture and country.",
-      "countryNote": "With the Hijri date on Automatic, it follows the moon announcements of this country.",
+      "countryNote": "With the Hijri date on Automatic, it follows the moon announcements of this country, unless you chose the country where you are now.",
       "noDetails": "These could not be read. Check your connection.",
       "retry": "Try again",
       "emails": "Emails",
