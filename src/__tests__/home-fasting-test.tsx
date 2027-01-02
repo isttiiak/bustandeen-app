@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { applyServerProfile } from '@/features/auth/profile';
 import { FastingHomeCard } from '@/features/fasting/components/FastingHomeCard';
+import { resetDrawnFastForTests } from '@/features/fasting/drawnFast';
 import { useTodayFast } from '@/features/fasting/hooks/useTodayFast';
 import { fastProgress, ramadanDaysLeft } from '@/features/fasting/logic/homeCard';
 import { isFastingDay } from '@/features/fasting/logic/quick';
@@ -201,6 +202,7 @@ beforeEach(async () => {
   server = { logs: new Map(), qadaOwed: 0, cycle: {}, down: false, hang: false, sent: [] };
   mockRunner = null;
   mockPush.mockClear();
+  resetDrawnFastForTests();
   api.request.mockReset();
   api.request.mockImplementation(respond);
   for (const k of [
@@ -458,11 +460,67 @@ describe('discreet mode (a shared phone)', () => {
     expect(screen.queryByText(/excused/i)).toBeNull();
     expect(has('home-fasting-month')).toBe(true);
     expect(has('home-next-fast')).toBe(true);
-    // The question and its button too: a missing one would be a hint. A tap saves nothing and opens Fasting.
+    // The question and its button too: a missing one would be a hint. A tap only draws the card as on any other day.
     await press('home-fasting-yes');
-    expect(mockPush).toHaveBeenLastCalledWith('/fasting');
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByTestId('home-fasting-yes')).toBeSelected();
+    await sync();
     expect(server.sent).toEqual([]);
-    expect(has('home-fasting-yes')).toBe(true);
+  });
+  const discreet = () => prefs(() => ({ prefs: { bustandeen_discreet_mode: { v: '1', t: 1 } } }));
+  /** What is on the screen after Yes, by the parts of the card and the line above it. */
+  const parts = () =>
+    ['hero-line', 'home-fasting-left', 'home-fasting-broke', 'home-fasting-times'].map(has);
+  it('after Yes her day looks as any other, and nothing is saved, queued or sent (G9)', async () => {
+    await open();
+    await press('home-fasting-yes');
+    const ordinary = parts();
+    const words = text('home-fasting-left');
+    await kill();
+    server.logs.clear();
+    server.sent = [];
+    hers();
+    discreet();
+    await open();
+    expect(parts()).not.toEqual(ordinary);
+    await press('home-fasting-yes');
+    expect(parts()).toEqual(ordinary);
+    expect(text('home-fasting-left')).toBe(words);
+    expect(screen.queryByText('Will sync')).toBeNull();
+    await press('home-fasting-broke');
+    expect(screen.getByTestId('home-fasting-yes')).not.toBeSelected();
+    await press('home-fasting-yes');
+    await press('home-fasting-yes');
+    expect(screen.getByTestId('home-fasting-yes')).toBeSelected();
+    expect((await appOutbox()).unsent('u1', 'fasting')).toBe(0);
+    await sync();
+    expect(server.sent).toEqual([]);
+  });
+  it('what was drawn is gone once the app was closed, and never counts on another day', async () => {
+    hers();
+    discreet();
+    await open();
+    await press('home-fasting-yes');
+    await kill();
+    resetDrawnFastForTests();
+    await open();
+    expect(screen.getByTestId('home-fasting-yes')).not.toBeSelected();
+    await press('home-fasting-yes');
+    await screen.unmount();
+    at('2026-12-22');
+    await open();
+    expect(screen.getByTestId('home-fasting-yes')).not.toBeSelected();
+  });
+  it('a drawn fast is not shown once discreet mode is off', async () => {
+    hers();
+    discreet();
+    await open();
+    await press('home-fasting-yes');
+    await kill();
+    prefs(() => ({ prefs: { bustandeen_discreet_mode: { v: '0', t: 1 } } }));
+    await open();
+    expect(screen.getByText(/excused/i)).toBeTruthy();
+    expect(has('home-fasting-left')).toBe(false);
   });
   it.each([
     ['on', '1', true],

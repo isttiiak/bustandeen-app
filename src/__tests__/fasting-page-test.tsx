@@ -1145,6 +1145,62 @@ describe('setting up kaffarah and vows', () => {
       kaffarah: { active: true, targetDays: 60, startDate: '2026-12-03' },
     });
   });
+  it('a finished one without a first day: the person confirms the date, nothing is sent before (G10)', async () => {
+    // 60 of 60 kept, then a day without a fast: the server says 0 and "broken".
+    summary({
+      kaffarah: { completed: 60, currentRun: 0, runStale: true, runStart: '2026-10-15' },
+    });
+    await open();
+    expect(has('kaffarah-broken')).toBe(false);
+    await press('kaffarah-no-first-line');
+    expect(mockPush).toHaveBeenLastCalledWith('/fasting-settings');
+    await openSettings('kaffarah');
+    expect(has('kaffarah-no-first')).toBe(true);
+    // On the page and in its settings, which stands over it here.
+    expect(screen.getAllByText(/^This kaffarah has no first day yet/)).toHaveLength(2);
+    expect(screen.getByText(/This date is suggested from the fasts you logged/)).toBeTruthy();
+    expect(server.sent).toEqual([]);
+    await press('kaffarah-first-save');
+    expect(server.sent).toEqual([
+      {
+        method: 'PATCH',
+        path: '/fasting/profile',
+        body: { kaffarah: { active: true, targetDays: 60, startDate: '2026-10-15' } },
+      },
+    ]);
+    await waitFor(() => expect(has('kaffarah-no-first')).toBe(false));
+  });
+  it('the suggested first day can be changed, and an oath keeps how its days are counted', async () => {
+    summary({
+      profile: {
+        qadaOwed: 0,
+        kaffarah: { active: true, targetDays: 3, oathCount: 'in_a_row' },
+        vows: [],
+      },
+      kaffarah: { completed: 2, currentRun: 2, runStale: false, runStart: '2026-12-13' },
+    });
+    await settings('kaffarah');
+    await press('kaffarah-first');
+    await press('kaffarah-first-2026-12-14');
+    await press('kaffarah-first-save');
+    expect(server.sent[0]?.body).toEqual({
+      kaffarah: { active: true, targetDays: 3, startDate: '2026-12-14', oathCount: 'in_a_row' },
+    });
+  });
+  it.each([
+    ['it has one', { startDate: '2026-12-03' }, '2026-12-03'],
+    ['no fast is logged for it', {}, null],
+  ])('the first day is not asked for when %s', async (_, more, runStart) => {
+    summary({
+      profile: { qadaOwed: 0, kaffarah: { active: true, targetDays: 60, ...more }, vows: [] },
+      kaffarah: { completed: 1, currentRun: 0, runStale: true, runStart },
+    });
+    await open();
+    expect(has('kaffarah-no-first-line')).toBe(false);
+    expect(has('kaffarah-broken')).toBe(true);
+    await openSettings('kaffarah');
+    expect(has('kaffarah-no-first')).toBe(false);
+  });
   it('a gap in the 3 days is said without ruling', async () => {
     summary({
       profile: { qadaOwed: 0, kaffarah: { active: true, targetDays: 3 }, vows: [] },

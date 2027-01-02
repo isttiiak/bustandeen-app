@@ -45,6 +45,7 @@ import {
   writeHijriInput,
 } from './logic/inputs';
 import { autoOffer, type AutoOffer } from './logic/autoOffer';
+import { twoCountries, withFollow, type Follow, type TwoCountries } from './logic/followCountry';
 import { isAnnounced, noFastSuggested, openDay, type OpenDay } from './logic/openDay';
 
 // Keeps the Hijri date's inputs current and redraws the screens that show it when one changes (the website's
@@ -315,10 +316,43 @@ export function refreshMoonSighting(now = Date.now()): Promise<void> {
 }
 
 /** The country for Automatic: core's rule, as on the website. The profile's country, else the saved place's, else the
- *  phone's. */
+ *  phone's. App only: the saved place's where the person chose it (`followCountry.ts`). */
 export function syncHijriCountry(profileCountry?: string): void {
-  const code = autoHijriCountry(profileCountry ?? null);
+  const two = twoCountries(prefStore, profileCountry);
+  // The map of the zones is still loading: what was worked out before stays, or the date would jump at every start.
+  if (two === 'unknown' && prefStore.getString(PREF_KEYS.hijriCountry)) return;
+  const code =
+    two && two !== 'unknown' && two.follow === 'place'
+      ? two.place
+      : autoHijriCountry(profileCountry ?? null);
   if (writeHijriInput(prefStore, PREF_KEYS.hijriCountry, code)) bump();
+}
+
+/** The profile's country and the saved place's when they differ, with the person's choice; else null. */
+export function useTwoCountries(): TwoCountries | null {
+  const country = useAccountCountry();
+  const placeVersion = usePlaceVersion();
+  const r = useHijriRev();
+  return useMemo(
+    () => {
+      const two = twoCountries(prefStore, country);
+      return two === 'unknown' ? null : two;
+    },
+    // The place, its zone and the choice are read from storage, outside React.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+    [country, placeVersion, r]
+  );
+}
+
+/** The person's choice for these two countries. Kept on this phone, and in force at once. */
+export function followCountry(two: TwoCountries, follow: Follow): void {
+  const kept = writeHijriInput(
+    prefStore,
+    PREF_KEYS.hijriFollow,
+    withFollow(prefStore, two, follow)
+  );
+  const moved = writeHijriInput(prefStore, PREF_KEYS.hijriCountry, two[follow]);
+  if (kept || moved) bump();
 }
 
 /** Mounted once at the root: the outbox; records on start and on return to the app; the country when the place or the
@@ -403,7 +437,12 @@ export type MoonOpen = ReturnType<typeof useMoonOpen>;
 /** The person's own choice and answers leave the phone with a deleted account; the date is Automatic again. The phone keeps
  *  one set of answers, whoever gave them. */
 export function forgetHijriChoice(): void {
-  const keys = [PREF_KEYS.hijriOffset, PREF_KEYS.hijriManual, PREF_KEYS.hijriAnswers];
+  const keys = [
+    PREF_KEYS.hijriOffset,
+    PREF_KEYS.hijriManual,
+    PREF_KEYS.hijriAnswers,
+    PREF_KEYS.hijriFollow,
+  ];
   if (keys.filter((k) => writeHijriInput(prefStore, k, null)).length) bump();
 }
 

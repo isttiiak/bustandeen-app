@@ -58,6 +58,7 @@ import {
 import { QadaNotice } from '../components/QadaNotice';
 import { HARAM_REFS, RAMADAN_REFS, VOLUNTARY_REFS } from '../content/refs';
 import { cautionsToConfirm } from '../logic/dayRules';
+import { needsFirstDay } from '../logic/kaffarahStart';
 import {
   useFastClock,
   useFastDayRule,
@@ -778,7 +779,22 @@ export function FastingScreen() {
         </Card>
       ) : null}
 
-      {kaffarah?.runStale && kaffarah.completed > 0 ? (
+      {summary && kaffarah && needsFirstDay(summary) ? (
+        // In place of "broken": without a first day a finished kaffarah looks the same as one with a gap.
+        <PressableScale
+          onPress={() => router.push('/fasting-settings')}
+          accessibilityRole="button"
+          accessibilityLabel={t('app.kaffarah.noFirstDay')}
+          className="min-h-tap flex-row items-center gap-2 px-1"
+          testID="kaffarah-no-first-line"
+        >
+          <Icon name="info" size={18} color="gold" />
+          <Text variant="small" tone="gold" className="flex-1">
+            {t('app.kaffarah.noFirstDay')}
+          </Text>
+          <Icon name="chevron-end" size={16} color="gold" mirrorInRtl />
+        </PressableScale>
+      ) : kaffarah?.runStale && kaffarah.completed > 0 ? (
         <View className="flex-row items-start gap-2 px-1" accessible testID="kaffarah-broken">
           <Icon name="warning" size={18} color="gold" />
           <Text variant="small" tone="gold" className="flex-1">

@@ -26,13 +26,16 @@ import {
   useHijriChoice,
   useHijriToday,
 } from '../store';
+import { CountryChoice } from './CountryChoice';
 import { YourAnswer } from './YourAnswer';
 
 // The Hijri date choice (web `components/settings/HijriDateSetting.tsx`, T4.1): Automatic (the country's
 // moon-sighting records) or the person's own day. It has one place, More, Dates and calendar (owner, 2026-12-31), and opens
 // from the month question on Home.
 
-/** Every shift the profile can hold (D42). Only a day either way is offered; the others are shown to who has one. */
+/** Every shift the profile can hold (D42). A day either way is offered, and Umm al-Qura by name where Automatic gives
+ *  another date (G4, changes D65): the shifts count from it, so without it that date could not be chosen. The others are
+ *  shown to who has one. */
 const SHIFTS = [-2, -1, 0, 1, 2] as const;
 type Offset = (typeof SHIFTS)[number];
 const OFFERED: readonly Offset[] = [-1, 1];
@@ -133,7 +136,7 @@ function OffsetButton({ offset, selected }: { offset: Offset; selected: boolean 
       accessibilityState={{ selected, checked: selected }}
       accessibilityLabel={date ? `${label}: ${date}` : label}
       testID={`hijri-offset-${offset}`}
-      containerClassName="min-w-[45%] flex-1"
+      containerClassName="flex-1"
       className={`min-h-tap flex-1 items-center justify-center gap-0.5 rounded-control border px-1 py-2 ${selected ? chosen.box : 'border-edge bg-deep'}`}
     >
       <Text weight="bold" tone={selected ? chosen.text : 'ink'} className="text-center" tight>
@@ -170,7 +173,7 @@ function EveryMonth() {
   );
 }
 
-/** Automatic, or a day either way. Saved on the phone; signed in, also on the profile (through the outbox). `onLeave`: closes the
+/** Automatic, a day either way, or Umm al-Qura. Saved on the phone; signed in, also on the profile (through the outbox). `onLeave`: closes the
  *  sheet it stands in before another page opens. */
 export function HijriDateSetting({ onLeave }: { onLeave?: () => void }) {
   const { t } = useTranslation();
@@ -185,11 +188,17 @@ export function HijriDateSetting({ onLeave }: { onLeave?: () => void }) {
   const today = formatHijri(hijri, lang, named);
   // A choice from before, or from the website, stays in the list, also after another one is tapped here.
   const [had] = useState(stored);
-  const shown = SHIFTS.filter((d) => OFFERED.includes(d) || d === had || d === stored);
+  const { auto } = useHijriAutomatic(new Date());
+  const shown = SHIFTS.filter(
+    (d) => OFFERED.includes(d) || (d === 0 && auto.offset !== 0) || d === had || d === stored
+  );
+  // Rows of two, not `flex-wrap`: the phone measured a wrapped second row too low, and the text below was drawn over it.
+  const rows = [shown.slice(0, 2), shown.slice(2, 4), shown.slice(4)].filter((r) => r.length);
 
   return (
     <View className="gap-2">
       <AutoDetail active={choice === null} />
+      <CountryChoice />
       <YourAnswer />
       {answers ? (
         <View className="gap-3 py-1">
@@ -200,9 +209,13 @@ export function HijriDateSetting({ onLeave }: { onLeave?: () => void }) {
       <Text variant="small" tone="muted" className="mt-1">
         {t('settings.hijriManualLabel')}
       </Text>
-      <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
-        {shown.map((d) => (
-          <OffsetButton key={d} offset={d} selected={choice === d} />
+      <View className="gap-2" accessibilityRole="radiogroup">
+        {rows.map((row) => (
+          <View key={row[0]} className="flex-row gap-2">
+            {row.map((d) => (
+              <OffsetButton key={d} offset={d} selected={choice === d} />
+            ))}
+          </View>
         ))}
       </View>
       {offer ? (

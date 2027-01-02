@@ -19,3 +19,11 @@ export function kaffarahStart(
   if (startDate) return { date: startDate, fromLog: false };
   return runStart ? { date: runStart, fromLog: true } : fresh;
 }
+
+/** A running kaffarah that the person began in an older app, with fasts but no first day: the server then shows a finished
+ *  one as 0 again after a day without a fast, and only the person can say when it began. */
+export const needsFirstDay = ({
+  profile,
+  kaffarah,
+}: Pick<FastingSummary, 'profile' | 'kaffarah'>): boolean =>
+  profile.kaffarah.active && !profile.kaffarah.startDate && !!kaffarah.runStart;

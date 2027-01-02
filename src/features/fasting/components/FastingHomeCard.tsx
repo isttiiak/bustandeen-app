@@ -26,6 +26,7 @@ import { cautionsToConfirm } from '../logic/dayRules';
 import { fastProgress, RAMADAN_NAMED_FROM, ramadanDaysLeft } from '../logic/homeCard';
 import { qadaNoticeDays } from '../logic/page';
 import { quickFastPlan } from '../logic/quick';
+import { drawFast } from '../drawnFast';
 import { fastingWrites } from '../store';
 import type { FastingLog } from '../types';
 import { FastArch } from './FastArch';
@@ -120,15 +121,21 @@ export function FastingHomeCard({ now, fast }: { now: Date; fast: TodayFast }) {
   /** A second tap takes it back, as on the website. */
   const yes = () => {
     if (!signedIn) return toast.show(t('fasting.guestTap'));
-    // Her day in discreet mode: the button is there as on every day, but nothing is saved.
-    if (excused) return router.push('/fasting');
+    // Her day in discreet mode: the card looks as on every day after a tap, but it is only drawn. Nothing is saved.
+    if (excused) {
+      const voluntaryKind = plan.kind === 'log' ? plan.voluntaryKind : 'general';
+      return drawFast(
+        today,
+        log ? undefined : { date: today, category: 'voluntary', voluntaryKind, status: 'intended' }
+      );
+    }
     if (log) return void fastingWrites().clearFast(today).catch(failed('clearFail'));
     if (plan.kind !== 'log') return router.push('/fasting');
     save({ category: 'voluntary', voluntaryKind: plan.voluntaryKind, status: 'intended' });
   };
   const broke = () => {
     if (!log) return;
-    if (excused) return router.push('/fasting');
+    if (excused) return drawFast(today, { ...log, status: 'broken' });
     const { category, voluntaryKind, vowId, note } = log;
     save({ category, voluntaryKind, vowId, note, status: 'broken' });
   };
