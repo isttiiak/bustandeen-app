@@ -269,6 +269,27 @@ describe('her days', () => {
     expect(has('prayer-fajr')).toBe(true);
     expect(hint('week-day-2026-12-23')).toBe('Excused');
   });
+  const month = async () => {
+    herDays();
+    await open();
+    await fireEvent.press(screen.getByTestId('open-calendar'));
+  };
+  const flowersShown = () =>
+    screen
+      .queryAllByTestId(/^calendar-flower-/, { includeHiddenElements: true })
+      .map((f) => String(f.props.testID).slice(-2));
+  it('the month shows her flower on each of her days, and on no other', async () => {
+    await month();
+    expect(flowersShown()).toEqual(['18', '19', '22', '23', '24']);
+    expect(said('calendar-day-2026-12-23')).toContain('Excused');
+  });
+  it('discreet mode: the month shows no flower and says nothing of it', async () => {
+    server.discreet = true;
+    await month();
+    expect(has('month-calendar')).toBe(true);
+    expect(flowersShown()).toEqual([]);
+    expect(said('calendar-day-2026-12-23')).not.toMatch(/Excused/);
+  });
   it('a day of a finished episode is excused, never missed', async () => {
     herDays();
     mockParams = { date: '2026-12-19' };
@@ -278,6 +299,19 @@ describe('her days', () => {
     expect(screen.queryByText(/All five salat done/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Fajr.*Miss/ })).toBeNull();
   });
+});
+
+it('a kaza number is plain text while it is edited, so it is read while selected, and gold again after', async () => {
+  server.debt = { owed: { fajr: 65, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 }, totalOwed: 65 };
+  await open();
+  await fireEvent.press(screen.getByRole('button', { name: /^Kaza Debt/ }));
+  const field = () => screen.getByTestId('kaza-debt-fajr');
+  expect(field().props.className).toContain('text-gold');
+  await fireEvent(field(), 'focus');
+  expect(field().props.className).toContain('text-ink');
+  expect(field().props.className).not.toContain('text-gold');
+  await fireEvent(field(), 'blur');
+  expect(field().props.className).toContain('text-gold');
 });
 
 describe('discreet mode (a shared phone)', () => {
@@ -892,6 +926,23 @@ describe('the statistics when days are excused', () => {
     expect(screen.getAllByText('4/19 days prayed')).toHaveLength(5);
   });
 
+  it('her days have a flower in Salat Analytics until she turns it off, and none in discreet mode', async () => {
+    const shown = async () => {
+      await open(SalatAnalyticsScreen);
+      const flower = has('heat-legend-flower');
+      await screen.unmount();
+      forget();
+      return flower;
+    };
+    prefStore.remove(PREF_KEYS.calendarFlowers);
+    expect(await shown()).toBe(true);
+    prefStore.setString(PREF_KEYS.calendarFlowers, '0');
+    expect(await shown()).toBe(false);
+    prefStore.remove(PREF_KEYS.calendarFlowers);
+    server.discreet = true;
+    expect(await shown()).toBe(false);
+  });
+
   const flowers = (on: boolean) => prefStore.setString(PREF_KEYS.calendarFlowers, on ? '1' : '0');
   it('no note says that days were left out, with her flowers on, off or in discreet mode', async () => {
     for (const [on, discreet] of [
@@ -1053,6 +1104,21 @@ describe('the small lights: only for a tap of the person', () => {
     const card = screen.getByTestId('prayer-isha').parent!;
     expect(within(card).getByTestId('fifth-light', hidden)).toBeTruthy();
     expect(within(card).queryByTestId('prayer-maghrib')).toBeNull();
+  });
+  it('the fifth by Done is kept for Home; taken back, or the fifth as a Kaza, it is not', async () => {
+    const waits = () =>
+      prefStore.getString(PREF_KEYS.goalLight)?.includes('"salat":"2026-12-24"') === true;
+    prefStore.remove(PREF_KEYS.goalLight);
+    server.prayers = done('fajr', 'dhuhr', 'asr', 'maghrib');
+    at('2026-12-24', 20);
+    await open();
+    expect(waits()).toBe(false);
+    await tap('mark-isha-completed');
+    expect(waits()).toBe(true);
+    await tap('mark-isha-completed'); // taken back
+    expect(waits()).toBe(false);
+    await tap('mark-isha-kaza');
+    expect(waits()).toBe(false);
   });
   it('the fifth as a Kaza has no light on its card either', async () => {
     server.prayers = done('dhuhr', 'asr', 'maghrib', 'isha');

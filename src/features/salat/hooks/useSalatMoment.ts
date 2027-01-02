@@ -8,9 +8,9 @@ import type { PrayerId } from '../types';
 
 export interface SalatMoment extends Moment {
   id: number;
-  /** The prayer date and the prayer that were tapped. */
+  /** The prayer date and the prayer that were tapped; no prayer when Home shows the light of all five later that day. */
   date: string;
-  prayer: PrayerId;
+  prayer: PrayerId | null;
 }
 
 /** A tap's movements are over well before this; then the page is still again. */
@@ -36,7 +36,7 @@ export function useSalatMoment() {
 
   /** `onAll` is called when the light goes round the card (at once when nothing moves). */
   const play = useCallback(
-    (m: Moment, date: string, prayer: PrayerId, onAll?: () => void) => {
+    (m: Moment, date: string, prayer: PrayerId | null, onAll?: () => void) => {
       stop();
       last.current += 1;
       setMoment({ ...m, id: last.current, date, prayer });
