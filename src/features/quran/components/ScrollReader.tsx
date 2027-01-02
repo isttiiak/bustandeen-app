@@ -97,6 +97,7 @@ export function ScrollReader({
   marks,
   onNote,
   onTafsir,
+  onShare,
   translit: arrived,
   dua,
   recitation,
@@ -120,6 +121,7 @@ export function ScrollReader({
   marks: ReturnType<typeof useAyahMarks>;
   onNote: (surah: number, ayah: number) => void;
   onTafsir: (surah: number, ayah: number) => void;
+  onShare: (surah: number, ayah: number) => void;
   /** List: the transliteration of the surah, when it is on and here. */
   translit?: readonly string[];
   /** List: opened from this dua. Its story stands under the last of its āyāt. */
@@ -508,6 +510,7 @@ export function ScrollReader({
             onSave={marks.save}
             onNote={onNote}
             onTafsir={onTafsir}
+            onShare={onShare}
             translit={page ? undefined : translit?.[item.from - 1]}
             dua={!page && dua?.surah === item.surah && dua.to === item.from ? dua : undefined}
             onLines={onLines}
@@ -604,6 +607,7 @@ export function ScrollReader({
                 onSave={marks.save}
                 onNote={onNote}
                 onTafsir={onTafsir}
+                onShare={onShare}
                 reciting={
                   reciting?.surah === picked.surah && reciting.ayah === picked.ayah
                     ? reciting.phase
@@ -638,6 +642,7 @@ const Row = memo(function Row({
   onSave,
   onNote,
   onTafsir,
+  onShare,
   translit,
   dua,
   onLines,
@@ -666,6 +671,7 @@ const Row = memo(function Row({
   onSave: (surah: number, ayah: number, saved: boolean) => void;
   onNote: (surah: number, ayah: number) => void;
   onTafsir: (surah: number, ayah: number) => void;
+  onShare: (surah: number, ayah: number) => void;
   translit?: string;
   dua?: QuranDua;
   onLines: (key: string, placed: PlacedLine[] | null, ayahs: PlacedAyah[] | null) => void;
@@ -726,6 +732,7 @@ const Row = memo(function Row({
                   onSave={onSave}
                   onNote={onNote}
                   onTafsir={onTafsir}
+                  onShare={onShare}
                   reciting={phase}
                   onRecite={onRecite}
                 />

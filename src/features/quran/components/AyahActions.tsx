@@ -12,7 +12,7 @@ import { Text } from '@/ui/Text';
 
 import type { RecitePhase } from '../logic/ayahRecitation';
 
-/** Recite, save, note and tafsir (copy waits for the website's share button; owner, 2026-12-28): the same in the same order in every view (web `AyahActions`). `row` has words under the icons
+/** Recite, save, note, tafsir and share: the same in the same order in every view (web `AyahActions`). `row` has words under the icons
  *  (one āyah, and the bar of a picked āyah); without it they are the quiet icons under an āyah of the list. */
 export function AyahActions({
   surah,
@@ -23,6 +23,7 @@ export function AyahActions({
   onSave,
   onNote,
   onTafsir,
+  onShare,
   reciting = null,
   onRecite,
 }: {
@@ -34,6 +35,7 @@ export function AyahActions({
   onSave: (surah: number, ayah: number, saved: boolean) => void;
   onNote: (surah: number, ayah: number) => void;
   onTafsir: (surah: number, ayah: number) => void;
+  onShare: (surah: number, ayah: number) => void;
   /** This āyah is being recited. */
   reciting?: RecitePhase | null;
   /** Left out where nothing is recited. */
@@ -89,6 +91,13 @@ export function AyahActions({
       word: t('app.quranTexts.tafsir.title'),
       label: t('app.quranTexts.tafsir.read'),
       act: () => onTafsir(surah, ayah),
+    },
+    {
+      id: 'share',
+      icon: 'share',
+      word: t('app.quranShare.word'),
+      label: t('app.quranShare.label'),
+      act: () => onShare(surah, ayah),
     },
   ];
   return (

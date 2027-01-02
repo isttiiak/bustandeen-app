@@ -85,6 +85,8 @@ export const PREF_KEYS = {
   /** App only, this phone: the chosen translations, JSON `["bengali_rwwad"]`; absent = the app's language. Not in the
    *  website's `bustandeen_quran_translations`: the website drops names it does not know, and with them its own choice. */
   quranEditions: 'bustandeen_app_quran_translations',
+  /** App-only, this phone: how the last shared āyah card looked, JSON `{ look, colour, shape }`. */
+  shareCard: 'device_share_card',
   /** Web key: the last place read in the Quran, JSON `{ surah, ayah }`. Follows the account and leaves with it. */
   quranLast: 'bustandeen_quran_last',
   /** Web key, this phone: where each surah was left, JSON `{ "2": 255 }`. Leaves with the account. */

@@ -612,6 +612,59 @@
       "write": "Write to us",
       "times": "Calculated on your phone from your location. Your exact location never leaves it.",
       "rayhanah": "A private companion for sisters: predictions, gentle guidance for excused days, and fasting makeup, kept out of everyone else's sight."
+    },
+    "quranShare": {
+      "title": "Share āyah",
+      "word": "Share",
+      "label": "Share this āyah",
+      "shape": {
+        "title": "Shape",
+        "story": "Story",
+        "portrait": "Portrait",
+        "square": "Square"
+      },
+      "look": {
+        "title": "Picture",
+        "mihrab": "Mihrab",
+        "night": "Night",
+        "dawn": "Fajr",
+        "geometry": "Pattern",
+        "manuscript": "Manuscript",
+        "garden": "Garden",
+        "lanterns": "Lanterns",
+        "tiles": "Tiles",
+        "medallion": "Shamsa",
+        "desert": "Desert",
+        "sea": "Sea",
+        "simple": "Simple"
+      },
+      "colour": {
+        "title": "Colours",
+        "n": "Colours {{n}}",
+        "shuffle": "Surprise me"
+      },
+      "meaning": {
+        "title": "Translation",
+        "en": "English",
+        "bn": "বাংলা"
+      },
+      "upTo": {
+        "title": "Āyāt",
+        "one": "Āyah {{n}}",
+        "many": "Āyāt {{from}} to {{to}}",
+        "fewer": "One āyah less",
+        "more": "One āyah more"
+      },
+      "leftOut": "The translation does not fit here whole, so it is left out. A taller shape or a simpler picture has more room.",
+      "someLeftOut": "Both translations do not fit here whole, so one is left out. A taller shape or a simpler picture has more room.",
+      "over": "This many āyāt do not fit. Choose fewer, or a taller shape.",
+      "overOne": "This āyah is too long for this card. A taller shape or a simpler picture has more room.",
+      "preview": "Preview of the card: {{where}}",
+      "image": "Share picture",
+      "save": "Save",
+      "text": "Share as text",
+      "saved": "Saved to your pictures",
+      "failed": "The picture could not be made. Please try again."
     }
   },
   "home": {
