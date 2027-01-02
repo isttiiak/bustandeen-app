@@ -17,6 +17,11 @@ export function useQuranNav() {
       duas: () => router.push({ pathname: '/quran/special', params: { part: 'duas' } }),
       hifz: () => router.push('/quran/hifz'),
       listen: () => router.push('/quran/listen'),
+      share: (surah: number, ayah: number) =>
+        router.push({
+          pathname: '/quran/share',
+          params: { surah: String(surah), ayah: String(ayah) },
+        }),
       khatam: () => router.push('/quran/khatam'),
       readKhatam: () => router.push('/quran/khatam-read'),
       open: ({ surah, ayah, dua }: OpenAt) =>

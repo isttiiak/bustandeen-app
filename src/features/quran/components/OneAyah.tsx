@@ -30,6 +30,7 @@ export function OneAyah({
   marks,
   onNote,
   onTafsir,
+  onShare,
   translit,
   dua,
   recitation,
@@ -46,6 +47,7 @@ export function OneAyah({
   marks: ReturnType<typeof useAyahMarks>;
   onNote: (surah: number, ayah: number) => void;
   onTafsir: (surah: number, ayah: number) => void;
+  onShare: (surah: number, ayah: number) => void;
   /** The transliteration of the surah, when it is on and here. */
   translit?: readonly string[];
   /** Opened from this dua: its story stands under its āyāt. */
@@ -138,6 +140,7 @@ export function OneAyah({
           onSave={marks.save}
           onNote={onNote}
           onTafsir={onTafsir}
+          onShare={onShare}
           reciting={reciting?.surah === surah && reciting.ayah === ayah ? reciting.phase : null}
           onRecite={recitation.onRecite}
         />

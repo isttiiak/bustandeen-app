@@ -397,6 +397,7 @@ describe('the screens', () => {
         marks={{ signedIn: false, save: jest.fn(), isSaved: () => false, isNoted: () => false }}
         onNote={jest.fn()}
         onTafsir={jest.fn()}
+        onShare={jest.fn()}
         count={count}
         paused
         onRead={jest.fn()}

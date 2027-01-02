@@ -34,6 +34,7 @@ import { useScreenReader } from '../hooks/useScreenReader';
 import { useTransliteration } from '../hooks/useTexts';
 import { nameOf } from '../logic/names';
 import { useReaderPrefs, useTranslitPrefs } from '../store';
+import { useQuranNav } from '../useQuranNav';
 import type { OpenAt } from './SurahListScreen';
 
 /** Is the text of this surah in the app? It always is, unless the address is wrong. */
@@ -101,6 +102,7 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
   const total = getSurah(place.surah)?.ayahs ?? 0;
   const { show } = useToast();
   const router = useRouter();
+  const go = useQuranNav();
   const count = useReadingCount(place, khatam);
 
   // Opened at a chosen āyah: when this is where the surah was left, the same reading goes on (web).
@@ -231,6 +233,7 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
     (surah: number, ayah: number) => setTafsir({ surah, ayah }),
     [setTafsir]
   );
+  const openShare = go.share;
   const dua = QURAN_DUAS.find((d) => d.id === spot.dua);
   const translit = useTransliteration(place.surah, showTranslit && view !== 'page');
 
@@ -308,6 +311,7 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
           marks={marks}
           onNote={openNote}
           onTafsir={openTafsir}
+          onShare={openShare}
           translit={translit.lines}
           dua={dua}
           recitation={recitation}
@@ -331,6 +335,7 @@ function Reader({ spot, khatam = false, onBack }: ReaderProps) {
           marks={marks}
           onNote={openNote}
           onTafsir={openTafsir}
+          onShare={openShare}
           translit={translit.lines}
           dua={dua}
           recitation={recitation}
