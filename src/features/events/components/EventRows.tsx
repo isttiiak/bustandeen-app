@@ -13,11 +13,18 @@ import { PressableScale } from '@/ui/PressableScale';
 import { Text } from '@/ui/Text';
 
 import type { SpecialDayId } from '../content/data';
-import { addDays, type DayEvent, type UpcomingEvent } from '../data/source';
+import {
+  addDays,
+  eventKind,
+  type DayEvent,
+  type EventKind,
+  type UpcomingEvent,
+} from '../data/source';
 import { civil, civilShort, eventDetail, eventTitle, hijriDay, inDays } from '../logic/text';
 
-/** The mark of each kind of day: a shape as well as a colour (circle, square, diamond as on the web). */
-export function Mark({ type, size = 12 }: { type: DayEvent['type']; size?: number }) {
+/** The mark of each kind of day: a shape as well as a colour (circle, square, diamond as on the web). An optional holiday
+ *  has an empty square. */
+export function Mark({ type, size = 12 }: { type: EventKind; size?: number }) {
   const theme = useTheme();
   return (
     <Svg
@@ -31,6 +38,18 @@ export function Mark({ type, size = 12 }: { type: DayEvent['type']; size?: numbe
         <Circle cx={6} cy={6} r={5} fill={theme.color('emerald')} />
       ) : type === 'holiday' ? (
         <Rect x={1.5} y={1.5} width={9} height={9} rx={2} fill={theme.color('danger')} />
+      ) : type === 'optional' ? (
+        <Rect
+          x={2.25}
+          y={2.25}
+          width={7.5}
+          height={7.5}
+          rx={1.5}
+          fill="none"
+          stroke={theme.color('ink')}
+          strokeOpacity={0.7}
+          strokeWidth={1.5}
+        />
       ) : (
         <Rect
           x={2.5}
@@ -78,30 +97,32 @@ export function TodayRows({
       {events.map((e, i) => {
         const name = eventTitle(e, ymd, moon.expected, t, lang);
         const detail = eventDetail(e, t, lang);
-        const night =
-          e.type === 'islamic' && e.night
-            ? t('calendar.nightNote', {
-                eve: civil(addDays(ymd, -1), lang, {
-                  weekday: 'long',
-                  day: 'numeric',
-                  month: 'short',
-                }),
-              })
-            : null;
-        const label = [name, detail, ...(night ? [night] : [])].join(', ');
+        const eve = civil(addDays(ymd, -1), lang, {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'short',
+        });
+        const notes = [
+          ...(e.type === 'islamic' && e.night ? [t('calendar.nightNote', { eve })] : []),
+          ...(e.type === 'holiday' && e.holiday.dayAfterNight
+            ? [t('calendar.dayAfterNight', { eve })]
+            : []),
+          ...(eventKind(e) === 'optional' ? [t('calendar.optionalNote')] : []),
+        ];
+        const label = [name, detail, ...notes].join(', ');
         const body = (
           <>
-            <Mark type={e.type} />
+            <Mark type={eventKind(e)} />
             <View className="flex-1">
               <Text weight="semibold">{name}</Text>
               <Text variant="small" tone="muted">
                 {detail}
               </Text>
-              {night ? (
-                <Text variant="small" tone="muted">
-                  {night}
+              {notes.map((note) => (
+                <Text key={note} variant="small" tone="muted">
+                  {note}
                 </Text>
-              ) : null}
+              ))}
             </View>
           </>
         );
@@ -152,7 +173,7 @@ export function UpcomingRows({
             accessibilityRole="button"
             accessibilityLabel={[
               name,
-              t(`calendar.kind.${event.type}`),
+              t(`calendar.kind.${eventKind(event)}`),
               dates,
               ...(when ? [when] : []),
             ].join(', ')}
@@ -169,7 +190,7 @@ export function UpcomingRows({
             <View className="flex-1">
               <Text weight="semibold">{name}</Text>
               <View className="flex-row items-center gap-1.5">
-                <Mark type={event.type} />
+                <Mark type={eventKind(event)} />
                 <Text variant="small" tone="muted" className="flex-1">
                   {dates}
                 </Text>

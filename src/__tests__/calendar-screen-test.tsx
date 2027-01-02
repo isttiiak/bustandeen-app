@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { CalendarScreen } from '@/features/events/screens/CalendarScreen';
 import { CalendarSettingsScreen } from '@/features/events/screens/CalendarSettingsScreen';
@@ -141,6 +141,39 @@ describe('calendar month page', () => {
   it('shows both government holidays of 20 May 2027', async () => {
     await show({ now: '2027-01-01', d: '2027-05-20' });
     expect(screen.getByLabelText(/20 May 2027.*Eid al-Adha holiday, Buddha Purnima$/)).toBeTruthy();
+  });
+
+  it('shows Shab-e-Meraj as an optional holiday, never as a government holiday', async () => {
+    await show({ now: '2027-01-03', d: '2027-01-06' });
+    const cell = screen.getByLabelText(/ 6 January 2027.*Shab-e-Meraj \(optional holiday\)$/);
+    const red = screen.getByLabelText(/ 24 January 2027.*Shab-e-Barat$/);
+    const number = (day: typeof cell, n: string) =>
+      within(day).getAllByText(n)[0]!.props.className as string;
+    expect(number(red, '24')).toContain('text-danger');
+    expect(number(cell, '6')).not.toContain('text-danger');
+    // The day's card: what kind of day, whose night, and that it is not a day off for everyone.
+    const card = screen.getByLabelText(
+      /^Shab-e-Meraj, Optional holiday · depends on the moon, By Bangladesh's dates.*Tuesday,? 5 Jan\. The holiday is the day after\., Not a day off for everyone/
+    );
+    expect(card.props.accessibilityLabel).not.toContain('Government');
+    expect(screen.getByLabelText(/^Shab-e-Meraj, Optional holiday, 6 Jan/)).toBeTruthy();
+  });
+
+  it('names the optional kind under the month only when that month has one', async () => {
+    await show({ now: '2027-01-03', d: '2027-01-06' });
+    expect(screen.getByText('Optional holiday')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Next month'));
+    expect(screen.getByText('February 2027')).toBeTruthy();
+    expect(screen.queryByText('Optional holiday')).toBeNull();
+    expect(screen.getByText('Government holiday')).toBeTruthy();
+  });
+
+  it('says it in Bangla too', async () => {
+    await act(async () => setLang('bn'));
+    await show({ now: '2027-01-03', d: '2027-01-06' });
+    expect(
+      screen.getByLabelText(/^শবে মেরাজ, ঐচ্ছিক ছুটি · চাঁদ দেখার ওপর নির্ভর করে, .*এটি সবার ছুটি নয়/)
+    ).toBeTruthy();
   });
 
   it('selects a day and says when its Hijri date began', async () => {

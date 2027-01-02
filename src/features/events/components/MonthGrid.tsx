@@ -12,6 +12,7 @@ import { Text } from '@/ui/Text';
 
 import {
   calendarEventsOf,
+  eventKind,
   type DayEvent,
   type EventDay,
   type EventFilters,
@@ -21,7 +22,7 @@ import {
   bengaliDate,
   civilLong,
   dayNumber,
-  eventTitle,
+  eventTitleWithKind,
   hijriDay,
   isMonthStart,
   weekdayName,
@@ -65,7 +66,7 @@ export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
       ...(p.layers.includes('hijri') ? [hijriDay(d.hijri, lang, moon.namedOf(d.ymd))] : []),
       ...(p.layers.includes('bn') ? [bengaliDate(d.bengali)] : []),
       ...(weekend ? [t('calendar.kind.weekend')] : []),
-      ...events.map((e) => eventTitle(e, d.ymd, moon.expected, t, lang)),
+      ...events.map((e) => eventTitleWithKind(e, d.ymd, moon.expected, t, lang)),
     ].join(', ');
 
   return (
@@ -97,7 +98,7 @@ export const MonthGrid = memo(function MonthGrid(p: MonthGridProps) {
           {row.map((d, i) => {
             if (!d) return <View key={i} className="flex-1" />;
             const events = calendarEventsOf(d, p.filters);
-            const kinds = [...new Set(events.map((e) => e.type))];
+            const kinds = [...new Set(events.map(eventKind))];
             const weekend = p.weekend.includes(d.weekday);
             const on = d.ymd === p.selected;
             const isToday = d.ymd === p.today;

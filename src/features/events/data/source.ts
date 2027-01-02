@@ -39,6 +39,11 @@ export type Ymd = HijriYmd;
 export type EventDay = CalendarDay;
 export type DayEvent = CalendarEvent<Holiday, NationalDay>;
 
+/** How an event is shown. An optional holiday is its own kind: it is not a day off for everyone (web `eventKind`). */
+export type EventKind = DayEvent['type'] | 'optional';
+export const eventKind = (e: DayEvent): EventKind =>
+  e.type === 'holiday' && e.holiday.kind === 'optional' ? 'optional' : e.type;
+
 export interface UpcomingEvent {
   ymd: string;
   hijri: Ymd;
