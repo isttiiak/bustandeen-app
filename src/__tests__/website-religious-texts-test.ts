@@ -66,6 +66,13 @@ it('the sunset card does not say that make-up salat are permitted', () => {
   expect(en.prayerTimes.forbiddenSunsetNote).toBe(
     'Salat is forbidden during the ~17 minutes the sun visibly sets (turns yellow and descends to the horizon). This is the "time of sunset" mentioned in the hadith. Nafl is allowed between Asr and this window (Abū Dāwūd 1274). Maghrib begins shortly after sunset.'
   );
-  expect(bn.prayerTimes.forbiddenSunsetNote).not.toMatch(/কাযা/);
-  expect(bn.prayerTimes.forbiddenSunsetNote).toMatch(/\(আবু দাউদ ১২৭৪\)। মাগরিব সূর্যাস্তের/);
+  expect(bn.prayerTimes.forbiddenSunsetNote).toBe(
+    'সূর্য হলুদ হয়ে দিগন্তে নেমে ডুবে যাওয়ার প্রায় ১৭ মিনিট নামাজ নিষেধ। হাদীসে "সূর্যাস্তের সময়" বলতে এটিই বোঝানো হয়েছে। আসরের পর থেকে এই সময়ের আগ পর্যন্ত নফল পড়া যায় (আবু দাউদ ১২৭৪)। সূর্য ডোবার একটু পরেই মাগরিব শুরু।'
+  );
+});
+
+// Website v5.235.0, one Bangla spelling for each word (owner, 2026-12-27).
+it('Bangla writes one spelling of ʿIshāʾ', () => {
+  expect(bn.prayerTimes.isha).toBe('এশা');
+  expect(JSON.stringify(bn)).not.toContain('ইশা');
 });

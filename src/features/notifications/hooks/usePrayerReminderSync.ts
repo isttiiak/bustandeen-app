@@ -118,11 +118,11 @@ export function prayerReminderTitle(
     : t('prayerReminders.notify', { name, time });
 }
 
-/** "Ends 5:21 PM"; for Asr "Best until 4:59 PM, ends 5:16 PM", for Isha "Better before 11:22 PM, ends 5:17 AM". */
+/** "Ends 5:21 PM"; for Asr "Best until 4:59 PM, ends at sunset 5:16 PM" (as on Home), for Isha "Better before 11:22 PM, ends 5:17 AM". */
 export function prayerEndText(ends: PrayerEnd, lang: Lang, t: TFunction): string {
   const time = digits(formatTime(ends.end), lang);
   const at = (d: Date) => digits(formatTime(d), lang);
-  if (ends.best) return t('prayerReminders.endsBest', { best: at(ends.best), time });
+  if (ends.best) return t('home.asrBestUntil', { best: at(ends.best), sunset: time });
   if (ends.better) return t('prayerReminders.endsBetter', { best: at(ends.better), time });
   return t('prayerReminders.ends', { time });
 }
