@@ -156,6 +156,17 @@ describe('place screen', () => {
     expect(mockBack).toHaveBeenCalled();
   });
 
+  // With approximate location only (D31) Android never starts GPS: the place needs the network location (owner's phone test).
+  it('no place found: says what to turn on, and that the city can be typed', async () => {
+    jest.mocked(getOneFix).mockResolvedValue({ kind: 'failed' });
+    await renderScreen();
+    await act(async () => fireEvent.press(screen.getByTestId('place-locate')));
+    expect(
+      screen.getByText(/Turn on Location Accuracy, Wi-Fi and internet .* Or type your city below\./)
+    ).toBeOnTheScreen();
+    expect(getSavedPlace()).toBeNull();
+  });
+
   it('permission refused: says so, and the city search still saves a place', async () => {
     jest.mocked(getOneFix).mockResolvedValue({ kind: 'denied' });
     await renderScreen();
