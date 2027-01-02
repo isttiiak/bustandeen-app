@@ -11,6 +11,7 @@ import { PressableScale } from '@/ui/PressableScale';
 import { useRaised } from '@/ui/raised';
 import { Text } from '@/ui/Text';
 
+import { AsrStillOpenNote } from './AsrStillOpen';
 import {
   entryKey,
   FORBIDDEN_WORDS,
@@ -41,7 +42,7 @@ export function Timeline({
   now,
   current,
   next,
-  inForbiddenGap,
+  currentEnded,
   expanded,
   onToggle,
 }: {
@@ -51,7 +52,8 @@ export function Timeline({
   /** Core's next prayer and its time: a row is the next one only at that instant (after ʿIshāʾ begins the next
    *  Fajr is tomorrow's, which the list does not show; Home's `nextRowId` does the same). */
   next: { id: PrayerKey; time: Date } | null;
-  inForbiddenGap: boolean;
+  /** From sunset until Maghrib begins: ʿAṣr is over. */
+  currentEnded: boolean;
   expanded: string | null;
   onToggle: (key: string) => void;
 }) {
@@ -73,13 +75,14 @@ export function Timeline({
         const past = isPast(e, now);
 
         if (e.kind === 'prayer') {
-          const active = current === e.id && !inForbiddenGap;
+          const active = current === e.id && !currentEnded;
           const isNext =
             next?.id === e.id && Math.abs(next.time.getTime() - e.time.getTime()) < 60_000;
           const lit = active || isNext;
           const name = t(PRAYER_NAME_KEY[e.id]);
+          const first = e.id === 'isha' ? t('prayerTimes.betterBefore') : t('prayerTimes.best');
           const ends = e.finalEndTime
-            ? `${time(e.endTime)} (${t('prayerTimes.best')}), ${t('prayerTimes.ishaWindowUntil')}${time(e.finalEndTime)}`
+            ? `${time(e.endTime)} (${first}), ${t('prayerTimes.ishaWindowUntil')}${time(e.finalEndTime)}`
             : time(e.endTime);
           return (
             <View
@@ -135,7 +138,7 @@ export function Timeline({
                   {time(e.time)}
                 </Text>
                 <Text variant="caption" tone="muted" tabular>
-                  {`→ ${time(e.endTime)}${e.finalEndTime ? ` (${t('prayerTimes.best')})` : ''}`}
+                  {`→ ${time(e.endTime)}${e.finalEndTime ? ` (${first})` : ''}`}
                 </Text>
                 {e.finalEndTime ? (
                   <Text variant="caption" tone="muted" tabular>
@@ -238,6 +241,8 @@ export function Timeline({
             </PressableScale>
             {isExpanded ? (
               <View className="gap-2 border-t border-border px-4 py-3">
+                {/* The one forbidden time inside ʿAṣr is the one at sunset. */}
+                {forbidden && open && current === 'asr' ? <AsrStillOpenNote /> : null}
                 <Text variant="small">{t(words.note)}</Text>
                 <Text variant="caption" tone="muted" className="italic">
                   {t(words.hadith)}

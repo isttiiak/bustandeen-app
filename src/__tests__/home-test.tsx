@@ -4,7 +4,15 @@ import { useEffect as mockUseEffect } from 'react';
 
 import { islamicDay } from '@/lib/days';
 import { digits } from '@/lib/format';
-import { formatTime, getNight, loadZoneLookup, placeYmd } from '@bustandeen/core';
+import { i18n } from '@/lib/i18n';
+import {
+  calcPrayerTimesForDay,
+  formatTime,
+  getNight,
+  loadZoneLookup,
+  placeYmd,
+  setCalcMethod,
+} from '@bustandeen/core';
 
 import {
   buildHomeDay,
@@ -16,6 +24,7 @@ import {
 } from '@/features/home/schedule';
 import { clearPlace, savePlace } from '@/features/place/store';
 import recorded from './fixtures/core-prayer-times.recorded.json';
+import { heroInfo } from '@/features/home/heroInfo';
 import { HomeScreen } from '@/features/home/screens/HomeScreen';
 import { setProto } from '@/features/home/proto';
 import { setOnHome } from '@/features/home/sections';
@@ -142,6 +151,7 @@ describe("Home's day against core's recorded answers (fiqh-adjacent, rule 4)", (
   it('every recorded moment of that Dhaka day: the same current, forbidden, nafl and next prayer', () => {
     const rows = recorded['widget|dhaka|2026-12-21'].rows as unknown as Row[];
     let checked = 0;
+    let moved = 0;
     for (const [atMs, forbidden, current, currentEnd, ishaBest, nafl, next, nextTime] of rows) {
       const now = new Date(atMs);
       // The record keeps 2026-12-21's times for 48 hours; Home uses the place's day of `now`.
@@ -152,10 +162,22 @@ describe("Home's day against core's recorded answers (fiqh-adjacent, rule 4)", (
       // Home now passes the place (core 0.9.0), so ʿIshāʾ's ends and tomorrow's Fajr are the real night's
       // (`getNight`), as on the Prayer Times page; the change is at most a minute.
       const night = getNight(day.times, DHAKA, now);
-      const end = current === 'isha' ? (ishaBest ? night.middle : night.end).getTime() : currentEnd;
+      // Core 0.20.0 (owner, 2027-01-02) counts the night from sunset, no longer from ʿIshāʾ, for its middle and its last
+      // third: the record's two sums are done again here from the sunset and Fajr. Everything else must match it.
+      const length = night.end.getTime() - night.sunset.getTime();
+      const middle = night.sunset.getTime() + length / 2;
+      const lastThird = night.sunset.getTime() + (length * 2) / 3;
+      const best = current === 'isha' ? atMs < middle : ishaBest;
+      const open = current === 'isha' ? (atMs >= lastThird ? 'tahajjud' : null) : nafl;
+      if (best !== ishaBest || open !== nafl) moved++;
+      const end = current === 'isha' ? (best ? middle : night.end.getTime()) : currentEnd;
       const nt =
         next === 'fajr' && atMs >= day.times.fajr.getTime() ? night.end.getTime() : nextTime;
-      expect(Math.abs((end ?? 0) - (currentEnd ?? 0))).toBeLessThanOrEqual(60_000);
+      if (current !== 'isha' || best === ishaBest) {
+        // The middle itself is about 40 minutes earlier than the recorded one.
+        const most = best && current === 'isha' ? 45 * 60_000 : 60_000;
+        expect(Math.abs((end ?? 0) - (currentEnd ?? 0))).toBeLessThanOrEqual(most);
+      }
       expect(Math.abs(nt - nextTime)).toBeLessThanOrEqual(60_000);
       expect([
         w.forbiddenWindow?.label ?? null,
@@ -165,10 +187,22 @@ describe("Home's day against core's recorded answers (fiqh-adjacent, rule 4)", (
         w.naflWindow?.id ?? null,
         w.nextMandatory,
         w.nextMandatoryTime.getTime(),
-      ]).toEqual([forbidden, current, end, ishaBest, nafl, next, nt]);
+      ]).toEqual([forbidden, current, end, best, open, next, nt]);
       checked++;
     }
     expect(checked).toBe(72); // a whole day, every 20 minutes
+    expect(moved).toBeGreaterThan(0);
+    expect(moved).toBeLessThanOrEqual(4); // only around the middle and the last third
+  });
+
+  it('Dhaka, 2 January 2027: the middle of the night is 23:22 and Tahajjud opens at 01:21 (core 0.20.0)', () => {
+    const evening = new Date(Date.UTC(2027, 0, 2, 14)); // 20:00
+    const day = buildHomeDay(DHAKA.latitude, DHAKA.longitude, evening);
+    expect(formatTime(day.widget.isha!.middle!)).toMatch(/^11:22\sPM$/);
+    const late = new Date(Date.UTC(2027, 0, 2, 20)); // 02:00 on the 3rd
+    const nafl = buildHomeDay(DHAKA.latitude, DHAKA.longitude, late).widget.naflWindow;
+    expect(nafl?.id).toBe('tahajjud');
+    expect(formatTime(nafl!.start)).toMatch(/^0?1:21\sAM$/);
   });
 
   it("after midnight the five are still last evening's (prayer date), and suhoor is the coming fast's", () => {
@@ -686,11 +720,12 @@ describe('Home screen', () => {
     expect(mockPush).toHaveBeenCalledWith('/prayer-times');
   });
 
-  it('ʿIshāʾ: best time until the middle of the night, as on the website', async () => {
+  it('ʿIshāʾ: better before the middle of the night, as on the website', async () => {
     await atClock(19, 0);
     await renderHome();
-    expect(screen.getByText(/^Best until /)).toBeOnTheScreen();
-    expect(screen.getByText('Best time left')).toBeOnTheScreen();
+    expect(screen.getByText(/^Better before 11:\d\d\sPM$/)).toBeOnTheScreen();
+    expect(screen.getByText('Middle of the night in')).toBeOnTheScreen();
+    expect(screen.queryByText(/Best/)).toBeNull(); // its sources do not call this part the best
   });
 
   it('no saved place: the website\'s "Enable Prayer Times" card, which opens the place screen', async () => {
@@ -749,15 +784,69 @@ describe('Home screen', () => {
     const first = await renderHome();
     expect(screen.getByText('Sun at its peak')).toBeOnTheScreen();
     await first.unmount();
+    await atClock(17, 17); // sunset 17:16, Maghrib 17:19: ʿAṣr is over
+    await renderHome();
+    expect(screen.queryByLabelText(/Current salat: Asr\./)).toBeNull();
+  });
+
+  it('ʿAṣr: both its ends, and the current prayer until sunset with the forbidden time beside it (Bukhari 579)', async () => {
+    await atClock(16, 5);
+    const first = await renderHome();
+    expect(
+      screen.getByText(/^Best until 0?4:59\sPM, ends at sunset 0?5:16\sPM$/)
+    ).toBeOnTheScreen();
+    expect(screen.getByText('Best time left')).toBeOnTheScreen();
+    await first.unmount();
     await atClock(17, 5);
     await renderHome();
-    expect(screen.getByText('Sunset')).toBeOnTheScreen();
+    expect(
+      screen.getByText(/^Best time has passed, still valid until 0?5:16\sPM$/)
+    ).toBeOnTheScreen();
+    expect(screen.getByTestId('hero-warning')).toHaveTextContent(/Forbidden/i);
+    expect(screen.getByLabelText(/Current salat: Asr\..*Forbidden/i)).toBeOnTheScreen();
+  });
+
+  it('in Bangla: ʿAṣr and ʿIshāʾ say their two ends', async () => {
+    await act(async () => setLang('bn'));
+    await atClock(16, 5);
+    const first = await renderHome();
+    expect(
+      screen.getByText(/^উত্তম সময় ০?৪:৫৯\sPM পর্যন্ত, শেষ সূর্যাস্তে ০?৫:১৬\sPM$/)
+    ).toBeOnTheScreen();
+    await first.unmount();
+    await atClock(17, 5);
+    const second = await renderHome();
+    expect(screen.getByTestId('hero-warning')).toHaveTextContent('নিষিদ্ধ সময় · সূর্যাস্তের সময়');
+    await second.unmount();
+    await atClock(19, 0);
+    await renderHome();
+    expect(screen.getByText(/^১১:\S+\sPM-এর আগে পড়া উত্তম$/)).toBeOnTheScreen();
+    expect(screen.getByText('মধ্যরাত (রাতের অর্ধেক) হতে বাকি')).toBeOnTheScreen();
+    await act(async () => setLang('en'));
+  });
+
+  it('ʿIshāʾ far north in summer, when it begins after the middle of the night: only its end', async () => {
+    savePlace(LONDON);
+    await loadZoneLookup();
+    setCalcMethod('MuslimWorldLeague');
+    try {
+      // London, 20 May 2027: sunset 20:50, ʿIshāʾ after the middle of the night.
+      const times = calcPrayerTimesForDay(LONDON.latitude, LONDON.longitude, '2027-05-20');
+      const now = new Date(times.isha.getTime() + 60_000);
+      const day = buildHomeDay(LONDON.latitude, LONDON.longitude, now);
+      const info = heroInfo(day, now, i18n.t, 'en', false);
+      expect(day.widget.isha).toMatchObject({ best: false, middle: null });
+      expect(info.window).toBe(`Ends at ${formatTime(getNight(times, LONDON).end)}`);
+      expect(info.countLabel).toBe('Ends in');
+    } finally {
+      prefStore.remove(PREF_KEYS.calcMethod);
+    }
   });
 
   it('ʿIshāʾ after the middle of the night: still valid until Fajr', async () => {
     await atClock(25); // 01:00 on 22 Dec
     await renderHome();
-    expect(screen.getByText(/^Best time has passed, still valid until /)).toBeOnTheScreen();
+    expect(screen.getByText(/^Better earlier, still valid until /)).toBeOnTheScreen();
     expect(screen.getByText('Next · Fajr')).toBeOnTheScreen();
   });
 

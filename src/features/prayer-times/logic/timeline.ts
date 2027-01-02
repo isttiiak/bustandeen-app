@@ -2,11 +2,15 @@
 // `getCurrentAndNextPrayer`, `getPrayerEndTime`, `calcPrayerTimesForDay`): nothing is worked out here. The words
 // and links are the website's (`frontend/src/components/prayerTimes/timeline.ts`), verbatim, under its i18n keys.
 
-import type {
-  DayTimelineEntry,
-  DayTimelineForbiddenId,
-  DayTimelineNaflId,
-  DayTimelinePrayerId,
+import {
+  getNight,
+  getPrayerFinalEndTime,
+  type DayTimelineEntry,
+  type DayTimelineForbiddenId,
+  type DayTimelineNaflId,
+  type DayTimelinePrayerId,
+  type PrayerTimesResult,
+  type SavedPlace,
 } from '@bustandeen/core';
 
 import type { IconName } from '@/ui/Icon';
@@ -113,6 +117,23 @@ export const SOURCE_REFS: { key: string; label: string; refs: { cite: string; ur
       ],
     },
   ];
+
+/** Core's entries with the later end of the two prayers that have one, all day (website `timeline.ts`): ʿAṣr at sunset, ʿIshāʾ
+ *  at the Fajr that closes the night. Far north in summer ʿIshāʾ can begin after the middle of the night: Fajr is then its
+ *  only end. */
+export function withFinalEnds(
+  entries: readonly DayTimelineEntry[],
+  times: PrayerTimesResult,
+  place: SavedPlace,
+  now: Date
+): DayTimelineEntry[] {
+  return entries.map((e) => {
+    if (e.kind !== 'prayer' || (e.id !== 'asr' && e.id !== 'isha')) return e;
+    const final =
+      e.id === 'asr' ? getPrayerFinalEndTime('asr', times, place) : getNight(times, place, now).end;
+    return { ...e, finalEndTime: final > e.endTime ? final : undefined };
+  });
+}
 
 /** A stable key for an entry (expanded state, React keys). */
 export const entryKey = (e: DayTimelineEntry): string => `${e.kind}-${e.id}`;

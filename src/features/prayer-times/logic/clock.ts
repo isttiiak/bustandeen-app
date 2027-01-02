@@ -5,13 +5,17 @@ import type { Lang } from '@/lib/i18n';
 import {
   addDaysYmd,
   calcPrayerTimesForDay,
+  getAsrPhase,
   getCurrentAndNextPrayer,
-  getPrayerEndTime,
+  getIshaPhase,
+  getPrayerFinalEndTime,
   placeYmd,
   PRAYER_META,
+  type AsrPhase,
   type DayTimelineEntry,
   type DayTimelineForbidden,
   type DayTimelineNafl,
+  type IshaPhase,
   type PrayerKey,
   type PrayerTimesResult,
   type SavedPlace,
@@ -21,10 +25,13 @@ export interface ClockState {
   current: PrayerKey;
   next: PrayerKey;
   nextTime: Date;
-  /** False in the sunset forbidden window: Asr is over and Maghrib has not begun ("After: Asr"). */
+  /** False from sunset until Maghrib begins (Asr is over: "After: Asr") and between sunrise and Dhuhr. */
   currentTrackable: boolean;
-  /** The current prayer's own end, or null when it has none to count down to. */
+  /** The current prayer's own end (Asr: sunset, Isha: Fajr), or null when it has none to count down to. */
   currentEnd: Date | null;
+  /** Asr's or Isha's two ends, while it is the current prayer. */
+  asr: AsrPhase | null;
+  isha: IshaPhase | null;
   forbidden: DayTimelineForbidden | null;
   nafl: DayTimelineNafl | null;
 }
@@ -37,8 +44,8 @@ export function clockState(
 ): ClockState {
   const info = getCurrentAndNextPrayer(times, now, place);
   const meta = PRAYER_META.find((p) => p.id === info.current);
-  const currentTrackable = !!meta?.isTrackable && !info.inForbiddenGap;
-  // Before Fajr we are in last night's ʿIshāʾ, which ends at today's Fajr, not at tonight's Islamic midnight.
+  const currentTrackable = !!meta?.isTrackable && !info.currentEnded;
+  // Before Fajr we are in last night's ʿIshāʾ, which ends at today's Fajr, not at tomorrow's.
   // Maghrib before Fajr (far north in summer) ends at last night's ʿIshāʾ, the next prayer.
   const currentEnd = !currentTrackable
     ? null
@@ -46,7 +53,7 @@ export function clockState(
       ? times.fajr
       : info.current === 'maghrib' && now < times.fajr
         ? info.nextTime
-        : getPrayerEndTime(info.current, times, place);
+        : getPrayerFinalEndTime(info.current, times, place);
   const forbidden =
     entries.find(
       (e): e is DayTimelineForbidden => e.kind === 'forbidden' && now >= e.start && now < e.end
@@ -60,6 +67,8 @@ export function clockState(
     nextTime: info.nextTime,
     currentTrackable,
     currentEnd,
+    asr: getAsrPhase(times, now),
+    isha: info.current === 'isha' ? getIshaPhase(times, now, place) : null,
     forbidden,
     nafl,
   };

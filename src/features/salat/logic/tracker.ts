@@ -27,13 +27,13 @@ import type { UpdatePrayerVars } from './writes';
 export interface DayClock {
   /** Each prayer's start. */
   starts: Record<PrayerId, Date>;
-  /** Each prayer's end (core `getPrayerEndTime`; Isha: its preferred end, the middle of the night). */
+  /** Each prayer's end (core `getPrayerEndTime`; Isha: its earlier end, the middle of the night). */
   ends: Record<PrayerId, Date>;
   /** Asr can still be prayed on time until here; its `ends` is before the disliked last minutes (as on Home). */
   sunset: Date;
   /** Isha's final end: the next Fajr (core `getNight`). */
   ishaFinal: Date;
-  /** The prayer whose time it is now, unless in a gap where none is (sunrise to Dhuhr). */
+  /** The prayer whose time it is now (Asr until sunset), unless in a gap where none is (sunrise to Dhuhr). */
   current: PrayerId | null;
 }
 
@@ -49,7 +49,7 @@ export function dayClock(date: string, now: Date, place: SavedPlace | null): Day
       starts[id] = full[id];
       ends[id] = getPrayerEndTime(id, full, place);
     }
-    const current = info.inForbiddenGap
+    const current = info.currentEnded
       ? null
       : (PRAYER_IDS as readonly string[]).includes(info.current)
         ? (info.current as PrayerId)
@@ -58,6 +58,13 @@ export function dayClock(date: string, now: Date, place: SavedPlace | null): Day
   } catch {
     return null;
   }
+}
+
+/** The later end of a prayer that has two, Asr at sunset and Isha at Fajr; undefined when its `ends` is its only one (Isha
+ *  far north in summer). */
+export function finalEndOf(id: PrayerId, clock: DayClock): Date | undefined {
+  const end = id === 'asr' ? clock.sunset : id === 'isha' ? clock.ishaFinal : undefined;
+  return end && end > clock.ends[id] ? end : undefined;
 }
 
 /** Where a prayer of the open prayer date stands now (web `isFuturePrayer`, `isCurrentPrayer`, `isOverdueToday`). */

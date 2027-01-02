@@ -17,6 +17,7 @@ import { timeOver } from '@/features/home/logic/todayTimeline';
 import {
   PrayerReminders,
   prayerEndsAt,
+  prayerEndText,
   prayerTimesAt,
 } from '@/features/notifications/hooks/usePrayerReminderSync';
 import {
@@ -34,6 +35,7 @@ import {
 import { clearPlace, savePlace } from '@/features/place/store';
 import { bumpPrayerSettings } from '@/features/prayer-times/settingsStore';
 import { setLang } from '@/features/settings/langStore';
+import { i18n } from '@/lib/i18n';
 import { PREF_KEYS, prefStore } from '@/lib/prefs';
 import { setReminders } from '@/platform/reminders';
 
@@ -162,8 +164,17 @@ describe('when a salat ends', () => {
   it('of an Isha is the Fajr that follows it, also on a short summer night', () => {
     const { isha } = prayerEndsAt(LONDON)('2027-05-20');
     expect(+isha!.end).toBe(+timesOf('2027-05-21', LONDON).fajr);
-    expect(+isha!.best!).toBeGreaterThan(+timesOf('2027-05-20', LONDON).isha);
-    expect(+isha!.best!).toBeLessThan(+isha!.end);
+    // The middle of that night, counted from sunset (core 0.20.0), is before Isha begins: only its end is said.
+    expect(isha).toEqual({ end: isha!.end });
+  });
+  it('of an Isha is better before the middle of the night: 23:22 in Dhaka on 2 January 2027', () => {
+    const { isha } = prayerEndsAt(DHAKA)('2027-01-02');
+    expect(formatTime(isha!.better!)).toMatch(/^11:22\sPM$/);
+    expect(isha!.best).toBeUndefined();
+    const text = (lang: 'en' | 'bn') =>
+      prayerEndText(isha!, lang, i18n.getFixedT(lang)).replace(/\s/g, ' ');
+    expect(text('en')).toMatch(/^Better before 11:22 PM, ends 0?5:\d\d AM$/);
+    expect(text('bn')).toMatch(/^১১:২২ .*-এর আগে পড়া উত্তম, শেষ ০?৫:/);
   });
   it('is not said where Isha and Fajr fall on the same minute', () => {
     expect(+timesOf('2027-06-20', LONDON).isha).toBe(+timesOf('2027-06-21', LONDON).fajr);
@@ -257,7 +268,7 @@ describe('the waiting reminders', () => {
       content: { title: 'Asr, 03:49 PM' },
       trigger: { channelId: 'prayer-reminders-2' },
     });
-    // When it ends, by core: Asr at sunset and Isha at Fajr, each with the end of its best time before that.
+    // When it ends, by core: Asr at sunset and Isha at Fajr, each with its earlier end before that.
     const today = timesOf('2027-01-04');
     const at = (d: Date) => formatTime(d);
     expect(waiting('2027-01-04-asr')!.content.body).toBe(
@@ -266,14 +277,14 @@ describe('the waiting reminders', () => {
     const night = getNight(today, DHAKA);
     expect(+night.end).toBe(+timesOf('2027-01-05').fajr);
     expect(waiting('2027-01-04-isha')!.content.body).toBe(
-      `Best until ${at(night.middle)}, ends ${at(night.end)}`
+      `Better before ${at(night.middle)}, ends ${at(night.end)}`
     );
     expect(waiting('2027-01-05-fajr')!.content.body).toBe(
       `Ends ${at(timesOf('2027-01-05').sunrise)}`
     );
     expect(waiting('2027-01-08-dhuhr')!.content.title).toBe("Dhuhr / Jumu'ah, 12:06 PM");
     expect(waiting('2027-03-04-isha')!.content.body).toMatch(
-      /^Best until .*, ends .*\nThis is the last day of reminders\. Open the app to set the next ones\.$/
+      /^Better before .*, ends .*\nThis is the last day of reminders\. Open the app to set the next ones\.$/
     );
     await act(async () => choosePrayerReminders(false));
     await settle();
