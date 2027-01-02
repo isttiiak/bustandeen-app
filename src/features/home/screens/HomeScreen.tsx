@@ -54,6 +54,7 @@ import { useCardFast, useTodayFast } from '@/features/fasting/hooks/useTodayFast
 import { useOnHome } from '@/features/home/sections';
 import { useQuranSummary } from '@/features/quran/hooks/useQuranSummary';
 import { AutoOfferCard } from '@/features/hijri/components/AutoOfferCard';
+import { CountryChoiceCard } from '@/features/hijri/components/CountryChoice';
 import { MonthQuestionCard } from '@/features/hijri/components/MonthQuestionCard';
 import { formatHijri } from '@/features/hijri/logic/format';
 import { useHijriToday } from '@/features/hijri/store';
@@ -348,6 +349,7 @@ function HomeBody() {
         />
       ) : null}
 
+      <CountryChoiceCard />
       <AutoOfferCard now={now} />
       <MonthQuestionCard now={now} />
 

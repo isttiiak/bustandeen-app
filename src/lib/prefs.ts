@@ -112,6 +112,9 @@ export const PREF_KEYS = {
   hijriManual: 'bustandeen_hijri_manual',
   /** Web key: the ISO country whose moon-sighting records apply on Automatic (core `autoHijriCountry`). */
   hijriCountry: 'bustandeen_hijri_country',
+  /** App-only, this phone, never sent: which country Automatic follows where the saved place is not in the profile's, JSON
+   *  by pair `{ "BD-GB": "place" | "profile" }` (hijri `followCountry.ts`). */
+  hijriFollow: 'device_hijri_follow',
   /** Web key: the active moon-sighting records, JSON, from the public `/calendar/moon-sighting`. */
   moonSighting: 'bustandeen_moon_sighting',
   /** Web keys, read by core. */

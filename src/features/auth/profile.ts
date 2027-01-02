@@ -74,7 +74,9 @@ export function applyServerProfile(uid: string, user: unknown, store: PrefStore 
   const isWhole = typeof whole?.uid === 'string';
   const avatar = isWhole ? whole.avatarId : before?.avatar;
   if (isAvatarId(avatar)) next.avatar = avatar;
-  const country = isWhole ? whole.country : before?.country;
+  // The answer to a sign-in has the picture but not the country, and not the day the account was made (`/auth/verify`); only the
+  // whole profile (`/user/me`) says by leaving it out that there is none.
+  const country = isWhole && (whole.country || made) ? whole.country : before?.country;
   if (typeof country === 'string' && country.trim()) next.country = country.trim();
   const intro = user as { onboardingRequired?: unknown; onboardedAt?: unknown } | null | undefined;
   // An answer without the flag says nothing of it.

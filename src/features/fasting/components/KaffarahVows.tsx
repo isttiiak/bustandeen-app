@@ -15,7 +15,7 @@ import { TextField } from '@/ui/TextField';
 
 import { KAFFARAH_REFS, OATH_SCHOOL_REFS } from '../content/refs';
 import { useDebtEdit } from '../hooks/useDebtEdit';
-import { kaffarahStart } from '../logic/kaffarahStart';
+import { kaffarahStart, needsFirstDay } from '../logic/kaffarahStart';
 import { OATH_DAYS, parseOwed, RAMADAN_DAYS } from '../logic/page';
 import type { FastingSummary, FastingVow, KaffarahProfile, OathCount } from '../types';
 import { ProgressLine, SourceLine } from './parts';
@@ -52,6 +52,20 @@ export function KaffarahSettings({ summary }: { summary: KaffarahSummary }) {
               ? t('app.kaffarah.complete')
               : t('app.kaffarah.left', { left: num(left), total: num(completed) })}
           </Text>
+          {needsFirstDay(summary) ? (
+            <FirstDay
+              summary={summary}
+              saving={edit.isPending}
+              onSave={(date) =>
+                save({
+                  active: true,
+                  targetDays,
+                  startDate: date,
+                  ...(oathCount ? { oathCount } : {}),
+                })
+              }
+            />
+          ) : null}
           {oath ? (
             <>
               <Text variant="small" fullWidth testID="kaffarah-counted">
@@ -91,6 +105,49 @@ export function KaffarahSettings({ summary }: { summary: KaffarahSummary }) {
         />
       )}
       <SaveError error={edit.error} />
+    </View>
+  );
+}
+
+/** A kaffarah begun in an older app has no first day, and the server forgets a finished one without it (G10). The date comes
+ *  from the logged fasts, but only the person knows whether it is right: nothing is sent before the button. */
+function FirstDay({
+  summary,
+  saving,
+  onSave,
+}: {
+  summary: KaffarahSummary;
+  saving: boolean;
+  onSave: (date: string) => void;
+}) {
+  const { t } = useTranslation();
+  const today = fastDate();
+  const [picked, setPicked] = useState<string | null>(null);
+  const suggested = kaffarahStart(summary, summary.profile.kaffarah.targetDays, today);
+  const start = picked ?? suggested.date;
+  return (
+    <View className="gap-2.5" testID="kaffarah-no-first">
+      <Text variant="small" fullWidth>
+        {t('app.kaffarah.noFirstDay')}
+      </Text>
+      <DateField
+        label={t('fasting.kaffarahFirstDay')}
+        value={start}
+        onChange={setPicked}
+        max={today}
+        today={today}
+        testID="kaffarah-first"
+      />
+      <Text variant="small" tone="muted" fullWidth>
+        {t(picked ? 'fasting.kaffarahFirstDayNote' : 'fasting.kaffarahFirstDaySuggested')}
+      </Text>
+      <Button
+        label={t('fasting.save')}
+        fill
+        disabled={saving}
+        onPress={() => onSave(start)}
+        testID="kaffarah-first-save"
+      />
     </View>
   );
 }

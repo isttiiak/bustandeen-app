@@ -130,15 +130,25 @@ export async function askExactAlarms(): Promise<void> {
   await requestExactAlarmPermissionsAsync();
 }
 
+/** What a new channel takes over from the one before it: what the person chose on this phone (off, quieter, no vibration).
+ *  The first channels, without a number, were made without vibration by the app itself (before D66), and Android does not
+ *  say who turned it off: "no vibration" there is nobody's choice, and keeping it would silence everyone who updates. */
+export function keptFrom(
+  old: { id: string; importance: AndroidImportance; enableVibrate: boolean } | null
+): { importance: AndroidImportance; enableVibrate: boolean } {
+  return {
+    importance: old?.importance ?? AndroidImportance.HIGH,
+    enableVibrate: old && /-\d+$/.test(old.id) ? old.enableVibrate : true,
+  };
+}
+
 async function ensureChannel(group: ReminderGroup, name: string): Promise<void> {
   const { channel, before, vibration } = GROUPS[group];
-  // What the person chose for the older channel (off, or quieter) stays; Android keeps it for one that exists.
-  const importance = (await channelOf(GROUPS[group]))?.importance ?? AndroidImportance.HIGH;
+  // Android itself keeps the person's choice for a channel that exists.
   await setNotificationChannelAsync(channel, {
     name,
-    importance,
-    enableVibrate: true,
     vibrationPattern: [...vibration],
+    ...keptFrom(await channelOf(GROUPS[group])),
   });
   await deleteNotificationChannelAsync(before);
 }

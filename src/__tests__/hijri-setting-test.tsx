@@ -36,6 +36,7 @@ const mockAuth: { status: string; verified: boolean; user: { uid: string } | nul
   user: null,
 };
 jest.mock('@/features/auth/store', () => ({
+  useAuth: () => mockAuth,
   authStore: () => ({ get: () => mockAuth, subscribe: () => () => true }),
 }));
 jest.mock('@/lib/api', () => ({ api: { request: jest.fn() } }));
@@ -240,14 +241,37 @@ describe('the setting', () => {
     signIn();
     withRecord();
     await render(<HijriDateSetting />);
-    expect(screen.getAllByTestId(/^hijri-offset-/)).toHaveLength(2);
+    expect(screen.getAllByTestId(/^hijri-offset-/)).toHaveLength(3);
     expect(screen.getByTestId('hijri-offset--1')).toHaveAccessibleName('−1 day: 11 Rajab 1448 AH');
+    expect(screen.getByTestId('hijri-offset-0')).toHaveAccessibleName(
+      'Umm al-Qura: 12 Rajab 1448 AH'
+    );
     expect(screen.getByTestId('hijri-offset-1')).toHaveAccessibleName('+1 day: 13 Rajab 1448 AH');
     await fireEvent.press(screen.getByTestId('hijri-offset--1'));
     expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 11 Rajab 1448 AH/);
     await settle();
     const calls = api.request.mock.calls as [string, { body: unknown }][];
     expect(calls.at(-1)?.[1].body).toEqual({ hijriOffset: -1 });
+  });
+
+  it('offers Umm al-Qura by name where Automatic gives another date, and sends it (G4)', async () => {
+    signIn();
+    withRecord();
+    await render(<HijriDateSetting />);
+    expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 11 Rajab 1448 AH/);
+    await fireEvent.press(screen.getByTestId('hijri-offset-0'));
+    expect(screen.getByTestId('hijri-offset-0')).toBeSelected();
+    expect(screen.getByTestId('hijri-today')).toHaveTextContent(/^Today: 12 Rajab 1448 AH/);
+    await settle();
+    const calls = api.request.mock.calls as [string, { body: unknown }][];
+    expect(calls.at(-1)?.[1].body).toEqual({ hijriOffset: 0 });
+  });
+
+  it('does not offer Umm al-Qura to someone new where Automatic gives the same date', async () => {
+    prefStore.setString(PREF_KEYS.hijriCountry, 'BD');
+    await render(<HijriDateSetting />);
+    expect(screen.getAllByTestId(/^hijri-offset-/)).toHaveLength(2);
+    expect(screen.queryByTestId('hijri-offset-0')).toBeNull();
   });
 
   it('keeps a choice that is no longer offered, and lets the person come back to it (D42)', async () => {

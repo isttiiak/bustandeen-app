@@ -57,3 +57,11 @@ export function countryNameIn(code: string, lang: Lang): string {
   if (lang === 'bn' && COUNTRY_NAMES_BN[code]) return COUNTRY_NAMES_BN[code];
   return HOLIDAY_LISTS[code]?.country[lang] ?? countryLabel(code);
 }
+
+/** Countries of core's zone table and profile list that take "the" in an English sentence. */
+const WITH_THE = new Set(['AE', 'GB', 'MV', 'NL', 'PH', 'US']);
+/** The country after "in": "in the United Kingdom". Bangla has no article. */
+export const inCountry = (code: string, lang: Lang): string =>
+  lang === 'en' && WITH_THE.has(code)
+    ? `the ${countryNameIn(code, lang)}`
+    : countryNameIn(code, lang);

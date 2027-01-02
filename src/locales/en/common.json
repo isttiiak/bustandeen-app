@@ -26,7 +26,8 @@
       "kept": "{{run}} of {{target}} days",
       "left": "{{left}} to go. {{total}} kept in all.",
       "complete": "Complete, māshā'Allāh!",
-      "gap": "There is a gap between your kaffarah fasts, so this count began again. Scholars differ on whether the 3 days must be in a row."
+      "gap": "There is a gap between your kaffarah fasts, so this count began again. Scholars differ on whether the 3 days must be in a row.",
+      "noFirstDay": "This kaffarah has no first day yet. Add it, so that it stays complete once you finish."
     },
     "vows": {
       "title": "Vowed fasts",
@@ -1042,6 +1043,12 @@
     "yesCloseAccount": "Close my account",
     "reauthAndClose": "Verify & close",
     "reauthCloseWithGoogle": "Verify with Google & close"
+  },
+  "hijriFollow": {
+    "title": "Which country should your Hijri date follow?",
+    "body": "Your profile says {{profile}}, and your saved place is in {{place}}. Ramadan and both Eids follow this choice too.",
+    "place": "{{country}}, where I am now",
+    "profile": "{{country}}, as in my profile"
   },
   "hijriAsk": {
     "firstFast": "When is the first fast of Ramadan where you are?",

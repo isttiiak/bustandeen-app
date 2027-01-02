@@ -2,7 +2,7 @@ import { syncHijriFromServer } from '@/features/hijri/store';
 import { syncDayStartFromServer } from '@/features/settings/dayStart';
 import { api } from '@/lib/api';
 
-import { applyServerProfile } from '../profile';
+import { applyServerProfile, savedProfile } from '../profile';
 
 /** Tells the server this account signed in; it creates the account's row the first time. The reply carries the
  *  person's Hijri offset and choice and when their day starts, copied to this phone as on the website (`App.tsx`
@@ -17,6 +17,18 @@ export async function verifyAccount(uid: string, stillMe: () => boolean): Promis
     asUid: uid,
   });
   await keep(uid, res?.user, stillMe);
+  // The country, which Automatic follows, is only in the whole profile. Not waited for: offline the saved one stays.
+  if (res?.user && stillMe()) {
+    const before = savedProfile();
+    let looked = false;
+    readAccount(uid, () => {
+      if (!stillMe()) return false;
+      // What was saved here while the server was answering is newer than its answer.
+      const mine = looked || savedProfile() === before;
+      looked = true;
+      return mine;
+    }).catch(() => undefined);
+  }
   return res;
 }
 
